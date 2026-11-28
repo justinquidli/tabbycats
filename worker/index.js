@@ -1,6 +1,7 @@
 // Serves the built app, redirects the other domains to tabbycats.party, and runs two
 // small endpoints that need the app account's key or can't be called from a browser.
 import { privateKeyToAccount } from 'viem/accounts';
+import { searchGifs } from './gifs.js';
 import { unfurl } from './unfurl.js';
 
 const CANONICAL = 'tabbycats.party';
@@ -295,6 +296,12 @@ export default {
       const ip = request.headers.get('cf-connecting-ip') ?? 'unknown';
       if (env.UNFURL_LIMIT && !(await env.UNFURL_LIMIT.limit({ key: ip })).success) return json({}, 429);
       return unfurl(request, env, ctx);
+    }
+    if (request.method === 'GET' && url.pathname === '/api/gifs') {
+      if (request.headers.get('sec-fetch-site') !== 'same-origin') return json({ error: 'Forbidden' }, 403);
+      const ip = request.headers.get('cf-connecting-ip') ?? 'unknown';
+      if (env.UNFURL_LIMIT && !(await env.UNFURL_LIMIT.limit({ key: ip })).success) return json({ error: 'Slow down a little' }, 429);
+      return searchGifs(request, ctx);
     }
     if (request.method === 'GET' && url.pathname === '/api/channels') return searchChannels(url, env, ctx);
     const feedApi = url.pathname.match(/^\/api\/feeds\/([A-Za-z0-9]{8})$/);

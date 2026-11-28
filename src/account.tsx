@@ -4,6 +4,7 @@ import { type Cast, NETWORKS, type Network, getProfile } from './api';
 import { CAST_LIMIT, castEmbeds, postCast } from './write';
 import { LinkCard } from './CastCard';
 import { MAX_PHOTOS, uploadPhoto } from './upload';
+import { type Gif, GifPicker } from './gifs';
 import { createKey, deleteKey, importKey } from './vault';
 import { mentionAt, useMentionSuggestions } from './mentions';
 
@@ -327,6 +328,7 @@ export function Composer({
   const showList = !!open && suggestions.length > 0;
   useEffect(() => setPicked(0), [open?.query]);
   const [emojiOpen, setEmojiOpen] = useState(false);
+  const [gifOpen, setGifOpen] = useState(false);
 
   // Photos upload as soon as they're attached, so Cast is quick
   type Photo = { id: number; preview: string; url?: string; host?: string; error?: string };
@@ -348,10 +350,16 @@ export function Composer({
       );
     }
   };
+  // A GIF is attached by its Tenor link: nothing to upload
+  const addGif = (g: Gif) => {
+    if (photos.length >= MAX_PHOTOS) return setError(`Up to ${MAX_PHOTOS} photos or GIFs per cast`);
+    setPhotos((p) => [...p, { id: nextPhoto.current++, preview: g.preview, url: g.url, host: 'Tenor' }]);
+    setGifOpen(false);
+  };
   const removePhoto = (id: number) =>
     setPhotos((p) => {
       const gone = p.find((x) => x.id === id);
-      if (gone) URL.revokeObjectURL(gone.preview);
+      if (gone?.preview.startsWith('blob:')) URL.revokeObjectURL(gone.preview);
       return p.filter((x) => x.id !== id);
     });
   const uploading = photos.some((p) => !p.url && !p.error);
@@ -504,6 +512,7 @@ export function Composer({
           })}
         </div>
       )}
+      {gifOpen && <GifPicker onPick={addGif} onClose={() => setGifOpen(false)} />}
       {emojiOpen && (
         <div className="emoji-picker-wrap">
         <div className="emoji-picker" role="listbox" aria-label="Emoji">
@@ -529,7 +538,10 @@ export function Composer({
           aria-label="Emoji"
           aria-expanded={emojiOpen}
           onMouseDown={(e) => e.preventDefault()}
-          onClick={() => setEmojiOpen(!emojiOpen)}
+          onClick={() => {
+            setEmojiOpen(!emojiOpen);
+            setGifOpen(false);
+          }}
         >
           😺
         </button>}
@@ -541,6 +553,19 @@ export function Composer({
           onClick={() => picker.current?.click()}
         >
           📷
+        </button>
+        <button
+          className={`emoji-toggle gif-toggle ${gifOpen ? 'on' : ''}`}
+          title="Add a GIF"
+          aria-label="Add a GIF"
+          aria-expanded={gifOpen}
+          disabled={photos.length >= MAX_PHOTOS}
+          onClick={() => {
+            setGifOpen(!gifOpen);
+            setEmojiOpen(false);
+          }}
+        >
+          GIF
         </button>
         <input
           ref={picker}
