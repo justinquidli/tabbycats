@@ -5,7 +5,7 @@ A simple, column-based reader for **Farcaster** and **Hypersnap**. Line up the f
 - **🌊 Straight from Tap**: every new cast from Farcaster and Hypersnap, live, newest first, without duplicates
 - **⛩️ Farcaster / 🫰 Hypersnap**: posts by where they were written. Hypersnap apps sign with keys from Hypersnap's free key system, Farcaster apps with keys registered on Optimism, so each cast lands in exactly one (native Hypersnap accounts always count as Hypersnap)
 - **👥 Following**: casts from the accounts someone follows
-- **🐈 Cats**: every cast that mentions cats (cat, kitten, meow, 🐈 and friends), plus /cats and /catwalk. Text matches arrive live, since the networks have no search
+- **🐈 Cats**: every cast that mentions cats (cat, kitten, meow, 🐈 and friends) or has a cat in a photo, plus /cats and /catwalk. Matches arrive live, since the networks have no search. Photos are checked by the Worker with Cloudflare's resnet-50 image classifier (`worker/catpics.js`); each image once, answers cached for 30 days
 - **📋 Custom feeds**: pick the accounts yourself, and share them as a link
 - Rename columns, give them an emoji, reorder, hide replies, pause, remove
 - Mute accounts across every column

@@ -7,7 +7,7 @@ const MAX_REDIRECTS = 3;
 const UA = 'Mozilla/5.0 (compatible; TabbyCatsBot/1.0; +https://tabbycats.party)';
 
 // Refuse anything that isn't an ordinary public web address
-function publicUrl(raw) {
+export function publicUrl(raw) {
   let u;
   try {
     u = new URL(raw);

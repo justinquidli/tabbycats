@@ -1,5 +1,7 @@
-// The Cats feed: casts that mention cats in words or emoji, plus everything in the cat channels.
+// The Cats feed: casts that mention cats in words or emoji, photos with cats in them, plus
+// everything in the cat channels.
 // There's no search on the networks, so text matches only arrive live; the channels also load history.
+import { useEffect, useMemo, useState } from 'react';
 import type { Cast } from './api';
 
 // Checked Nov 2026: the only cat channels still posting. (Most others went quiet in 2024–25.)
@@ -16,4 +18,56 @@ const EMOJI = /🐈|🐱|😺|😸|😹|😻|😼|😽|🙀|😿|😾/u;
 export function isCatCast(c: Cast): boolean {
   if (c.parentUrl && CAT_CHANNELS.includes(c.parentUrl)) return true;
   return !!c.text && (EMOJI.test(c.text) || WORDS.test(c.text));
+}
+
+// ── Photos ──────────────────────────────────────────────────────────────────────────
+// Images in casts that didn't mention cats go to the Worker, which asks an image classifier
+// whether there's a cat in them. Answers are shared by everyone and kept for 30 days there,
+// and for this visit here.
+const IMG = /\.(png|jpe?g|gif|webp)(\?|$)/i;
+const imageUrls = (c: Cast) =>
+  c.embeds.map((e) => e.url).filter((u): u is string => !!u && (IMG.test(u) || u.includes('imagedelivery.net')));
+
+const verdicts = new Map<string, boolean>();
+const queued = new Set<string>();
+const listeners = new Set<() => void>();
+let flushing = false;
+let timer: ReturnType<typeof setTimeout> | undefined;
+
+async function flush() {
+  if (flushing || !queued.size) return;
+  flushing = true;
+  const batch = [...queued].slice(0, 20);
+  batch.forEach((u) => queued.delete(u));
+  try {
+    const r = await fetch('/api/catpics', { method: 'POST', body: JSON.stringify({ urls: batch }) });
+    const cats = new Set<string>(r.ok ? ((await r.json()).cats ?? []) : []);
+    batch.forEach((u) => verdicts.set(u, cats.has(u)));
+  } catch {
+    batch.forEach((u) => verdicts.set(u, false)); // don't keep retrying this visit
+  }
+  flushing = false;
+  listeners.forEach((l) => l());
+  if (queued.size) setTimeout(flush, 500);
+}
+
+// Hashes of casts whose photos have a cat in them (only checks while `on`).
+export function useCatPhotos(casts: Cast[], on: boolean): Set<string> {
+  const [version, setVersion] = useState(0);
+  useEffect(() => {
+    if (!on) return;
+    const l = () => setVersion((v) => v + 1);
+    listeners.add(l);
+    return () => void listeners.delete(l);
+  }, [on]);
+  useEffect(() => {
+    if (!on) return;
+    for (const c of casts) if (!isCatCast(c)) for (const u of imageUrls(c)) if (!verdicts.has(u)) queued.add(u);
+    if (queued.size && !timer) timer = setTimeout(() => ((timer = undefined), flush()), 1500); // gather a batch first
+  }, [casts, on]);
+  return useMemo(
+    () => new Set(on ? casts.filter((c) => imageUrls(c).some((u) => verdicts.get(u))).map((c) => c.hash) : []),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [casts, on, version],
+  );
 }

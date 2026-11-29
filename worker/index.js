@@ -3,6 +3,7 @@
 import { privateKeyToAccount } from 'viem/accounts';
 import { searchGifs } from './gifs.js';
 import { noteSignin } from './signins.js';
+import { catPics } from './catpics.js';
 import { unfurl } from './unfurl.js';
 
 const CANONICAL = 'tabbycats.party';
@@ -303,6 +304,12 @@ export default {
       const ip = request.headers.get('cf-connecting-ip') ?? 'unknown';
       if (env.UNFURL_LIMIT && !(await env.UNFURL_LIMIT.limit({ key: ip })).success) return json({}, 429);
       return unfurl(request, env, ctx);
+    }
+    if (request.method === 'POST' && url.pathname === '/api/catpics') {
+      if (request.headers.get('origin') !== `https://${CANONICAL}`) return json({ error: 'Forbidden' }, 403);
+      const ip = request.headers.get('cf-connecting-ip') ?? 'unknown';
+      if (env.UNFURL_LIMIT && !(await env.UNFURL_LIMIT.limit({ key: ip })).success) return json({ cats: [] }, 429);
+      return catPics(request, env);
     }
     if (request.method === 'GET' && url.pathname === '/api/gifs') {
       if (request.headers.get('sec-fetch-site') !== 'same-origin') return json({ error: 'Forbidden' }, 403);

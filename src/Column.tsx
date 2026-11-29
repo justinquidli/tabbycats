@@ -5,7 +5,7 @@ import type { Column } from './store';
 import { useWrite } from './account';
 import { useMentionSuggestions } from './mentions';
 import { FIRST_NATIVE_FID, SOURCES, type Source, mergeByHash, useCombinedFirehose, useSourceFilter } from './sources';
-import { CAT_CHANNELS, isCatCast } from './cats';
+import { CAT_CHANNELS, isCatCast, useCatPhotos } from './cats';
 import { notePosts, pickAccounts } from './activity';
 import { Notifications } from './Notifications';
 import { fetchLiveFeed, liveShareLink, shareLink, syncLiveFeed } from './share';
@@ -386,13 +386,14 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [following, col.live?.id]);
 
+  const catPhotos = useCatPhotos(fh.casts, col.kind === 'cats');
   const merged = useMemo(() => {
     let list: Cast[];
     if (col.kind === 'all') list = fh.casts;
     else if (col.kind === 'cats')
       list = mergeByHash([
         { network: 'farcaster', casts: channelHistory.casts },
-        { network: 'farcaster', casts: fh.casts.filter(isCatCast) },
+        { network: 'farcaster', casts: fh.casts.filter((c) => isCatCast(c) || catPhotos.has(c.hash)) },
       ]);
     else if (col.kind === 'channel') {
       const url = col.channel?.url;
@@ -415,7 +416,7 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
         !muted.has(`hypersnap:${c.fid}`) &&
         !(col.hideReplies && c.parent),
     );
-  }, [col.kind, col.channel?.url, col.hideReplies, fh.casts, fh.removed, fids.fids, history.casts, channelHistory.casts, muted]);
+  }, [col.kind, col.channel?.url, col.hideReplies, catPhotos, fh.casts, fh.removed, fids.fids, history.casts, channelHistory.casts, muted]);
   // Remember who posts in big follow lists and lists, so the next visit loads them first
   const tracksActivity = (col.kind === 'following' || col.kind === 'list') && (fids.fids?.length ?? 0) > MAX_HISTORY_FIDS;
   useEffect(() => {
@@ -667,7 +668,7 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
           </button>
         )}
         {shown.length > 0 && shown.length <= limit && col.kind === 'cats' && (
-          <div className="note">Older casts are from /cats and /catwalk. Casts anywhere that mention cats (cat, kitten, meow, 🐈 and friends) show up here as they're posted.</div>
+          <div className="note">Older casts are from /cats and /catwalk. Casts anywhere that mention cats (cat, kitten, meow, 🐈 and friends) or have a cat in a photo show up here as they're posted.</div>
         )}
         {shown.length > 0 && shown.length <= limit && col.kind === 'all' && (
           <div className="note">That's everything since you curled up here, plus the 30 minutes before.</div>
