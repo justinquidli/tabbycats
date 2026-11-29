@@ -85,6 +85,11 @@ function AddColumn({
         <b>Following</b>
         <small>Casts from the people you follow, or anyone else's follows</small>
       </button>
+      <button onClick={() => onAdd('favorites')}>
+        <span>💛</span>
+        <b>Favorites</b>
+        <small>The 42 accounts you've liked most in the past 4 weeks, always up to date</small>
+      </button>
       <button onClick={() => onAdd('list')}>
         <span>📋</span>
         <b>Custom</b>

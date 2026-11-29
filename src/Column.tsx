@@ -1,5 +1,5 @@
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
-import { type Cast, type Network, getCastsByChannel, getCastsByFid, getFollowing, getProfile, resolveHandle } from './api';
+import { type Cast, type Network, getCastsByChannel, getCastsByFid, getFollowing, getMostLiked, getProfile, resolveHandle } from './api';
 import { CastBoundary, CastCard } from './CastCard';
 import type { Column } from './store';
 import { useWrite } from './account';
@@ -34,11 +34,11 @@ function useColumnFids(source: Source, col: Column): FidState {
       setState({ fids: col.members?.map((m) => m.fid) ?? [], loading: false });
       return;
     }
-    if (col.kind !== 'following' || !col.handle) {
+    if ((col.kind !== 'following' && col.kind !== 'favorites') || !col.handle) {
       setState({ loading: false });
       return;
     }
-    const cacheKey = `${source}:${col.handle.toLowerCase()}`;
+    const cacheKey = `${col.kind}:${source}:${col.handle.toLowerCase()}`;
     const cached = followCache.get(cacheKey);
     if (cached) {
       setState({ fids: cached, loading: false });
@@ -49,7 +49,13 @@ function useColumnFids(source: Source, col: Column): FidState {
     (async () => {
       try {
         const fid = await resolveHandle(graphNetwork(source), col.handle!);
-        const fids = await getFollowing(graphNetwork(source, fid), fid);
+        const net = graphNetwork(source, fid);
+        let fids: number[];
+        if (col.kind === 'favorites') {
+          // Rebuilt from scratch on every visit, so it follows where your attention goes
+          fids = (await getMostLiked(net, fid)).map((x) => x.fid);
+          if (!fids.length) throw new Error('No likes in the past 4 weeks yet. Like a few casts and this fills up.');
+        } else fids = await getFollowing(net, fid);
         followCache.set(cacheKey, fids);
         if (live) setState({ fids, loading: false });
       } catch (e) {
@@ -311,7 +317,7 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
   const { accounts } = useWrite();
   const account = source === 'hypersnap' ? accounts.hypersnap ?? accounts.farcaster : accounts.farcaster ?? accounts.hypersnap;
   // A Following feed with no handle shows the signed-in user's follows.
-  const autoFollow = col.kind === 'following' && !col.handle && account;
+  const autoFollow = (col.kind === 'following' || col.kind === 'favorites') && !col.handle && account;
   const effective = useMemo(
     () => (autoFollow ? { ...col, handle: String(account.fid) } : col),
     [col, autoFollow, account?.fid],
@@ -416,7 +422,14 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
   const loading = fids.loading || history.loading || channelHistory.loading || (col.kind === 'all' && fh.status === 'loading');
 
   let notice: ReactNode = null;
-  if (col.kind === 'following' && !effective.handle) {
+  if (col.kind === 'favorites' && !effective.handle) {
+    notice = (
+      <div className="empty">
+        <p>Whose likes should this feed learn from? It shows the 42 accounts they've liked most in the past 4 weeks.</p>
+        <HandleForm label="Show" onSubmit={(h) => onChange({ handle: h })} network={graphNetwork(source)} />
+      </div>
+    );
+  } else if (col.kind === 'following' && !effective.handle) {
     notice = (
       <div className="empty">
         <p>Whose follows should this feed keep an eye on?</p>
@@ -476,6 +489,13 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
             <div className="field">
               <label>Show follows of</label>
               <HandleForm initial={col.handle} label="Update" onSubmit={(h) => onChange({ handle: h })} network={graphNetwork(source)} />
+            </div>
+          )}
+          {col.kind === 'favorites' && (
+            <div className="field">
+              <label>Most liked by</label>
+              <HandleForm initial={col.handle} label="Update" onSubmit={(h) => onChange({ handle: h })} network={graphNetwork(source)} />
+              <p className="hint">The 42 accounts they've liked most in the past 4 weeks, refreshed every visit. Leave empty to use your own likes.</p>
             </div>
           )}
           {col.kind === 'list' && !following && (

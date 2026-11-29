@@ -201,6 +201,31 @@ export async function getFollowing(network: Network, fid: number): Promise<numbe
   return [...new Set(fids)];
 }
 
+/** The accounts someone liked most over the past few weeks, most-liked first. */
+export async function getMostLiked(network: Network, fid: number, n = 42, days = 28): Promise<{ fid: number; likes: number }[]> {
+  const since = Date.now() - days * 86400 * 1000;
+  const counts = new Map<number, number>();
+  let token = '';
+  for (let i = 0; i < 8; i++) {
+    const d = await get<{
+      messages: { data: { timestamp: number; reactionBody?: { targetCastId?: { fid: number } } } }[];
+      nextPageToken?: string;
+    }>(network, `/v1/reactionsByFid?fid=${fid}&reaction_type=Like&pageSize=1000&reverse=true${token ? `&pageToken=${encodeURIComponent(token)}` : ''}`);
+    let older = false;
+    for (const m of d.messages ?? []) {
+      if ((FC_EPOCH + m.data.timestamp) * 1000 < since) {
+        older = true;
+        continue;
+      }
+      const target = m.data.reactionBody?.targetCastId?.fid;
+      if (target && target !== fid) counts.set(target, (counts.get(target) ?? 0) + 1);
+    }
+    if (older || !d.nextPageToken) break;
+    token = d.nextPageToken;
+  }
+  return [...counts].sort((a, b) => b[1] - a[1]).slice(0, n).map(([f, likes]) => ({ fid: f, likes }));
+}
+
 const profiles = new Map<string, Profile>();
 const profileRequests = new Map<string, Promise<Profile>>();
 
