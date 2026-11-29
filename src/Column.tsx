@@ -317,6 +317,26 @@ interface Props {
   onMute: (fid: number, username?: string) => void;
 }
 
+// What each kind of feed shows, for the settings a new feed opens with
+function about(col: Column): string {
+  switch (col.kind) {
+    case 'all':
+      return 'Every new cast, live, as it lands. Starts with the last 30 minutes.';
+    case 'following':
+      return "Casts from the people you follow. Enter someone else's handle below to see their follows instead.";
+    case 'notifications':
+      return 'Replies, likes, recasts, quotes, mentions and new followers on your casts.';
+    case 'favorites':
+      return "Casts from the 42 accounts you've liked most in the past 4 weeks. It keeps up as your likes change.";
+    case 'cats':
+      return 'Casts that mention cats in words or emoji, or have a cat in a photo, plus everything in /cats and /catwalk. New ones show up live.';
+    case 'list':
+      return 'Hand-pick the accounts yourself. You can share the feed as a link.';
+    case 'channel':
+      return `Everything posted in /${col.channel?.id ?? 'this channel'}.`;
+  }
+}
+
 export function ColumnView({ col, index, count, justAdded, onChange, onRemove, onMove, muted, onMute }: Props) {
   const source = col.source;
   const fh = useCombinedFirehose();
@@ -332,7 +352,9 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
   const history = useHistory(source, col.kind === 'all' || col.kind === 'channel' || col.kind === 'notifications' || col.kind === 'cats' ? undefined : fids.fids);
   const channelHistory = useChannelHistory(col.kind === 'channel' && col.channel?.url ? [col.channel.url] : col.kind === 'cats' ? CAT_CHANNELS : undefined, col.kind === 'cats' ? 40 : 60);
   // Custom feeds open their settings right away so you can add accounts
-  const [editing, setEditing] = useState(justAdded && col.kind === 'list');
+  // New feeds open with their settings and what they show, so you can tweak or back out first
+  const [editing, setEditing] = useState(justAdded);
+  const [fresh, setFresh] = useState(justAdded);
   const section = useRef<HTMLElement>(null);
   useEffect(() => {
     // New feeds land at the end of the board, often off-screen (always on phones)
@@ -489,7 +511,7 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
         </span>
         {col.kind === 'all' && fh.status === 'live' && <span className="live-dot" title="Live" />}
         <div className="col-tools">
-          <button title="Edit feed" aria-label="Edit feed" className={editing ? 'on' : ''} onClick={() => setEditing(!editing)}>
+          <button title="Edit feed" aria-label="Edit feed" className={editing ? 'on' : ''} onClick={() => (setEditing(!editing), setFresh(false))}>
             ⚙
           </button>
         </div>
@@ -500,6 +522,7 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
 
       {editing && (
         <div className="col-settings">
+          {fresh && <p className="settings-intro">{about(col)}</p>}
           {col.kind === 'list' && <MemberEditor source={source} col={col} onChange={onChange} />}
           <div className="field">
             <label>Name</label>
@@ -612,8 +635,8 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
             </div>
           )}
           <div className="settings-actions">
-            {justAdded && col.kind === 'list' && !(col.members ?? []).length ? (
-              // A custom feed that was just created and is still empty: one tap backs out of it
+            {fresh ? (
+              // Just created: one tap backs out of it
               <button
                 className="btn-quiet"
                 onClick={() => {
@@ -633,8 +656,8 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
                 Remove
               </button>
             )}
-            <button className="btn" onClick={() => setEditing(false)}>
-              Done
+            <button className="btn" onClick={() => (setEditing(false), setFresh(false))}>
+              {fresh ? 'Add feed' : 'Done'}
             </button>
           </div>
         </div>

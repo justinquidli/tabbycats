@@ -243,6 +243,12 @@ a:focus-visible {
   min-height: 120px;
 }
 
+.settings-intro {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.4;
+  color: var(--ink);
+}
 .col-settings {
   padding: 12px 14px;
   border-bottom: 1px solid var(--line);
