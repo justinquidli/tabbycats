@@ -98,7 +98,7 @@ function AddColumn({
       <button onClick={() => onAdd('cats')}>
         <span>🐈</span>
         <b>Cats</b>
-        <small>Every cast that mentions cats</small>
+        <small>Every cast that mentions cats, in words or emoji</small>
       </button>
       <button onClick={() => onAdd('list')}>
         <span>📋</span>
