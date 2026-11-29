@@ -89,29 +89,74 @@ export const linksIn = (text: string): string[] => [...new Set(findLinks(text).m
 export const castEmbeds = (text: string, photos: string[], removed: Set<string> = new Set()) =>
   [...new Set([...photos, ...linksIn(text).filter((u) => !removed.has(u))])].slice(0, MAX_EMBEDS);
 
-export async function postCast(account: WriteAccount, network: Network, rawText: string, parent?: CastId, embeds: string[] = []) {
+export interface Target {
+  account: WriteAccount;
+  network: Network;
+}
+
+/** Which of your sign-ins should a post or reaction go to? When both sign-ins are the same account
+ * (accounts from before the split), it goes to every network that can take it, as one identical
+ * message: same content and timestamp give the same cast ID, so nobody ever sees it twice. */
+export function targetsFor(accounts: Partial<Record<Network, WriteAccount>>, networks: Network[], primary?: Network): Target[] {
+  const signed = networks.filter((n) => accounts[n]);
+  const first = primary && signed.includes(primary) ? primary : signed[0];
+  if (!first) return [];
+  const fid = accounts[first]!.fid;
+  return [first, ...signed.filter((n) => n !== first && accounts[n]!.fid === fid)].map((network) => ({ account: accounts[network]!, network }));
+}
+
+export interface Sent {
+  hash: string;
+  posted: Network[];
+  failed: { network: Network; error: string }[];
+}
+
+// Sign the same message with each target's key and send each copy to its own network.
+async function sendEverywhere(
+  targets: Target[],
+  type: number,
+  bodyField: 5 | 7,
+  body: (network: Network) => Promise<ReturnType<typeof castAddBody>> | ReturnType<typeof castAddBody>,
+): Promise<Sent> {
+  const timestamp = Math.floor(Date.now() / 1000) - 1609459200; // shared, so every copy has the same ID
+  // The first target must work; an extra copy that can't be made (e.g. its key is gone) is just skipped
+  const built = (
+    await Promise.allSettled(
+      targets.map(async (t) => ({ t, msg: await buildMessage(type, t.account.fid, bodyField, await body(t.network), await signerFor(t.account), timestamp) })),
+    )
+  ).flatMap((r, i) => {
+    if (r.status === 'fulfilled') return [r.value];
+    if (i === 0) throw r.reason;
+    return [];
+  });
+  const hash = bytesToHex(built[0].msg.hash);
+  // Any copy that would come out different (e.g. a mention that means someone else there) stays home
+  const same = built.filter((b, i) => i === 0 || bytesToHex(b.msg.hash) === hash);
+  const results = await Promise.allSettled(same.map((b) => submit(b.t.network, b.msg.bytes)));
+  const posted: Network[] = [];
+  const failed: Sent['failed'] = [];
+  results.forEach((r, i) => (r.status === 'fulfilled' ? posted.push(same[i].t.network) : failed.push({ network: same[i].t.network, error: (r.reason as Error).message })));
+  if (!posted.length) throw new Error(failed[0].error);
+  return { hash, posted, failed };
+}
+
+export async function postCast(targets: Target[], rawText: string, parent?: CastId, embeds: string[] = []): Promise<Sent> {
   const text = rawText.trim();
   if (!text && !embeds.length) throw new Error('Write something first');
   if (castBytes(text) > CAST_LIMIT) throw new Error('Too long');
-  const body = await extractMentions(network, text);
-  const msg = await buildMessage(
-    MessageType.CAST_ADD,
-    account.fid,
-    5,
-    castAddBody({ ...body, embeds, parentCastId: parent ? { fid: parent.fid, hash: hexToBytes(parent.hash) } : undefined }),
-    await signerFor(account),
+  if (!targets.length) throw new Error('Sign in first');
+  return sendEverywhere(targets, MessageType.CAST_ADD, 5, async (network) =>
+    castAddBody({
+      ...(await extractMentions(network, text)),
+      embeds,
+      parentCastId: parent ? { fid: parent.fid, hash: hexToBytes(parent.hash) } : undefined,
+    }),
   );
-  await submit(network, msg.bytes);
-  return bytesToHex(msg.hash);
 }
 
-export async function react(account: WriteAccount, network: Network, kind: 'like' | 'recast', target: CastId) {
-  const msg = await buildMessage(
-    MessageType.REACTION_ADD,
-    account.fid,
-    7,
+export async function react(targets: Target[], kind: 'like' | 'recast', target: CastId): Promise<Sent> {
+  if (!targets.length) throw new Error('Sign in first');
+  return sendEverywhere(targets, MessageType.REACTION_ADD, 7, () =>
     reactionBody(kind === 'like' ? ReactionType.LIKE : ReactionType.RECAST, { fid: target.fid, hash: hexToBytes(target.hash) }),
-    await signerFor(account),
   );
-  await submit(network, msg.bytes);
 }

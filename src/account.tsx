@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import QR from 'qrcode';
 import { type Cast, NETWORKS, type Network, getProfile } from './api';
-import { CAST_LIMIT, castEmbeds, postCast } from './write';
+import { CAST_LIMIT, castEmbeds, postCast, targetsFor } from './write';
 import { LinkCard } from './CastCard';
 import { MAX_PHOTOS, uploadPhoto } from './upload';
 import { type Gif, GifPicker } from './gifs';
@@ -306,7 +306,7 @@ export function Composer({
   parentName?: string;
   replyNetwork?: Network; // replies go to the network chosen for the cast
   onClose: () => void;
-  onSent: (network: Network) => void;
+  onSent: (note?: string) => void;
 }) {
   const available = (Object.keys(NETWORKS) as Network[]).filter((n) => accounts[n]);
   const [network, setNetwork] = useState<Network>(replyNetwork ?? (accounts.farcaster ? 'farcaster' : available[0]));
@@ -316,6 +316,9 @@ export function Composer({
   const limit = CAST_LIMIT;
   const bytes = new TextEncoder().encode(text).length;
   const account = accounts[network]!;
+  // Where this goes: a reply goes where its cast lives; when both sign-ins are the same account, it goes to both
+  const targets = targetsFor(accounts, parent ? (parent.on ?? [parent.network]) : available, network);
+  const everywhere = targets.length > 1;
 
   // @mention autocomplete
   const box = useRef<HTMLTextAreaElement>(null);
@@ -406,8 +409,9 @@ export function Composer({
     setBusy(true);
     setError('');
     try {
-      await postCast(account, network, text, parent ? { fid: parent.fid, hash: parent.hash } : undefined, castEmbeds(text, ready, removedLinks));
-      onSent(network);
+      const sent = await postCast(targets, text, parent ? { fid: parent.fid, hash: parent.hash } : undefined, castEmbeds(text, ready, removedLinks));
+      const missed = targets.filter((t) => !sent.posted.includes(t.network)).map((t) => NETWORKS[t.network].label);
+      onSent(missed.length ? `Sent, but not to ${missed.join(' or ')} this time` : undefined);
       onClose();
     } catch (e) {
       setError((e as Error).message);
@@ -588,7 +592,11 @@ export function Composer({
           {busy ? 'Sending…' : uploading ? 'Uploading…' : parent ? 'Reply' : 'Cast'}
         </button>
       </div>
-      {!parent && available.length > 1 ? (
+      {everywhere ? (
+        <p className="hint">
+          Posting to {targets.map((t) => NETWORKS[t.network].label).join(' and ')} as @{account.username ?? account.fid}
+        </p>
+      ) : !parent && available.length > 1 ? (
         <div className="composer-network">
           <span className="hint">Post to</span>
           <div className="switch small" role="radiogroup" aria-label="Network">

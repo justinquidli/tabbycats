@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { type Cast, NETWORKS, type Network, peekProfile } from './api';
-import { react } from './write';
+import { react, targetsFor } from './write';
 import { AboutModal } from './About';
 import { type Board, boardIdFromUrl, takeBoard } from './board';
 import { type SharedFeed, SharedFeedModal, clearSharedFeedFromUrl, fetchSharedFeed, readSharedFeed } from './share';
@@ -215,7 +215,8 @@ export default function App() {
           needOtherNetwork(cast, kind === 'like' ? 'like' : 'recast');
           throw new Error('signed out');
         }
-        await react(accounts[network]!, network, kind, { fid: cast.fid, hash: cast.hash });
+        // Same account on both networks: the like lands everywhere the cast lives
+        await react(targetsFor(accounts, cast.on ?? [cast.network], network), kind, { fid: cast.fid, hash: cast.hash });
       },
     }),
     [accounts, hasAccount],
@@ -474,7 +475,7 @@ export default function App() {
           parentName={composing.parent ? peekProfile(composing.parent.network, composing.parent.fid)?.username : undefined}
           replyNetwork={composing.network}
           onClose={() => setComposing(null)}
-          onSent={() => flash(composing.parent ? 'Reply sent 🐾' : 'Cast sent 🐾')}
+          onSent={(note) => flash(note ?? (composing.parent ? 'Reply sent 🐾' : 'Cast sent 🐾'))}
         />
       )}
       {showAbout && <AboutModal state={state} onClose={() => setShowAbout(false)} />}
