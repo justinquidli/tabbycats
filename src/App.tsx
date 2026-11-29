@@ -88,12 +88,12 @@ function AddColumn({
       <button onClick={() => onAdd('notifications')}>
         <span>🔔</span>
         <b>Notifications</b>
-        <small>Replies, likes, recasts, quotes and new followers on your casts</small>
+        <small>Replies, likes, quotes and follows on your casts</small>
       </button>
       <button onClick={() => onAdd('favorites')}>
         <span>💛</span>
         <b>Favorites</b>
-        <small>The 42 accounts you've liked most in the past 4 weeks, always up to date</small>
+        <small>The 42 accounts you've liked most lately</small>
       </button>
       <button onClick={() => onAdd('list')}>
         <span>📋</span>
