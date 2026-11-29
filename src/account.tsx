@@ -269,6 +269,7 @@ export function HypersnapSignIn({ note, onClose, onDone }: { note?: string; onCl
       <ul className="unlock-promises">
         <li>🔒 Your phrase stays in this browser. It's used once to create a posting key, then forgotten. It's never saved or sent anywhere.</li>
         <li>⏳ The posting key can only cast, reply, like and recast, for 90 days. It can't follow, edit your profile, or move your account or funds.</li>
+        <li>📊 To count users, TabbyCats notes your account number and the date you signed in. Nothing else.</li>
         <li>🐾 TabbyCats is open source, so you can check exactly what it does with your phrase.</li>
       </ul>
     </Modal>

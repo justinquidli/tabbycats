@@ -238,7 +238,11 @@ async function addKey(custody: { privateKey: Uint8Array; address: string }, onSt
   onStep('Waiting for Hypersnap to confirm…');
   for (let i = 0; i < 15; i++) {
     const r = await fetch(`${node()}/v1/signer?fid=${fid}&signer=${toHex(pub)}`);
-    if (r.ok) return { fid, signer: signerHex, expiresAt: Date.now() + KEY_TTL * 1000 };
+    if (r.ok) {
+      // counts the sign-in (fid and date only); never holds anything up if it fails
+      fetch('/api/hypersnap-signin', { method: 'POST', body: JSON.stringify({ fid, signer: toHex(pub) }) }).catch(() => {});
+      return { fid, signer: signerHex, expiresAt: Date.now() + KEY_TTL * 1000 };
+    }
     await new Promise((res) => setTimeout(res, 2000));
   }
   throw new Error("Your key was sent but hasn't shown up yet. Try again in a minute.");

@@ -2,6 +2,7 @@
 // small endpoints that need the app account's key or can't be called from a browser.
 import { privateKeyToAccount } from 'viem/accounts';
 import { searchGifs } from './gifs.js';
+import { noteSignin } from './signins.js';
 import { unfurl } from './unfurl.js';
 
 const CANONICAL = 'tabbycats.party';
@@ -265,6 +266,12 @@ export default {
       if (env.SIGNIN_LIMIT && !(await env.SIGNIN_LIMIT.limit({ key: ip })).success)
         return json({ error: 'Too many sign-in attempts. Try again in a minute.' }, 429);
       return signerRequest(request, env);
+    }
+    if (request.method === 'POST' && url.pathname === '/api/hypersnap-signin') {
+      if (request.headers.get('origin') !== `https://${CANONICAL}`) return json({ error: 'Forbidden' }, 403);
+      const ip = request.headers.get('cf-connecting-ip') ?? 'unknown';
+      if (env.SIGNIN_LIMIT && !(await env.SIGNIN_LIMIT.limit({ key: ip })).success) return json({}, 429);
+      return noteSignin(request, env);
     }
     if (request.method === 'POST' && url.pathname === '/api/feeds') {
       if (request.headers.get('origin') !== `https://${CANONICAL}`) return json({ error: 'Forbidden' }, 403);
