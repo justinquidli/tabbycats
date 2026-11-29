@@ -5,6 +5,7 @@ import type { Column } from './store';
 import { useWrite } from './account';
 import { useMentionSuggestions } from './mentions';
 import { FIRST_NATIVE_FID, SOURCES, type Source, mergeByHash, useCombinedFirehose, useSourceFilter } from './sources';
+import { notePosts, pickAccounts } from './activity';
 import { fetchLiveFeed, liveShareLink, shareLink, syncLiveFeed } from './share';
 
 const MAX_HISTORY_FIDS = 300;
@@ -72,7 +73,7 @@ function useHistory(source: Source, fids?: number[]) {
     setCasts([]);
     if (!fids?.length) return;
     let live = true;
-    const target = fids.slice(0, MAX_HISTORY_FIDS);
+    const target = pickAccounts(fids, MAX_HISTORY_FIDS); // recent posters first, then a random mix
     const pageSize = target.length <= 20 ? 25 : target.length <= 100 ? 10 : 5;
     const jobs = target.map((fid) => ({ network: (fid >= FIRST_NATIVE_FID ? 'hypersnap' : 'farcaster') as Network, fid }));
     const found: Record<Network, Cast[]> = { farcaster: [], hypersnap: [] };
@@ -398,6 +399,11 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
         !(col.hideReplies && c.parent),
     );
   }, [col.kind, col.channel?.url, col.hideReplies, fh.casts, fh.removed, fids.fids, history.casts, channelHistory.casts, muted]);
+  // Remember who posts in big follow lists and lists, so the next visit loads them first
+  const tracksActivity = (col.kind === 'following' || col.kind === 'list') && (fids.fids?.length ?? 0) > MAX_HISTORY_FIDS;
+  useEffect(() => {
+    if (tracksActivity) notePosts(merged);
+  }, [tracksActivity, merged]);
   const { shown: live, checking } = useSourceFilter(merged, source);
 
   const settled = live.filter((c) => c.ts <= cutoff);
@@ -588,7 +594,7 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
 
       {col.kind === 'following' && fids.fids && fids.fids.length > MAX_HISTORY_FIDS && (
         <div className="note">
-          Catching up on {MAX_HISTORY_FIDS} of {fids.fids.length} follows. New casts from all of them land here live.
+          Older casts are from {MAX_HISTORY_FIDS} of your {fids.fids.length.toLocaleString()} follows, favoring people who've posted lately. New casts from all of them show up as they're posted.
         </div>
       )}
 
