@@ -5,6 +5,7 @@ import type { Column } from './store';
 import { useWrite } from './account';
 import { useMentionSuggestions } from './mentions';
 import { FIRST_NATIVE_FID, SOURCES, type Source, mergeByHash, useCombinedFirehose, useSourceFilter } from './sources';
+import { CAT_CHANNELS, isCatCast } from './cats';
 import { notePosts, pickAccounts } from './activity';
 import { Notifications } from './Notifications';
 import { fetchLiveFeed, liveShareLink, shareLink, syncLiveFeed } from './share';
@@ -115,19 +116,22 @@ function useHistory(source: Source, fids?: number[]) {
 }
 
 // Recent casts in a channel, from both networks (some only reach one of them)
-function useChannelHistory(url?: string) {
+function useChannelHistory(urls: string[] = [], perChannel = 60) {
   const [casts, setCasts] = useState<Cast[]>([]);
   const [loading, setLoading] = useState(false);
+  const key = urls.join(' ');
   useEffect(() => {
     setCasts([]);
-    if (!url) return;
+    if (!urls.length) return;
     let live = true;
     setLoading(true);
     Promise.all(
-      (['farcaster', 'hypersnap'] as Network[]).map((n) =>
-        getCastsByChannel(n, url, 60)
-          .then((casts) => ({ network: n, casts }))
-          .catch(() => ({ network: n, casts: [] as Cast[] })),
+      urls.flatMap((url) =>
+        (['farcaster', 'hypersnap'] as Network[]).map((n) =>
+          getCastsByChannel(n, url, perChannel)
+            .then((casts) => ({ network: n, casts }))
+            .catch(() => ({ network: n, casts: [] as Cast[] })),
+        ),
       ),
     ).then((lists) => {
       if (!live) return;
@@ -137,7 +141,8 @@ function useChannelHistory(url?: string) {
     return () => {
       live = false;
     };
-  }, [url]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key]);
   return { casts, loading };
 }
 
@@ -324,8 +329,8 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
     [col, autoFollow, account?.fid],
   );
   const fids = useColumnFids(source, effective);
-  const history = useHistory(source, col.kind === 'all' || col.kind === 'channel' || col.kind === 'notifications' ? undefined : fids.fids);
-  const channelHistory = useChannelHistory(col.kind === 'channel' ? col.channel?.url : undefined);
+  const history = useHistory(source, col.kind === 'all' || col.kind === 'channel' || col.kind === 'notifications' || col.kind === 'cats' ? undefined : fids.fids);
+  const channelHistory = useChannelHistory(col.kind === 'channel' && col.channel?.url ? [col.channel.url] : col.kind === 'cats' ? CAT_CHANNELS : undefined, col.kind === 'cats' ? 40 : 60);
   // Custom feeds open their settings right away so you can add accounts
   const [editing, setEditing] = useState(justAdded && col.kind === 'list');
   const section = useRef<HTMLElement>(null);
@@ -384,6 +389,11 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
   const merged = useMemo(() => {
     let list: Cast[];
     if (col.kind === 'all') list = fh.casts;
+    else if (col.kind === 'cats')
+      list = mergeByHash([
+        { network: 'farcaster', casts: channelHistory.casts },
+        { network: 'farcaster', casts: fh.casts.filter(isCatCast) },
+      ]);
     else if (col.kind === 'channel') {
       const url = col.channel?.url;
       list = url ? mergeByHash([
@@ -420,7 +430,7 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
     setCutoff(Math.max(Date.now(), live[0]?.ts ?? 0));
     body.current?.scrollTo({ top: 0, behavior: 'smooth' });
   };
-  const loading = fids.loading || history.loading || channelHistory.loading || (col.kind === 'all' && fh.status === 'loading');
+  const loading = fids.loading || history.loading || channelHistory.loading || ((col.kind === 'all' || col.kind === 'cats') && fh.status === 'loading');
 
   let notice: ReactNode = null;
   if (col.kind === 'notifications' && !effective.handle) {
@@ -655,6 +665,9 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
           <button className="btn-quiet more" onClick={() => setLimit(limit + PAGE)}>
             Show more
           </button>
+        )}
+        {shown.length > 0 && shown.length <= limit && col.kind === 'cats' && (
+          <div className="note">Older casts are from /cats and /catwalk. Casts anywhere that mention cats (cat, kitten, meow, 🐈 and friends) show up here as they're posted.</div>
         )}
         {shown.length > 0 && shown.length <= limit && col.kind === 'all' && (
           <div className="note">That's everything since you curled up here, plus the 30 minutes before.</div>

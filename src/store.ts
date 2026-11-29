@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import type { Network } from './api';
 import type { Source } from './sources';
 
-export type ColumnKind = 'all' | 'following' | 'favorites' | 'notifications' | 'list' | 'channel';
+export type ColumnKind = 'all' | 'following' | 'favorites' | 'notifications' | 'list' | 'channel' | 'cats';
 
 export interface Channel {
   id: string;
@@ -60,6 +60,7 @@ export function presetColumn(source: Source, kind: ColumnKind): Column {
   if (kind === 'following') return { id: newId(), source, kind, name: 'Following', emoji: '👥' };
   if (kind === 'notifications') return { id: newId(), source, kind, name: 'Notifications', emoji: '🔔' };
   if (kind === 'favorites') return { id: newId(), source, kind, name: 'Favorites', emoji: '💛' };
+  if (kind === 'cats') return { id: newId(), source, kind, name: 'Cats', emoji: '🐈' };
   if (kind === 'channel') return { id: newId(), source, kind, name: 'Channel', emoji: '📺' };
   return { id: newId(), source, kind, name: 'Custom feed', emoji: '📋', members: [] };
 }

@@ -95,6 +95,11 @@ function AddColumn({
         <b>Favorites</b>
         <small>The 42 accounts you've liked most lately</small>
       </button>
+      <button onClick={() => onAdd('cats')}>
+        <span>🐈</span>
+        <b>Cats</b>
+        <small>Every cast that mentions cats</small>
+      </button>
       <button onClick={() => onAdd('list')}>
         <span>📋</span>
         <b>Custom</b>
