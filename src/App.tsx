@@ -85,6 +85,11 @@ function AddColumn({
         <b>Following</b>
         <small>Casts from the people you follow, or anyone else's follows</small>
       </button>
+      <button onClick={() => onAdd('notifications')}>
+        <span>🔔</span>
+        <b>Notifications</b>
+        <small>Replies, likes, recasts, quotes and new followers on your casts</small>
+      </button>
       <button onClick={() => onAdd('favorites')}>
         <span>💛</span>
         <b>Favorites</b>

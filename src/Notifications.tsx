@@ -1,0 +1,301 @@
+// Notifications: what happens to an account's casts. Likes and recasts are grouped on the cast
+// they're about; replies, quotes and mentions show as full casts you can answer.
+// Older activity comes from the nodes (recent casts, mentions, followers); new activity arrives
+// live from the same stream every other feed uses.
+import { useEffect, useMemo, useState } from 'react';
+import {
+  type Cast,
+  type CastId,
+  type Network,
+  getCast,
+  getCastsByFid,
+  getFollowers,
+  getMentions,
+  getReactions,
+  getReplies,
+  resolveHandle,
+} from './api';
+import { CastBoundary, CastCard, timeAgo, useProfile } from './CastCard';
+import { watchAccount } from './firehose';
+import { FIRST_NATIVE_FID, type Source, mergeByHash, useCombinedFirehose } from './sources';
+
+const OWN_CASTS = 25; // how many of your latest casts to check for likes and replies
+const PAGE = 40;
+
+interface Actor {
+  fid: number;
+  network: Network;
+  ts: number;
+}
+interface Reaction extends Actor {
+  kind: 'like' | 'recast';
+  target: CastId;
+}
+type Why = 'reply' | 'quote' | 'mention';
+
+type Item =
+  | { type: 'reactions'; key: string; ts: number; target: CastId; cast?: Cast; likes: Actor[]; recasts: Actor[] }
+  | { type: 'follows'; key: string; ts: number; actors: Actor[] }
+  | { type: 'cast'; key: string; ts: number; cast: Cast; why: Why };
+
+interface Backlog {
+  own: Cast[];
+  reactions: Reaction[];
+  casts: { cast: Cast; why: Why }[];
+  follows: Actor[];
+}
+
+const networksFor = (source: Source, fid: number): Network[] =>
+  source === 'combined' ? (fid >= FIRST_NATIVE_FID ? ['hypersnap'] : ['farcaster', 'hypersnap']) : [source];
+
+function whyFor(c: Cast, fid: number): Why | null {
+  if (c.fid === fid) return null; // your own casts aren't news to you
+  if (c.parent?.fid === fid) return 'reply';
+  if (c.embeds.some((e) => e.castId?.fid === fid)) return 'quote';
+  if (c.mentions.includes(fid)) return 'mention';
+  return null;
+}
+
+async function loadBacklog(networks: Network[], fid: number): Promise<Backlog> {
+  const quiet = <T,>(p: Promise<T>, fallback: T) => p.catch(() => fallback);
+  const own = mergeByHash(
+    await Promise.all(networks.map(async (n) => ({ network: n, casts: await quiet(getCastsByFid(n, fid, OWN_CASTS), []) }))),
+  ).slice(0, OWN_CASTS);
+  const reactions: Reaction[] = [];
+  const casts: { cast: Cast; why: Why }[] = [];
+  const follows: Actor[] = [];
+  await Promise.all([
+    ...own.flatMap((c) =>
+      networks.map(async (n) => {
+        const target = { fid: c.fid, hash: c.hash };
+        const [rs, replies] = await Promise.all([quiet(getReactions(n, target), []), quiet(getReplies(n, target), [])]);
+        for (const r of rs) if (r.fid !== fid) reactions.push({ ...r, network: n, target });
+        for (const r of replies) if (r.fid !== fid) casts.push({ cast: r, why: 'reply' });
+      }),
+    ),
+    ...networks.map(async (n) => {
+      for (const c of await quiet(getMentions(n, fid), [])) {
+        const why = whyFor(c, fid);
+        if (why) casts.push({ cast: c, why });
+      }
+      for (const f of await quiet(getFollowers(n, fid), [])) follows.push({ ...f, network: n });
+    }),
+  ]);
+  return { own, reactions, casts, follows };
+}
+
+// ---- small pieces ----
+function Face({ a }: { a: Actor }) {
+  const p = useProfile(a.network, a.fid);
+  return p?.pfp ? <img className="notif-face" src={p.pfp} alt="" loading="lazy" referrerPolicy="no-referrer" /> : <span className="notif-face">🐈</span>;
+}
+function Name({ a }: { a: Actor }) {
+  const p = useProfile(a.network, a.fid);
+  return <b>{p?.display || (p?.username ? `@${p.username}` : `fid ${a.fid}`)}</b>;
+}
+function Who({ actors, verb }: { actors: Actor[]; verb: string }) {
+  const [a, b] = actors;
+  const others = actors.length - 2;
+  return (
+    <span>
+      <Name a={a} />
+      {b && (others > 0 ? ', ' : ' and ')}
+      {b && <Name a={b} />}
+      {others > 0 && ` and ${others} ${others === 1 ? 'other' : 'others'}`} {verb}
+    </span>
+  );
+}
+function Faces({ actors }: { actors: Actor[] }) {
+  return (
+    <span className="notif-faces">
+      {actors.slice(0, 4).map((a) => (
+        <Face key={`${a.network}:${a.fid}`} a={a} />
+      ))}
+    </span>
+  );
+}
+
+function ReactionsItem({ item }: { item: Extract<Item, { type: 'reactions' }> }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="notif">
+      <div className="notif-head">
+        <Faces actors={[...item.likes, ...item.recasts]} />
+        <time title={new Date(item.ts).toLocaleString()}>{timeAgo(item.ts)}</time>
+      </div>
+      {item.likes.length > 0 && (
+        <div className="notif-line">
+          ❤️ <Who actors={item.likes} verb="liked" />
+        </div>
+      )}
+      {item.recasts.length > 0 && (
+        <div className="notif-line">
+          🔁 <Who actors={item.recasts} verb="recast" />
+        </div>
+      )}
+      <button className={`notif-own ${open ? 'open' : ''}`} onClick={() => setOpen(!open)} title={open ? 'Show less' : 'Show all'}>
+        {item.cast ? item.cast.text || (item.cast.embeds.length ? '📎 (a cast with attachments)' : '…') : 'One of your casts'}
+      </button>
+    </div>
+  );
+}
+
+function FollowsItem({ item }: { item: Extract<Item, { type: 'follows' }> }) {
+  return (
+    <div className="notif">
+      <div className="notif-head">
+        <Faces actors={item.actors} />
+        <time title={new Date(item.ts).toLocaleString()}>{timeAgo(item.ts)}</time>
+      </div>
+      <div className="notif-line">
+        👥 <Who actors={item.actors} verb="followed you" />
+      </div>
+    </div>
+  );
+}
+
+const WHY_LABEL: Record<Why, string> = { reply: '💬 Replied to you', quote: '🗨️ Quoted you', mention: '@ Mentioned you' };
+
+export function Notifications({
+  source,
+  handle,
+  muted,
+  onMute,
+}: {
+  source: Source;
+  handle: string;
+  muted: Set<string>;
+  onMute: (fid: number, username?: string) => void;
+}) {
+  const fh = useCombinedFirehose();
+  const [fid, setFid] = useState<number>();
+  const [backlog, setBacklog] = useState<Backlog | null>(null);
+  const [error, setError] = useState('');
+  const [extra, setExtra] = useState<Map<string, Cast>>(new Map()); // your older casts that got a live like
+  const [limit, setLimit] = useState(PAGE);
+
+  useEffect(() => {
+    let live = true;
+    setFid(undefined);
+    setBacklog(null);
+    setError('');
+    resolveHandle(source === 'hypersnap' ? 'hypersnap' : 'farcaster', handle).then(
+      (f) => live && setFid(f),
+      (e) => live && setError((e as Error).message),
+    );
+    return () => {
+      live = false;
+    };
+  }, [source, handle]);
+
+  useEffect(() => {
+    if (!fid) return;
+    const unwatch = watchAccount(fid); // ask the live stream to keep likes and follows aimed at you
+    let live = true;
+    loadBacklog(networksFor(source, fid), fid).then(
+      (b) => live && setBacklog(b),
+      () => live && setError("Couldn't load notifications right now."),
+    );
+    return () => {
+      live = false;
+      unwatch();
+    };
+  }, [source, fid]);
+
+  const nets = useMemo(() => (fid ? networksFor(source, fid) : []), [source, fid]);
+  const liveActions = useMemo(
+    () => (fid ? fh.actions.filter((a) => a.targetFid === fid && a.fid !== fid && nets.includes(a.network)) : []),
+    [fh.actions, fid, nets],
+  );
+
+  // A live like on an older cast: fetch that cast so the card can show what was liked
+  const ownByHash = useMemo(() => new Map((backlog?.own ?? []).map((c) => [c.hash, c])), [backlog]);
+  useEffect(() => {
+    const missing = liveActions.filter((a) => a.target && !ownByHash.has(a.target.hash) && !extra.has(a.target.hash));
+    if (!missing.length) return;
+    const seen = new Set<string>();
+    for (const a of missing) {
+      if (seen.has(a.target!.hash)) continue;
+      seen.add(a.target!.hash);
+      getCast(a.network, a.target!).then((c) => c && setExtra((m) => new Map(m).set(c.hash, c)));
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [liveActions, ownByHash]);
+
+  const items = useMemo(() => {
+    if (!fid || !backlog) return [];
+    const isMuted = (f: number) => muted.has(`farcaster:${f}`) || muted.has(`hypersnap:${f}`);
+    const onNet = (c: Cast) => source === 'combined' || (c.on ?? [c.network]).includes(source as Network);
+
+    // Likes and recasts, grouped on the cast they're about; each person counted once
+    const reactions: Reaction[] = [...backlog.reactions, ...liveActions.filter((a) => a.kind !== 'follow').map((a) => ({ ...a, kind: a.kind as 'like' | 'recast', target: a.target! }))];
+    const groups = new Map<string, Extract<Item, { type: 'reactions' }>>();
+    const counted = new Set<string>();
+    for (const r of reactions.sort((a, b) => b.ts - a.ts)) {
+      if (isMuted(r.fid) || fh.removed.has(r.target.hash)) continue;
+      const once = `${r.kind}:${r.fid}:${r.target.hash}`;
+      if (counted.has(once)) continue;
+      counted.add(once);
+      let g = groups.get(r.target.hash);
+      if (!g) {
+        g = { type: 'reactions', key: `r:${r.target.hash}`, ts: r.ts, target: r.target, cast: ownByHash.get(r.target.hash) ?? extra.get(r.target.hash), likes: [], recasts: [] };
+        groups.set(r.target.hash, g);
+      }
+      (r.kind === 'like' ? g.likes : g.recasts).push(r);
+    }
+
+    // Replies, quotes and mentions
+    const castItems = new Map<string, Item>();
+    const liveCasts = fh.casts.flatMap((c) => {
+      const why = whyFor(c, fid);
+      return why ? [{ cast: c, why }] : [];
+    });
+    for (const { cast, why } of [...liveCasts, ...backlog.casts]) {
+      if (castItems.has(cast.hash) || isMuted(cast.fid) || fh.removed.has(cast.hash) || !onNet(cast)) continue;
+      castItems.set(cast.hash, { type: 'cast', key: `c:${cast.hash}`, ts: cast.ts, cast, why });
+    }
+
+    // New followers, one group per day
+    const days = new Map<string, Extract<Item, { type: 'follows' }>>();
+    const followed = new Set<number>();
+    const follows: Actor[] = [...backlog.follows, ...liveActions.filter((a) => a.kind === 'follow')];
+    for (const f of follows.sort((a, b) => b.ts - a.ts)) {
+      if (followed.has(f.fid) || isMuted(f.fid)) continue;
+      followed.add(f.fid);
+      const day = new Date(f.ts).toDateString();
+      let g = days.get(day);
+      if (!g) days.set(day, (g = { type: 'follows', key: `f:${day}`, ts: f.ts, actors: [] }));
+      g.actors.push(f);
+    }
+
+    return [...groups.values(), ...castItems.values(), ...days.values()].sort((a, b) => b.ts - a.ts);
+  }, [fid, backlog, liveActions, fh.casts, fh.removed, muted, source, ownByHash, extra]);
+
+  if (error) return <div className="empty error">{error}</div>;
+  if (!backlog) return <div className="empty">Sniffing out who's been talking to you…</div>;
+  if (!items.length) return <div className="empty">All quiet. Replies, likes, recasts, quotes and new followers will show up here.</div>;
+  return (
+    <>
+      {items.slice(0, limit).map((it) => (
+        <CastBoundary key={it.key}>
+          {it.type === 'reactions' ? (
+            <ReactionsItem item={it} />
+          ) : it.type === 'follows' ? (
+            <FollowsItem item={it} />
+          ) : (
+            <div className="notif-cast">
+              <div className="notif-why">{WHY_LABEL[it.why]}</div>
+              <CastCard cast={it.cast} onMute={onMute} />
+            </div>
+          )}
+        </CastBoundary>
+      ))}
+      {items.length > limit && (
+        <button className="btn-quiet more" onClick={() => setLimit(limit + PAGE)}>
+          Show more
+        </button>
+      )}
+      <div className="note">Likes and replies on your latest {OWN_CASTS} casts, plus everything new while TabbyCats is open.</div>
+    </>
+  );
+}

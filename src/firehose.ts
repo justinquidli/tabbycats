@@ -7,7 +7,32 @@ const BACKFILL_BLOCKS = 1800; // roughly the last 30 minutes
 const POLL_MS = 4000;
 const MAX_CASTS = 3000;
 
+/** A like, recast or follow aimed at an account someone's watching (for Notifications). */
+export interface Action {
+  kind: 'like' | 'recast' | 'follow';
+  fid: number; // who did it
+  network: Network;
+  ts: number; // ms
+  target?: { fid: number; hash: string }; // the cast, for likes and recasts
+  targetFid: number; // whose cast or account
+}
+
+// Likes and follows are far too many to keep them all: only ones aimed at watched accounts are kept.
+const watched = new Map<number, number>();
+export function watchAccount(fid: number) {
+  watched.set(fid, (watched.get(fid) ?? 0) + 1);
+  return () => {
+    const n = (watched.get(fid) ?? 1) - 1;
+    if (n > 0) watched.set(fid, n);
+    else watched.delete(fid);
+  };
+}
+const MAX_ACTIONS = 2000;
+const isId = (n: unknown): n is number => Number.isSafeInteger(n) && (n as number) > 0;
+const isHash = (h: unknown): h is string => typeof h === 'string' && /^0x[0-9a-f]{40}$/i.test(h);
+
 export interface FirehoseSnapshot {
+  actions: Action[]; // newest first
   casts: Cast[]; // newest first
   removed: Set<string>;
   status: 'loading' | 'live' | 'error';
@@ -21,7 +46,7 @@ class Firehose {
   private running = false;
   private timer?: ReturnType<typeof setTimeout>;
   private stopTimer?: ReturnType<typeof setTimeout>;
-  snapshot: FirehoseSnapshot = { casts: [], removed: new Set(), status: 'loading' };
+  snapshot: FirehoseSnapshot = { actions: [], casts: [], removed: new Set(), status: 'loading' };
 
   constructor(private network: Network) {}
 
@@ -79,6 +104,7 @@ class Firehose {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   private ingest(events: any[]) {
     const fresh: Cast[] = [];
+    const acts: Action[] = [];
     let removed = this.snapshot.removed;
     for (const e of events) {
       if (e.type !== 'HUB_EVENT_TYPE_MERGE_MESSAGE') continue;
@@ -90,6 +116,18 @@ class Firehose {
           this.seen.add(cast.hash);
           fresh.push(cast);
         }
+      } else if (type === 'MESSAGE_TYPE_REACTION_ADD' && watched.size) {
+        const r = msg.data.reactionBody;
+        const t = r?.targetCastId;
+        const kind = r?.type === 'REACTION_TYPE_LIKE' ? 'like' : r?.type === 'REACTION_TYPE_RECAST' ? 'recast' : null;
+        if (kind && t && watched.has(t.fid) && isHash(t.hash) && isId(msg.data.fid) && Number.isSafeInteger(msg.data.timestamp)) {
+          acts.push({ kind, fid: msg.data.fid, network: this.network, ts: (1609459200 + msg.data.timestamp) * 1000, target: { fid: t.fid, hash: t.hash }, targetFid: t.fid });
+        }
+      } else if (type === 'MESSAGE_TYPE_LINK_ADD' && watched.size) {
+        const l = msg.data.linkBody;
+        if (l?.type === 'follow' && watched.has(l.targetFid) && isId(msg.data.fid) && Number.isSafeInteger(msg.data.timestamp)) {
+          acts.push({ kind: 'follow', fid: msg.data.fid, network: this.network, ts: (1609459200 + msg.data.timestamp) * 1000, targetFid: l.targetFid });
+        }
       } else if (type === 'MESSAGE_TYPE_CAST_REMOVE') {
         const target = msg.data.castRemoveBody?.targetHash;
         if (target) {
@@ -98,9 +136,10 @@ class Firehose {
         }
       }
     }
-    if (!fresh.length && removed === this.snapshot.removed) return;
-    const casts = [...fresh, ...this.snapshot.casts].sort((a, b) => b.ts - a.ts).slice(0, MAX_CASTS);
-    this.emit({ casts, removed, since: casts.length ? casts[casts.length - 1].ts : undefined });
+    if (!fresh.length && !acts.length && removed === this.snapshot.removed) return;
+    const casts = fresh.length ? [...fresh, ...this.snapshot.casts].sort((a, b) => b.ts - a.ts).slice(0, MAX_CASTS) : this.snapshot.casts;
+    const actions = acts.length ? [...acts, ...this.snapshot.actions].sort((a, b) => b.ts - a.ts).slice(0, MAX_ACTIONS) : this.snapshot.actions;
+    this.emit({ actions, casts, removed, since: casts.length ? casts[casts.length - 1].ts : undefined });
   }
 }
 

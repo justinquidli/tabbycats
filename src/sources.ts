@@ -131,8 +131,9 @@ export function useCombinedFirehose() {
       { network: 'hypersnap', casts: hs.casts },
     ]);
     const removed = new Set([...fc.removed, ...hs.removed]);
+    const actions = [...fc.actions, ...hs.actions].sort((a, b) => b.ts - a.ts);
     const status: 'loading' | 'live' | 'error' =
       fc.status === 'live' || hs.status === 'live' ? 'live' : fc.status === 'error' && hs.status === 'error' ? 'error' : 'loading';
-    return { casts, removed, status };
+    return { actions, casts, removed, status };
   }, [fc, hs]);
 }

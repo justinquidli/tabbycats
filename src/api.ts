@@ -165,6 +165,47 @@ export async function getCastsByFid(network: Network, fid: number, pageSize: num
   return (d.messages ?? []).map((m) => toCast(network, m)).filter((c): c is Cast => !!c);
 }
 
+/** Replies to a cast, newest first. */
+export async function getReplies(network: Network, c: CastId, pageSize = 50): Promise<Cast[]> {
+  const d = await limited(() =>
+    get<{ messages: unknown[] }>(network, `/v1/castsByParent?fid=${c.fid}&hash=${c.hash}&pageSize=${pageSize}&reverse=true`),
+  );
+  return (d.messages ?? []).map((m) => toCast(network, m)).filter((x): x is Cast => !!x);
+}
+
+/** Casts that @mention an account, newest first. */
+export async function getMentions(network: Network, fid: number, pageSize = 40): Promise<Cast[]> {
+  const d = await limited(() => get<{ messages: unknown[] }>(network, `/v1/castsByMention?fid=${fid}&pageSize=${pageSize}&reverse=true`));
+  return (d.messages ?? []).map((m) => toCast(network, m)).filter((x): x is Cast => !!x);
+}
+
+export async function getCast(network: Network, c: CastId): Promise<Cast | null> {
+  const d = await limited(() => get<unknown>(network, `/v1/castById?fid=${c.fid}&hash=${c.hash}`)).catch(() => null);
+  return d ? toCast(network, d) : null;
+}
+
+const okId = (n: unknown): n is number => Number.isSafeInteger(n) && (n as number) > 0;
+
+/** Likes and recasts on a cast (who, which, when). */
+export async function getReactions(network: Network, c: CastId): Promise<{ kind: 'like' | 'recast'; fid: number; ts: number }[]> {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const d = await limited(() => get<{ messages: any[] }>(network, `/v1/reactionsByCast?target_fid=${c.fid}&target_hash=${c.hash}&pageSize=100&reverse=true`));
+  return (d.messages ?? []).flatMap((m) => {
+    const t = m?.data?.reactionBody?.type;
+    const kind = t === 'REACTION_TYPE_LIKE' ? 'like' : t === 'REACTION_TYPE_RECAST' ? 'recast' : null;
+    return kind && okId(m.data.fid) && Number.isSafeInteger(m.data.timestamp) ? [{ kind, fid: m.data.fid, ts: (FC_EPOCH + m.data.timestamp) * 1000 }] : [];
+  });
+}
+
+/** Newest followers of an account. */
+export async function getFollowers(network: Network, fid: number, pageSize = 40): Promise<{ fid: number; ts: number }[]> {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const d = await limited(() => get<{ messages: any[] }>(network, `/v1/linksByTargetFid?target_fid=${fid}&link_type=follow&pageSize=${pageSize}&reverse=true`));
+  return (d.messages ?? []).flatMap((m) =>
+    okId(m?.data?.fid) && Number.isSafeInteger(m.data.timestamp) ? [{ fid: m.data.fid, ts: (FC_EPOCH + m.data.timestamp) * 1000 }] : [],
+  );
+}
+
 // Casts posted in a channel (identified by its parent URL), newest first
 export async function getCastsByChannel(network: Network, url: string, pageSize: number): Promise<Cast[]> {
   const d = await limited(() =>

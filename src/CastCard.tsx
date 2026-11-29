@@ -18,7 +18,7 @@ export function useProfile(network: Network, fid: number): Profile | undefined {
   return profile;
 }
 
-function timeAgo(ts: number) {
+export function timeAgo(ts: number) {
   const s = Math.max(0, Math.round((Date.now() - ts) / 1000));
   if (s < 60) return `${s}s`;
   if (s < 3600) return `${Math.floor(s / 60)}m`;

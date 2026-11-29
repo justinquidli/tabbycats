@@ -6,6 +6,7 @@ import { useWrite } from './account';
 import { useMentionSuggestions } from './mentions';
 import { FIRST_NATIVE_FID, SOURCES, type Source, mergeByHash, useCombinedFirehose, useSourceFilter } from './sources';
 import { notePosts, pickAccounts } from './activity';
+import { Notifications } from './Notifications';
 import { fetchLiveFeed, liveShareLink, shareLink, syncLiveFeed } from './share';
 
 const MAX_HISTORY_FIDS = 300;
@@ -317,13 +318,13 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
   const { accounts } = useWrite();
   const account = source === 'hypersnap' ? accounts.hypersnap ?? accounts.farcaster : accounts.farcaster ?? accounts.hypersnap;
   // A Following feed with no handle shows the signed-in user's follows.
-  const autoFollow = (col.kind === 'following' || col.kind === 'favorites') && !col.handle && account;
+  const autoFollow = (col.kind === 'following' || col.kind === 'favorites' || col.kind === 'notifications') && !col.handle && account;
   const effective = useMemo(
     () => (autoFollow ? { ...col, handle: String(account.fid) } : col),
     [col, autoFollow, account?.fid],
   );
   const fids = useColumnFids(source, effective);
-  const history = useHistory(source, col.kind === 'all' || col.kind === 'channel' ? undefined : fids.fids);
+  const history = useHistory(source, col.kind === 'all' || col.kind === 'channel' || col.kind === 'notifications' ? undefined : fids.fids);
   const channelHistory = useChannelHistory(col.kind === 'channel' ? col.channel?.url : undefined);
   // Custom feeds open their settings right away so you can add accounts
   const [editing, setEditing] = useState(justAdded && col.kind === 'list');
@@ -422,7 +423,16 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
   const loading = fids.loading || history.loading || channelHistory.loading || (col.kind === 'all' && fh.status === 'loading');
 
   let notice: ReactNode = null;
-  if (col.kind === 'favorites' && !effective.handle) {
+  if (col.kind === 'notifications' && !effective.handle) {
+    notice = (
+      <div className="empty">
+        <p>Sign in to see replies, likes and more on your casts, or pick any account to watch.</p>
+        <HandleForm label="Show" onSubmit={(h) => onChange({ handle: h })} network={graphNetwork(source)} />
+      </div>
+    );
+  } else if (col.kind === 'notifications') {
+    notice = <Notifications source={source} handle={effective.handle!} muted={muted} onMute={onMute} />;
+  } else if (col.kind === 'favorites' && !effective.handle) {
     notice = (
       <div className="empty">
         <p>Whose likes should this feed learn from? It shows the 42 accounts they've liked most in the past 4 weeks.</p>
@@ -489,6 +499,13 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
             <div className="field">
               <label>Show follows of</label>
               <HandleForm initial={col.handle} label="Update" onSubmit={(h) => onChange({ handle: h })} network={graphNetwork(source)} />
+            </div>
+          )}
+          {col.kind === 'notifications' && (
+            <div className="field">
+              <label>Notifications for</label>
+              <HandleForm initial={col.handle} label="Update" onSubmit={(h) => onChange({ handle: h })} network={graphNetwork(source)} />
+              <p className="hint">Leave empty to use the account you're signed in with.</p>
             </div>
           )}
           {col.kind === 'favorites' && (
