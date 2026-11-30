@@ -21,7 +21,7 @@ interface Status {
   pfp: string | null;
   farcaster: { fid: number; username: string | null }[];
   usdc: number | null;
-  eth: number | null;
+
 }
 
 const today = () => new Date().toISOString().slice(0, 10);
@@ -103,6 +103,14 @@ function Setup({ onDone, onCancel }: { onDone: (s: Saved, st: Status) => void; o
   const [status, setStatus] = useState<Status | null>(null);
   const [error, setError] = useState('');
   const [checking, setChecking] = useState(false);
+  // Say how to sign in for the network you use here (Hypersnap accounts sign in to Connect with a wallet)
+  const { accounts } = useWrite();
+  const signIn =
+    accounts.farcaster && !accounts.hypersnap
+      ? 'Sign in with Farcaster'
+      : accounts.hypersnap && !accounts.farcaster
+        ? 'Sign in with your wallet'
+        : 'Sign in with Farcaster, or with your wallet if you’re on Hypersnap';
 
   const check = async (k: string) => {
     setStatus(null);
@@ -132,7 +140,9 @@ function Setup({ onDone, onCancel }: { onDone: (s: Saved, st: Status) => void; o
           <a className="btn-quiet" href={CONNECT} target="_blank" rel="noreferrer noopener">
             Open Quidli Connect ↗
           </a>
-          <span>Sign in (Farcaster, a wallet, email…), turn on <b>Smart Send</b>, then copy your <b>API key</b>.</span>
+          <span>
+            {signIn}, turn on <b>Smart Send</b>, then copy your <b>API key</b>.
+          </span>
         </li>
         <li>
           <label htmlFor="tip-key">Paste your API key</label>
@@ -276,7 +286,6 @@ function Manage({ saved, status, onLimit, onBack, onDisconnect }: { saved: Saved
       <p className="hint">
         Connected as {status?.username ? `@${status.username}` : 'your Connect account'}
         {status?.usdc !== null && status?.usdc !== undefined && ` · ${money(status.usdc)} USDC`}
-        {status?.eth !== null && status?.eth !== undefined && status.eth < 0.00002 && ' · add a little ETH on Base for fees'}
       </p>
       <div className="field tip-limit">
         <label>Daily tip limit</label>

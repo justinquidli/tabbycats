@@ -50,20 +50,16 @@ export async function tipStatus(request) {
   if (!me.ok) return reply({ error: "Couldn't reach Quidli Connect. Try again in a moment." }, 502);
   const { profile, accounts = [] } = await me.json();
   let usdc = null;
-  let eth = null;
   if (bal.ok) {
     const assets = (await bal.json()).assets ?? [];
     const token = assets.find((a) => a.tokenContract?.toLowerCase() === USDC.toLowerCase());
-    const native = assets.find((a) => a.type === 'native');
     usdc = token ? Number(token.balanceInWei) / 1e6 : 0;
-    eth = native ? Number(native.balanceInWei) / 1e18 : 0;
   }
   return reply({
     username: profile?.username ?? null,
     pfp: profile?.pfpUrl ?? null,
     farcaster: accounts.filter((a) => a.platform === 'farcaster').map((a) => ({ fid: Number(a.socialId), username: a.username })),
     usdc,
-    eth,
   });
 }
 
@@ -123,7 +119,7 @@ export async function sendTip(request, env, ctx) {
   console.log('tip failed', res.status, why); // never the key
   if (/smart send is disabled/i.test(why)) return reply({ error: 'smart-send-off' }, 400);
   if (res.status === 401 || res.status === 403) return reply({ error: 'Your Connect key stopped working. Set up tipping again.' }, 401);
-  if (/insufficient|balance|funds/i.test(why)) return reply({ error: 'Not enough USDC (or ETH for fees) in your Connect wallet on Base.' }, 400);
+  if (/insufficient|balance|funds/i.test(why)) return reply({ error: 'Not enough USDC in your Connect wallet on Base. Top it up at connect.quid.li.' }, 400);
   return reply({ error: why || "The tip didn't go through. Try again." }, 502);
 }
 
