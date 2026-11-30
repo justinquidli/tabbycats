@@ -163,7 +163,7 @@ export function SharedFeedModal({
         </button>
         <div className="shared-emoji">{feed.emoji}</div>
         <h2>{feed.name}</h2>
-        {feed.by && <p className="shared-by">Made by @{feed.by.username ?? `fid:${feed.by.fid}`}</p>}
+        {feed.by && <p className="shared-by">🐾 Paw-picked by @{feed.by.username ?? `fid:${feed.by.fid}`}</p>}
         {feed.description && <p className="shared-description">{feed.description}</p>}
         <p className="shared-meta">
           <span className={`net net-${feed.source}`}>{SOURCES[feed.source].tag}</span>

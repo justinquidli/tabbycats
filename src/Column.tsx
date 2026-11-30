@@ -609,7 +609,7 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
 
       {col.by && !preview && (
         <div className="col-credit">
-          Made by{' '}
+          🐾 Paw-picked by{' '}
           <a href={col.by.network === 'hypersnap' ? `https://quilcast.com/u/${col.by.fid}` : `https://farcaster.xyz/${col.by.username ?? `~/profiles/${col.by.fid}`}`} target="_blank" rel="noreferrer noopener">
             @{col.by.username ?? `fid:${col.by.fid}`}
           </a>
