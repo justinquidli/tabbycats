@@ -26,6 +26,10 @@ const followCache = new Map<string, number[]>();
 
 // Handles and follow lists come from Farcaster's node (shared history), except for
 // Hypersnap-only feeds and native Hypersnap accounts, which only Hypersnap knows.
+// Only jump into a text box on computers. On phones that pops the keyboard up over the screen
+// before you've had a look at it.
+const canAutoFocus = typeof matchMedia === 'function' && matchMedia('(hover: hover) and (pointer: fine)').matches;
+
 export const graphNetwork = (source: Source, fid?: number): Network =>
   source === 'hypersnap' || (fid !== undefined && fid >= FIRST_NATIVE_FID) ? 'hypersnap' : 'farcaster';
 
@@ -172,7 +176,7 @@ export function WordsEditor({ words, onChange, autoFocus }: { words: string[]; o
           onBlur={add}
           placeholder="e.g. #gm, base, 🔥"
           aria-label="Words or hashtags"
-          autoFocus={autoFocus}
+          autoFocus={autoFocus && canAutoFocus}
           autoCapitalize="off"
           autoCorrect="off"
           spellCheck={false}
@@ -270,7 +274,7 @@ export function HandleForm({
         }}
         placeholder="@handle"
         aria-label="Handle"
-        autoFocus={autoFocus}
+        autoFocus={autoFocus && canAutoFocus}
         autoCapitalize="off"
         autoCorrect="off"
         spellCheck={false}
