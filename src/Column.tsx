@@ -532,6 +532,9 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
   const history = useHistory(source, col.kind === 'all' || col.kind === 'channel' || col.kind === 'notifications' || col.kind === 'cats' || col.kind === 'keywords' || col.kind === 'links' ? undefined : fids.fids);
   const channelHistory = useChannelHistory(col.kind === 'channel' && col.channel?.url ? [col.channel.url] : col.kind === 'cats' ? CAT_CHANNELS : undefined, col.kind === 'cats' ? 40 : 60);
   const [editing, setEditing] = useState(false);
+  // Custom and keyword tabs with something in them can be shared (from settings, or the header button)
+  const shareable = (col.kind === 'list' && (col.members ?? []).length > 0) || (col.kind === 'keywords' && (col.words ?? []).length > 0);
+  const shareField = useRef<HTMLDivElement>(null);
   const section = useRef<HTMLElement>(null);
   useEffect(() => {
     // New feeds land at the end of the board, often off-screen (always on phones)
@@ -738,6 +741,21 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
         {!preview && (
           <>
             <div className="col-tools">
+              {shareable && (
+                <button
+                  title="Share this feed"
+                  aria-label="Share this feed"
+                  onClick={() => {
+                    // Opens the settings at Share, where you pick their own copy or synced
+                    setEditing(true);
+                    requestAnimationFrame(() => shareField.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }));
+                  }}
+                >
+                  <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="M12 15V3M7 8l5-5 5 5M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6" />
+                  </svg>
+                </button>
+              )}
               <button title="Edit tab" aria-label="Edit tab" className={editing ? 'on' : ''} onClick={() => setEditing(!editing)}>
                 ⚙
               </button>
@@ -816,8 +834,8 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
               ))}
             </div>
           </div>
-          {((col.kind === 'list' && (col.members ?? []).length > 0) || (col.kind === 'keywords' && (col.words ?? []).length > 0)) && (
-            <div className="field">
+          {shareable && (
+            <div className="field" ref={shareField}>
               <label>Share this feed</label>
               {!following && (
                 <div className="switch small share-mode" role="radiogroup" aria-label="What people get">
