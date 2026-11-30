@@ -237,8 +237,9 @@ export async function sendTip(request, env, ctx) {
   } catch {
     return reply({ error: 'Bad request' }, 400);
   }
-  const fid = Number(body?.fid);
-  const usd = Number(body?.usd);
+  // One person (fid) or several in one payment (fids, up to 10: "thank everyone who replied")
+  const fids = [...new Set((Array.isArray(body?.fids) ? body.fids : [body?.fid]).map(Number))];
+  const usd = Number(body?.usd); // per person
   const chainId = Number(body?.chainId ?? BASE);
   const chain = CHAINS[chainId];
   const token = body?.token ?? null; // null = the chain's own coin
@@ -246,16 +247,19 @@ export async function sendTip(request, env, ctx) {
   if (!chain) return reply({ error: 'Unsupported chain' }, 400);
   if (token !== null && !(chainId === SOLANA ? SOL_ADDRESS : EVM_ADDRESS).test(String(token))) return reply({ error: 'Bad token' }, 400);
   if (!/^[1-9]\d{0,77}$/.test(units)) return reply({ error: 'Bad amount' }, 400);
-  if (!Number.isSafeInteger(fid) || fid <= 0) return reply({ error: 'Bad recipient' }, 400);
+  if (!fids.length || fids.length > 10 || !fids.every((f) => Number.isSafeInteger(f) && f > 0)) return reply({ error: 'Bad recipient' }, 400);
+  // Connect can't mix accounts and plain wallets in one payment: the page sends Hypersnap-made accounts separately
+  const native = fids[0] >= NATIVE_FIDS;
+  if (fids.some((f) => f >= NATIVE_FIDS !== native)) return reply({ error: 'Bad recipient' }, 400);
   if (!(usd >= 0.01 && usd <= MAX_USD)) return reply({ error: `Tips can be $0.01 to $${MAX_USD}.` }, 400);
   if (!UUID.test(String(body?.id ?? ''))) return reply({ error: 'Bad request' }, 400);
 
-  let recipient = { type: 'farcaster', id: String(fid) };
-  if (fid >= NATIVE_FIDS) {
-    const owner = await hypersnapOwner(fid);
-    if (!owner) return reply({ error: "Couldn't find this account's wallet on Hypersnap. Try again in a moment." }, 502);
-    if (chainId === SOLANA) return reply({ error: 'This account only has an Ethereum-style wallet, so tip it on Base or another EVM chain.' }, 400);
-    recipient = { type: 'wallet', id: owner };
+  let recipients = fids.map((f) => ({ type: 'farcaster', id: String(f) }));
+  if (native) {
+    if (chainId === SOLANA) return reply({ error: 'Accounts made on Hypersnap only have an Ethereum-style wallet, so tip them on Base or another EVM chain.' }, 400);
+    const owners = await Promise.all(fids.map(hypersnapOwner));
+    if (owners.some((o) => !o)) return reply({ error: "Couldn't find a wallet on Hypersnap. Try again in a moment." }, 502);
+    recipients = owners.map((o) => ({ type: 'wallet', id: o }));
   }
 
   // If Connect is slow or errors, the tip may still have gone out: report it as pending so the page
@@ -270,7 +274,7 @@ export async function sendTip(request, env, ctx) {
       chainId,
       ...(token ? { tokenContract: token } : {}),
       amountInWeiPerRecipient: units,
-      recipients: [recipient],
+      recipients,
     }),
   });
   } catch {
@@ -279,7 +283,7 @@ export async function sendTip(request, env, ctx) {
   if (res.status === 202 || res.status >= 500) return reply({ pending: true }); // still resolving the recipient: the page retries with the same id
   if (res.ok) {
     const d = await res.json();
-    ctx.waitUntil(noteSend(env, usd).catch(() => {}));
+    ctx.waitUntil(noteSend(env, usd * fids.length).catch(() => {}));
     return reply({ hash: d.transferHash ?? null });
   }
   const why = await errorText(res);

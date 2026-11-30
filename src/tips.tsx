@@ -4,7 +4,7 @@
 // The key stays in this browser. TabbyCats's server only passes it along to Connect.
 import { useEffect, useRef, useState } from 'react';
 import { useProfile } from './CastCard';
-import type { Cast } from './api';
+import { type Cast, getProfile, getReplies } from './api';
 import { createPortal } from 'react-dom';
 import { useWrite } from './account';
 
@@ -585,5 +585,264 @@ function Manage({ saved, status, onLimit, onBack, onDisconnect }: { saved: Saved
         </button>
       </div>
     </>
+  );
+}
+
+// ── Thank everyone who replied ───────────────────────────────────────────────────────
+// On your own cast: tip the people who replied, in one go (Connect pays up to 10 people per
+// payment, found by their accounts). Everyone's ticked to start; untick anyone you'd rather not.
+// Paid on Base (fees covered there), in USDC or another token you hold on Base.
+const THANKED = 'tabbycats:thanked'; // cast hash -> fids already thanked, so nobody's paid twice
+const PER_PERSON = [0.1, 0.25, 0.5, 1];
+
+const loadThanked = (): Record<string, number[]> => {
+  try {
+    return JSON.parse(localStorage.getItem(THANKED) ?? '{}');
+  } catch {
+    return {};
+  }
+};
+const markThanked = (hash: string, fids: number[]) => {
+  const all = loadThanked();
+  all[hash] = [...new Set([...(all[hash] ?? []), ...fids])];
+  localStorage.setItem(THANKED, JSON.stringify(all));
+};
+
+export function ThankButton({ cast }: { cast: Cast }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button title="Tip everyone who replied" onClick={() => setOpen(true)}>
+        🐾 Thank repliers
+      </button>
+      {open && createPortal(<ThankModal cast={cast} onClose={() => setOpen(false)} />, document.body)}
+    </>
+  );
+}
+
+interface Replier {
+  fid: number;
+  text: string;
+}
+
+function ThankModal({ cast, onClose }: { cast: Cast; onClose: () => void }) {
+  const [saved, setSaved] = useState(load);
+  const close = useRef(onClose);
+  close.current = onClose;
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      e.preventDefault();
+      close.current();
+    };
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
+  }, []);
+  return (
+    <div className="modal-backdrop" onClick={onClose}>
+      <div className="modal tip-modal thank-modal" role="dialog" aria-modal="true" aria-label="Thank everyone who replied" onClick={(e) => e.stopPropagation()}>
+        <button className="modal-close" aria-label="Close" onClick={onClose}>
+          ×
+        </button>
+        {saved ? <Thank saved={saved} cast={cast} onClose={onClose} onSpent={(usd) => { const next = { ...(load() ?? saved), spent: (load() ?? saved).spent + usd }; save(next); setSaved(next); }} /> : <Setup onDone={(s) => (save(s), setSaved(s))} onCancel={onClose} />}
+      </div>
+    </div>
+  );
+}
+
+function ReplierRow({ r, checked, onToggle }: { r: Replier; checked: boolean; onToggle: () => void }) {
+  const p = useProfile(r.fid >= 2 ** 32 ? 'hypersnap' : 'farcaster', r.fid);
+  return (
+    <label className="thank-row">
+      <input type="checkbox" checked={checked} onChange={onToggle} />
+      {p?.pfp ? <img src={p.pfp} alt="" referrerPolicy="no-referrer" /> : <span className="thank-pfp">🐈</span>}
+      <span className="thank-who">
+        <b>@{p?.username ?? `fid ${r.fid}`}</b>
+        <span>{r.text || '(a picture or sticker)'}</span>
+      </span>
+    </label>
+  );
+}
+
+function Thank({ saved, cast, onClose, onSpent }: { saved: Saved; cast: Cast; onClose: () => void; onSpent: (usd: number) => void }) {
+  const write = useWrite();
+  const mine = new Set(Object.values(write.accounts).map((a) => a?.fid));
+  const [repliers, setRepliers] = useState<Replier[] | null>(null);
+  const [picked, setPicked] = useState<Set<number>>(new Set());
+  const [per, setPer] = useState(0.25);
+  const [balance, setBalance] = useState<Balance | null>(null);
+  const [pick, setPick] = useState<string | null | undefined>(undefined);
+  const [state, setState] = useState<'idle' | 'sending' | 'sent'>('idle');
+  const [sent, setSent] = useState<{ fids: number[]; hashes: string[] }>({ fids: [], hashes: [] });
+  const [error, setError] = useState('');
+  const attempt = useRef<Map<string, string>>(new Map()); // batch -> idempotency id (no double payments on retry)
+  const left = Math.round(Math.max(0, saved.limit - saved.spent) * 100) / 100;
+  const thanked = loadThanked()[cast.hash] ?? [];
+
+  // Who replied (both networks), one row per person, newest reply first
+  useEffect(() => {
+    const id = { fid: cast.fid, hash: cast.hash };
+    Promise.all((['farcaster', 'hypersnap'] as const).map((n) => getReplies(n, id, 100).catch(() => [] as Cast[]))).then((lists) => {
+      const byFid = new Map<number, Replier>();
+      for (const c of lists.flat().sort((a, b) => b.ts - a.ts)) if (!mine.has(c.fid) && !byFid.has(c.fid)) byFid.set(c.fid, { fid: c.fid, text: c.text.trim() });
+      const all = [...byFid.values()];
+      setRepliers(all);
+      setPicked(new Set(all.filter((r) => !thanked.includes(r.fid)).map((r) => r.fid)));
+    });
+    api<Balance>('balance', saved.key, { chainId: 8453 }).then(setBalance, (e) => setError((e as Error).message));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cast.hash]);
+
+  const assets = (balance?.assets ?? []).filter((a) => a.contract); // tokens (paying in ETH isn't worth the fuss here)
+  const asset = assets.find((a) => pick !== undefined && a.contract === pick) ?? assets.find((a) => a.symbol === 'USDC') ?? assets[0];
+  const count = picked.size;
+  const total = Math.round(per * count * 100) / 100;
+  const choices = PER_PERSON.filter((a) => a * Math.max(1, count) <= left);
+
+  const send = async () => {
+    setError('');
+    if (!count) return setError('Tick at least one person.');
+    if (total > left) return setError(`That's ${money(total)}, over your daily limit (${money(left)} left). Pick a smaller amount or fewer people.`);
+    if (!asset?.price) return setError('Pick a token to pay with.');
+    if (per / asset.price * count > asset.amount) return setError(`You have ${fmt(asset.amount)} ${asset.symbol} on Base. Add more, or pick fewer people.`);
+    setState('sending');
+    // Accounts and Hypersnap-made accounts go separately, 10 at most per payment
+    const fids = [...picked];
+    const groups = [fids.filter((f) => f < 2 ** 32), fids.filter((f) => f >= 2 ** 32)].flatMap((g) => Array.from({ length: Math.ceil(g.length / 10) }, (_, i) => g.slice(i * 10, i * 10 + 10)));
+    const done = [...sent.fids];
+    const hashes = [...sent.hashes];
+    try {
+      for (const group of groups) {
+        if (group.every((f) => done.includes(f))) continue;
+        const batch = `${asset.contract}:${per}:${group.join(',')}`;
+        if (!attempt.current.has(batch)) attempt.current.set(batch, crypto.randomUUID());
+        const id = attempt.current.get(batch)!;
+        let r: { hash?: string; pending?: boolean } = { pending: true };
+        for (let i = 0; i < 8 && r.pending; i++) {
+          if (i) await new Promise((res) => setTimeout(res, 2500)); // Connect is setting up wallets for new people
+          r = await api('send', saved.key, { fids: group, usd: per, id, chainId: 8453, token: asset.contract, amount: toUnits(per, asset.price, asset.decimals) });
+        }
+        if (r.pending) throw Object.assign(new Error('Still working on it. Check your Connect history in a minute; trying again sends the same payments, not new ones.'), { unknown: true });
+        attempt.current.delete(batch);
+        done.push(...group);
+        if (r.hash) hashes.push(r.hash);
+        markThanked(cast.hash, group);
+        onSpent(per * group.length);
+        setSent({ fids: [...done], hashes: [...hashes] });
+      }
+      setState('sent');
+    } catch (e) {
+      setState('idle');
+      const m = (e as Error).message;
+      setError(m === 'smart-send-off' ? 'Smart Send is off. Turn it on at connect.quid.li, then try again.' : m);
+    }
+  };
+
+  if (state === 'sent')
+    return (
+      <>
+        <div className="tip-icon">🐾</div>
+        <h2>
+          Sent {money(per)} each to {sent.fids.length} {sent.fids.length === 1 ? 'person' : 'people'}
+        </h2>
+        <p className="hint">
+          {money(Math.round(per * sent.fids.length * 100) / 100)} in {asset?.symbol} on Base, from your Connect wallet.
+        </p>
+        <div className="tip-actions tip-share">
+          <button className="btn-quiet" onClick={onClose}>
+            Done
+          </button>
+          <ThankReply fids={sent.fids} per={per} hash={sent.hashes[0]} cast={cast} onClose={onClose} />
+        </div>
+      </>
+    );
+
+  return (
+    <>
+      <div className="tip-icon">🐾</div>
+      <h2>Thank everyone who replied</h2>
+      {!repliers && <p className="hint">Finding replies…</p>}
+      {repliers && !repliers.length && <p className="hint">No replies from other people yet.</p>}
+      {repliers && repliers.length > 0 && (
+        <>
+          <div className="thank-list">
+            {repliers.map((r) => (
+              <ReplierRow
+                key={r.fid}
+                r={r}
+                checked={picked.has(r.fid)}
+                onToggle={() =>
+                  setPicked((s) => {
+                    const n = new Set(s);
+                    if (n.has(r.fid)) n.delete(r.fid);
+                    else n.add(r.fid);
+                    return n;
+                  })
+                }
+              />
+            ))}
+          </div>
+          {thanked.length > 0 && <p className="hint">People you've already thanked for this cast start unticked.</p>}
+          <div className="tip-amounts">
+            {choices.map((a) => (
+              <button key={a} className={a === per ? 'on' : ''} onClick={() => setPer(a)}>
+                {money(a)}
+              </button>
+            ))}
+          </div>
+          <p className="hint">
+            {count} {count === 1 ? 'person' : 'people'} × {money(per)} = <b>{money(total)}</b>
+            {asset && ` in ${asset.symbol} on Base`} · {money(left)} of your daily limit left
+          </p>
+          {assets.length > 1 && (
+            <div className="tip-pay">
+              <span className="tip-pay-label">Pay with</span>
+              <select value={String(asset?.contract)} onChange={(e) => setPick(e.target.value)} aria-label="Token">
+                {assets.map((a) => (
+                  <option key={String(a.contract)} value={String(a.contract)}>
+                    {a.symbol} · {fmt(a.amount)}
+                    {a.price ? ` (${money(Math.round(a.amount * a.price * 100) / 100)})` : ''}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+          {error && <p className="error">{error}</p>}
+          <div className="tip-actions">
+            <button className="btn-quiet" onClick={onClose}>
+              Cancel
+            </button>
+            {count > 0 && (
+              <button className="btn" disabled={state === 'sending'} onClick={send}>
+                {state === 'sending' ? 'Sending…' : `Send ${money(total)}`}
+              </button>
+            )}
+          </div>
+        </>
+      )}
+    </>
+  );
+}
+
+// "Reply about it": a reply on your cast naming everyone you thanked
+function ThankReply({ fids, per, hash, cast, onClose }: { fids: number[]; per: number; hash?: string; cast: Cast; onClose: () => void }) {
+  const write = useWrite();
+  const [names, setNames] = useState<string[]>([]);
+  useEffect(() => {
+    Promise.all(fids.map((f) => getProfile(f >= 2 ** 32 ? 'hypersnap' : 'farcaster', f).then((p) => p.username, () => undefined))).then((u) =>
+      setNames(u.filter((x): x is string => !!x)),
+    );
+  }, [fids]);
+  return (
+    <button
+      className="btn"
+      onClick={() => {
+        const who = names.map((n) => `@${n}`).join(' ');
+        onClose();
+        write.compose(cast, `🐾 thanks for the replies! sent ${money(per)} each to ${who}${hash ? `\nhttps://basescan.org/tx/${hash}` : ''}`);
+      }}
+    >
+      Reply about it
+    </button>
   );
 }
