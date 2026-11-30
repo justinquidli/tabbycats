@@ -107,10 +107,13 @@ const errorText = async (res) => {
   }
 };
 
-async function bump(env, field, by = 1) {
+// Daily totals, one KV write per tip sent. (KV's free plan allows 1,000 writes a day across the
+// whole site, so pop-up opens aren't stored: they're only logged.)
+async function noteSend(env, usd) {
   const key = `tipstats:${new Date().toISOString().slice(0, 10)}`;
   const s = JSON.parse((await env.FEEDS.get(key)) ?? '{}');
-  s[field] = Math.round(((s[field] ?? 0) + by) * 100) / 100;
+  s.sends = (s.sends ?? 0) + 1;
+  s.usd = Math.round(((s.usd ?? 0) + usd) * 100) / 100;
   await env.FEEDS.put(key, JSON.stringify(s), { expirationTtl: 400 * 86400 });
 }
 
@@ -276,7 +279,7 @@ export async function sendTip(request, env, ctx) {
   if (res.status === 202 || res.status >= 500) return reply({ pending: true }); // still resolving the recipient: the page retries with the same id
   if (res.ok) {
     const d = await res.json();
-    ctx.waitUntil(Promise.all([bump(env, 'sends'), bump(env, 'usd', usd)]).catch(() => {}));
+    ctx.waitUntil(noteSend(env, usd).catch(() => {}));
     return reply({ hash: d.transferHash ?? null });
   }
   const why = await errorText(res);
@@ -290,7 +293,7 @@ export async function sendTip(request, env, ctx) {
 }
 
 // Someone opened the tip window (to see whether tipping is wanted at all)
-export async function noteTipOpen(env) {
-  await bump(env, 'opens').catch(() => {});
+export async function noteTipOpen() {
+  console.log('tip window opened'); // shows in the Worker's logs; not stored (see noteSend)
   return new Response(null, { status: 204 });
 }

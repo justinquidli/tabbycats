@@ -325,7 +325,7 @@ export default {
       if (url.pathname === '/api/tip/send') return sendTip(request, env, ctx);
       if (url.pathname === '/api/tip/balance') return tipBalance(request);
       if (url.pathname === '/api/tip/portfolio') return tipPortfolio(request);
-      if (url.pathname === '/api/tip/open') return noteTipOpen(env);
+      if (url.pathname === '/api/tip/open') return noteTipOpen();
     }
     if (request.method === 'POST' && url.pathname === '/api/catpics') {
       if (request.headers.get('origin') !== `https://${CANONICAL}`) return json({ error: 'Forbidden' }, 403);
