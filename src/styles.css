@@ -2862,3 +2862,13 @@ button.link {
 .cast-linkcast {
   cursor: pointer;
 }
+
+/* Section labels inside a feed (Linkcast: new links, then the day's top) */
+.feed-section {
+  margin: 6px 4px 2px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--dark-orange);
+}

@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { TipButton } from './tips';
 import { type Cast, type Network, getCast, getCastsByChannel, searchCasts, getCastsByFid, getFollowing, getMostLiked, getProfile, resolveHandle } from './api';
 import { CastBoundary, CastCard, useProfile } from './CastCard';
@@ -201,7 +201,8 @@ function useLinks(on: boolean) {
     };
   }, [on]);
   const list = useMemo(() => [...newer, ...top], [newer, top]);
-  return { list, loading, failed };
+  const topHashes = useMemo(() => new Set(top.map((c) => c.hash)), [top]);
+  return { list, topHashes, loading, failed };
 }
 
 // What the Cats feed searches for older casts (each result is still checked by isCatCast)
@@ -880,11 +881,26 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
         {!notice && shown.length === 0 && (
           <div className="empty">{col.kind === 'keywords' && !loading ? `Watching for ${describeWords(col.words ?? [])}. Matching casts show up here as they're posted.` : loading || checking ? 'Pouncing on the latest casts…' : source === 'hypersnap' ? 'Quiet as a cat nap. Nobody has posted from a Hypersnap app in this window yet.' : 'Quiet as a cat nap. No casts yet.'}</div>
         )}
-        {shown.slice(0, limit).map((c) => (
-          <CastBoundary key={c.hash}>
-            <CastCard cast={c} onMute={onMute} linkcast={col.kind === 'links'} />
-          </CastBoundary>
-        ))}
+        {shown.slice(0, limit).map((c, i, all) => {
+          // Linkcast: label where new links end and the day's ranking begins
+          const isTop = col.kind === 'links' && links.topHashes.has(c.hash);
+          const label =
+            col.kind !== 'links'
+              ? null
+              : isTop && (i === 0 || !links.topHashes.has(all[i - 1].hash))
+                ? '🔥 Top of the last 24h'
+                : !isTop && i === 0
+                  ? 'New since you opened'
+                  : null;
+          return (
+            <Fragment key={c.hash}>
+              {label && <div className="feed-section">{label}</div>}
+              <CastBoundary>
+                <CastCard cast={c} onMute={onMute} linkcast={col.kind === 'links'} />
+              </CastBoundary>
+            </Fragment>
+          );
+        })}
         {shown.length > limit && (
           <button className="btn-quiet more" onClick={() => setLimit(limit + PAGE)}>
             Show more
