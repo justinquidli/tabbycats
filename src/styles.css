@@ -2740,6 +2740,7 @@ button.link {
   display: inline-flex;
   align-items: baseline;
   gap: 4px;
+  align-self: flex-start; /* around the picture: don't stretch to the cast's full height (the card goes under it) */
 }
 
 .profile-card {
