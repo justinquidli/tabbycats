@@ -4,11 +4,85 @@
 // The key is never stored or logged. Only daily totals are kept, to see whether tipping gets used.
 const CONNECT = 'https://api.connect.quid.li';
 const BASE = 8453;
-const USDC = '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913';
+const USDC = '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913'; // shown in the setup check
 const HYPERSNAP_NODES = ['https://haatz.quilibrium.com', 'https://hypersnap.rainonmeproductions.com'];
 const NATIVE_FIDS = 2 ** 32; // fids from here up were made on Hypersnap: Connect can't look them up
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const MAX_USD = 100;
+
+// Chains Connect can send on. Gas is covered on Base only; elsewhere the tipper pays fees in the
+// chain's own coin. `dex` is DexScreener's name for the chain (prices, and spotting real tokens).
+const CHAINS = {
+  8453: { name: 'Base', dex: 'base', native: 'ETH', sponsored: true },
+  1: { name: 'Ethereum', dex: 'ethereum', native: 'ETH' },
+  10: { name: 'OP Mainnet', dex: 'optimism', native: 'ETH' },
+  42161: { name: 'Arbitrum', dex: 'arbitrum', native: 'ETH' },
+  137: { name: 'Polygon', dex: 'polygon', native: 'POL' },
+  43114: { name: 'Avalanche', dex: 'avalanche', native: 'AVAX' },
+  480: { name: 'World Chain', dex: 'worldchain', native: 'ETH' },
+  42220: { name: 'Celo', dex: 'celo', native: 'CELO' },
+  143: { name: 'Monad', dex: 'monad', native: 'MON' },
+  5042: { name: 'Arc', dex: null, native: 'USDC' },
+  4663: { name: 'Robinhood Chain', dex: null, native: 'ETH' },
+  1399811149: { name: 'Solana', dex: 'solana', native: 'SOL' },
+};
+const SOLANA = 1399811149;
+// Each chain's own coin is priced by its wrapped version somewhere liquid
+const NATIVE_PRICE = {
+  ETH: ['base', '0x4200000000000000000000000000000000000006'],
+  POL: ['polygon', '0x0d500B1d8E8eF31E21C99d1Db9A6444d3ADf1270'],
+  AVAX: ['avalanche', '0xB31f66AA3C1e785363F0875A1B74E27b85FD66c7'],
+  CELO: ['celo', '0x471EcE3750Da237f93B8E339c536989b8978a438'],
+  MON: ['monad', '0x3bd359C1119dA7Da1D913D1C4D2B7c461115433A'],
+  SOL: ['solana', 'So11111111111111111111111111111111111111112'],
+};
+const MIN_LIQUIDITY = 25000; // tokens with less real trading than this are hidden (airdropped spam, mostly)
+const EVM_ADDRESS = /^0x[0-9a-fA-F]{40}$/;
+const SOL_ADDRESS = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
+const norm = (chain, a) => (chain === 'solana' ? a : a.toLowerCase());
+
+// DexScreener replies, cached a minute in Cloudflare's cache (only good replies, so a hiccup
+// or a rate limit isn't remembered)
+async function dexFetch(url) {
+  const cacheKey = new Request(url);
+  const hit = await caches.default.match(cacheKey);
+  if (hit) return hit.json();
+  const r = await fetch(url, { headers: { accept: 'application/json', 'user-agent': 'TabbyCats (+https://tabbycats.party)' }, signal: AbortSignal.timeout(8000) });
+  if (!r.ok) {
+    console.log('dexscreener', r.status, url.split('/').slice(-2, -1)[0]);
+    return [];
+  }
+  const pairs = await r.json();
+  if (Array.isArray(pairs)) await caches.default.put(cacheKey, new Response(JSON.stringify(pairs), { headers: { 'cache-control': 'max-age=60' } }));
+  return Array.isArray(pairs) ? pairs : [];
+}
+
+// USD prices (and liquidity) from DexScreener, best pair per token
+async function dexPrices(chain, addresses) {
+  const out = {};
+  for (let i = 0; i < addresses.length; i += 30) {
+    const batch = addresses.slice(i, i + 30);
+    try {
+      const pairs = await dexFetch(`https://api.dexscreener.com/tokens/v1/${chain}/${batch.join(',')}`);
+      for (const p of pairs) {
+        const a = norm(chain, p.baseToken?.address ?? '');
+        const liq = p.liquidity?.usd ?? 0;
+        const price = Number(p.priceUsd);
+        if (a && price > 0 && (!out[a] || liq > out[a].liq)) out[a] = { price, liq };
+      }
+    } catch {
+      /* unpriced tokens just don't show */
+    }
+  }
+  return out;
+}
+
+async function nativePrice(symbol) {
+  if (symbol === 'USDC') return 1;
+  const ref = NATIVE_PRICE[symbol];
+  if (!ref) return null;
+  return (await dexPrices(ref[0], [ref[1]]))[norm(ref[0], ref[1])]?.price ?? null;
+}
 
 const reply = (data, status = 200) => new Response(JSON.stringify(data), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
 
@@ -63,6 +137,36 @@ export async function tipStatus(request) {
   });
 }
 
+// What you can tip with on a chain: its own coin plus real tokens you hold, with dollar values
+export async function tipBalance(request) {
+  const key = keyFrom(request);
+  if (!key) return reply({ error: 'Set up tipping first.' }, 400);
+  const chainId = Number((await request.json().catch(() => ({})))?.chainId);
+  const chain = CHAINS[chainId];
+  if (!chain) return reply({ error: 'Unsupported chain' }, 400);
+  const res = await connect(`/drop/balance?chainId=${chainId}`, key);
+  if (res.status === 401 || res.status === 403) return reply({ error: 'Your Connect key stopped working. Set up tipping again.' }, 401);
+  if (!res.ok) return reply({ error: (await errorText(res)) || `Couldn't load your ${chain.name} balance.` }, 502);
+  const assets = (await res.json()).assets ?? [];
+  const native = assets.find((a) => a.type === 'native');
+  const tokens = assets.filter((a) => a.type !== 'native' && a.tokenContract && Number(a.balanceInWei) > 0);
+  const [nPrice, prices] = await Promise.all([
+    nativePrice(chain.native),
+    chain.dex ? dexPrices(chain.dex, tokens.map((t) => t.tokenContract)) : Promise.resolve({}),
+  ]);
+  const amount = (a) => Number(a.balanceInWei) / 10 ** a.decimals;
+  const list = [];
+  const nativeAmount = native ? amount(native) : 0;
+  list.push({ symbol: chain.native, name: chain.native, contract: null, decimals: native?.decimals ?? (chainId === SOLANA ? 9 : 18), amount: nativeAmount, price: nPrice });
+  for (const t of tokens) {
+    const p = prices[norm(chain.dex, t.tokenContract)];
+    if (!p || p.liq < MIN_LIQUIDITY) continue;
+    list.push({ symbol: t.symbol, name: t.name, contract: t.tokenContract, decimals: t.decimals, amount: amount(t), price: p.price });
+  }
+  list.sort((a, b) => (b.price ?? 0) * b.amount - (a.price ?? 0) * a.amount);
+  return reply({ chain: { id: chainId, ...chain }, nativeAmount, assets: list });
+}
+
 // Where a tip to a Hypersnap-made account goes: the wallet that owns it
 async function hypersnapOwner(fid) {
   for (const node of HYPERSNAP_NODES) {
@@ -87,6 +191,13 @@ export async function sendTip(request, env, ctx) {
   }
   const fid = Number(body?.fid);
   const usd = Number(body?.usd);
+  const chainId = Number(body?.chainId ?? BASE);
+  const chain = CHAINS[chainId];
+  const token = body?.token ?? null; // null = the chain's own coin
+  const units = String(body?.amount ?? '');
+  if (!chain) return reply({ error: 'Unsupported chain' }, 400);
+  if (token !== null && !(chainId === SOLANA ? SOL_ADDRESS : EVM_ADDRESS).test(String(token))) return reply({ error: 'Bad token' }, 400);
+  if (!/^[1-9]\d{0,77}$/.test(units)) return reply({ error: 'Bad amount' }, 400);
   if (!Number.isSafeInteger(fid) || fid <= 0) return reply({ error: 'Bad recipient' }, 400);
   if (!(usd >= 0.01 && usd <= MAX_USD)) return reply({ error: `Tips can be $0.01 to $${MAX_USD}.` }, 400);
   if (!UUID.test(String(body?.id ?? ''))) return reply({ error: 'Bad request' }, 400);
@@ -95,6 +206,7 @@ export async function sendTip(request, env, ctx) {
   if (fid >= NATIVE_FIDS) {
     const owner = await hypersnapOwner(fid);
     if (!owner) return reply({ error: "Couldn't find this account's wallet on Hypersnap. Try again in a moment." }, 502);
+    if (chainId === SOLANA) return reply({ error: 'This account only has an Ethereum-style wallet, so tip it on Base or another EVM chain.' }, 400);
     recipient = { type: 'wallet', id: owner };
   }
 
@@ -103,9 +215,9 @@ export async function sendTip(request, env, ctx) {
     timeout: 60000,
     body: JSON.stringify({
       idempotencyKey: body.id,
-      chainId: BASE,
-      tokenContract: USDC,
-      amountInWeiPerRecipient: String(Math.round(usd * 1e6)),
+      chainId,
+      ...(token ? { tokenContract: token } : {}),
+      amountInWeiPerRecipient: units,
       recipients: [recipient],
     }),
   });
@@ -119,7 +231,9 @@ export async function sendTip(request, env, ctx) {
   console.log('tip failed', res.status, why); // never the key
   if (/smart send is disabled/i.test(why)) return reply({ error: 'smart-send-off' }, 400);
   if (res.status === 401 || res.status === 403) return reply({ error: 'Your Connect key stopped working. Set up tipping again.' }, 401);
-  if (/insufficient|balance|funds/i.test(why)) return reply({ error: 'Not enough USDC in your Connect wallet on Base. Top it up at connect.quid.li.' }, 400);
+  if (/no active delegation/i.test(why)) return reply({ error: `Smart Send isn't set up for ${chain.name} yet. Turn it on for ${chain.name} at connect.quid.li.` }, 400);
+  if (/insufficient|balance|funds|gas|rent/i.test(why))
+    return reply({ error: chain.sponsored ? `Not enough in your Connect wallet on ${chain.name}. Top it up at connect.quid.li.` : `Not enough in your Connect wallet on ${chain.name}. Remember you pay network fees there in ${chain.native}.` }, 400);
   return reply({ error: why || "The tip didn't go through. Try again." }, 502);
 }
 

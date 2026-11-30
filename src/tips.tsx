@@ -1,5 +1,6 @@
 // 🐾 Tips with Quidli Connect. You connect your own Connect API key once (Smart Send on), and
-// then tipping is one tap: USDC on Base from your Connect wallet to theirs, no signing step.
+// then tipping is one tap from your Connect wallet to theirs, no signing step. USDC on Base by
+// default (gas covered there); any real token on Connect's other chains, where you pay the gas.
 // The key stays in this browser. TabbyCats's server only passes it along to Connect.
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -15,6 +16,11 @@ interface Saved {
   limit: number; // dollars a day, enforced here (Connect keys have no limits of their own)
   day: string;
   spent: number;
+  pay?: Pay; // what you last tipped with
+}
+interface Pay {
+  chainId: number;
+  contract: string | null;
 }
 interface Status {
   username: string | null;
@@ -82,7 +88,7 @@ function TipModal({ fid, username, onClose }: { fid: number; username?: string; 
           ×
         </button>
         {view === 'setup' && <Setup onDone={(s, st) => (store(s), setStatus(st), setView('tip'))} onCancel={onClose} />}
-        {view === 'tip' && saved && <Tip saved={saved} status={status} fid={fid} who={who} onSpent={(usd) => store({ ...saved, spent: saved.spent + usd })} onManage={() => setView('manage')} onReconnect={() => (store(null), setView('setup'))} />}
+        {view === 'tip' && saved && <Tip saved={saved} status={status} fid={fid} who={who} onSpent={(usd) => store({ ...saved, spent: saved.spent + usd })} onPay={(pay) => store({ ...(load() ?? saved), pay })} onManage={() => setView('manage')} onReconnect={() => (store(null), setView('setup'))} />}
         {view === 'manage' && saved && (
           <Manage
             saved={saved}
@@ -137,7 +143,7 @@ function Setup({ onDone, onCancel }: { onDone: (s: Saved, st: Status) => void; o
     <>
       <div className="tip-icon">🐾</div>
       <h2>Tip with Quidli</h2>
-      <p className="hint">Tips are USDC on Base, sent from your Quidli Connect wallet. Set it up once, then every tip is one tap.</p>
+      <p className="hint">Tips come from your Quidli Connect wallet: USDC on Base by default, with network fees covered, or any token on Connect's other chains. Set it up once, then every tip is one tap.</p>
       <ol className="tip-steps">
         <li>
           <a className="btn-quiet" href={CONNECT} target="_blank" rel="noreferrer noopener">
@@ -201,28 +207,105 @@ function Setup({ onDone, onCancel }: { onDone: (s: Saved, st: Status) => void; o
   );
 }
 
-function Tip({ saved, status, fid, who, onSpent, onManage, onReconnect }: { saved: Saved; status: Status | null; fid: number; who: string; onSpent: (usd: number) => void; onManage: () => void; onReconnect: () => void }) {
+// Chains you can tip on (Connect's Smart Send chains). Gas is covered on Base only.
+const CHAINS: { id: number; name: string }[] = [
+  { id: 8453, name: 'Base' },
+  { id: 1, name: 'Ethereum' },
+  { id: 10, name: 'OP Mainnet' },
+  { id: 42161, name: 'Arbitrum' },
+  { id: 137, name: 'Polygon' },
+  { id: 43114, name: 'Avalanche' },
+  { id: 480, name: 'World Chain' },
+  { id: 42220, name: 'Celo' },
+  { id: 143, name: 'Monad' },
+  { id: 5042, name: 'Arc' },
+  { id: 4663, name: 'Robinhood Chain' },
+  { id: 1399811149, name: 'Solana' },
+];
+const SOLANA = 1399811149;
+interface Asset {
+  symbol: string;
+  name: string;
+  contract: string | null; // null = the chain's own coin
+  decimals: number;
+  amount: number;
+  price: number | null;
+}
+interface Balance {
+  chain: { id: number; name: string; native: string; sponsored?: boolean };
+  nativeAmount: number;
+  assets: Asset[];
+}
+const fmt = (n: number) => (n >= 1000 ? Math.round(n).toLocaleString() : n >= 0.995 ? n.toLocaleString(undefined, { maximumFractionDigits: 2 }) : String(Number(n.toPrecision(2))));
+
+// Dollars -> the token's smallest units, as a whole-number string
+function toUnits(usd: number, price: number, decimals: number): string {
+  const tokens = usd / price;
+  const shown = Math.min(decimals, 9);
+  const base = BigInt(Math.floor(tokens * 10 ** shown));
+  return (base * 10n ** BigInt(decimals - shown)).toString();
+}
+
+function Tip({ saved, status, fid, who, onSpent, onPay, onManage, onReconnect }: { saved: Saved; status: Status | null; fid: number; who: string; onSpent: (usd: number) => void; onPay: (p: Pay) => void; onManage: () => void; onReconnect: () => void }) {
   const [amount, setAmount] = useState(1);
   const [custom, setCustom] = useState('');
   const [state, setState] = useState<'idle' | 'sending' | 'sent'>('idle');
   const [hash, setHash] = useState<string | null>(null);
   const [error, setError] = useState('');
+  const [chainId, setChainId] = useState(saved.pay?.chainId ?? 8453);
+  const [balance, setBalance] = useState<Balance | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [pick, setPick] = useState<string | null | undefined>(saved.pay?.chainId === chainId ? saved.pay.contract : undefined);
   const usd = custom ? Math.round(Number(custom) * 100) / 100 : amount;
   const left = Math.max(0, saved.limit - saved.spent);
+  const hypersnapMade = fid >= 2 ** 32; // only an Ethereum-style wallet: no Solana
+  const chains = hypersnapMade ? CHAINS.filter((c) => c.id !== SOLANA) : CHAINS;
+
+  useEffect(() => {
+    let live = true;
+    setBalance(null);
+    setError('');
+    setLoading(true);
+    api<Balance>('balance', saved.key, { chainId })
+      .then((b) => live && setBalance(b))
+      .catch((e) => live && setError((e as Error).message))
+      .finally(() => live && setLoading(false));
+    return () => {
+      live = false;
+    };
+  }, [chainId, saved.key]);
+
+  // The token to tip with: your saved pick, else USDC if you have it, else whatever you hold most of
+  const assets = balance?.assets ?? [];
+  const asset =
+    assets.find((a) => pick !== undefined && a.contract === pick) ??
+    assets.find((a) => a.symbol === 'USDC' && a.amount > 0) ??
+    assets.find((a) => a.amount > 0 && a.price) ??
+    assets[0];
+  const tokens = asset?.price ? usd / asset.price : null;
+  const sponsored = !!balance?.chain.sponsored;
+  const native = balance?.chain.native ?? '';
 
   const send = async () => {
     setError('');
+    if (!asset || !balance) return setError('Pick something to tip with.');
+    if (!sponsored && balance.nativeAmount <= 0) return setError(`You need some ${native} on ${balance.chain.name} to pay the network fee. Add it at connect.quid.li, or tip on Base.`);
+    if (asset.amount <= 0) return setError(`You don't have any ${asset.symbol} on ${balance.chain.name}. Top up at connect.quid.li or pick another token.`);
+    if (!asset.price || !tokens) return setError(`Can't price ${asset.symbol} right now, so it can't count toward your daily limit. Pick another token.`);
     if (!(usd >= 0.01)) return setError('Pick an amount.');
     if (usd > left) return setError(left ? `That's over your daily limit. ${money(left)} left today.` : 'You’ve hit your daily limit. Raise it in Manage, or tip again tomorrow.');
-    if (status?.usdc !== null && status?.usdc !== undefined && usd > status.usdc) return setError(`Your Connect wallet has ${money(status.usdc)} USDC. Top it up at connect.quid.li.`);
+    if (tokens > asset.amount) return setError(`You have ${fmt(asset.amount)} ${asset.symbol} on ${balance.chain.name}. Top up at connect.quid.li or pick another token.`);
+    if (!sponsored && !asset.contract && tokens >= asset.amount * 0.98) return setError(`Leave a little ${native} for the network fee.`);
     setState('sending');
     const id = crypto.randomUUID();
+    const pay = { chainId, contract: asset.contract };
     try {
       for (let i = 0; i < 8; i++) {
-        const r = await api<{ hash?: string; pending?: boolean }>('send', saved.key, { fid, usd, id });
+        const r = await api<{ hash?: string; pending?: boolean }>('send', saved.key, { fid, usd, id, chainId, token: asset.contract, amount: toUnits(usd, asset.price, asset.decimals) });
         if (!r.pending) {
           setHash(r.hash ?? null);
           onSpent(usd);
+          onPay(pay);
           return setState('sent');
         }
         await new Promise((res) => setTimeout(res, 2500)); // Connect is still setting up their wallet
@@ -235,15 +318,18 @@ function Tip({ saved, status, fid, who, onSpent, onManage, onReconnect }: { save
     }
   };
 
+  const explorer = chainId === SOLANA ? `https://solscan.io/tx/${hash}` : chainId === 8453 ? `https://basescan.org/tx/${hash}` : `https://blockscan.com/tx/${hash}`;
   if (state === 'sent')
     return (
       <>
         <div className="tip-icon">🐾</div>
         <h2>Sent {money(usd)} to {who}</h2>
-        <p className="hint">USDC on Base, from your Connect wallet.</p>
+        <p className="hint">
+          {tokens && asset ? `${fmt(tokens)} ${asset.symbol}` : asset?.symbol} on {balance?.chain.name}, from your Connect wallet.
+        </p>
         {hash && (
-          <a className="hint" href={`https://basescan.org/tx/${hash}`} target="_blank" rel="noreferrer noopener">
-            View on Basescan ↗
+          <a className="hint" href={explorer} target="_blank" rel="noreferrer noopener">
+            View transaction ↗
           </a>
         )}
       </>
@@ -260,9 +346,33 @@ function Tip({ saved, status, fid, who, onSpent, onManage, onReconnect }: { save
         ))}
         <input className={custom ? 'on' : ''} inputMode="decimal" placeholder="Other" value={custom} onChange={(e) => setCustom(e.target.value.replace(/[^\d.]/g, ''))} aria-label="Other amount in dollars" />
       </div>
+
+      <div className="tip-pay">
+        <span className="tip-pay-label">Pay with</span>
+        <select value={chainId} onChange={(e) => (setChainId(Number(e.target.value)), setPick(undefined))} aria-label="Chain">
+          {chains.map((c) => (
+            <option key={c.id} value={c.id}>
+              {c.name}
+            </option>
+          ))}
+        </select>
+        <select value={asset ? String(asset.contract) : ''} disabled={!assets.length} onChange={(e) => setPick(e.target.value === 'null' ? null : e.target.value)} aria-label="Token">
+          {loading && <option>Loading…</option>}
+          {assets.map((a) => (
+            <option key={String(a.contract)} value={String(a.contract)}>
+              {a.symbol} · {fmt(a.amount)}
+              {a.price ? ` (${money(Math.round(a.amount * a.price * 100) / 100)})` : ''}
+            </option>
+          ))}
+        </select>
+      </div>
+      <p className="hint tip-pay-note">
+        {tokens && asset ? <>≈ {fmt(tokens)} {asset.symbol}. </> : null}
+        {balance && (sponsored ? `Network fees on ${balance.chain.name} are covered.` : `You pay the network fee on ${balance.chain.name} in ${native}${balance.nativeAmount > 0 ? '' : ', and you have none there yet'}.`)}
+        {chainId === SOLANA && ' The first tip of a token to someone also costs about 0.002 SOL.'}
+      </p>
       <p className="hint">
         {money(left)} of your {money(saved.limit)} daily limit left
-        {status?.usdc !== null && status?.usdc !== undefined && ` · ${money(status.usdc)} USDC in Connect`}
       </p>
       {error && (
         <p className="error">

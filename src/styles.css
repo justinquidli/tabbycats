@@ -2205,3 +2205,25 @@ button.link {
   align-self: stretch;
   text-align: left;
 }
+
+.tip-pay {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.tip-pay-label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--dark-orange);
+}
+
+.tip-pay select {
+  max-width: 220px;
+}
+
+.tip-pay-note {
+  margin-top: -4px;
+}
