@@ -199,6 +199,13 @@ export async function searchCasts(q: string, limit = 25): Promise<Cast[]> {
   return casts.filter((c): c is Cast => !!c);
 }
 
+/** Who quoted a cast (accounts only), from Hypersnap's v2 API. */
+export async function getQuoters(hash: string): Promise<number[]> {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const d = await limited(() => get<{ casts?: any[]; result?: { casts?: any[] } }>('hypersnap', `/v2/farcaster/cast/quotes?identifier=${hash}&type=hash&limit=100`));
+  return (d.casts ?? d.result?.casts ?? []).map((c) => c?.author?.fid).filter(okId);
+}
+
 export async function getCast(network: Network, c: CastId): Promise<Cast | null> {
   const d = await limited(() => get<unknown>(network, `/v1/castById?fid=${c.fid}&hash=${c.hash}`)).catch(() => null);
   return d ? toCast(network, d) : null;

@@ -4,7 +4,7 @@
 // The key stays in this browser. TabbyCats's server only passes it along to Connect.
 import { useEffect, useRef, useState } from 'react';
 import { useProfile } from './CastCard';
-import { type Cast, getProfile, getReplies } from './api';
+import { type Cast, getProfile, getQuoters, getReactions, getReplies } from './api';
 import { createPortal } from 'react-dom';
 import { useWrite } from './account';
 import { getSigner } from './vault';
@@ -12,7 +12,6 @@ import { getSigner } from './vault';
 const STORE = 'tabbycats:tips';
 const CONNECT = 'https://connect.quid.li';
 const LIMITS = [1, 5, 10, 25];
-const AMOUNTS = [0.5, 1, 2, 5];
 
 interface Saved {
   key: string;
@@ -20,6 +19,8 @@ interface Saved {
   day: string;
   spent: number;
   pay?: Pay; // what you last tipped with
+  last?: number; // last tip, to start the amount box on
+  lastPer?: number; // last per-person thank-you amount
 }
 interface Pay {
   chainId: number;
@@ -146,6 +147,26 @@ export function ReceiveTips({ saved }: { saved: Saved }) {
   );
 }
 
+// One amount box (dollars and cents), never more than `max`
+function Dollars({ value, max, onChange, label }: { value: string; max: number; onChange: (v: string) => void; label: string }) {
+  return (
+    <div className="tip-dollars">
+      <span>$</span>
+      <input
+        inputMode="decimal"
+        value={value}
+        onChange={(e) => {
+          const v = e.target.value.replace(/[^\d.]/g, '').replace(/^(\d*\.\d{0,2}).*$/, '$1');
+          onChange(Number(v) > max ? String(max) : v);
+        }}
+        onFocus={(e) => e.currentTarget.select()}
+        aria-label={label}
+        title={`Up to ${money(max)}`}
+      />
+    </div>
+  );
+}
+
 export function TipButton({ fid, cast, className = '' }: { fid: number; cast?: Cast; className?: string }) {
   const [open, setOpen] = useState(false);
   const { accounts } = useWrite();
@@ -202,7 +223,7 @@ function TipModal({ fid, cast, onClose }: { fid: number; cast?: Cast; onClose: (
         {canReceive === false && <NotSetUp who={who} cast={cast} onClose={onClose} />}
         {canReceive === null && <p className="hint">Checking…</p>}
         {canReceive && view === 'setup' && <Setup onDone={(s, st) => (store(s), setStatus(st), setView('tip'))} onCancel={onClose} />}
-        {canReceive && view === 'tip' && saved && <Tip saved={saved} fid={fid} cast={cast} onClose={onClose} who={who} onSpent={(usd) => store({ ...saved, spent: saved.spent + usd })} onPay={(pay) => store({ ...(load() ?? saved), pay })} onManage={() => setView('manage')} onReconnect={() => (store(null), setView('setup'))} />}
+        {canReceive && view === 'tip' && saved && <Tip saved={saved} fid={fid} cast={cast} onClose={onClose} who={who} onSpent={(usd) => store({ ...saved, spent: saved.spent + usd, last: usd })} onPay={(pay) => store({ ...(load() ?? saved), pay })} onManage={() => setView('manage')} onReconnect={() => (store(null), setView('setup'))} />}
         {canReceive && view === 'manage' && saved && (
           <Manage
             saved={saved}
@@ -451,7 +472,7 @@ function toUnits(usd: number, price: number, decimals: number): string {
 }
 
 function Tip({ saved, fid, cast, onClose, who, onSpent, onPay, onManage, onReconnect }: { saved: Saved; fid: number; cast?: Cast; onClose: () => void; who: string; onSpent: (usd: number) => void; onPay: (p: Pay) => void; onManage: () => void; onReconnect: () => void }) {
-  const [custom, setCustom] = useState('');
+
   const [state, setState] = useState<'idle' | 'sending' | 'sent'>('idle');
   const [hash, setHash] = useState<string | null>(null);
   const [error, setError] = useState('');
@@ -465,10 +486,8 @@ function Tip({ saved, fid, cast, onClose, who, onSpent, onPay, onManage, onRecon
   const [pick, setPick] = useState<string | null | undefined>(saved.pay?.chainId === chainId ? saved.pay.contract : undefined);
   const left = Math.round(Math.max(0, saved.limit - saved.spent) * 100) / 100;
   // Only offer what today's limit allows; if what's left isn't a preset, offer it exactly
-  const presets = AMOUNTS.filter((a) => a <= left);
-  const choices = left > 0 && !presets.includes(left) && left < AMOUNTS[AMOUNTS.length - 1] ? [...presets, left] : presets;
-  const [amount, setAmount] = useState(() => [...choices].reverse().find((a) => a <= 1) ?? choices[0] ?? 0);
-  const usd = custom ? Math.round(Number(custom) * 100) / 100 : amount;
+  const [amount, setAmount] = useState(() => String(Math.min(saved.last ?? 1, left)));
+  const usd = Math.round(Number(amount || 0) * 100) / 100;
 
   useEffect(() => {
     let live = true;
@@ -580,25 +599,7 @@ function Tip({ saved, fid, cast, onClose, who, onSpent, onPay, onManage, onRecon
           or tip again tomorrow.
         </p>
       ) : (
-        <div className="tip-amounts">
-          {choices.map((a) => (
-            <button key={a} className={!custom && a === amount ? 'on' : ''} onClick={() => (setAmount(a), setCustom(''))}>
-              {money(a)}
-            </button>
-          ))}
-          <input
-            className={custom ? 'on' : ''}
-            inputMode="decimal"
-            placeholder="Other"
-            value={custom}
-            onChange={(e) => {
-              const v = e.target.value.replace(/[^\d.]/g, '').replace(/^(\d*\.\d{0,2}).*$/, '$1'); // dollars and cents
-              setCustom(Number(v) > left ? String(left) : v); // never more than today's limit allows
-            }}
-            aria-label={`Other amount in dollars, up to ${money(left)}`}
-            title={`Up to ${money(left)} today`}
-          />
-        </div>
+        <Dollars value={amount} max={left} onChange={setAmount} label={`Tip amount in dollars, up to ${money(left)}`} />
       )}
 
       <div className="tip-pay">
@@ -693,7 +694,6 @@ function Manage({ saved, status, onLimit, onBack, onDisconnect }: { saved: Saved
 // payment, found by their accounts). Everyone's ticked to start; untick anyone you'd rather not.
 // Paid on Base (fees covered there), in USDC or another token you hold on Base.
 const THANKED = 'tabbycats:thanked'; // cast hash -> fids already thanked, so nobody's paid twice
-const PER_PERSON = [0.1, 0.25, 0.5, 1];
 
 const loadThanked = (): Record<string, number[]> => {
   try {
@@ -712,17 +712,27 @@ export function ThankButton({ cast }: { cast: Cast }) {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <button title="Tip everyone who replied" onClick={() => setOpen(true)}>
-        🐾 Thank repliers
+      <button title="Tip people who replied, quoted, recast or liked" onClick={() => setOpen(true)}>
+        🐾 Thank
       </button>
       {open && createPortal(<ThankModal cast={cast} onClose={() => setOpen(false)} />, document.body)}
     </>
   );
 }
 
+// How someone engaged. Replies and quotes took effort, so they start ticked; recasts and likes
+// (where bots gather) start unticked. Someone who did several things is listed once, under the first.
+type How = 'replied' | 'quoted' | 'recast' | 'liked';
+const HOW: { how: How; label: string; ticked: boolean }[] = [
+  { how: 'replied', label: 'Replied', ticked: true },
+  { how: 'quoted', label: 'Quoted', ticked: true },
+  { how: 'recast', label: 'Recast', ticked: false },
+  { how: 'liked', label: 'Liked', ticked: false },
+];
 interface Replier {
   fid: number;
   text: string;
+  how: How;
 }
 
 function ThankModal({ cast, onClose }: { cast: Cast; onClose: () => void }) {
@@ -758,7 +768,7 @@ function ReplierRow({ r, checked, disabled, onToggle }: { r: Replier; checked: b
       {p?.pfp ? <img src={p.pfp} alt="" referrerPolicy="no-referrer" /> : <span className="thank-pfp">🐈</span>}
       <span className="thank-who">
         <b>{p?.username ? `@${p.username}` : p?.display || `fid ${r.fid}`}</b>
-        <span>{disabled ? "hasn't set up tips yet" : r.text || '(a picture or sticker)'}</span>
+        <span>{disabled ? "hasn't set up tips yet" : r.how === 'replied' ? r.text || '(a picture or sticker)' : ''}</span>
       </span>
     </label>
   );
@@ -770,7 +780,8 @@ function Thank({ saved, cast, onClose, onSpent }: { saved: Saved; cast: Cast; on
   const [repliers, setRepliers] = useState<Replier[] | null>(null);
   const [canGet, setCanGet] = useState<Set<number>>(new Set());
   const [picked, setPicked] = useState<Set<number>>(new Set());
-  const [per, setPer] = useState(0.25);
+  const [perText, setPerText] = useState(() => String(saved.lastPer ?? 0.25));
+  const per = Math.round(Number(perText || 0) * 100) / 100;
   const [balance, setBalance] = useState<Balance | null>(null);
   const [pick, setPick] = useState<string | null | undefined>(undefined);
   const [state, setState] = useState<'idle' | 'sending' | 'sent'>('idle');
@@ -780,17 +791,28 @@ function Thank({ saved, cast, onClose, onSpent }: { saved: Saved; cast: Cast; on
   const left = Math.round(Math.max(0, saved.limit - saved.spent) * 100) / 100;
   const thanked = loadThanked()[cast.hash] ?? [];
 
-  // Who replied (both networks), one row per person, newest reply first
+  // Everyone who engaged (both networks), one row per person
   useEffect(() => {
     const id = { fid: cast.fid, hash: cast.hash };
-    Promise.all((['farcaster', 'hypersnap'] as const).map((n) => getReplies(n, id, 100).catch(() => [] as Cast[]))).then((lists) => {
+    const nets = ['farcaster', 'hypersnap'] as const;
+    Promise.all([
+      Promise.all(nets.map((n) => getReplies(n, id, 100).catch(() => [] as Cast[]))),
+      getQuoters(cast.hash).catch(() => [] as number[]),
+      Promise.all(nets.map((n) => getReactions(n, id).catch(() => []))),
+    ]).then(([replyLists, quoters, reactionLists]) => {
       const byFid = new Map<number, Replier>();
-      for (const c of lists.flat().sort((a, b) => b.ts - a.ts)) if (!mine.has(c.fid) && !byFid.has(c.fid)) byFid.set(c.fid, { fid: c.fid, text: c.text.trim() });
+      const add = (fid: number, how: How, text = '') => !mine.has(fid) && !byFid.has(fid) && byFid.set(fid, { fid, how, text });
+      for (const c of replyLists.flat().sort((a, b) => b.ts - a.ts)) add(c.fid, 'replied', c.text.trim());
+      for (const f of quoters) add(f, 'quoted');
+      const reactions = reactionLists.flat();
+      for (const r of reactions) if (r.kind === 'recast') add(r.fid, 'recast');
+      for (const r of reactions) if (r.kind === 'like') add(r.fid, 'liked');
       const all = [...byFid.values()];
+      const start = new Set(HOW.filter((h) => h.ticked).map((h) => h.how));
       readyToReceive(all.map((r) => r.fid)).then((ready) => {
         setCanGet(ready);
         setRepliers(all);
-        setPicked(new Set(all.filter((r) => !thanked.includes(r.fid) && ready.has(r.fid)).map((r) => r.fid)));
+        setPicked(new Set(all.filter((r) => start.has(r.how) && !thanked.includes(r.fid) && ready.has(r.fid)).map((r) => r.fid)));
       });
     });
     api<Balance>('balance', saved.key, { chainId: 8453 }).then(setBalance, (e) => setError((e as Error).message));
@@ -801,7 +823,7 @@ function Thank({ saved, cast, onClose, onSpent }: { saved: Saved; cast: Cast; on
   const asset = assets.find((a) => pick !== undefined && a.contract === pick) ?? assets.find((a) => a.symbol === 'USDC') ?? assets[0];
   const count = picked.size;
   const total = Math.round(per * count * 100) / 100;
-  const choices = PER_PERSON.filter((a) => a * Math.max(1, count) <= left);
+  const maxPer = Math.floor((left / Math.max(1, count)) * 100) / 100; // keeps the total within today's limit
 
   const send = async () => {
     setError('');
@@ -834,6 +856,7 @@ function Thank({ saved, cast, onClose, onSpent }: { saved: Saved; cast: Cast; on
         onSpent(per * group.length);
         setSent({ fids: [...done], hashes: [...hashes] });
       }
+      save({ ...(load() ?? saved), lastPer: per }); // start here next time
       setState('sent');
     } catch (e) {
       setState('idle');
@@ -864,13 +887,38 @@ function Thank({ saved, cast, onClose, onSpent }: { saved: Saved; cast: Cast; on
   return (
     <>
       <div className="tip-icon">🐾</div>
-      <h2>Thank everyone who replied</h2>
-      {!repliers && <p className="hint">Finding replies…</p>}
-      {repliers && !repliers.length && <p className="hint">No replies from other people yet.</p>}
+      <h2>Thank the people who engaged</h2>
+      {!repliers && <p className="hint">Finding who replied, quoted, recast and liked…</p>}
+      {repliers && !repliers.length && <p className="hint">No one else has engaged with this cast yet.</p>}
       {repliers && repliers.length > 0 && (
         <>
           <div className="thank-list">
-            {repliers.map((r) => (
+            {HOW.map(({ how, label }) => {
+              const group = repliers.filter((r) => r.how === how);
+              const pickable = group.filter((r) => canGet.has(r.fid));
+              if (!group.length) return null;
+              const allOn = pickable.length > 0 && pickable.every((r) => picked.has(r.fid));
+              return (
+                <div key={how} className="thank-group">
+                  <label className="thank-group-head">
+                    <input
+                      type="checkbox"
+                      checked={allOn}
+                      disabled={!pickable.length}
+                      onChange={() =>
+                        setPicked((s) => {
+                          const n = new Set(s);
+                          for (const r of pickable) {
+                            if (allOn) n.delete(r.fid);
+                            else n.add(r.fid);
+                          }
+                          return n;
+                        })
+                      }
+                    />
+                    {label} ({group.length})
+                  </label>
+                  {group.map((r) => (
               <ReplierRow
                 key={r.fid}
                 r={r}
@@ -885,15 +933,15 @@ function Thank({ saved, cast, onClose, onSpent }: { saved: Saved; cast: Cast; on
                   })
                 }
               />
-            ))}
+                  ))}
+                </div>
+              );
+            })}
           </div>
           {thanked.length > 0 && <p className="hint">People you've already thanked for this cast start unticked.</p>}
-          <div className="tip-amounts">
-            {choices.map((a) => (
-              <button key={a} className={a === per ? 'on' : ''} onClick={() => setPer(a)}>
-                {money(a)}
-              </button>
-            ))}
+          <div className="thank-per">
+            <Dollars value={perText} max={maxPer} onChange={setPerText} label={`Amount per person in dollars, up to ${money(maxPer)}`} />
+            <span className="hint">each</span>
           </div>
           <p className="hint">
             {count} {count === 1 ? 'person' : 'people'} × {money(per)} = <b>{money(total)}</b>
@@ -944,7 +992,7 @@ function ThankReply({ fids, per, hash, cast, onClose }: { fids: number[]; per: n
       onClick={() => {
         const who = names.map((n) => `@${n}`).join(' ');
         onClose();
-        write.compose(cast, `🐾 thanks for the replies! sent ${money(per)} each to ${who}${hash ? `\nhttps://basescan.org/tx/${hash}` : ''}`);
+        write.compose(cast, `🐾 thanks for the love! sent ${money(per)} each to ${who}${hash ? `\nhttps://basescan.org/tx/${hash}` : ''}`);
       }}
     >
       Reply about it

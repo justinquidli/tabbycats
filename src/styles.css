@@ -2611,3 +2611,49 @@ button.link {
 .tip-receive .btn {
   align-self: flex-start;
 }
+
+/* One amount box (tips and thank-yous) */
+.tip-dollars {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 12px;
+  border-radius: 12px;
+  border: 2px solid var(--burnt-orange);
+  background: #fff;
+  font-size: 22px;
+  font-weight: 700;
+}
+
+.tip-dollars input {
+  width: 4.5em;
+  border: 0;
+  padding: 0;
+  font: inherit;
+  background: none;
+  outline: none;
+}
+
+.thank-per {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.thank-group {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.thank-group-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px 2px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--dark-orange);
+}
