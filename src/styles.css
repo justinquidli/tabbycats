@@ -1905,6 +1905,19 @@ button.brand {
   vertical-align: 1px;
 }
 
+.fresh-setup {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+
+.fresh-waiting {
+  font-size: 14px;
+  opacity: 0.85;
+}
+
 .fresh-actions {
   display: flex;
   justify-content: flex-end;

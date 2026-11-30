@@ -386,9 +386,18 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
   const [editing, setEditing] = useState(false);
   const [fresh, setFresh] = useState(justAdded);
   // Some feeds need something before they're worth adding
-  const needs =
-    col.kind === 'list' && !(col.members ?? []).length ? 'Add some accounts first' : col.kind === 'keywords' && !(col.words ?? []).length ? 'Pick some words first' : '';
-  const ready = !needs;
+  // Some feeds need something from you before there's anything to preview. While new, they ask
+  // for it right in the top card; "Add feed" only appears once the feed has something to show.
+  const whose = col.kind === 'following' || col.kind === 'favorites' || col.kind === 'notifications';
+  const ready =
+    col.kind === 'list' ? !!(col.members ?? []).length : col.kind === 'keywords' ? !!(col.words ?? []).length : whose ? !!effective.handle : true;
+  const asksFor = col.kind === 'list' || col.kind === 'keywords' || (whose && !effective.handle);
+  const waitingFor =
+    col.kind === 'list'
+      ? 'Add a few accounts above and their casts will show up here.'
+      : col.kind === 'keywords'
+        ? 'Pick some words above and matching casts will show up here.'
+        : 'Pick an account above, or sign in to use your own.';
   const cancelNew = () => {
     section.current?.previousElementSibling?.scrollIntoView({ behavior: 'smooth', inline: 'start', block: 'nearest' });
     onRemove();
@@ -498,7 +507,9 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
   const loading = fids.loading || history.loading || channelHistory.loading || ((col.kind === 'all' || col.kind === 'cats' || col.kind === 'keywords') && fh.status === 'loading');
 
   let notice: ReactNode = null;
-  if (col.kind === 'notifications' && !effective.handle) {
+  if (fresh && !editing && !ready) {
+    notice = <div className="empty fresh-waiting">{waitingFor}</div>;
+  } else if (col.kind === 'notifications' && !effective.handle) {
     notice = (
       <div className="empty">
         <p>Sign in to see replies, likes and more on your casts, or pick any account to watch.</p>
@@ -576,16 +587,40 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
       {fresh && !editing && (
         <div className="fresh-bar" role="region" aria-label="New feed preview">
           <p className="fresh-text">
-            <span className="fresh-tag">Preview</span>
+            <span className="fresh-tag">New feed</span>
             {about(col)}
           </p>
+          {asksFor && (
+            <div className="fresh-setup">
+              {col.kind === 'list' && <MemberEditor source={source} col={col} onChange={onChange} />}
+              {col.kind === 'keywords' && (
+                <div className="field">
+                  <label>Words or hashtags</label>
+                  <WordsForm
+                    words={col.words ?? []}
+                    label={(col.words ?? []).length ? 'Update' : 'Watch'}
+                    onSubmit={(words) => onChange({ words, ...(col.name === 'Keywords' || col.name === (col.words ?? []).join(', ') ? { name: words.join(', ').slice(0, 60) } : {}) })}
+                  />
+                  <p className="hint">Separate with commas. Emoji work too.</p>
+                </div>
+              )}
+              {whose && (
+                <div className="field">
+                  <label>{col.kind === 'following' ? 'Show follows of' : col.kind === 'favorites' ? 'Most liked by' : 'Notifications for'}</label>
+                  <HandleForm label="Show" onSubmit={(h) => onChange({ handle: h })} network={graphNetwork(source)} />
+                </div>
+              )}
+            </div>
+          )}
           <div className="fresh-actions">
             <button className="btn-quiet" onClick={cancelNew}>
               Cancel
             </button>
-            <button className="btn" disabled={!ready} title={ready ? undefined : needs} onClick={() => setFresh(false)}>
-              Add feed
-            </button>
+            {ready && (
+              <button className="btn" onClick={() => setFresh(false)}>
+                Add feed
+              </button>
+            )}
           </div>
         </div>
       )}
@@ -727,9 +762,15 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
                 Remove
               </button>
             )}
-            <button className="btn" disabled={fresh && !ready} onClick={() => (setEditing(false), setFresh(false))}>
-              {fresh ? 'Add feed' : 'Done'}
-            </button>
+            {fresh && !ready ? (
+              <button className="btn" onClick={() => setEditing(false)}>
+                Back
+              </button>
+            ) : (
+              <button className="btn" onClick={() => (setEditing(false), setFresh(false))}>
+                {fresh ? 'Add feed' : 'Done'}
+              </button>
+            )}
           </div>
         </div>
       )}
