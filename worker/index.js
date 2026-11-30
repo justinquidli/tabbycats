@@ -177,9 +177,9 @@ async function feedPage(request, env, id) {
   const count = f.k === 'keywords' ? `watching for ${f.w.join(', ')}` : `${f.m.length} ${f.m.length === 1 ? 'account' : 'accounts'}`;
   const who = f.names.length ? `: ${f.names.map((n) => '@' + n).join(', ')}${f.m.length > f.names.length ? ` and ${f.m.length - f.names.length} more` : ''}` : '';
   const title = `${f.e} ${f.n}`;
-  const maker = Array.isArray(f.by) && f.by[2] ? ` by @${f.by[2]}` : '';
-  // The curator's own description if there is one; otherwise who's in it
-  const desc = (f.d ? `${f.d}${maker ? ` (a feed${maker})` : ''}` : '') || `A TabbyCats feed${maker} on ${SOURCE_TAG[f.src]}, ${count}${who}. Add it to your board in one click, meow!`;
+  // The curator's own description if there is one; otherwise who's in it. No creator name: a link's
+  // claim of who made it can't be checked, and these previews show up on other platforms.
+  const desc = f.d || `A TabbyCats feed on ${SOURCE_TAG[f.src]}, ${count}${who}. Add it to your board in one click, meow!`;
   const set = (attr) => ({ element: (el) => el.setAttribute('content', attr) });
   const rewritten = new HTMLRewriter()
     .on('title', { element: (el) => el.setInnerContent(`${title} · TabbyCats`) })
@@ -322,14 +322,20 @@ export default {
       if (request.headers.get('origin') !== `https://${CANONICAL}`) return json({ error: 'Forbidden' }, 403);
       const ip = request.headers.get('cf-connecting-ip') ?? 'unknown';
       if (env.SUBMIT_LIMIT && !(await env.SUBMIT_LIMIT.limit({ key: ip })).success) return json({ error: 'Slow down a little' }, 429);
-      if (url.pathname === '/api/tip/status') return tipStatus(request);
-      if (url.pathname === '/api/tip/send') return sendTip(request, env, ctx);
-      if (url.pathname === '/api/tip/balance') return tipBalance(request);
-      if (url.pathname === '/api/tip/portfolio') return tipPortfolio(request);
-      if (url.pathname === '/api/tip/receive') return receiveTips(request, env);
-      if (url.pathname === '/api/tip/recipients') return tipRecipients(request, env);
-      if (url.pathname === '/api/tip/destination') return tipDestination(request);
-      if (url.pathname === '/api/tip/open') return noteTipOpen();
+      // Connect being slow or unreachable is an answer too, not a crash
+      try {
+        if (url.pathname === '/api/tip/status') return await tipStatus(request);
+        if (url.pathname === '/api/tip/send') return await sendTip(request, env, ctx);
+        if (url.pathname === '/api/tip/balance') return await tipBalance(request);
+        if (url.pathname === '/api/tip/portfolio') return await tipPortfolio(request);
+        if (url.pathname === '/api/tip/receive') return await receiveTips(request, env);
+        if (url.pathname === '/api/tip/recipients') return await tipRecipients(request, env);
+        if (url.pathname === '/api/tip/destination') return await tipDestination(request);
+        if (url.pathname === '/api/tip/open') return await noteTipOpen();
+      } catch (e) {
+        console.log('tip route failed', url.pathname, String(e));
+        return json({ error: "Couldn't reach Quidli Connect. Try again in a moment." }, 502);
+      }
     }
     if (request.method === 'POST' && url.pathname === '/api/catpics') {
       if (request.headers.get('origin') !== `https://${CANONICAL}`) return json({ error: 'Forbidden' }, 403);

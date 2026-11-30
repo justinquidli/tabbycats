@@ -108,12 +108,14 @@ export function StickerPackModal({ manifestUrl, onClose }: { manifestUrl: string
   const [error, setError] = useState('');
   const [have, setHave] = useState(() => loadPacks().some((p) => p.manifestUrl === manifestUrl));
   const [copied, setCopied] = useState(false);
+  const close = useRef(onClose); // the parent passes a new function each render: don't refetch for that
+  close.current = onClose;
   useEffect(() => {
     fetchPack(manifestUrl).then(setPack, (e) => setError((e as Error).message));
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && close.current();
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [manifestUrl, onClose]);
+  }, [manifestUrl]);
   const add = () => {
     if (!pack) return;
     savePacks([...loadPacks().filter((p) => p.manifestUrl !== pack.manifestUrl), pack]); // saved on this device only

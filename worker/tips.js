@@ -127,7 +127,7 @@ export async function tipStatus(request) {
   if (me.status === 401 || me.status === 403 || me.status === 404)
     return reply({ error: "That key didn't work. Copy it again from connect.quid.li (API access)." }, 401);
   if (!me.ok) return reply({ error: "Couldn't reach Quidli Connect. Try again in a moment." }, 502);
-  const { profile, accounts = [] } = await me.json();
+  const { profile, accounts } = await me.json();
   let usdc = null;
   let wallet = null;
   if (bal.ok) {
@@ -140,7 +140,7 @@ export async function tipStatus(request) {
   return reply({
     username: profile?.username ?? null,
     pfp: profile?.pfpUrl ?? null,
-    farcaster: accounts.filter((a) => a.platform === 'farcaster').map((a) => ({ fid: Number(a.socialId), username: a.username })),
+    farcaster: (accounts ?? []).filter((a) => a.platform === 'farcaster').map((a) => ({ fid: Number(a.socialId), username: a.username })),
     usdc,
     wallet,
   });
@@ -222,7 +222,11 @@ export async function tipPortfolio(request) {
 // phrase on paper. So such accounts opt in: they prove they own the account (a signature from
 // their TabbyCats posting key, checked against the Hypersnap node) and connect their own Connect
 // key (which tells us their Connect wallet). One KV write per person.
-const RECEIVE_MESSAGE = (fid, at) => `TabbyCats: send tips for Hypersnap account ${fid} to my Connect wallet (${at})`;
+// Signed for this account, this moment and this Connect key (by a short fingerprint of it), so a
+// copied signature can't point the account's tips at someone else's Connect wallet
+const RECEIVE_MESSAGE = (fid, at, keyTag) => `TabbyCats: send tips for Hypersnap account ${fid} to my Connect wallet (${at}, key ${keyTag})`;
+const keyFingerprint = async (key) =>
+  [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(key)))].slice(0, 8).map((b) => b.toString(16).padStart(2, '0')).join('');
 
 export async function receiveTips(request, env) {
   const key = keyFrom(request);
@@ -237,7 +241,7 @@ export async function receiveTips(request, env) {
   if (!(Math.abs(Date.now() - Date.parse(at)) < 10 * 60 * 1000)) return reply({ error: 'That took too long. Try again.' }, 400);
   // The signature must come from a posting key that's active for this account on Hypersnap
   const hex = (h) => Uint8Array.from(h.slice(2).match(/../g).map((b) => parseInt(b, 16)));
-  if (!ed25519.verify(hex(sig), new TextEncoder().encode(RECEIVE_MESSAGE(fid, at)), hex(signer))) return reply({ error: "That signature didn't check out." }, 400);
+  if (!ed25519.verify(hex(sig), new TextEncoder().encode(RECEIVE_MESSAGE(fid, at, await keyFingerprint(key))), hex(signer))) return reply({ error: "That signature didn't check out." }, 400);
   let active = false;
   for (const node of HYPERSNAP_NODES) {
     try {

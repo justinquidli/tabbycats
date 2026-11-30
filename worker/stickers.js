@@ -19,14 +19,20 @@ const httpsUrl = (v) => {
   return u && u.protocol === 'https:' && !u.hash ? u.href : null;
 };
 
+// Public https only, on every hop (a redirect to plain http is refused)
+const httpsTarget = (href) => {
+  const u = publicUrl(href);
+  return u && u.protocol === 'https:' ? u : null;
+};
+
 async function fetchJson(url) {
-  let target = publicUrl(url);
+  let target = httpsTarget(url);
   for (let hop = 0; hop < 3 && target; hop++) {
     const res = await fetch(target.href, { redirect: 'manual', headers: { accept: 'application/json' }, signal: AbortSignal.timeout(8000) });
     if (res.status >= 300 && res.status < 400) {
       const next = res.headers.get('location');
       res.body?.cancel();
-      target = next ? publicUrl(new URL(next, target).href) : null;
+      target = next ? httpsTarget(new URL(next, target).href) : null;
       continue;
     }
     if (!res.ok) throw new Error(`The pack link answered ${res.status}`);
@@ -184,6 +190,8 @@ export const knownStickers = () =>
           }
         }),
       );
+      // Nothing loaded is a failure, not an empty answer to keep for an hour
+      if (!Object.keys(images).length) return reply({ error: "Couldn't load sticker packs right now" }, 502);
       return new Response(JSON.stringify({ images, packs }), { headers: { 'content-type': 'application/json', 'cache-control': 'public, max-age=3600' } });
     } catch {
       return reply({ error: "Couldn't load sticker packs right now" }, 502);

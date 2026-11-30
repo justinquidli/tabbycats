@@ -172,7 +172,8 @@ export function SharedFeedModal({
   useEffect(() => {
     if (feed.by) getProfile(feed.by.network, feed.by.fid).then(setByProfile, () => {});
   }, [feed.by]);
-  const byName = byProfile?.username ?? feed.by?.username ?? `fid:${feed.by?.fid}`;
+  // Only a name the network gives for that fid (never the link's own); until then, no credit line
+  const byName = byProfile?.username;
   const more = feed.fids.length - names.length;
 
   return (
@@ -183,7 +184,7 @@ export function SharedFeedModal({
         </button>
         <div className="shared-emoji">{feed.emoji}</div>
         <h2>{feed.name}</h2>
-        {feed.by && <p className="shared-by">🐾 Paw-picked by @{byName}</p>}
+        {feed.by && byName && <p className="shared-by">🐾 Paw-picked by @{byName}</p>}
         {feed.description && <p className="shared-description">{feed.description}</p>}
         <p className="shared-meta">
           <span className={`net net-${feed.source}`}>{SOURCES[feed.source].tag}</span>
@@ -208,7 +209,7 @@ export function SharedFeedModal({
             ? feed.words
               ? "It stays in sync with the curator's words, so new ones show up on their own."
               : "It stays in sync with the curator's list, so new accounts show up on their own."
-            : `It becomes your own copy. Edit it however you like${feed.by ? `, and @${byName} stays credited` : ''}.`}
+            : `It becomes your own copy. Edit it however you like${feed.by && byName ? `, and @${byName} stays credited` : ''}.`}
         </p>
       </div>
     </div>

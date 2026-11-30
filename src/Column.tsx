@@ -204,8 +204,15 @@ function useLinks(on: boolean) {
       document.removeEventListener('visibilitychange', back);
     };
   }, [on]);
-  const list = useMemo(() => [...newer, ...top], [newer, top]);
-  const topHashes = useMemo(() => new Set(top.map((c) => c.hash)), [top]);
+  // A link can land in both if a new-links check ran before the day's top had loaded: show it once, as new
+  const list = useMemo(() => {
+    const isNew = new Set(newer.map((c) => c.hash));
+    return [...newer, ...top.filter((c) => !isNew.has(c.hash))];
+  }, [newer, top]);
+  const topHashes = useMemo(() => {
+    const isNew = new Set(newer.map((c) => c.hash));
+    return new Set(top.map((c) => c.hash).filter((h) => !isNew.has(h)));
+  }, [newer, top]);
   return { list, topHashes, loading, failed };
 }
 
@@ -493,7 +500,7 @@ export function about(col: Column): string {
 // has for that fid (a link's own name could be made up, and the Tip button pays that fid).
 function Credit({ by }: { by: NonNullable<Column['by']> }) {
   const p = useProfile(by.network, by.fid);
-  const name = p?.username ?? by.username;
+  const name = p?.username; // never the name saved from the link
   return (
     <div className="col-credit">
       🐾 Paw-picked by{' '}
@@ -552,11 +559,15 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [liveKey]);
 
-  // Follower: pick up the curator's latest list now and every 10 minutes
+  // Follower: pick up the curator's latest list now and every 10 minutes (compared with the column
+  // as it is now, not as it was when this started)
+  const current = useRef(col);
+  current.current = col;
   useEffect(() => {
     if (!following) return;
     let alive = true;
     const pull = async () => {
+      const col = current.current;
       const feed = await fetchLiveFeed(col.live!.id);
       if (!alive || !feed) return;
       if (feed.words) {

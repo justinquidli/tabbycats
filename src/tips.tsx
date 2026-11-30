@@ -48,10 +48,18 @@ const load = (): Saved | null => {
 const save = (s: Saved | null) => (s ? localStorage.setItem(STORE, JSON.stringify(s)) : localStorage.removeItem(STORE));
 const money = (n: number) => (n % 1 ? `$${n.toFixed(2)}` : `$${n}`);
 
+// A send that failed for sure, so retrying is a new payment: the Worker turned it down with a reason
+// (bad amount, not enough funds, Smart Send off...) before Connect accepted anything. Anything else
+// (a dropped connection, rate limit, timeout, outage) might have gone through, so keep the same id.
+const definitelyNotSent = (e: unknown, accepted: boolean) => {
+  const { status, clear } = e as { status?: number; clear?: boolean };
+  return !accepted && !!clear && status !== undefined && status >= 400 && status < 500 && ![408, 409, 429].includes(status);
+};
+
 async function api<T>(path: string, key: string, body?: unknown): Promise<T> {
   const r = await fetch(`/api/tip/${path}`, { method: 'POST', headers: { 'x-connect-key': key, 'content-type': 'application/json' }, body: JSON.stringify(body ?? {}) });
   const d = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(d.error || 'Something went wrong. Try again.');
+  if (!r.ok) throw Object.assign(new Error(d.error || 'Something went wrong. Try again.'), { status: r.status, clear: !!d.error });
   return d as T;
 }
 
@@ -151,7 +159,10 @@ function ReceiveHypersnap({ saved }: { saved: Saved }) {
       const signer = await getSigner(hs.signer);
       if (!signer) throw new Error('Sign in again with your recovery phrase, then try this.');
       const at = new Date().toISOString();
-      const message = `TabbyCats: send tips for Hypersnap account ${hs.fid} to my Connect wallet (${at})`;
+      // Same wording and key fingerprint as the Worker checks (worker/tips.js RECEIVE_MESSAGE)
+      const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(saved.key.trim())));
+      const keyTag = [...digest].slice(0, 8).map((b) => b.toString(16).padStart(2, '0')).join('');
+      const message = `TabbyCats: send tips for Hypersnap account ${hs.fid} to my Connect wallet (${at}, key ${keyTag})`;
       const sig = await signer.sign(new TextEncoder().encode(message));
       const hex = (b: Uint8Array) => '0x' + [...b].map((x) => x.toString(16).padStart(2, '0')).join('');
       const r = await api<{ wallet: string }>('receive', saved.key, { fid: hs.fid, signer: hex(signer.pub), at, signature: hex(sig) });
@@ -579,9 +590,11 @@ function Tip({ saved, fid, cast, onClose, who, onSpent, onPay, onManage, onRecon
     if (attempt.current?.what !== what) attempt.current = { what, id: crypto.randomUUID() };
     const id = attempt.current.id;
     const pay = { chainId, contract: asset.contract };
+    let accepted = false; // Connect has this payment: from here on it's only ever the same one
     try {
       for (let i = 0; i < 8; i++) {
         const r = await api<{ hash?: string; pending?: boolean }>('send', saved.key, { fid, usd, id, chainId, token: asset.contract, amount: toUnits(usd, asset.price, asset.decimals) });
+        if (r.pending) accepted = true;
         if (!r.pending) {
           attempt.current = null;
           setHash(r.hash ?? null);
@@ -594,7 +607,7 @@ function Tip({ saved, fid, cast, onClose, who, onSpent, onPay, onManage, onRecon
       throw Object.assign(new Error('Still working on it. Check your Connect history in a minute; trying again sends the same tip, not a second one.'), { unknown: true });
     } catch (e) {
       setState('idle');
-      if (!(e as { unknown?: boolean }).unknown) attempt.current = null; // a clear failure: a retry is a new tip
+      if (definitelyNotSent(e, accepted)) attempt.current = null; // a clear failure: a retry is a new tip
       const m = (e as Error).message;
       setError(m === 'smart-send-off' ? 'Smart Send is off. Turn it on at connect.quid.li, then try again.' : m);
     }
@@ -807,15 +820,15 @@ function ThankModal({ cast, onClose }: { cast: Cast; onClose: () => void }) {
   );
 }
 
-function ReplierRow({ r, checked, disabled, onToggle }: { r: Replier; checked: boolean; disabled?: boolean; onToggle: () => void }) {
+function ReplierRow({ r, checked, disabled, paid, onToggle }: { r: Replier; checked: boolean; disabled?: boolean; paid?: boolean; onToggle: () => void }) {
   const p = useProfile(r.fid >= 2 ** 32 ? 'hypersnap' : 'farcaster', r.fid);
   return (
-    <label className={disabled ? 'thank-row off' : 'thank-row'} title={disabled ? "Hasn't set up tips yet (account made on Hypersnap)" : undefined}>
-      <input type="checkbox" checked={checked} disabled={disabled} onChange={onToggle} />
+    <label className={disabled && !paid ? 'thank-row off' : 'thank-row'} title={disabled && !paid ? "Hasn't set up tips yet (account made on Hypersnap)" : undefined}>
+      <input type="checkbox" checked={checked || !!paid} disabled={disabled || paid} onChange={onToggle} />
       {p?.pfp ? <img src={p.pfp} alt="" referrerPolicy="no-referrer" /> : <span className="thank-pfp">🐈</span>}
       <span className="thank-who">
         <b>{p?.username ? `@${p.username}` : p?.display || `fid ${r.fid}`}</b>
-        <span>{disabled ? "hasn't set up tips yet" : r.how === 'replied' ? r.text || '(a picture or sticker)' : ''}</span>
+        <span>{paid ? 'Sent ✓' : disabled ? "hasn't set up tips yet" : r.how === 'replied' ? r.text || '(a picture or sticker)' : ''}</span>
       </span>
     </label>
   );
@@ -834,7 +847,10 @@ function Thank({ saved, cast, onClose, onSpent }: { saved: Saved; cast: Cast; on
   const [state, setState] = useState<'idle' | 'sending' | 'sent'>('idle');
   const [sent, setSent] = useState<{ fids: number[]; hashes: string[] }>({ fids: [], hashes: [] });
   const [error, setError] = useState('');
-  const attempt = useRef<Map<string, string>>(new Map()); // batch -> idempotency id (no double payments on retry)
+  // Payments whose outcome isn't known yet, kept exactly as sent so a retry repeats them with the
+  // same idempotency id (Connect never sends the same id twice), whatever the ticks are now
+  type Batch = { id: string; fids: number[]; usd: number; token: string; amount: string };
+  const unresolved = useRef<Batch[]>([]);
   const left = Math.round(Math.max(0, saved.limit - saved.spent) * 100) / 100;
   const thanked = loadThanked()[cast.hash] ?? [];
 
@@ -868,7 +884,9 @@ function Thank({ saved, cast, onClose, onSpent }: { saved: Saved; cast: Cast; on
 
   const assets = (balance?.assets ?? []).filter((a) => a.contract); // tokens (paying in ETH isn't worth the fuss here)
   const asset = assets.find((a) => pick !== undefined && a.contract === pick) ?? assets.find((a) => a.symbol === 'USDC') ?? assets[0];
-  const count = picked.size;
+  // Only people not yet paid count toward this payment (after a partial failure, a retry pays the rest)
+  const toPay = [...picked].filter((f) => !sent.fids.includes(f));
+  const count = toPay.length;
   const total = Math.round(per * count * 100) / 100;
   const maxPer = Math.floor((left / Math.max(1, count)) * 100) / 100; // keeps the total within today's limit
 
@@ -879,28 +897,39 @@ function Thank({ saved, cast, onClose, onSpent }: { saved: Saved; cast: Cast; on
     if (!asset?.price) return setError('Pick a token to pay with.');
     if (per / asset.price * count > asset.amount) return setError(`You have ${fmt(asset.amount)} ${asset.symbol} on Base. Add more, or pick fewer people.`);
     setState('sending');
-    // Accounts and Hypersnap-made accounts go separately, 10 at most per payment
-    const fids = [...picked];
-    const groups = [fids.filter((f) => f < 2 ** 32), fids.filter((f) => f >= 2 ** 32)].flatMap((g) => Array.from({ length: Math.ceil(g.length / 10) }, (_, i) => g.slice(i * 10, i * 10 + 10)));
     const done = [...sent.fids];
     const hashes = [...sent.hashes];
+    // First any payments whose outcome wasn't known, exactly as before; then everyone else, with
+    // accounts and Hypersnap-made accounts separately, 10 at most per payment
+    const retry = unresolved.current.filter((b) => !b.fids.every((f) => done.includes(f)));
+    const covered = new Set(retry.flatMap((b) => b.fids));
+    const rest = toPay.filter((f) => !covered.has(f));
+    const amount = toUnits(per, asset.price, asset.decimals);
+    const fresh: Batch[] = [rest.filter((f) => f < 2 ** 32), rest.filter((f) => f >= 2 ** 32)].flatMap((g) =>
+      Array.from({ length: Math.ceil(g.length / 10) }, (_, i) => ({ id: crypto.randomUUID(), fids: g.slice(i * 10, i * 10 + 10), usd: per, token: asset.contract!, amount })),
+    );
+    unresolved.current = retry;
     try {
-      for (const group of groups) {
-        if (group.every((f) => done.includes(f))) continue;
-        const batch = `${asset.contract}:${per}:${group.join(',')}`;
-        if (!attempt.current.has(batch)) attempt.current.set(batch, crypto.randomUUID());
-        const id = attempt.current.get(batch)!;
-        let r: { hash?: string; pending?: boolean } = { pending: true };
-        for (let i = 0; i < 8 && r.pending; i++) {
-          if (i) await new Promise((res) => setTimeout(res, 2500)); // Connect is setting up wallets for new people
-          r = await api('send', saved.key, { fids: group, usd: per, id, chainId: 8453, token: asset.contract, amount: toUnits(per, asset.price, asset.decimals) });
+      for (const b of [...retry, ...fresh]) {
+        let accepted = false;
+        if (!unresolved.current.includes(b)) unresolved.current.push(b);
+        try {
+          let r: { hash?: string; pending?: boolean } = { pending: true };
+          for (let i = 0; i < 8 && r.pending; i++) {
+            if (i) await new Promise((res) => setTimeout(res, 2500)); // Connect is setting up wallets for new people
+            r = await api('send', saved.key, { fids: b.fids, usd: b.usd, id: b.id, chainId: 8453, token: b.token, amount: b.amount });
+            if (r.pending) accepted = true;
+          }
+          if (r.pending) throw new Error('Still working on it. Check your Connect history in a minute; trying again sends the same payments, not new ones.');
+          if (r.hash) hashes.push(r.hash);
+        } catch (e) {
+          if (definitelyNotSent(e, accepted)) unresolved.current = unresolved.current.filter((x) => x !== b); // never went out
+          throw e;
         }
-        if (r.pending) throw Object.assign(new Error('Still working on it. Check your Connect history in a minute; trying again sends the same payments, not new ones.'), { unknown: true });
-        attempt.current.delete(batch);
-        done.push(...group);
-        if (r.hash) hashes.push(r.hash);
-        markThanked(cast.hash, group);
-        onSpent(per * group.length);
+        unresolved.current = unresolved.current.filter((x) => x !== b);
+        done.push(...b.fids);
+        markThanked(cast.hash, b.fids);
+        onSpent(b.usd * b.fids.length);
         setSent({ fids: [...done], hashes: [...hashes] });
       }
       save({ ...(load() ?? saved), lastPer: per }); // start here next time
@@ -942,7 +971,7 @@ function Thank({ saved, cast, onClose, onSpent }: { saved: Saved; cast: Cast; on
           <div className="thank-list">
             {HOW.map(({ how, label }) => {
               const group = repliers.filter((r) => r.how === how);
-              const pickable = group.filter((r) => canGet.has(r.fid));
+              const pickable = group.filter((r) => canGet.has(r.fid) && !sent.fids.includes(r.fid));
               if (!group.length) return null;
               const allOn = pickable.length > 0 && pickable.every((r) => picked.has(r.fid));
               return (
@@ -970,6 +999,7 @@ function Thank({ saved, cast, onClose, onSpent }: { saved: Saved; cast: Cast; on
                 key={r.fid}
                 r={r}
                 disabled={!canGet.has(r.fid)}
+                paid={sent.fids.includes(r.fid)}
                 checked={picked.has(r.fid)}
                 onToggle={() =>
                   setPicked((s) => {
