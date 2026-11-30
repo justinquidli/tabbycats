@@ -2,6 +2,7 @@
 // they're about; replies, quotes and mentions show as full casts you can answer.
 // Older activity comes from the nodes (recent casts, mentions, followers); new activity arrives
 // live from the same stream every other feed uses.
+import { isStickerUrl } from './stickers';
 import { useEffect, useMemo, useState } from 'react';
 import {
   type Cast,
@@ -134,9 +135,24 @@ function ReactionsItem({ item }: { item: Extract<Item, { type: 'reactions' }> })
         </div>
       )}
       <button className={`notif-own ${open ? 'open' : ''}`} onClick={() => setOpen(!open)} title={open ? 'Show less' : 'Show all'}>
-        {item.cast ? item.cast.text || (item.cast.embeds.length ? '📎 (a cast with attachments)' : '…') : 'One of your casts'}
+        {item.cast ? <OwnCast cast={item.cast} /> : 'One of your casts'}
       </button>
     </div>
+  );
+}
+
+// Your cast, as a reminder of what was liked: its text, and a small picture of its first image,
+// GIF or sticker (a sticker-only reply has no text at all)
+const PICTURE = /\.(png|jpe?g|gif|webp|avif)(\?|#|$)/i;
+function OwnCast({ cast }: { cast: Cast }) {
+  const url = cast.embeds.map((e) => e.url).find((u) => u && /^https:\/\//.test(u) && (PICTURE.test(u) || u.includes('imagedelivery.net')));
+  const src = url?.split('#')[0];
+  const sticker = !!url && isStickerUrl(url);
+  return (
+    <>
+      {src && <img className={sticker ? 'notif-thumb sticker' : 'notif-thumb'} src={src} alt="" loading="lazy" referrerPolicy="no-referrer" />}
+      {cast.text || (src ? (sticker ? 'Your sticker' : 'Your picture') : cast.embeds.length ? '📎 (a cast with attachments)' : '…')}
+    </>
   );
 }
 
