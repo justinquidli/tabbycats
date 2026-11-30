@@ -1051,6 +1051,8 @@ button.brand {
 .about-tagline {
   color: var(--dark-orange);
   margin-bottom: 8px !important;
+  align-self: stretch; /* full width, flush left like the sections below */
+  text-align: left;
 }
 
 .about-section {
