@@ -78,6 +78,15 @@ export async function readyToReceive(fids: number[]): Promise<Set<number>> {
   return ready;
 }
 
+// A quiet credit at the foot of every payment window
+function PoweredBy() {
+  return (
+    <a className="powered-by" href={CONNECT} target="_blank" rel="noreferrer noopener">
+      Powered by Quidli Connect
+    </a>
+  );
+}
+
 export const RECEIVE_LINK = 'https://tabbycats.party/?tips=receive';
 
 // Shown to a tipper when the person can't receive tips yet: no money moves, but they can nudge them
@@ -290,6 +299,7 @@ function TipModal({ fid, cast, onClose }: { fid: number; cast?: Cast; onClose: (
             onDisconnect={() => (store(null), setStatus(null), setView('setup'))}
           />
         )}
+        <PoweredBy />
       </div>
     </div>
   );
@@ -815,6 +825,7 @@ function ThankModal({ cast, onClose }: { cast: Cast; onClose: () => void }) {
           ×
         </button>
         {saved ? <Thank saved={saved} cast={cast} onClose={onClose} onSpent={(usd) => { const next = { ...(load() ?? saved), spent: (load() ?? saved).spent + usd }; save(next); setSaved(next); }} /> : <Setup onDone={(s) => (save(s), setSaved(s))} onCancel={onClose} />}
+        <PoweredBy />
       </div>
     </div>
   );
@@ -1116,6 +1127,7 @@ export function ReceiveModal({ onClose }: { onClose: () => void }) {
             <ReceiveTips saved={saved} />
           </>
         )}
+        <PoweredBy />
       </div>
     </div>
   );

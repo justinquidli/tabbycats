@@ -2968,3 +2968,16 @@ button.link {
 .cast-head .net-mini {
   flex: none;
 }
+
+/* "Powered by Quidli Connect" at the foot of payment windows */
+.powered-by {
+  margin-top: 2px;
+  font-size: 11px;
+  color: var(--dark-orange);
+  opacity: 0.6;
+  text-decoration: none;
+}
+.powered-by:hover {
+  opacity: 1;
+  text-decoration: underline;
+}
