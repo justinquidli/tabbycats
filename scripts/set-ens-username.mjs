@@ -12,7 +12,7 @@ import * as fc from '@farcaster/core';
 const [network, name] = process.argv.slice(2);
 const SETUP = {
   farcaster: { node: 'https://snap.farcaster.xyz:3381', fid: 3359500, keyFile: 'signer.json' },
-  hypersnap: { node: 'https://haatz.quilibrium.com', fid: 4294967372, keyFile: 'hypersnap-signer.json' },
+  hypersnap: { node: process.env.HYPERSNAP_NODE ?? 'https://haatz.quilibrium.com', fid: 4294967372, keyFile: 'hypersnap-signer.json' },
 }[network];
 if (!SETUP || !name?.endsWith('.eth')) {
   console.log('Usage: node scripts/set-ens-username.mjs <farcaster|hypersnap> <name.eth>');
