@@ -2823,3 +2823,17 @@ button.link {
   width: auto;
   object-fit: cover;
 }
+
+.mention {
+  cursor: pointer;
+}
+
+.mention:hover {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+/* a mention's card wrapper must stay inline inside the cast text */
+.cast-text .profile-hover {
+  display: inline;
+}

@@ -302,6 +302,16 @@ export default function App() {
       s.muted.some((m) => m.network === network && m.fid === fid) ? s : { ...s, muted: [...s.muted, { network, fid, username }] },
     );
 
+  // Mute from anywhere (e.g. a mention's profile card)
+  useEffect(() => {
+    const on = (e: Event) => {
+      const d = (e as CustomEvent<{ network: Network; fid: number; username?: string }>).detail;
+      setState((s) => (s.muted.some((m) => m.network === d.network && m.fid === d.fid) ? s : { ...s, muted: [...s.muted, d] }));
+    };
+    window.addEventListener('tabbycats:mute', on);
+    return () => window.removeEventListener('tabbycats:mute', on);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const setColumns = (fn: (cols: Column[]) => Column[]) => setState((s) => ({ ...s, columns: fn(s.columns) }));
 
   // New feeds are set up in the New feed dialog first, then land on the board

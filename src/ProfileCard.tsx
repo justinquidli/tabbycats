@@ -10,7 +10,11 @@ import { useWrite } from './account';
 const canHover = typeof matchMedia === 'function' && matchMedia('(hover: hover) and (pointer: fine)').matches;
 const count = (n: number | null) => (n === null ? '–' : n >= 10000 ? `${Math.round(n / 1000)}k` : n >= 1000 ? `${(n / 1000).toFixed(1)}k` : String(n));
 
-export function ProfileHover({ network, fid, onMute, children }: { network: Network; fid: number; onMute: () => void; children: ReactNode }) {
+// Mute from a card that has no feed handler (e.g. a mention): App listens for this
+export const muteAccount = (network: Network, fid: number, username?: string) => window.dispatchEvent(new CustomEvent('tabbycats:mute', { detail: { network, fid, username } }));
+
+// tap: also opens on click/tap (mentions), so phones get the card too
+export function ProfileHover({ network, fid, onMute, tap, children }: { network: Network; fid: number; onMute?: () => void; tap?: boolean; children: ReactNode }) {
   // The card is drawn on top of the page (the cast header clips anything inside it), under the name
   const [at, setAt] = useState<{ top: number; left: number } | null>(null);
   const anchor = useRef<HTMLSpanElement>(null);
@@ -27,19 +31,46 @@ export function ProfileHover({ network, fid, onMute, children }: { network: Netw
     timer.current = setTimeout(() => setAt(null), 200); // time to move onto the card
   };
   useEffect(() => () => clearTimeout(timer.current), []);
+  const card = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!at) return;
     const close = () => setAt(null); // scrolling moves the name away from the card
+    const outside = (e: PointerEvent) => {
+      if (!card.current?.contains(e.target as Node) && !anchor.current?.contains(e.target as Node)) setAt(null);
+    };
     window.addEventListener('scroll', close, true);
-    return () => window.removeEventListener('scroll', close, true);
+    document.addEventListener('pointerdown', outside, true);
+    return () => {
+      window.removeEventListener('scroll', close, true);
+      document.removeEventListener('pointerdown', outside, true);
+    };
   }, [at]);
-  if (!canHover) return <>{children}</>;
+  const show = () => {
+    const r = anchor.current?.getBoundingClientRect();
+    if (r) setAt({ top: r.bottom + 6, left: Math.max(8, Math.min(r.left, window.innerWidth - 296)) });
+  };
+  if (!canHover && !tap) return <>{children}</>;
   return (
-    <span className="profile-hover" ref={anchor} onMouseEnter={enter} onMouseLeave={leave}>
+    <span
+      className="profile-hover"
+      ref={anchor}
+      onMouseEnter={canHover ? enter : undefined}
+      onMouseLeave={canHover ? leave : undefined}
+      onClick={
+        tap
+          ? (e) => {
+              e.stopPropagation();
+              clearTimeout(timer.current);
+              if (at) setAt(null);
+              else show();
+            }
+          : undefined
+      }
+    >
       {children}
       {at &&
         createPortal(
-          <div style={{ position: 'fixed', top: at.top, left: at.left, zIndex: 50 }} onMouseEnter={() => clearTimeout(timer.current)} onMouseLeave={leave}>
+          <div ref={card} style={{ position: 'fixed', top: at.top, left: at.left, zIndex: 50 }} onMouseEnter={() => clearTimeout(timer.current)} onMouseLeave={canHover ? leave : undefined}>
             <ProfileCard network={network} fid={fid} onMute={onMute} />
           </div>,
           document.body,
@@ -48,7 +79,7 @@ export function ProfileHover({ network, fid, onMute, children }: { network: Netw
   );
 }
 
-function ProfileCard({ network, fid, onMute }: { network: Network; fid: number; onMute: () => void }) {
+function ProfileCard({ network, fid, onMute }: { network: Network; fid: number; onMute?: () => void }) {
   const p = useProfile(network, fid);
   const [card, setCard] = useState<Card | null | undefined>(undefined);
   const { accounts } = useWrite();
@@ -87,7 +118,7 @@ function ProfileCard({ network, fid, onMute }: { network: Network; fid: number; 
             className="btn-quiet small"
             onClick={() => {
               const who = p?.username ? `@${p.username}` : `fid ${fid}`;
-              if (confirm(`Mute ${who}? Their casts will be hidden in every feed.`)) onMute();
+              if (confirm(`Mute ${who}? Their casts will be hidden in every feed.`)) (onMute ? onMute() : muteAccount(network, fid, p?.username));
             }}
           >
             Mute

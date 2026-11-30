@@ -77,7 +77,13 @@ function Linkified({ text }: { text: string }) {
 
 function Mention({ network, fid }: { network: Network; fid: number }) {
   const p = useProfile(network, fid);
-  return <span className="mention">@{p?.username ?? `fid:${fid}`}</span>;
+  return (
+    <ProfileHover network={network} fid={fid} tap>
+      <span className="mention" role="button" tabIndex={0} title="See profile">
+        @{p?.username ?? `fid:${fid}`}
+      </span>
+    </ProfileHover>
+  );
 }
 
 function CastText({ cast }: { cast: Cast }) {
