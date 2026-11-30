@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import QR from 'qrcode';
-import { type Cast, NETWORKS, type Network, getProfile } from './api';
+import { type Cast, NETWORKS, type Network, getCast, getProfile } from './api';
 import { CAST_LIMIT, castEmbeds, postCast, targetsFor } from './write';
 import { LinkCard } from './CastCard';
 import { MAX_PHOTOS, uploadPhoto } from './upload';
@@ -318,8 +318,23 @@ export function Composer({
   const limit = CAST_LIMIT;
   const bytes = new TextEncoder().encode(text).length;
   const account = accounts[network]!;
-  // Where this goes: a reply goes where its cast lives; when both sign-ins are the same account, it goes to both
-  const targets = targetsFor(accounts, parent ? (parent.on ?? [parent.network]) : available, network);
+  // Where this goes: a reply goes where its cast lives; when both sign-ins are the same account, it goes to both.
+  // Feeds don't always know every network a cast is on (older casts are loaded from one), so check
+  // the other networks you're signed in to before replying.
+  const [parentOn, setParentOn] = useState<Network[]>(() => (parent ? parent.on ?? [parent.network] : []));
+  useEffect(() => {
+    if (!parent) return;
+    let live = true;
+    const missing = available.filter((n) => !parentOn.includes(n));
+    Promise.all(missing.map((n) => getCast(n, { fid: parent.fid, hash: parent.hash }).then((c) => (c ? n : null)))).then(
+      (found) => live && found.some(Boolean) && setParentOn((on) => [...new Set([...on, ...(found.filter(Boolean) as Network[])])]),
+    );
+    return () => {
+      live = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [parent?.hash]);
+  const targets = targetsFor(accounts, parent ? parentOn : available, network);
   const everywhere = targets.length > 1;
 
   // @mention autocomplete

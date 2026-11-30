@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { NewFeed } from './NewFeed';
-import { type Cast, NETWORKS, type Network, peekProfile } from './api';
+import { type Cast, NETWORKS, type Network, getCast, peekProfile } from './api';
 import { react, targetsFor } from './write';
 import { AboutModal } from './About';
 import { type Board, boardIdFromUrl, takeBoard } from './board';
@@ -219,18 +219,30 @@ export default function App() {
         : '',
     );
   };
+  // Feeds don't always know every network a cast is on (older casts are loaded from one), so before
+  // replying or reacting, ask the other networks you're signed in to whether they have it too
+  const withAllNetworks = async (cast: Cast): Promise<Cast> => {
+    const on = cast.on ?? [cast.network];
+    const missing = (Object.keys(accounts) as Network[]).filter((n) => !on.includes(n));
+    if (!missing.length) return cast;
+    const found = await Promise.all(missing.map((n) => getCast(n, { fid: cast.fid, hash: cast.hash }).then((c) => (c ? n : null), () => null)));
+    const extra = found.filter(Boolean) as Network[];
+    return extra.length ? { ...cast, on: [...on, ...extra] } : cast;
+  };
   const writeApi = useMemo(
     () => ({
       accounts,
       signIn: (network?: Network) => setSigningIn(network ?? 'choose'),
-      compose: (parent?: Cast) => {
-        if (!parent) return hasAccount ? setComposing({}) : setSigningIn('choose');
+      compose: async (original?: Cast) => {
+        if (!original) return hasAccount ? setComposing({}) : setSigningIn('choose');
+        const parent = await withAllNetworks(original);
         // Reply on whichever network the cast is on that you're signed in to
         const network = writableNetwork(parent);
         if (network) setComposing({ parent, network });
         else needOtherNetwork(parent, 'reply to');
       },
-      react: async (kind: 'like' | 'recast', cast: Cast) => {
+      react: async (kind: 'like' | 'recast', original: Cast) => {
+        const cast = await withAllNetworks(original);
         const network = writableNetwork(cast);
         if (!network) {
           needOtherNetwork(cast, kind === 'like' ? 'like' : 'recast');

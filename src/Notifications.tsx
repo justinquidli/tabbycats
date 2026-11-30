@@ -250,8 +250,16 @@ export function Notifications({
       const why = whyFor(c, fid);
       return why ? [{ cast: c, why }] : [];
     });
+    // The same cast often arrives from both networks: keep one, but remember every network it's
+    // on, so replying to it reaches the same networks (a Hypersnap-only reply wouldn't show on Farcaster)
+    const merged = new Map<string, { cast: Cast; why: Why }>();
     for (const { cast, why } of [...liveCasts, ...backlog.casts]) {
-      if (castItems.has(cast.hash) || isMuted(cast.fid) || fh.removed.has(cast.hash) || !onNet(cast)) continue;
+      const prev = merged.get(cast.hash);
+      const on = [...new Set([...(prev ? prev.cast.on ?? [prev.cast.network] : []), ...(cast.on ?? [cast.network])])];
+      merged.set(cast.hash, { cast: { ...(prev?.cast ?? cast), on }, why: prev?.why ?? why });
+    }
+    for (const { cast, why } of merged.values()) {
+      if (isMuted(cast.fid) || fh.removed.has(cast.hash) || !onNet(cast)) continue;
       castItems.set(cast.hash, { type: 'cast', key: `c:${cast.hash}`, ts: cast.ts, cast, why });
     }
 
