@@ -142,15 +142,12 @@ export async function tipStatus(request) {
 }
 
 // What you can tip with on a chain: its own coin plus real tokens you hold, with dollar values
-export async function tipBalance(request) {
-  const key = keyFrom(request);
-  if (!key) return reply({ error: 'Set up tipping first.' }, 400);
-  const chainId = Number((await request.json().catch(() => ({})))?.chainId);
+// One chain's holdings: its own coin plus real tokens (enough trading to have a price), in dollars
+async function chainAssets(key, chainId) {
   const chain = CHAINS[chainId];
-  if (!chain) return reply({ error: 'Unsupported chain' }, 400);
   const res = await connect(`/drop/balance?chainId=${chainId}`, key);
-  if (res.status === 401 || res.status === 403) return reply({ error: 'Your Connect key stopped working. Set up tipping again.' }, 401);
-  if (!res.ok) return reply({ error: (await errorText(res)) || `Couldn't load your ${chain.name} balance.` }, 502);
+  if (res.status === 401 || res.status === 403) throw Object.assign(new Error('Your Connect key stopped working. Set up tipping again.'), { status: 401 });
+  if (!res.ok) throw Object.assign(new Error((await errorText(res)) || `Couldn't load your ${chain.name} balance.`), { status: 502 });
   const data = await res.json();
   const assets = data.assets ?? [];
   const native = assets.find((a) => a.type === 'native');
@@ -168,8 +165,49 @@ export async function tipBalance(request) {
     if (!p || p.liq < MIN_LIQUIDITY) continue;
     list.push({ symbol: t.symbol, name: t.name, contract: t.tokenContract, decimals: t.decimals, amount: amount(t), price: p.price });
   }
-  list.sort((a, b) => (b.price ?? 0) * b.amount - (a.price ?? 0) * a.amount);
-  return reply({ chain: { id: chainId, ...chain }, wallet: data.walletAddress ?? null, nativeAmount, assets: list }); // wallet: where tips are sent from, so where to add funds
+  list.sort((x, y) => (y.price ?? 0) * y.amount - (x.price ?? 0) * x.amount);
+  // wallet: where tips are sent from, so where to add funds
+  return { chain: { id: chainId, ...chain }, wallet: data.walletAddress ?? null, nativeAmount, assets: list };
+}
+
+export async function tipBalance(request) {
+  const key = keyFrom(request);
+  if (!key) return reply({ error: 'Set up tipping first.' }, 400);
+  const chainId = Number((await request.json().catch(() => ({})))?.chainId);
+  if (!CHAINS[chainId]) return reply({ error: 'Unsupported chain' }, 400);
+  try {
+    return reply(await chainAssets(key, chainId));
+  } catch (e) {
+    return reply({ error: e.message }, e.status ?? 502);
+  }
+}
+
+// Everything in your Connect wallet across chains (EVM chains share one address; Solana has its
+// own), for the hover card on the wallet address. A few chains at a time, to be gentle on Connect.
+export async function tipPortfolio(request) {
+  const key = keyFrom(request);
+  if (!key) return reply({ error: 'Set up tipping first.' }, 400);
+  const solana = (await request.json().catch(() => ({})))?.family === 'solana';
+  const ids = Object.keys(CHAINS).map(Number).filter((id) => (id === SOLANA) === solana);
+  const results = [];
+  for (let i = 0; i < ids.length; i += 4) {
+    results.push(...(await Promise.all(ids.slice(i, i + 4).map((id) => chainAssets(key, id).catch(() => new Promise((r) => setTimeout(r, 600)).then(() => chainAssets(key, id)).catch(() => null)))))); // one retry
+  }
+  const chains = results
+    .filter(Boolean)
+    .map((r) => ({
+      id: r.chain.id,
+      name: r.chain.name,
+      assets: r.assets
+        .filter((a) => a.amount > 0)
+        .map((a) => ({ symbol: a.symbol, amount: a.amount, usd: a.price ? a.amount * a.price : null }))
+        .filter((a) => a.usd === null || a.usd >= 0.01),
+    }))
+    .filter((c) => c.assets.length)
+    .sort((x, y) => y.assets.reduce((u, a) => u + (a.usd ?? 0), 0) - x.assets.reduce((u, a) => u + (a.usd ?? 0), 0));
+  const total = chains.reduce((t, c) => t + c.assets.reduce((u, a) => u + (a.usd ?? 0), 0), 0);
+  const failed = ids.filter((id, i) => !results[i]).map((id) => CHAINS[id].name);
+  return reply({ total, chains, failed });
 }
 
 // Where a tip to a Hypersnap-made account goes: the wallet that owns it

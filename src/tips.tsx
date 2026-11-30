@@ -240,27 +240,90 @@ interface Balance {
 }
 const fmt = (n: number) => (n >= 1000 ? Math.round(n).toLocaleString() : n >= 0.995 ? n.toLocaleString(undefined, { maximumFractionDigits: 2 }) : String(Number(n.toPrecision(2))));
 
-// Where to add funds: your Connect wallet, which tips are sent from
-function Deposit({ wallet, what, chain }: { wallet: string; what: string; chain: string }) {
+// Where to add funds: your Connect wallet, which tips are sent from. Hover (or tap) the address
+// to see what's in it on every chain.
+interface Portfolio {
+  total: number;
+  chains: { id: number; name: string; assets: { symbol: string; amount: number; usd: number | null }[] }[];
+  failed: string[]; // chains Connect couldn't check just now
+}
+const portfolios = new Map<string, { at: number; p: Promise<Portfolio> }>(); // a minute's memory per wallet
+
+function loadPortfolio(apiKey: string, solana: boolean): Promise<Portfolio> {
+  const id = `${solana}:${apiKey.slice(-8)}`;
+  const hit = portfolios.get(id);
+  if (hit && Date.now() - hit.at < 60000) return hit.p;
+  const p = api<Portfolio>('portfolio', apiKey, { family: solana ? 'solana' : 'evm' });
+  p.catch(() => portfolios.delete(id));
+  portfolios.set(id, { at: Date.now(), p });
+  return p;
+}
+
+function WalletCard({ apiKey, solana }: { apiKey: string; solana: boolean }) {
+  const [data, setData] = useState<Portfolio | null>(null);
+  const [error, setError] = useState('');
+  useEffect(() => {
+    let live = true;
+    loadPortfolio(apiKey, solana).then(
+      (d) => live && setData(d),
+      (e) => live && setError((e as Error).message),
+    );
+    return () => {
+      live = false;
+    };
+  }, [apiKey, solana]);
+  return (
+    <div className="tip-portfolio" role="tooltip">
+      <div className="tip-portfolio-head">
+        <b>In your Connect wallet</b>
+        {data && <span>{money(Math.round(data.total * 100) / 100)}</span>}
+      </div>
+      {!data && !error && <p className="hint">Checking {solana ? 'Solana' : 'every chain'}…</p>}
+      {error && <p className="error">{error}</p>}
+      {data && !data.chains.length && <p className="hint">Nothing here yet.</p>}
+      {data?.chains.map((c) => (
+        <div key={c.id} className="tip-portfolio-chain">
+          <span className="tip-portfolio-name">{c.name}</span>
+          {c.assets.map((a) => (
+            <div key={a.symbol} className="tip-portfolio-row">
+              <span>
+                {fmt(a.amount)} {a.symbol}
+              </span>
+              <span>{a.usd === null ? '' : money(Math.round(a.usd * 100) / 100)}</span>
+            </div>
+          ))}
+        </div>
+      ))}
+      {!!data?.failed.length && <p className="hint">Couldn't check {data.failed.join(', ')} just now.</p>}
+    </div>
+  );
+}
+
+function Deposit({ wallet, what, chain, apiKey }: { wallet: string; what: string; chain: string; apiKey: string }) {
   const [copied, setCopied] = useState(false);
+  const [showing, setShowing] = useState(false);
   return (
     <div className="tip-deposit">
       <span>
         Send {what} on <b>{chain}</b> to your Connect wallet:
       </span>
-      <div className="tip-address">
-        <code>{wallet}</code>
+      <div className="tip-address" onMouseEnter={() => setShowing(true)} onMouseLeave={() => setShowing(false)}>
+        <code tabIndex={0} title="See what's in this wallet" onClick={() => setShowing(!showing)} onFocus={() => setShowing(true)} onBlur={() => setShowing(false)}>
+          {wallet}
+        </code>
         <button
           className="btn-quiet"
           onClick={() => navigator.clipboard.writeText(wallet).then(() => (setCopied(true), setTimeout(() => setCopied(false), 1500)), () => {})}
         >
           {copied ? 'Copied' : 'Copy'}
         </button>
+        {showing && <WalletCard apiKey={apiKey} solana={chain === 'Solana'} />}
       </div>
       <span className="tip-deposit-warn">
         {chain === 'Solana'
           ? 'This is your Solana address: send Solana tokens only.'
           : `The same address works on every EVM chain, so make sure you send on ${chain}: that's where this tip comes from.`}
+        {' '}Hover the address to see your balances.
       </span>
     </div>
   );
@@ -402,7 +465,7 @@ function Tip({ saved, status, fid, who, onSpent, onPay, onManage, onReconnect }:
         {chainId === SOLANA && ' The first tip of a token to someone also costs about 0.002 SOL.'}
       </p>
       {balance?.wallet && asset && (needsGas || short) && (
-        <Deposit wallet={balance.wallet} chain={balance.chain.name} what={needsGas && short && asset.contract ? `${asset.symbol} and some ${native} for fees` : needsGas ? native : asset.symbol} />
+        <Deposit apiKey={saved.key} wallet={balance.wallet} chain={balance.chain.name} what={needsGas && short && asset.contract ? `${asset.symbol} and some ${native} for fees` : needsGas ? native : asset.symbol} />
       )}
       <p className="hint">
         {money(left)} of your {money(saved.limit)} daily limit left
@@ -433,7 +496,7 @@ function Manage({ saved, status, onLimit, onBack, onDisconnect }: { saved: Saved
         Connected as {status?.username ? `@${status.username}` : 'your Connect account'}
         {status?.usdc !== null && status?.usdc !== undefined && ` · ${money(status.usdc)} USDC`}
       </p>
-      {status?.wallet && <Deposit wallet={status.wallet} chain="Base" what="USDC (or any token)" />}
+      {status?.wallet && <Deposit apiKey={saved.key} wallet={status.wallet} chain="Base" what="USDC (or any token)" />}
       <div className="field tip-limit">
         <label>Daily tip limit</label>
         <div className="switch small">
