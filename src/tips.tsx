@@ -103,14 +103,17 @@ function Setup({ onDone, onCancel }: { onDone: (s: Saved, st: Status) => void; o
   const [status, setStatus] = useState<Status | null>(null);
   const [error, setError] = useState('');
   const [checking, setChecking] = useState(false);
-  // Say how to sign in for the network you use here (Hypersnap accounts sign in to Connect with a wallet)
+  // How to sign in to Connect. Hypersnap accounts from before the split are Farcaster accounts
+  // too, so Farcaster works for them. Accounts made on Hypersnap use any wallet or email: the
+  // Connect account only needs to be yours, not tied to the wallet behind your recovery phrase.
   const { accounts } = useWrite();
+  const madeOnHypersnap = !!accounts.hypersnap && accounts.hypersnap.fid >= 2 ** 32;
   const signIn =
-    accounts.farcaster && !accounts.hypersnap
+    accounts.farcaster || (accounts.hypersnap && !madeOnHypersnap)
       ? 'Sign in with Farcaster'
-      : accounts.hypersnap && !accounts.farcaster
-        ? 'Sign in with your wallet'
-        : 'Sign in with Farcaster, or with your wallet if you’re on Hypersnap';
+      : madeOnHypersnap
+        ? 'Sign in with any wallet or email'
+        : 'Sign in with Farcaster, or with any wallet or email';
 
   const check = async (k: string) => {
     setStatus(null);
