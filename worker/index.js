@@ -365,6 +365,14 @@ export default {
       if (env.SUBMIT_LIMIT && !(await env.SUBMIT_LIMIT.limit({ key: ip })).success) return json({ error: 'Slow down a little' }, 429);
       return submit(request);
     }
+    // Our sticker pack is for every app: let other sites read it (it's public artwork)
+    if (url.pathname.startsWith('/stickers/')) {
+      const asset = await env.ASSETS.fetch(request);
+      const res = new Response(asset.body, asset);
+      res.headers.set('access-control-allow-origin', '*');
+      res.headers.set('cache-control', 'public, max-age=3600');
+      return res;
+    }
     return withSecurityHeaders(await env.ASSETS.fetch(request));
   },
 };

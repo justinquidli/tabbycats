@@ -7,6 +7,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 
 const STORE = 'tabbycats:stickers';
+// Our own pack: the one pack that comes installed (removable like any other). Served from this
+// site, so it's read directly rather than through the Worker.
+export const TABBYCATS_PACK = 'https://tabbycats.party/stickers/tabbycats/pack.json';
 
 export interface Sticker {
   id: string;
@@ -46,7 +49,12 @@ async function getJson<T>(path: string): Promise<T> {
   if (!r.ok) throw new Error(d.error || 'Something went wrong. Try again.');
   return d as T;
 }
-const fetchPack = (url: string) => getJson<Pack>(`/api/stickers/pack?url=${encodeURIComponent(url)}`);
+const fetchPack = async (url: string): Promise<Pack> => {
+  if (url !== TABBYCATS_PACK) return getJson<Pack>(`/api/stickers/pack?url=${encodeURIComponent(url)}`);
+  const d = await getJson<Pack & { stickers: (Sticker & { url: string })[] }>('/stickers/tabbycats/pack.json');
+  return { manifestUrl: TABBYCATS_PACK, id: d.id, name: d.name, description: d.description, author: d.author, stickers: d.stickers.map(({ id, name, alt, url, tags }) => ({ id, name, alt, url, tags })) };
+};
+const firstTime = () => localStorage.getItem(STORE) === null;
 
 // A pack's own labels say which stickers accuse someone: rule codes other than commendations
 // (G1–G7, AG1–AG3 in the Network Code pack)
@@ -67,14 +75,15 @@ export const isStickerUrl = (url: string) => {
 
 export function StickerPicker({ onPick, onClose }: { onPick: (sticker: Sticker, pack: Pack) => void; onClose: () => void }) {
   const [packs, setPacks] = useState(loadPacks);
-  const [view, setView] = useState<'mine' | 'browse'>(packs.length ? 'mine' : 'browse');
+  const [view, setView] = useState<'mine' | 'browse'>(packs.length || firstTime() ? 'mine' : 'browse');
   const [q, setQ] = useState('');
   const store = (next: Pack[]) => (savePacks(next), setPacks(next));
 
   // Refresh installed packs quietly (creators add stickers; old links keep working)
   useEffect(() => {
     let live = true;
-    Promise.all(loadPacks().map((p) => fetchPack(p.manifestUrl).catch(() => p))).then((fresh) => live && fresh.length && store(fresh));
+    if (firstTime()) fetchPack(TABBYCATS_PACK).then((p) => live && store([p]), () => live && (store([]), setView('browse')));
+    else Promise.all(loadPacks().map((p) => fetchPack(p.manifestUrl).catch(() => p))).then((fresh) => live && fresh.length && store(fresh));
     return () => {
       live = false;
     };
@@ -110,7 +119,7 @@ function Mine({ packs, q, onPick, onBrowse }: { packs: Pack[]; q: string; onPick
   if (!packs.length)
     return (
       <div className="sticker-empty">
-        <p>No sticker packs yet.</p>
+        <p>{firstTime() ? 'Loading stickers…' : 'No sticker packs yet.'}</p>
         <button className="btn-quiet" onClick={onBrowse}>
           Browse packs
         </button>
@@ -180,14 +189,15 @@ function Browse({ installed, onAdd, onRemove }: { installed: Pack[]; onAdd: (p: 
     }
   };
 
-  // Directory packs plus any you added by link
-  const extra = installed.filter((p) => !dir?.some((d) => d.manifestUrl === p.manifestUrl));
+  // Ours first (it's not in the public directory), then the directory, then any you added by link
+  const ours = { name: 'TabbyCats', manifestUrl: TABBYCATS_PACK, author: 'TabbyCats' };
+  const extra = installed.filter((p) => p.manifestUrl !== TABBYCATS_PACK && !dir?.some((d) => d.manifestUrl === p.manifestUrl));
   return (
     <div className="sticker-body">
       <p className="hint">Packs from the public sticker directory, in its order. Add any you like; they're saved on this device only.</p>
       {!dir && !error && <p className="hint">Loading packs…</p>}
       <ul className="sticker-dir">
-        {[...(dir ?? []), ...extra.map((p) => ({ name: p.name, manifestUrl: p.manifestUrl, author: p.author?.name ?? '' }))].map((p) => (
+        {[ours, ...(dir ?? []), ...extra.map((p) => ({ name: p.name, manifestUrl: p.manifestUrl, author: p.author?.name ?? '' }))].map((p) => (
           <li key={p.manifestUrl}>
             <div>
               <b>{p.name}</b>
