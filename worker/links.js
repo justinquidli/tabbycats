@@ -1,17 +1,17 @@
-// The Linkcast feed comes from Linkcast (linkcast.xyz), a client for discovering links shared by its
-// trusted Farcaster users. TabbyCats reads only what Linkcast publishes for outside use, its RSS
-// feeds (its robots.txt asks tools to stay off its API):
-//  - Top: the newest item of the daily Top 24h digest, the previous UTC day's most popular links
-//    across Farcaster in Linkcast's own order
-//  - Latest: the newest links from Linkcast's trusted users, for ones posted after the feed opened
-// RSS gives cast hashes but not authors' fids, which the page needs to load each cast, so each hash
-// is looked up on the Hypersnap node (casts from both networks are there). Cached so Linkcast and
-// the node see only a few requests.
+// The Linkcast feed comes from Linkcast (linkcast.xyz), a client for discovering links shared on
+// Farcaster. TabbyCats stays off its API (its robots.txt asks tools to) and reads its public pages:
+//  - Top: its live Top 24h page, the last 24 hours' most popular links across Farcaster in Linkcast's
+//    own order (falling back to the daily Top 24h RSS digest if the page can't be read)
+//  - Latest: its Latest RSS, new links from its trusted users, for ones posted after the feed opened
+// Neither gives authors' fids, which the page needs to load each cast, so each hash is looked up on
+// the Hypersnap node (casts from both networks are there). Cached so Linkcast and the node see only
+// a few requests.
 const LATEST_RSS = 'https://linkcast.xyz/rss.xml';
+const TOP_PAGE = 'https://linkcast.xyz/top/24h';
 const TOP_RSS = 'https://linkcast.xyz/top/24h/rss.xml';
 const NODE = 'https://haatz.quilibrium.com';
 const CAST_LINK = /linkcast\.xyz\/cast\/(?:0x)?([0-9a-f]{40})/gi;
-const MAX_TOP = 40; // one node lookup each; Workers allow 50 outgoing requests per call
+const MAX_TOP = 24; // a node lookup each (two if retried); Workers allow 50 outgoing requests per call
 
 const reply = (data, maxAge) =>
   new Response(JSON.stringify(data), { headers: { 'content-type': 'application/json', 'cache-control': `public, max-age=${maxAge}` } });
@@ -40,6 +40,20 @@ async function castRef(hash) {
   }
 }
 
+// Look up many hashes, 6 at a time (a Worker's open-connection limit), each tried twice, keeping order
+async function castRefs(hashes) {
+  const out = new Array(hashes.length).fill(null);
+  let next = 0;
+  const worker = async () => {
+    while (next < hashes.length) {
+      const i = next++;
+      out[i] = (await castRef(hashes[i])) ?? (await castRef(hashes[i]));
+    }
+  };
+  await Promise.all(Array.from({ length: 6 }, worker));
+  return out.filter(Boolean);
+}
+
 async function cached(key, maxAge, make) {
   const req = new Request(`https://links.tabbycats.party/${key}`);
   const hit = await caches.default.match(req);
@@ -54,19 +68,36 @@ async function cached(key, maxAge, make) {
   }
 }
 
-// Yesterday's top links on Farcaster, in Linkcast's order (the digest changes once a day)
+// The ranked casts on Linkcast's Top 24h page (each is an <li><article data-cast="hash">), in order
+async function topFromPage() {
+  const r = await fetch(TOP_PAGE, { headers: { accept: 'text/html', 'user-agent': 'TabbyCats (+https://tabbycats.party)' }, signal: AbortSignal.timeout(10000) });
+  if (!r.ok) throw new Error(`Linkcast answered ${r.status}`);
+  return [...(await r.text()).matchAll(/<li><article data-cast="([0-9a-f]{40})"/g)].map((m) => m[1]);
+}
+
+// Yesterday's top links from the daily digest (used if the live page can't be read)
+async function topFromDigest() {
+  const [newest] = await rssItems(TOP_RSS);
+  return newest ? [...decode(tag(newest, 'description')).matchAll(CAST_LINK)].map((m) => m[1].toLowerCase()) : [];
+}
+
+// The last 24 hours' top links on Farcaster, in Linkcast's order
 export const topLinks = () =>
-  cached('top-daily', 3600, async () => {
-    const [newest] = await rssItems(TOP_RSS);
-    if (!newest) return { casts: [] };
-    const hashes = [...new Set([...decode(tag(newest, 'description')).matchAll(CAST_LINK)].map((m) => m[1].toLowerCase()))].slice(0, MAX_TOP);
-    return { day: decode(tag(newest, 'title')), casts: (await Promise.all(hashes.map(castRef))).filter(Boolean) };
+  cached('top-24h-v2', 900, async () => {
+    let hashes = await topFromPage().catch(() => []);
+    let period = '24h';
+    if (!hashes.length) {
+      hashes = await topFromDigest();
+      period = 'yesterday';
+    }
+    const unique = [...new Set(hashes)].slice(0, MAX_TOP);
+    return { period, casts: await castRefs(unique) };
   });
 
 // The newest links from Linkcast's trusted users (for ones posted after the feed opened)
 export const latestLinks = () =>
-  cached('latest-rss', 180, async () => {
+  cached('latest-rss-v2', 180, async () => {
     const items = await rssItems(LATEST_RSS);
-    const hashes = [...new Set(items.map((it) => (tag(it, 'guid').match(/\/cast\/(?:0x)?([0-9a-f]{40})/i) ?? [])[1]?.toLowerCase()).filter(Boolean))].slice(0, 30);
-    return { casts: (await Promise.all(hashes.map(castRef))).filter(Boolean) };
+    const hashes = [...new Set(items.map((it) => (tag(it, 'guid').match(/\/cast\/(?:0x)?([0-9a-f]{40})/i) ?? [])[1]?.toLowerCase()).filter(Boolean))].slice(0, MAX_TOP);
+    return { casts: await castRefs(hashes) };
   });

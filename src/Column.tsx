@@ -152,11 +152,12 @@ function useChannelHistory(urls: string[] = [], perChannel = 60) {
   return { casts, loading };
 }
 
-// The Linkcast feed (from Linkcast's RSS, via the Worker): yesterday's top links in Linkcast's order, then links
+// The Linkcast feed (from Linkcast's public pages, via the Worker): the last 24 hours' top links in Linkcast's order, then links
 // posted after the feed opened, newest first above them. Linkcast sends cast ids (it reads both
 // Farcaster and Hypersnap); each cast loads from Farcaster, or from Hypersnap if it's only there.
 function useLinks(on: boolean) {
   const [top, setTop] = useState<Cast[]>([]);
+  const [period, setPeriod] = useState<'24h' | 'yesterday'>('24h'); // which Linkcast ranking the top came from
   const [newer, setNewer] = useState<Cast[]>([]);
   const [loading, setLoading] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -174,10 +175,12 @@ function useLinks(on: boolean) {
     setLoading(true);
     fetch('/api/links/top')
       .then((r) => (r.ok ? r.json() : Promise.reject()))
-      .then(async (d: { casts: { fid: number; hash: string }[] }) => {
+      .then(async (d: { period?: string; casts: { fid: number; hash: string }[] }) => {
         d.casts.forEach((c) => seen.add(c.hash));
         const casts = await load(d.casts);
-        if (live) setTop(casts);
+        if (!live) return;
+        setTop(casts);
+        setPeriod(d.period === 'yesterday' ? 'yesterday' : '24h');
       })
       .catch(() => live && setFailed(true))
       .finally(() => live && setLoading(false));
@@ -213,7 +216,7 @@ function useLinks(on: boolean) {
     const isNew = new Set(newer.map((c) => c.hash));
     return new Set(top.map((c) => c.hash).filter((h) => !isNew.has(h)));
   }, [newer, top]);
-  return { list, topHashes, loading, failed };
+  return { list, topHashes, period, loading, failed };
 }
 
 // What the Cats feed searches for older casts (each result is still checked by isCatCast)
@@ -488,7 +491,7 @@ export function about(col: Column): string {
     case 'channel':
       return `Everything posted in /${col.channel?.id ?? 'this channel'}.`;
     case 'links':
-      return "Links people are sharing, from Linkcast: yesterday's top links first, then new ones from Linkcast's trusted sharers as they come in.";
+      return "Links people are sharing, from Linkcast: the last 24 hours' top links first, then new ones from Linkcast's trusted sharers as they come in.";
     case 'keywords':
       return col.words?.length
         ? `Casts that mention ${describeWords(col.words)}. New ones show up as they're posted.`
@@ -907,7 +910,9 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
             col.kind !== 'links'
               ? null
               : isTop && (i === 0 || !links.topHashes.has(all[i - 1].hash))
-                ? "🔥 Yesterday's top links"
+                ? links.period === 'yesterday'
+                  ? "🔥 Yesterday's top links"
+                  : '🔥 Top of the last 24h'
                 : !isTop && i === 0
                   ? 'New since you opened'
                   : null;

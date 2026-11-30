@@ -90,7 +90,7 @@ function AddColumn({
           <img className="add-icon" src={LINKCAST_ICON} alt="" referrerPolicy="no-referrer" />
         </span>
         <b>Linkcast</b>
-        <small>Yesterday's top links, then new ones as they're shared</small>
+        <small>The day's top links, then new ones as they're shared</small>
       </button>
 
       <h3 className="add-group">People</h3>
