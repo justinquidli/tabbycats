@@ -78,7 +78,7 @@ function NotSetUp({ who, cast, onClose }: { who: string; cast?: Cast; onClose: (
   return (
     <>
       <div className="tip-icon">🐾</div>
-      <h2>{who} can't receive tips yet</h2>
+      <h2>{who.startsWith('fid ') ? "This account can't receive tips yet" : `${who} can't receive tips yet`}</h2>
       <p className="hint">Accounts made on Hypersnap connect Quidli once to get tips. Let them know, and tip again once they have.</p>
       <div className="tip-actions tip-share">
         <button className="btn-quiet" onClick={onClose}>
@@ -605,7 +605,7 @@ function Tip({ saved, fid, cast, onClose, who, onSpent, onPay, onManage, onRecon
     return (
       <>
         <div className="tip-icon">🐾</div>
-        <h2>Sent {money(usd)} to {who}</h2>
+        <h2>{who.startsWith('fid ') ? `Sent ${money(usd)}` : `Sent ${money(usd)} to ${who}`}</h2>
         <p className="hint">
           {tokens && asset ? `${fmt(tokens)} ${asset.symbol}` : asset?.symbol} on {balance?.chain.name}, from your Connect wallet.
         </p>
@@ -636,7 +636,7 @@ function Tip({ saved, fid, cast, onClose, who, onSpent, onPay, onManage, onRecon
   return (
     <>
       <div className="tip-icon">🐾</div>
-      <h2>Tip {who}</h2>
+      <h2>{who.startsWith('fid ') ? 'Send a tip' : `Tip ${who}`}</h2>
       {left <= 0 ? (
         <p className="tip-limit-hit">
           You've hit today's {money(saved.limit)} limit.{' '}

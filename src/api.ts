@@ -332,10 +332,12 @@ export function getProfile(network: Network, fid: number): Promise<Profile> {
   const key = `${network}:${fid}`;
   let req = profileRequests.get(key);
   if (!req) {
+    type UserData = { messages: { data: { userDataBody: { type: string; value: string } } }[] };
+    // If Farcaster's node can't be reached (some networks block its port), Hypersnap's node has
+    // the same profile for accounts from before the split.
     req = limited(() =>
-      get<{ messages: { data: { userDataBody: { type: string; value: string } } }[] }>(
-        network,
-        `/v1/userDataByFid?fid=${fid}`,
+      get<UserData>(network, `/v1/userDataByFid?fid=${fid}`).catch((e) =>
+        network === 'farcaster' && fid < 2 ** 32 ? get<UserData>('hypersnap', `/v1/userDataByFid?fid=${fid}`) : Promise.reject(e),
       ),
     )
       .then((d) => {
