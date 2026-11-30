@@ -73,7 +73,7 @@ export function saveAccount(network: Network, a: Account | null) {
 export interface WriteApi {
   accounts: Accounts;
   signIn: (network?: Network) => void;
-  compose: (parent?: Cast) => void;
+  compose: (parent?: Cast, text?: string) => void; // text: start the composer with this (e.g. a tip note)
   react: (kind: 'like' | 'recast', cast: Cast) => Promise<void>;
 }
 
@@ -300,6 +300,7 @@ export function Composer({
   parent,
   parentName,
   replyNetwork,
+  initialText,
   onClose,
   onSent,
 }: {
@@ -307,12 +308,13 @@ export function Composer({
   parent?: Cast;
   parentName?: string;
   replyNetwork?: Network; // replies go to the network chosen for the cast
+  initialText?: string;
   onClose: () => void;
   onSent: (note?: string) => void;
 }) {
   const available = (Object.keys(NETWORKS) as Network[]).filter((n) => accounts[n]);
   const [network, setNetwork] = useState<Network>(replyNetwork ?? (accounts.farcaster ? 'farcaster' : available[0]));
-  const [text, setText] = useState('');
+  const [text, setText] = useState(initialText ?? '');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const limit = CAST_LIMIT;

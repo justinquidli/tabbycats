@@ -350,7 +350,7 @@ export const CastCard = memo(function CastCard({
             <button className={done.like ? 'on' : ''} onClick={() => doReact('like')} title="Like">
               {done.like ? '❤️ Liked' : '🤍 Like'}
             </button>
-            <TipButton fid={cast.fid} />
+            <TipButton fid={cast.fid} cast={cast} />
           </div>
         )}
         {failed && <div className="error">{failed}</div>}

@@ -176,7 +176,7 @@ export default function App() {
     setSignInNote(note);
     setSigningInRaw(n);
   };
-  const [composing, setComposing] = useState<{ parent?: Cast; network?: Network } | null>(null);
+  const [composing, setComposing] = useState<{ parent?: Cast; network?: Network; text?: string } | null>(null);
   const hasAccount = Object.keys(accounts).length > 0;
   useEffect(() => {
     fetchSharedFeed().then((f) => {
@@ -233,12 +233,12 @@ export default function App() {
     () => ({
       accounts,
       signIn: (network?: Network) => setSigningIn(network ?? 'choose'),
-      compose: async (original?: Cast) => {
-        if (!original) return hasAccount ? setComposing({}) : setSigningIn('choose');
+      compose: async (original?: Cast, text?: string) => {
+        if (!original) return hasAccount ? setComposing({ text }) : setSigningIn('choose');
         const parent = await withAllNetworks(original);
         // Reply on whichever network the cast is on that you're signed in to
         const network = writableNetwork(parent);
-        if (network) setComposing({ parent, network });
+        if (network) setComposing({ parent, network, text });
         else needOtherNetwork(parent, 'reply to');
       },
       react: async (kind: 'like' | 'recast', original: Cast) => {
@@ -530,6 +530,7 @@ export default function App() {
           parent={composing.parent}
           parentName={composing.parent ? peekProfile(composing.parent.network, composing.parent.fid)?.username : undefined}
           replyNetwork={composing.network}
+          initialText={composing.text}
           onClose={() => setComposing(null)}
           onSent={(note) => flash(note ?? (composing.parent ? 'Reply sent 🐾' : 'Cast sent 🐾'))}
         />

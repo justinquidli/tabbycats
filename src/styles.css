@@ -2479,3 +2479,8 @@ button.link {
   margin-top: 4px;
   color: var(--dark-orange);
 }
+
+.tip-actions.tip-share {
+  justify-content: center;
+  margin-top: 8px;
+}

@@ -4,6 +4,7 @@
 // The key stays in this browser. TabbyCats's server only passes it along to Connect.
 import { useEffect, useRef, useState } from 'react';
 import { useProfile } from './CastCard';
+import type { Cast } from './api';
 import { createPortal } from 'react-dom';
 import { useWrite } from './account';
 
@@ -52,7 +53,7 @@ async function api<T>(path: string, key: string, body?: unknown): Promise<T> {
   return d as T;
 }
 
-export function TipButton({ fid, className = '' }: { fid: number; className?: string }) {
+export function TipButton({ fid, cast, className = '' }: { fid: number; cast?: Cast; className?: string }) {
   const [open, setOpen] = useState(false);
   const { accounts } = useWrite();
   if (Object.values(accounts).some((a) => a?.fid === fid)) return null; // not yourself
@@ -61,12 +62,12 @@ export function TipButton({ fid, className = '' }: { fid: number; className?: st
       <button className={className} title="Send a tip" onClick={() => setOpen(true)}>
         🐾 Tip
       </button>
-      {open && createPortal(<TipModal fid={fid} onClose={() => setOpen(false)} />, document.body)}
+      {open && createPortal(<TipModal fid={fid} cast={cast} onClose={() => setOpen(false)} />, document.body)}
     </>
   );
 }
 
-function TipModal({ fid, onClose }: { fid: number; onClose: () => void }) {
+function TipModal({ fid, cast, onClose }: { fid: number; cast?: Cast; onClose: () => void }) {
   const [saved, setSaved] = useState(load);
   const [view, setView] = useState<'setup' | 'tip' | 'manage'>(saved ? 'tip' : 'setup');
   const [status, setStatus] = useState<Status | null>(null);
@@ -102,7 +103,7 @@ function TipModal({ fid, onClose }: { fid: number; onClose: () => void }) {
           ×
         </button>
         {view === 'setup' && <Setup onDone={(s, st) => (store(s), setStatus(st), setView('tip'))} onCancel={onClose} />}
-        {view === 'tip' && saved && <Tip saved={saved} fid={fid} who={who} onSpent={(usd) => store({ ...saved, spent: saved.spent + usd })} onPay={(pay) => store({ ...(load() ?? saved), pay })} onManage={() => setView('manage')} onReconnect={() => (store(null), setView('setup'))} />}
+        {view === 'tip' && saved && <Tip saved={saved} fid={fid} cast={cast} onClose={onClose} who={who} onSpent={(usd) => store({ ...saved, spent: saved.spent + usd })} onPay={(pay) => store({ ...(load() ?? saved), pay })} onManage={() => setView('manage')} onReconnect={() => (store(null), setView('setup'))} />}
         {view === 'manage' && saved && (
           <Manage
             saved={saved}
@@ -350,7 +351,7 @@ function toUnits(usd: number, price: number, decimals: number): string {
   return (base * 10n ** BigInt(decimals - shown)).toString();
 }
 
-function Tip({ saved, fid, who, onSpent, onPay, onManage, onReconnect }: { saved: Saved; fid: number; who: string; onSpent: (usd: number) => void; onPay: (p: Pay) => void; onManage: () => void; onReconnect: () => void }) {
+function Tip({ saved, fid, cast, onClose, who, onSpent, onPay, onManage, onReconnect }: { saved: Saved; fid: number; cast?: Cast; onClose: () => void; who: string; onSpent: (usd: number) => void; onPay: (p: Pay) => void; onManage: () => void; onReconnect: () => void }) {
   const [amount, setAmount] = useState(1);
   const [custom, setCustom] = useState('');
   const [state, setState] = useState<'idle' | 'sending' | 'sent'>('idle');
@@ -360,6 +361,7 @@ function Tip({ saved, fid, who, onSpent, onPay, onManage, onReconnect }: { saved
   const chains = hypersnapMade ? CHAINS.filter((c) => c.id !== SOLANA) : CHAINS;
   const [chainId, setChainId] = useState(() => (chains.some((c) => c.id === saved.pay?.chainId) ? saved.pay!.chainId : 8453));
   const attempt = useRef<{ what: string; id: string } | null>(null);
+  const write = useWrite();
   const [balance, setBalance] = useState<Balance | null>(null);
   const [loading, setLoading] = useState(false);
   const [pick, setPick] = useState<string | null | undefined>(saved.pay?.chainId === chainId ? saved.pay.contract : undefined);
@@ -444,6 +446,23 @@ function Tip({ saved, fid, who, onSpent, onPay, onManage, onReconnect }: { saved
             View transaction ↗
           </a>
         )}
+        <div className="tip-actions tip-share">
+          <button className="btn-quiet" onClick={onClose}>
+            Done
+          </button>
+          <button
+            className="btn"
+            onClick={() => {
+              // A reply to the cast you tipped (or a new cast, for a feed credit), ready to edit and post
+              const detail = tokens && asset ? ` (${fmt(tokens)} ${asset.symbol} on ${balance?.chain.name})` : '';
+              const text = cast ? `🐾 sent you a ${money(usd)} tip${detail}` : `🐾 tipped ${who} ${money(usd)}${detail} for their feed`;
+              onClose();
+              write.compose(cast, hash ? `${text}\n${explorer}` : text);
+            }}
+          >
+            {cast ? 'Reply about it' : 'Cast about it'}
+          </button>
+        </div>
       </>
     );
   return (
