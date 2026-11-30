@@ -77,7 +77,7 @@ function AddColumn({
   const what = source === 'combined' ? 'both networks' : `${source === 'farcaster' ? 'Farcaster' : 'Hypersnap'} apps`;
   return (
     <section className="column add-column">
-      <h2>Create a new feed</h2>
+      <h2>Create a new tab</h2>
       <SourcePicker value={source} onChange={onSource} />
       <h3 className="add-group">Discover</h3>
       <button onClick={() => onAdd('all')}>

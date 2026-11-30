@@ -88,7 +88,7 @@ export function NewFeed({ initial, muted, onMute, onCreate, onCancel }: Props) {
             )}
           </span>
           <div>
-            <h2>New feed · {col.kind === 'channel' ? `/${col.channel?.id}` : TITLES[col.kind]}</h2>
+            <h2>New tab · {col.kind === 'channel' ? `/${col.channel?.id}` : TITLES[col.kind]}</h2>
             <p>{about(col)}</p>
           </div>
         </header>
