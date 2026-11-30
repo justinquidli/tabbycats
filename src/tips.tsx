@@ -27,6 +27,7 @@ interface Status {
   pfp: string | null;
   farcaster: { fid: number; username: string | null }[];
   usdc: number | null;
+  wallet: string | null; // your Connect wallet (same address on every EVM chain)
 
 }
 
@@ -233,10 +234,37 @@ interface Asset {
 }
 interface Balance {
   chain: { id: number; name: string; native: string; sponsored?: boolean };
+  wallet: string | null;
   nativeAmount: number;
   assets: Asset[];
 }
 const fmt = (n: number) => (n >= 1000 ? Math.round(n).toLocaleString() : n >= 0.995 ? n.toLocaleString(undefined, { maximumFractionDigits: 2 }) : String(Number(n.toPrecision(2))));
+
+// Where to add funds: your Connect wallet, which tips are sent from
+function Deposit({ wallet, what, chain }: { wallet: string; what: string; chain: string }) {
+  const [copied, setCopied] = useState(false);
+  return (
+    <div className="tip-deposit">
+      <span>
+        Send {what} on <b>{chain}</b> to your Connect wallet:
+      </span>
+      <div className="tip-address">
+        <code>{wallet}</code>
+        <button
+          className="btn-quiet"
+          onClick={() => navigator.clipboard.writeText(wallet).then(() => (setCopied(true), setTimeout(() => setCopied(false), 1500)), () => {})}
+        >
+          {copied ? 'Copied' : 'Copy'}
+        </button>
+      </div>
+      <span className="tip-deposit-warn">
+        {chain === 'Solana'
+          ? 'This is your Solana address: send Solana tokens only.'
+          : `The same address works on every EVM chain, so make sure you send on ${chain}: that's where this tip comes from.`}
+      </span>
+    </div>
+  );
+}
 
 // Dollars -> the token's smallest units, as a whole-number string
 function toUnits(usd: number, price: number, decimals: number): string {
@@ -285,16 +313,18 @@ function Tip({ saved, status, fid, who, onSpent, onPay, onManage, onReconnect }:
   const tokens = asset?.price ? usd / asset.price : null;
   const sponsored = !!balance?.chain.sponsored;
   const native = balance?.chain.native ?? '';
+  const needsGas = !!balance && !sponsored && balance.nativeAmount <= 0;
+  const short = !!asset && (asset.amount <= 0 || (tokens !== null && tokens > asset.amount));
 
   const send = async () => {
     setError('');
     if (!asset || !balance) return setError('Pick something to tip with.');
-    if (!sponsored && balance.nativeAmount <= 0) return setError(`You need some ${native} on ${balance.chain.name} to pay the network fee. Add it at connect.quid.li, or tip on Base.`);
-    if (asset.amount <= 0) return setError(`You don't have any ${asset.symbol} on ${balance.chain.name}. Top up at connect.quid.li or pick another token.`);
+    if (!sponsored && balance.nativeAmount <= 0) return setError(`You need some ${native} on ${balance.chain.name} to pay the network fee. Add some above, or tip on Base.`);
+    if (asset.amount <= 0) return setError(`You don't have any ${asset.symbol} on ${balance.chain.name}. Add some above, or pick another token.`);
     if (!asset.price || !tokens) return setError(`Can't price ${asset.symbol} right now, so it can't count toward your daily limit. Pick another token.`);
     if (!(usd >= 0.01)) return setError('Pick an amount.');
     if (usd > left) return setError(left ? `That's over your daily limit. ${money(left)} left today.` : 'You’ve hit your daily limit. Raise it in Manage, or tip again tomorrow.');
-    if (tokens > asset.amount) return setError(`You have ${fmt(asset.amount)} ${asset.symbol} on ${balance.chain.name}. Top up at connect.quid.li or pick another token.`);
+    if (tokens > asset.amount) return setError(`You have ${fmt(asset.amount)} ${asset.symbol} on ${balance.chain.name}. Add more above, or pick another token.`);
     if (!sponsored && !asset.contract && tokens >= asset.amount * 0.98) return setError(`Leave a little ${native} for the network fee.`);
     setState('sending');
     const id = crypto.randomUUID();
@@ -371,6 +401,9 @@ function Tip({ saved, status, fid, who, onSpent, onPay, onManage, onReconnect }:
         {balance && (sponsored ? `Network fees on ${balance.chain.name} are covered.` : `You pay the network fee on ${balance.chain.name} in ${native}${balance.nativeAmount > 0 ? '' : ', and you have none there yet'}.`)}
         {chainId === SOLANA && ' The first tip of a token to someone also costs about 0.002 SOL.'}
       </p>
+      {balance?.wallet && asset && (needsGas || short) && (
+        <Deposit wallet={balance.wallet} chain={balance.chain.name} what={needsGas && short && asset.contract ? `${asset.symbol} and some ${native} for fees` : needsGas ? native : asset.symbol} />
+      )}
       <p className="hint">
         {money(left)} of your {money(saved.limit)} daily limit left
       </p>
@@ -400,6 +433,7 @@ function Manage({ saved, status, onLimit, onBack, onDisconnect }: { saved: Saved
         Connected as {status?.username ? `@${status.username}` : 'your Connect account'}
         {status?.usdc !== null && status?.usdc !== undefined && ` · ${money(status.usdc)} USDC`}
       </p>
+      {status?.wallet && <Deposit wallet={status.wallet} chain="Base" what="USDC (or any token)" />}
       <div className="field tip-limit">
         <label>Daily tip limit</label>
         <div className="switch small">
@@ -412,7 +446,7 @@ function Manage({ saved, status, onLimit, onBack, onDisconnect }: { saved: Saved
       </div>
       <p className="hint">
         <a href={CONNECT} target="_blank" rel="noreferrer noopener">
-          Top up, choose where tips to you arrive, or rotate your key at connect.quid.li ↗
+          Choose where tips to you arrive, see your history, or rotate your key at connect.quid.li ↗
         </a>
       </p>
       <div className="tip-actions">

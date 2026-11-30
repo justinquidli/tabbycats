@@ -124,8 +124,11 @@ export async function tipStatus(request) {
   if (!me.ok) return reply({ error: "Couldn't reach Quidli Connect. Try again in a moment." }, 502);
   const { profile, accounts = [] } = await me.json();
   let usdc = null;
+  let wallet = null;
   if (bal.ok) {
-    const assets = (await bal.json()).assets ?? [];
+    const data = await bal.json();
+    wallet = data.walletAddress ?? null;
+    const assets = data.assets ?? [];
     const token = assets.find((a) => a.tokenContract?.toLowerCase() === USDC.toLowerCase());
     usdc = token ? Number(token.balanceInWei) / 1e6 : 0;
   }
@@ -134,6 +137,7 @@ export async function tipStatus(request) {
     pfp: profile?.pfpUrl ?? null,
     farcaster: accounts.filter((a) => a.platform === 'farcaster').map((a) => ({ fid: Number(a.socialId), username: a.username })),
     usdc,
+    wallet,
   });
 }
 
@@ -147,7 +151,8 @@ export async function tipBalance(request) {
   const res = await connect(`/drop/balance?chainId=${chainId}`, key);
   if (res.status === 401 || res.status === 403) return reply({ error: 'Your Connect key stopped working. Set up tipping again.' }, 401);
   if (!res.ok) return reply({ error: (await errorText(res)) || `Couldn't load your ${chain.name} balance.` }, 502);
-  const assets = (await res.json()).assets ?? [];
+  const data = await res.json();
+  const assets = data.assets ?? [];
   const native = assets.find((a) => a.type === 'native');
   const tokens = assets.filter((a) => a.type !== 'native' && a.tokenContract && Number(a.balanceInWei) > 0);
   const [nPrice, prices] = await Promise.all([
@@ -164,7 +169,7 @@ export async function tipBalance(request) {
     list.push({ symbol: t.symbol, name: t.name, contract: t.tokenContract, decimals: t.decimals, amount: amount(t), price: p.price });
   }
   list.sort((a, b) => (b.price ?? 0) * b.amount - (a.price ?? 0) * a.amount);
-  return reply({ chain: { id: chainId, ...chain }, nativeAmount, assets: list });
+  return reply({ chain: { id: chainId, ...chain }, wallet: data.walletAddress ?? null, nativeAmount, assets: list }); // wallet: where tips are sent from, so where to add funds
 }
 
 // Where a tip to a Hypersnap-made account goes: the wallet that owns it
