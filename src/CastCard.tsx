@@ -373,10 +373,13 @@ function ParentCast({ cast }: { cast: Cast }) {
 export const CastCard = memo(function CastCard({
   cast,
   onMute,
+  linkcast,
 }: {
   cast: Cast;
   onMute: (fid: number, username?: string) => void;
+  linkcast?: boolean; // in the Linkcast feed: the cast's home is its Linkcast page
 }) {
+  const linkcastUrl = linkcast ? `https://linkcast.xyz/cast/${cast.hash.replace(/^0x/, '')}` : null;
   const p = useProfile(cast.network, cast.fid);
   const [openMenu, setOpenMenu] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -397,7 +400,7 @@ export const CastCard = memo(function CastCard({
 
   const copy = async () => {
     try {
-      await navigator.clipboard.writeText(primaryLink(cast.network, cast, p?.username));
+      await navigator.clipboard.writeText(linkcastUrl ?? primaryLink(cast.network, cast, p?.username));
       setCopied(true);
       setTimeout(() => setCopied(false), 1200);
     } catch {
@@ -406,7 +409,19 @@ export const CastCard = memo(function CastCard({
   };
 
   return (
-    <article className="cast">
+    <article
+      className={linkcastUrl ? 'cast cast-linkcast' : 'cast'}
+      onClick={
+        linkcastUrl
+          ? (e) => {
+              // Tapping the cast itself (not a link, button, picture or video in it) opens its Linkcast page
+              if ((e.target as Element).closest('a, button, input, textarea, video, label, .profile-hover, .open-menu')) return;
+              if (window.getSelection()?.toString()) return; // selecting text isn't a tap
+              window.open(linkcastUrl, '_blank', 'noopener');
+            }
+          : undefined
+      }
+    >
       <ProfileHover network={cast.network} fid={cast.fid} onMute={() => onMute(cast.fid, p?.username)}>
         {p?.pfp ? (
           <img className="pfp" src={p.pfp} alt="" loading="lazy" referrerPolicy="no-referrer" />
@@ -464,7 +479,7 @@ export const CastCard = memo(function CastCard({
         </footer>
         {openMenu && (
           <nav className="open-menu" aria-label="Open this cast in">
-            {openLinks(cast.network, cast, p?.username).map((l) => (
+            {[...(linkcastUrl ? [{ label: 'Linkcast', href: linkcastUrl }] : []), ...openLinks(cast.network, cast, p?.username)].map((l) => (
               <a key={l.label} href={l.href} target="_blank" rel="noreferrer noopener" onClick={() => setOpenMenu(false)}>
                 {l.label}
               </a>

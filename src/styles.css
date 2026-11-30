@@ -2858,3 +2858,7 @@ button.link {
   border-radius: 7px;
   display: block;
 }
+
+.cast-linkcast {
+  cursor: pointer;
+}

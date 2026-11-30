@@ -882,7 +882,7 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
         )}
         {shown.slice(0, limit).map((c) => (
           <CastBoundary key={c.hash}>
-            <CastCard cast={c} onMute={onMute} />
+            <CastCard cast={c} onMute={onMute} linkcast={col.kind === 'links'} />
           </CastBoundary>
         ))}
         {shown.length > limit && (
