@@ -2041,3 +2041,27 @@ button.link {
     height: 70vh;
   }
 }
+
+/* Credit for feeds that came from someone else's share link */
+.col-credit {
+  padding: 6px 14px;
+  font-size: 12px;
+  color: var(--dark-orange);
+  border-bottom: 1px solid var(--line);
+}
+
+.col-credit a {
+  color: var(--burnt-orange);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.col-credit a:hover {
+  text-decoration: underline;
+}
+
+.shared-by {
+  color: var(--dark-orange);
+  font-size: 14px;
+  font-weight: 600;
+}

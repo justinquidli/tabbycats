@@ -426,6 +426,9 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
   const [shared, setShared] = useState<'' | 'making' | 'copied'>('');
   const [shareError, setShareError] = useState('');
   const [shareMode, setShareMode] = useState<'copy' | 'live'>(col.live?.token ? 'live' : 'copy');
+  // Shares carry who made the feed: the original creator if it came from someone else, otherwise you
+  const myNet: Network = account && account === accounts.farcaster ? 'farcaster' : 'hypersnap';
+  const credited: Column = col.by || !account ? col : { ...col, by: { network: myNet, fid: account.fid, username: account.username } };
   const curating = !!col.live?.token;
   const following = !!col.live && !col.live.token;
 
@@ -436,7 +439,7 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
     if (!curating) return;
     if (firstSync.current) return void (firstSync.current = false); // nothing changed yet
     const timer = setTimeout(async () => {
-      if (!(await syncLiveFeed(col))) setTimeout(() => syncLiveFeed(col), 20000); // one retry
+      if (!(await syncLiveFeed(credited))) setTimeout(() => syncLiveFeed(credited), 20000); // one retry
     }, 4000);
     return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -604,6 +607,15 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
         )}
       </header>
 
+      {col.by && !preview && (
+        <div className="col-credit">
+          Made by{' '}
+          <a href={col.by.network === 'hypersnap' ? `https://quilcast.com/u/${col.by.fid}` : `https://farcaster.xyz/${col.by.username ?? `~/profiles/${col.by.fid}`}`} target="_blank" rel="noreferrer noopener">
+            @{col.by.username ?? `fid:${col.by.fid}`}
+          </a>
+        </div>
+      )}
+
       {editing && !preview && (
         <div className="col-settings">
           {col.kind === 'list' && <MemberEditor source={source} col={col} onChange={onChange} />}
@@ -683,10 +695,10 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
                     let url: string;
                     try {
                       if (following || shareMode === 'live') {
-                        const r = await liveShareLink(col);
+                        const r = await liveShareLink(credited);
                         if (!col.live) onChange({ live: r.live });
                         url = r.url;
-                      } else url = await shareLink(col);
+                      } else url = await shareLink(credited);
                     } catch (e) {
                       setShared('');
                       return setShareError((e as Error).message);

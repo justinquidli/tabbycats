@@ -118,6 +118,11 @@ function cleanFeed(d) {
     src: ['combined', 'farcaster', 'hypersnap'].includes(d.src) ? d.src : 'combined',
     m: fids,
     names,
+    // who first made it: [network, fid, username?]
+    by:
+      Array.isArray(d?.by) && (d.by[0] === 'f' || d.by[0] === 'h') && Number.isSafeInteger(d.by[1]) && d.by[1] > 0
+        ? [d.by[0], d.by[1], ...(typeof d.by[2] === 'string' && /^[a-z0-9][a-z0-9._-]{0,40}$/i.test(d.by[2]) ? [d.by[2]] : [])]
+        : undefined,
   };
 }
 
@@ -165,8 +170,9 @@ async function feedPage(request, env, id) {
   const count = `${f.m.length} ${f.m.length === 1 ? 'account' : 'accounts'}`;
   const who = f.names.length ? `: ${f.names.map((n) => '@' + n).join(', ')}${f.m.length > f.names.length ? ` and ${f.m.length - f.names.length} more` : ''}` : '';
   const title = `${f.e} ${f.n}`;
+  const maker = Array.isArray(f.by) && f.by[2] ? ` by @${f.by[2]}` : '';
   // The curator's own description if there is one; otherwise who's in it
-  const desc = f.d || `A TabbyCats feed on ${SOURCE_TAG[f.src]}, ${count}${who}. Add it to your board in one click, meow!`;
+  const desc = (f.d ? `${f.d}${maker ? ` (a feed${maker})` : ''}` : '') || `A TabbyCats feed${maker} on ${SOURCE_TAG[f.src]}, ${count}${who}. Add it to your board in one click, meow!`;
   const set = (attr) => ({ element: (el) => el.setAttribute('content', attr) });
   const rewritten = new HTMLRewriter()
     .on('title', { element: (el) => el.setInnerContent(`${title} · TabbyCats`) })

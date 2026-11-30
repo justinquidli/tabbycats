@@ -65,6 +65,8 @@ function cleanColumn(c: any): Column | null {
       .map((m: Member) => ({ fid: m.fid, username: username(m.username) }));
     const d = str(c.description, 200);
     if (d) col.description = d;
+    if (c.by && (c.by.network === 'farcaster' || c.by.network === 'hypersnap') && isFid(c.by.fid))
+      col.by = { network: c.by.network, fid: c.by.fid, ...(username(c.by.username) ? { username: username(c.by.username) } : {}) };
     if (c.live && /^[A-Za-z0-9]{8}$/.test(c.live.id)) {
       col.live = { id: c.live.id };
       if (typeof c.live.token === 'string' && /^[A-Za-z0-9_-]{20,64}$/.test(c.live.token)) col.live.token = c.live.token;

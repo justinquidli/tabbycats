@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { type Network, type Profile, getProfile } from './api';
 import { SOURCES, type Source } from './sources';
-import type { Column } from './store';
+import type { Column, Credit } from './store';
 
 export interface SharedFeed {
   name: string;
@@ -11,7 +11,7 @@ export interface SharedFeed {
   source: Source;
   fids: number[];
   description?: string;
-  by?: { network: Network; fid: number };
+  by?: Credit; // who first made it
   live?: string; // id of a synced feed: the curator's later edits come through
 }
 
@@ -27,7 +27,8 @@ const fromBase64Url = (s: string) =>
 
 const feedData = (col: Column) => {
   const members = (col.members ?? []).slice(0, MAX_MEMBERS);
-  return { v: 1, n: col.name, e: col.emoji, d: col.description?.trim() || undefined, src: col.source, m: members.map((m) => m.fid) };
+  const by = col.by ? [col.by.network === 'hypersnap' ? 'h' : 'f', col.by.fid, ...(col.by.username ? [col.by.username] : [])] : undefined;
+  return { v: 1, n: col.name, e: col.emoji, d: col.description?.trim() || undefined, src: col.source, m: members.map((m) => m.fid), by };
 };
 const withNames = (col: Column) => ({ ...feedData(col), names: (col.members ?? []).map((m) => m.username).filter(Boolean).slice(0, 3) });
 
@@ -109,7 +110,11 @@ function parseFeed(d: any, id?: string): SharedFeed | null {
     if (!fids.length) return null;
     const by =
       Array.isArray(d.by) && Number.isInteger(d.by[1])
-        ? { network: (d.by[0] === 'h' ? 'hypersnap' : 'farcaster') as Network, fid: d.by[1] as number }
+        ? {
+            network: (d.by[0] === 'h' ? 'hypersnap' : 'farcaster') as Network,
+            fid: d.by[1] as number,
+            username: typeof d.by[2] === 'string' && /^[a-z0-9][a-z0-9._-]{0,40}$/i.test(d.by[2]) ? d.by[2] : undefined,
+          }
         : undefined;
     const description = typeof d.d === 'string' ? d.d.trim().slice(0, 200) : '';
     return { name: String(d.n || 'Shared feed').slice(0, 60), emoji: String(d.e || '📋').slice(0, 8), description: description || undefined, source, fids, by, live: d.live === true && id ? id : undefined };
@@ -158,6 +163,7 @@ export function SharedFeedModal({
         </button>
         <div className="shared-emoji">{feed.emoji}</div>
         <h2>{feed.name}</h2>
+        {feed.by && <p className="shared-by">Made by @{feed.by.username ?? `fid:${feed.by.fid}`}</p>}
         {feed.description && <p className="shared-description">{feed.description}</p>}
         <p className="shared-meta">
           <span className={`net net-${feed.source}`}>{SOURCES[feed.source].tag}</span>
@@ -178,7 +184,9 @@ export function SharedFeedModal({
           </button>
         </div>
         <p className="hint">
-          {feed.live ? "It stays in sync with the curator's list, so new accounts show up on their own." : 'It becomes your own copy. Edit it however you like.'}
+          {feed.live
+            ? "It stays in sync with the curator's list, so new accounts show up on their own."
+            : `It becomes your own copy. Edit it however you like${feed.by ? `, and @${feed.by.username ?? feed.by.fid} stays credited` : ''}.`}
         </p>
       </div>
     </div>

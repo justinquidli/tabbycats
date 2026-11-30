@@ -349,6 +349,8 @@ export default function App() {
               emoji: incoming.emoji,
               description: incoming.description,
               members,
+              // credit whoever made it (unless that's you)
+              ...(incoming.by && incoming.by.fid !== (accounts[incoming.by.network]?.fid ?? -1) ? { by: incoming.by } : {}),
               ...(incoming.live ? { live: { id: incoming.live } } : {}),
             };
             setJustAdded(col.id);
