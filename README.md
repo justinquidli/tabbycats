@@ -5,7 +5,7 @@ A simple, column-based reader for **Farcaster** and **Hypersnap**. Line up the f
 - **🌊 Straight from Tap**: every new cast from Farcaster and Hypersnap, live, newest first, without duplicates
 - **⛩️ Farcaster / 🫰 Hypersnap**: posts by where they were written. Hypersnap apps sign with keys from Hypersnap's free key system, Farcaster apps with keys registered on Optimism, so each cast lands in exactly one (native Hypersnap accounts always count as Hypersnap)
 - **👥 Following**: casts from the accounts someone follows
-- **🐈 Cats**: every cast that mentions cats (cat, kitten, meow, 🐈 and friends) or has a cat in a photo, plus /cats and /catwalk. Matches arrive live, since the networks have no search. Photos are checked by the Worker with Cloudflare's resnet-50 image classifier (`worker/catpics.js`); each image once, answers cached for 30 days
+- **🐈 Cats**: every cast that mentions cats (cat, kitten, meow, 🐈 and friends) or has a cat in a photo, plus /cats and /catwalk. Matches arrive live, since the networks have no search. Photos are checked by the Worker with Cloudflare's resnet-50 image classifier (`worker/catpics.js`); each image once, answers cached for 30 days in Cloudflare's cache (not KV, to stay within its free daily writes)
 - **🔎 Keywords**: casts with words, phrases or hashtags you pick ("gm" also matches #gm; "#gm" only the hashtag). Tap a hashtag in any cast to preview a feed for it. Live only, like Cats
 - **📋 Custom feeds**: pick the accounts yourself, and share them as a link. Shared feeds credit whoever first made them ("🐾 Paw-picked by @name"), and the credit stays through edits and re-shares
 - New feeds are set up in one dialog: what's in it, name, icon, network and replies on the left, a live preview on the right

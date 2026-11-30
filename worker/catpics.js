@@ -54,6 +54,10 @@ export async function classify(env, raw) {
   return { cat: score >= THRESHOLD, score, top: labels[0]?.label };
 }
 
+// Answers live in Cloudflare's cache (free and unlimited), not KV: thousands of images a day
+// would blow through KV's 1,000 free writes. Each data center keeps its own copy, which is fine.
+const cacheKey = (key) => new Request(`https://catpics.tabbycats.party/${key}`);
+
 async function sha(s) {
   const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s));
   return [...new Uint8Array(d)].slice(0, 16).map((b) => b.toString(16).padStart(2, '0')).join('');
@@ -71,11 +75,11 @@ export async function catPics(request, env) {
   const results = await Promise.all(
     urls.map(async (u) => {
       const key = `cp:${await sha(u)}`;
-      const known = await env.FEEDS.get(key);
-      if (known !== null) return [u, known === '1'];
+      const hit = await caches.default.match(cacheKey(key));
+      if (hit) return [u, (await hit.text()) === '1'];
       try {
         const { cat } = await classify(env, u);
-        await env.FEEDS.put(key, cat ? '1' : '0', { expirationTtl: 30 * DAY });
+        await caches.default.put(cacheKey(key), new Response(cat ? '1' : '0', { headers: { 'cache-control': `max-age=${30 * DAY}` } }));
         return [u, cat];
       } catch (e) {
         console.log('catpics failed', u, String(e));
