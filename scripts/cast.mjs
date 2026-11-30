@@ -1,15 +1,15 @@
 // Post a cast as @tabbycats on Farcaster, using the account's posting key in ~/.tabbycats/signer.json.
 //
-//   node scripts/cast.mjs "🐈"
+//   node scripts/cast.mjs "🐈" [link to attach]
 import fs from 'node:fs';
 import { hexToBytes, bytesToHex } from 'viem';
 import * as fc from '@farcaster/core';
 
 const FID = 3359500;
 const NODE = 'https://snap.farcaster.xyz:3381';
-const text = process.argv[2];
+const [text, link] = process.argv.slice(2);
 if (!text) {
-  console.log('Usage: node scripts/cast.mjs "text"');
+  console.log('Usage: node scripts/cast.mjs "text" [link]');
   process.exit(1);
 }
 
@@ -17,7 +17,7 @@ const { privateKey } = JSON.parse(fs.readFileSync(`${process.env.HOME}/.tabbycat
 const signer = new fc.NobleEd25519Signer(hexToBytes(privateKey));
 const msg = (
   await fc.makeCastAdd(
-    { text, embeds: [], embedsDeprecated: [], mentions: [], mentionsPositions: [], type: fc.CastType.CAST },
+    { text, embeds: link ? [{ url: link }] : [], embedsDeprecated: [], mentions: [], mentionsPositions: [], type: fc.CastType.CAST },
     { fid: FID, network: fc.FarcasterNetwork.MAINNET },
     signer,
   )
