@@ -68,8 +68,17 @@ export function stickerEmbed(sticker: Sticker, pack: Pack): string {
 }
 
 // Is this embed a sticker? (draft 0.2 marker in the link's fragment)
-// The pack a sticker embed points to (draft 0.2 puts it in the fragment), if any
+// Quilcast stickers: quilcast.com/st/<pack>/<sticker>.webp (Quilcast's own format, no marker)
+const QUILCAST_STICKER = /^https:\/\/quilcast\.com\/st\/([A-Za-z0-9_-]{4,32})\/[0-9a-f]{8,64}\.webp(?:[?#].*)?$/;
+const quilcastPackOf = (url: string) => {
+  const id = url.match(QUILCAST_STICKER)?.[1];
+  return id ? `https://quilcast.com/api/stickers/pack/${id}` : null;
+};
+
+// The pack a sticker embed points to (draft 0.2 puts it in the fragment; Quilcast in the path), if any
 export const stickerPackOf = (url: string): string | null => {
+  const quilcast = quilcastPackOf(url);
+  if (quilcast) return quilcast;
   const hash = url.indexOf('#');
   if (hash < 0) return null;
   const pack = new URLSearchParams(url.slice(hash + 1)).get('pack');
@@ -157,6 +166,7 @@ export function StickerPackModal({ manifestUrl, onClose }: { manifestUrl: string
 }
 
 export const isStickerUrl = (url: string) => {
+  if (QUILCAST_STICKER.test(url)) return true;
   const hash = url.indexOf('#');
   return hash > 0 && new URLSearchParams(url.slice(hash + 1)).get('sticker') === 'v1';
 };

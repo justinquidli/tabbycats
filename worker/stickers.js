@@ -78,6 +78,50 @@ function cleanPack(d) {
   };
 }
 
+// ── Quilcast packs ──
+// Quilcast has its own sticker format: { id, title, fid, stickers: [{ h, e }] }, with each image at
+// quilcast.com/st/<pack>/<h>.webp. Turn it into the same shape as a farcaster-sticker-pack.
+const QUILCAST_API = /^https:\/\/quilcast\.com\/api\/stickers\/pack\/([A-Za-z0-9_-]{4,32})$/;
+const QUILCAST_SHARE = /^https:\/\/stickers\.quilcast\.com\/([A-Za-z0-9_-]{4,32})\/?$/;
+export const quilcastPackUrl = (url) => {
+  const id = url.match(QUILCAST_API)?.[1] ?? url.match(QUILCAST_SHARE)?.[1];
+  return id ? `https://quilcast.com/api/stickers/pack/${id}` : null;
+};
+
+async function usernameOf(fid) {
+  try {
+    const r = await fetch(`https://snap.farcaster.xyz:3381/v1/userDataByFid?fid=${fid}&user_data_type=6`, { signal: AbortSignal.timeout(5000) });
+    const d = await r.json();
+    const msgs = d.messages ?? (d.data ? [d] : []);
+    return msgs.map((m) => m.data?.userDataBody).find((b) => b?.type === 'USER_DATA_TYPE_USERNAME')?.value ?? null;
+  } catch {
+    return null;
+  }
+}
+
+async function quilcastPack(apiUrl) {
+  const d = await fetchJson(apiUrl);
+  const id = String(d?.id ?? apiUrl.match(QUILCAST_API)[1]);
+  if (!/^[A-Za-z0-9_-]{4,32}$/.test(id) || !Array.isArray(d?.stickers)) throw new Error("That link isn't a sticker pack");
+  const stickers = d.stickers
+    .filter((s) => /^[0-9a-f]{8,64}$/.test(String(s?.h ?? '')))
+    .slice(0, MAX_STICKERS)
+    .map((s) => {
+      const emoji = text(s.e, 16);
+      return { id: s.h, name: emoji || 'Sticker', alt: emoji ? `Sticker ${emoji}` : 'Sticker', url: `https://quilcast.com/st/${id}/${s.h}.webp`, tags: emoji ? [emoji] : [] };
+    });
+  if (!stickers.length) throw new Error('That pack has no usable stickers');
+  const fid = Number.isSafeInteger(d.fid) ? d.fid : null;
+  const name = fid ? await usernameOf(fid) : null;
+  return {
+    id: `quilcast-${id}`,
+    name: text(d.title, 60) || 'Quilcast stickers',
+    description: '',
+    author: fid ? { name: name ? `@${name}` : `fid ${fid}`, url: name ? `https://farcaster.xyz/${name}` : null } : null,
+    stickers,
+  };
+}
+
 async function cached(key, make) {
   const req = new Request(`https://stickers.tabbycats.party/${encodeURIComponent(key)}`);
   const hit = await caches.default.match(req);
@@ -91,21 +135,27 @@ async function cached(key, make) {
 export const stickerDirectory = () =>
   cached('directory', async () => {
     try {
-      const d = await fetchJson(DIRECTORY);
-      const packs = (d.packs ?? d.entries ?? [])
+      // Both kinds the directory lists: portable packs, then Quilcast packs (read through the adapter above)
+      const [d, q] = await Promise.all([fetchJson(DIRECTORY), fetchJson(`${DIRECTORY}?format=quilcast-sticker-pack`).catch(() => ({}))]);
+      const portable = (d.packs ?? d.entries ?? [])
         .filter((p) => p?.format === 'farcaster-sticker-pack' && httpsUrl(p.manifestUrl))
         .map((p) => ({ name: text(p.name, 60), manifestUrl: httpsUrl(p.manifestUrl), author: text(p.author?.name, 60) }));
-      return reply({ packs });
+      const quilcast = (q.packs ?? q.entries ?? [])
+        .map((p) => ({ name: text(p.name, 60), manifestUrl: quilcastPackUrl(String(p.manifestUrl ?? p.importUrl ?? '')), author: text(p.author?.name, 60) }))
+        .filter((p) => p.manifestUrl);
+      return reply({ packs: [...portable, ...quilcast] });
     } catch {
       return reply({ error: "Couldn't load the sticker directory right now" }, 502);
     }
   });
 
 export function stickerPack(url) {
-  const target = httpsUrl(url);
+  const quilcast = typeof url === 'string' ? quilcastPackUrl(url) : null;
+  const target = quilcast ?? httpsUrl(url);
   if (!target) return reply({ error: 'Paste a public https link to a sticker pack' }, 400);
   return cached(`pack:${target}`, async () => {
     try {
+      if (quilcast) return reply({ manifestUrl: quilcast, ...(await quilcastPack(quilcast)) });
       return reply({ manifestUrl: target, ...cleanPack(await fetchJson(target)) });
     } catch (e) {
       return reply({ error: e instanceof SyntaxError ? "That link isn't a sticker pack" : e.message }, 400);

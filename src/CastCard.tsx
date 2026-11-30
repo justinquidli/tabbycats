@@ -253,7 +253,7 @@ function Embeds({ cast }: { cast: Cast }) {
         if (!e.url || !/^https?:\/\//i.test(e.url)) return null;
         if (VIDEO_RE.test(e.url)) return <Video key={i} url={e.url} />;
         if (isStickerUrl(e.url) && IMG_RE.test(e.url)) {
-          const src = e.url.slice(0, e.url.indexOf('#'));
+          const src = e.url.split('#')[0];
           return (
             <a
               key={i}
