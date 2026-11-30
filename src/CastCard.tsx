@@ -1,5 +1,5 @@
 import { Component, type ReactNode, memo, useEffect, useMemo, useRef, useState } from 'react';
-import { isStickerUrl, openStickerPack, stickerPackOf } from './stickers';
+import { SHORTCODE, isStickerUrl, openStickerPack, stickerPackOf, useKnownStickers } from './stickers';
 import { ThankButton, TipButton } from './tips';
 import { HASHTAG, openHashtag } from './keywords';
 import { type Cast, type Network, type Profile, getCast, getProfile, peekProfile } from './api';
@@ -102,10 +102,14 @@ function CastText({ cast }: { cast: Cast }) {
     out.push({ text: dec.decode(bytes.slice(last)) });
     return out;
   }, [cast]);
+  // ":pack:sticker:" codes are shown as the attached sticker, so hide the code itself
+  const known = useKnownStickers();
+  const hasSticker = cast.embeds.some((e) => e.url && (isStickerUrl(e.url) || known?.images[e.url.split('#')[0]]));
+  const clean = (t: string) => (hasSticker ? t.replace(SHORTCODE, (m, pack: string) => (known?.packs[pack.toLowerCase()] || /^quilcast/i.test(pack) ? '' : m)) : t);
   return (
     <p className="cast-text">
       {segments.map((s, i) =>
-        s.fid !== undefined ? <Mention key={i} network={cast.network} fid={s.fid} /> : <Linkified key={i} text={s.text!} />,
+        s.fid !== undefined ? <Mention key={i} network={cast.network} fid={s.fid} /> : <Linkified key={i} text={clean(s.text!).replace(/\s+$/, i === segments.length - 1 ? '' : '$&')} />,
       )}
     </p>
   );
@@ -244,6 +248,7 @@ function Video({ url }: { url: string }) {
 }
 
 function Embeds({ cast }: { cast: Cast }) {
+  const known = useKnownStickers();
   if (!cast.embeds.length) return null;
   return (
     <div className="embeds">
@@ -259,8 +264,10 @@ function Embeds({ cast }: { cast: Cast }) {
         // never javascript: or other schemes that could run code on this page.
         if (!e.url || !/^https?:\/\//i.test(e.url)) return null;
         if (VIDEO_RE.test(e.url)) return <Video key={i} url={e.url} />;
-        if (isStickerUrl(e.url) && IMG_RE.test(e.url)) {
+        const knownPack = known?.images[e.url.split('#')[0]];
+        if ((isStickerUrl(e.url) || knownPack) && IMG_RE.test(e.url)) {
           const src = e.url.split('#')[0];
+          const pack = stickerPackOf(e.url) ?? knownPack;
           return (
             <a
               key={i}
@@ -268,9 +275,8 @@ function Embeds({ cast }: { cast: Cast }) {
               href={src}
               target="_blank"
               rel="noreferrer noopener"
-              title={stickerPackOf(e.url) ? 'Sticker: tap to see its pack' : 'Sticker'}
+              title={pack ? 'Sticker: tap to see its pack' : 'Sticker'}
               onClick={(ev) => {
-                const pack = stickerPackOf(e.url!);
                 if (!pack || ev.metaKey || ev.ctrlKey || ev.shiftKey) return;
                 ev.preventDefault();
                 openStickerPack(pack);

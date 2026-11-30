@@ -4,7 +4,7 @@ import { privateKeyToAccount } from 'viem/accounts';
 import { searchGifs } from './gifs.js';
 import { noteSignin } from './signins.js';
 import { catPics } from './catpics.js';
-import { stickerDirectory, stickerPack } from './stickers.js';
+import { knownStickers, stickerDirectory, stickerPack } from './stickers.js';
 import { latestLinks, topLinks } from './links.js';
 import { noteTipOpen, receiveTips, sendTip, tipBalance, tipDestination, tipPortfolio, tipRecipients, tipStatus } from './tips.js';
 import { unfurl } from './unfurl.js';
@@ -346,6 +346,7 @@ export default {
       const ip = request.headers.get('cf-connecting-ip') ?? 'unknown';
       if (env.UNFURL_LIMIT && !(await env.UNFURL_LIMIT.limit({ key: ip })).success) return json({ error: 'Slow down a little' }, 429);
       if (url.pathname === '/api/stickers') return stickerDirectory();
+      if (url.pathname === '/api/stickers/known') return knownStickers();
       if (url.pathname === '/api/stickers/pack') return stickerPack(url.searchParams.get('url'));
     }
     if (request.method === 'GET' && url.pathname === '/api/gifs') {

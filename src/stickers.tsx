@@ -352,3 +352,28 @@ function Browse({ installed, onAdd, onRemove }: { installed: Pack[]; onAdd: (p: 
     </div>
   );
 }
+
+// Sticker images from the public packs, for stickers posted without the #sticker=v1 marker (older
+// apps, and the :pack:sticker: shortcode style): image link -> its pack, and pack id -> pack.
+interface Known {
+  images: Record<string, string>;
+  packs: Record<string, string>;
+}
+let known: Known | null = null;
+let loadingKnown: Promise<Known> | null = null;
+export function useKnownStickers(): Known | null {
+  const [k, setK] = useState(known);
+  useEffect(() => {
+    if (known) return;
+    (loadingKnown ??= fetch('/api/stickers/known')
+      .then((r) => (r.ok ? r.json() : { images: {}, packs: {} }))
+      .catch(() => ({ images: {}, packs: {} }))).then((d) => {
+      known = d;
+      setK(d);
+    });
+  }, []);
+  return k;
+}
+
+// The draft's optional shortcodes, e.g. ":banny:wow:" next to the sticker's image
+export const SHORTCODE = /:([A-Za-z0-9][A-Za-z0-9_-]{0,79}):([A-Za-z0-9][A-Za-z0-9_-]{0,79}):/g;

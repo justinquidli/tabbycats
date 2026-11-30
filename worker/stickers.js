@@ -162,3 +162,30 @@ export function stickerPack(url) {
     }
   });
 }
+
+// Every sticker image in the public directory's packs, so stickers posted without the
+// #sticker=v1 marker (older apps, or the :pack:sticker: shortcode style) are still recognized,
+// and each pack's id, for those shortcodes. Rebuilt hourly from cache.
+export const knownStickers = () =>
+  cached('known', async () => {
+    try {
+      const d = await fetchJson(DIRECTORY);
+      const manifests = (d.packs ?? d.entries ?? []).filter((p) => p?.format === 'farcaster-sticker-pack').map((p) => httpsUrl(p.manifestUrl)).filter(Boolean);
+      const images = {};
+      const packs = {};
+      await Promise.all(
+        manifests.map(async (url) => {
+          try {
+            const pack = cleanPack(await fetchJson(url));
+            packs[pack.id.toLowerCase()] = url;
+            for (const st of pack.stickers) images[st.url] = url;
+          } catch {
+            /* skip a pack that won't load */
+          }
+        }),
+      );
+      return new Response(JSON.stringify({ images, packs }), { headers: { 'content-type': 'application/json', 'cache-control': 'public, max-age=3600' } });
+    } catch {
+      return reply({ error: "Couldn't load sticker packs right now" }, 502);
+    }
+  });
