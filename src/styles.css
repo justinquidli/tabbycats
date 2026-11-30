@@ -2837,3 +2837,24 @@ button.link {
 .cast-text .profile-hover {
   display: inline;
 }
+
+/* Create-a-feed menu groups */
+.add-group {
+  margin: 10px 0 0;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--dark-orange);
+}
+
+.add-column h2 + .switch + .add-group {
+  margin-top: 2px;
+}
+
+.add-icon {
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+  display: block;
+}

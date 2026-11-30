@@ -2,7 +2,7 @@ import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { TipButton } from './tips';
 import { type Cast, type Network, getCast, getCastsByChannel, searchCasts, getCastsByFid, getFollowing, getMostLiked, getProfile, resolveHandle } from './api';
 import { CastBoundary, CastCard, useProfile } from './CastCard';
-import type { Column } from './store';
+import { type Column, LINKCAST_ICON } from './store';
 import { useWrite } from './account';
 import { useMentionSuggestions } from './mentions';
 import { FIRST_NATIVE_FID, SOURCES, type Source, mergeByHash, useCombinedFirehose, useSourceFilter } from './sources';
@@ -699,6 +699,8 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
         )}
         {col.kind === 'channel' && col.channel?.image ? (
           <img className="col-channel-img" src={col.channel.image} alt="" referrerPolicy="no-referrer" />
+        ) : col.kind === 'links' ? (
+          <img className="col-channel-img" src={LINKCAST_ICON} alt="" referrerPolicy="no-referrer" />
         ) : (
           <span className="col-emoji">{col.emoji || '📋'}</span>
         )}

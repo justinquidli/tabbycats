@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ReceiveModal, TipHost } from './tips';
+import { LINKCAST_ICON } from './store';
 import { StickerPackModal, packFromShareLink } from './stickers';
 import { NewFeed } from './NewFeed';
 import { type Cast, NETWORKS, type Network, getCast, peekProfile } from './api';
@@ -78,45 +79,47 @@ function AddColumn({
     <section className="column add-column">
       <h2>Create a new feed</h2>
       <SourcePicker value={source} onChange={onSource} />
+      <h3 className="add-group">Discover</h3>
       <button onClick={() => onAdd('all')}>
         <span>🌊</span>
         <b>Straight from Tap</b>
         <small>Every new cast from {what}, as it lands</small>
       </button>
+      <button onClick={() => onAdd('links')}>
+        <span>
+          <img className="add-icon" src={LINKCAST_ICON} alt="" referrerPolicy="no-referrer" />
+        </span>
+        <b>Linkcast</b>
+        <small>The day's top links, then new ones as they're shared</small>
+      </button>
+
+      <h3 className="add-group">People</h3>
       <button onClick={() => onAdd('following')}>
         <span>👥</span>
         <b>Following</b>
         <small>Casts from the people you follow, or anyone else's follows</small>
-      </button>
-      <button onClick={() => onAdd('notifications')}>
-        <span>🔔</span>
-        <b>Notifications</b>
-        <small>Replies, likes, quotes and follows on your casts</small>
       </button>
       <button onClick={() => onAdd('favorites')}>
         <span>💛</span>
         <b>Favorites</b>
         <small>The 42 accounts you've liked most lately</small>
       </button>
-      <button onClick={() => onAdd('cats')}>
-        <span>🐈</span>
-        <b>Cats</b>
-        <small>Every cast with cats, in words, emoji or photos</small>
-      </button>
-      <button onClick={() => onAdd('links')}>
-        <span>🔗</span>
-        <b>Links</b>
-        <small>The day's top links, then new ones as they're shared</small>
-      </button>
-      <button onClick={() => onAdd('keywords')}>
-        <span>🔎</span>
-        <b>Keywords</b>
-        <small>Casts with words or hashtags you pick</small>
-      </button>
       <button onClick={() => onAdd('list')}>
         <span>📋</span>
         <b>Custom</b>
         <small>Hand-pick the accounts yourself</small>
+      </button>
+      <button onClick={() => onAdd('notifications')}>
+        <span>🔔</span>
+        <b>Notifications</b>
+        <small>Replies, likes, quotes and follows on your casts</small>
+      </button>
+
+      <h3 className="add-group">Topics</h3>
+      <button onClick={() => onAdd('keywords')}>
+        <span>🔎</span>
+        <b>Keywords</b>
+        <small>Casts with words or hashtags you pick</small>
       </button>
       <button onClick={() => setPickingChannel(!pickingChannel)} aria-expanded={pickingChannel}>
         <span>📺</span>
@@ -131,6 +134,11 @@ function AddColumn({
           }}
         />
       )}
+      <button onClick={() => onAdd('cats')}>
+        <span>🐈</span>
+        <b>Cats</b>
+        <small>Every cast with cats, in words, emoji or photos</small>
+      </button>
     </section>
   );
 }

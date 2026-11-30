@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useWrite } from './account';
 import { ColumnView, EmojiField, HandleForm, MemberEditor, WordsEditor, about, graphNetwork } from './Column';
 import { SOURCES, type Source } from './sources';
-import type { Column } from './store';
+import { type Column, LINKCAST_ICON } from './store';
 
 const TITLES: Record<Column['kind'], string> = {
   all: 'Straight from Tap',
@@ -16,7 +16,7 @@ const TITLES: Record<Column['kind'], string> = {
   list: 'Custom feed',
   channel: 'Channel',
   keywords: 'Keyword feed',
-  links: 'Links',
+  links: 'Linkcast',
 };
 
 const autoName = (words: string[]) => words.join(', ').slice(0, 60) || 'Keywords';
@@ -79,7 +79,13 @@ export function NewFeed({ initial, muted, onMute, onCreate, onCancel }: Props) {
         </button>
         <header className="nf-head">
           <span className="nf-icon" aria-hidden>
-            {col.kind === 'channel' && col.channel?.image ? <img src={col.channel.image} alt="" referrerPolicy="no-referrer" /> : col.emoji}
+            {col.kind === 'channel' && col.channel?.image ? (
+              <img src={col.channel.image} alt="" referrerPolicy="no-referrer" />
+            ) : col.kind === 'links' ? (
+              <img src={LINKCAST_ICON} alt="" referrerPolicy="no-referrer" />
+            ) : (
+              col.emoji
+            )}
           </span>
           <div>
             <h2>New feed · {col.kind === 'channel' ? `/${col.channel?.id}` : TITLES[col.kind]}</h2>

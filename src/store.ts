@@ -59,6 +59,9 @@ export const newId = () =>
     ? crypto.randomUUID()
     : Math.random().toString(36).slice(2);
 
+// Linkcast's own icon (linkcast.xyz), shown for the Linkcast feed
+export const LINKCAST_ICON = 'https://linkcast.xyz/icon.svg';
+
 export function presetColumn(source: Source, kind: ColumnKind): Column {
   if (kind === 'all') {
     if (source === 'farcaster') return { id: newId(), source, kind, name: 'Farcaster', emoji: '⛩️' };
@@ -69,7 +72,7 @@ export function presetColumn(source: Source, kind: ColumnKind): Column {
   if (kind === 'notifications') return { id: newId(), source, kind, name: 'Notifications', emoji: '🔔' };
   if (kind === 'favorites') return { id: newId(), source, kind, name: 'Favorites', emoji: '💛' };
   if (kind === 'cats') return { id: newId(), source, kind, name: 'Cats', emoji: '🐈' };
-  if (kind === 'links') return { id: newId(), source, kind, name: 'Links', emoji: '🔗' };
+  if (kind === 'links') return { id: newId(), source, kind, name: 'Linkcast', emoji: '🔗' };
   if (kind === 'keywords') return { id: newId(), source, kind, name: 'Keywords', emoji: '🔎', words: [] };
   if (kind === 'channel') return { id: newId(), source, kind, name: 'Channel', emoji: '📺' };
   return { id: newId(), source, kind, name: 'Custom feed', emoji: '📋', members: [] };
@@ -93,6 +96,7 @@ function initial(): AppState {
       const renamed: Record<string, [string, string]> = { farcaster: ['Farcaster only', 'Farcaster'], hypersnap: ['Hypersnap only', 'Hypersnap'] };
       const columns = (saved.columns as Column[]).map((c) => {
         if (c.kind === 'all' && c.source === 'combined' && (c.name === 'All' || c.name === 'Straight from the Tap')) return { ...c, name: 'Straight from Tap' };
+        if (c.kind === 'links' && c.name === 'Links') return { ...c, name: 'Linkcast' };
         if (c.kind !== 'all' || !icons[c.source]) return c;
         const emoji = c.emoji === icons[c.source][0] ? icons[c.source][1] : c.emoji;
         const name = c.name === renamed[c.source][0] ? renamed[c.source][1] : c.name; // feeds now show where posts were written
