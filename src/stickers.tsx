@@ -62,6 +62,8 @@ const isCharge = (s: Sticker) => !!s.rule?.code && !/^A?G\d/i.test(s.rule.code);
 
 // The embed link: the image plus the sticker marker, and the pack so others can add it
 export function stickerEmbed(sticker: Sticker, pack: Pack): string {
+  // Quilcast stickers go out exactly as Quilcast sends them (it recognizes its own links; TabbyCats does too)
+  if (/^https:\/\/quilcast\.com\/st\//.test(sticker.url)) return sticker.url;
   const fragment = new URLSearchParams({ sticker: 'v1', pack: pack.manifestUrl, id: sticker.id }).toString();
   const full = `${sticker.url}#${fragment}`;
   return new TextEncoder().encode(full).length <= 256 ? full : `${sticker.url}#sticker=v1`; // the draft's size limit
