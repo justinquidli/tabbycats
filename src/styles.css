@@ -1907,31 +1907,24 @@ button.brand {
 
 .fresh-actions {
   display: flex;
+  justify-content: flex-end;
   align-items: center;
   gap: 6px;
+}
+
+.btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.btn:disabled:hover {
+  background: var(--burnt-orange);
 }
 
 .fresh-actions .btn-quiet {
   background: var(--peach);
 }
 
-.fresh-link {
-  margin-right: auto;
-  padding: 6px 0;
-  background: none;
-  border: 0;
-  color: var(--dark-orange);
-  font-weight: 600;
-  text-decoration: underline;
-  text-decoration-color: var(--line);
-  text-underline-offset: 3px;
-  cursor: pointer;
-}
-
-.fresh-link:hover {
-  color: var(--burnt-orange);
-  text-decoration-color: currentColor;
-}
 
 /* Hashtags in casts open a keyword feed */
 .hashtag {

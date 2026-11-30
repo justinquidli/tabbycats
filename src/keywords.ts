@@ -18,11 +18,18 @@ export function cleanWords(input: string | string[]): string[] {
 const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 // Whole words only: "gm" matches "gm!" and "#gm" but not "gmx"; "#gm" matches only the hashtag.
+// Emoji match anywhere ("cat🐈" has 🐈), and ❤️ matches ❤ (the invisible "show as emoji" mark is ignored).
+const VS16 = /\uFE0F/g;
 export function keywordMatcher(words: string[]): (c: Cast) => boolean {
   if (!words.length) return () => false;
-  const parts = words.map((w) => `(?<![\\p{L}\\p{N}_])${esc(w)}` + '(?![\\p{L}\\p{N}_])');
+  const parts = words.map((raw) => {
+    const w = raw.replace(VS16, '');
+    const starts = /^[#\p{L}\p{N}_]/u.test(w) ? '(?<![\\p{L}\\p{N}_])' : '';
+    const ends = /[\p{L}\p{N}_]$/u.test(w) ? '(?![\\p{L}\\p{N}_])' : '';
+    return starts + esc(w) + ends;
+  });
   const re = new RegExp(parts.join('|'), 'iu');
-  return (c) => !!c.text && re.test(c.text);
+  return (c) => !!c.text && re.test(c.text.replace(VS16, ''));
 }
 
 export const describeWords = (words: string[]) =>

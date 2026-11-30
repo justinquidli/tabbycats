@@ -385,6 +385,10 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
   // New feeds open as a preview: what they show, with Customize, Cancel and Add feed on top
   const [editing, setEditing] = useState(false);
   const [fresh, setFresh] = useState(justAdded);
+  // Some feeds need something before they're worth adding
+  const needs =
+    col.kind === 'list' && !(col.members ?? []).length ? 'Add some accounts first' : col.kind === 'keywords' && !(col.words ?? []).length ? 'Pick some words first' : '';
+  const ready = !needs;
   const cancelNew = () => {
     section.current?.previousElementSibling?.scrollIntoView({ behavior: 'smooth', inline: 'start', block: 'nearest' });
     onRemove();
@@ -576,13 +580,10 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
             {about(col)}
           </p>
           <div className="fresh-actions">
-            <button className="fresh-link" onClick={() => setEditing(true)}>
-              Customize
-            </button>
             <button className="btn-quiet" onClick={cancelNew}>
               Cancel
             </button>
-            <button className="btn" onClick={() => setFresh(false)}>
+            <button className="btn" disabled={!ready} title={ready ? undefined : needs} onClick={() => setFresh(false)}>
               Add feed
             </button>
           </div>
@@ -726,7 +727,7 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
                 Remove
               </button>
             )}
-            <button className="btn" onClick={() => (setEditing(false), setFresh(false))}>
+            <button className="btn" disabled={fresh && !ready} onClick={() => (setEditing(false), setFresh(false))}>
               {fresh ? 'Add feed' : 'Done'}
             </button>
           </div>
