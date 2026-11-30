@@ -647,6 +647,11 @@ time {
   padding: 14px;
   gap: 8px;
   align-self: flex-start;
+  overflow-y: auto; /* more options than fit on a phone: scroll inside the outline */
+}
+
+.add-column > * {
+  flex-shrink: 0;
 }
 
 .add-column h2 {
