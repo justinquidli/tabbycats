@@ -71,12 +71,16 @@ export function GifPicker({ onPick, onClose }: { onPick: (g: Gif) => void; onClo
         aria-label="Search GIFs"
         maxLength={100}
       />
-      <div className="gif-grid">
-        {items.map((g) => (
-          <button key={g.id} title={g.title} aria-label={g.title} onClick={() => onPick(g)} style={{ aspectRatio: `1 / ${g.ratio}` }}>
-            <img src={g.preview} alt="" loading="lazy" />
-          </button>
-        ))}
+      {/* The scroll box is separate from the columns: a height limit on the columns themselves
+          makes the browser add more columns sideways instead of scrolling down */}
+      <div className="gif-scroll">
+        <div className="gif-grid">
+          {items.map((g) => (
+            <button key={g.id} title={g.title} aria-label={g.title} onClick={() => onPick(g)} style={{ aspectRatio: `1 / ${g.ratio}` }}>
+              <img src={g.preview} alt="" loading="lazy" />
+            </button>
+          ))}
+        </div>
       </div>
       <div className="gif-foot">
         {status === 'loading' && <span className="hint">Fetching GIFs…</span>}

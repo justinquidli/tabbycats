@@ -1732,11 +1732,15 @@ button.brand {
   box-sizing: border-box;
 }
 
+.gif-scroll {
+  max-height: 280px;
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+
 .gif-grid {
   columns: 3 110px;
   column-gap: 6px;
-  max-height: 280px;
-  overflow-y: auto;
 }
 
 .gif-grid button {
