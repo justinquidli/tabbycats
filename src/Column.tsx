@@ -177,7 +177,7 @@ function useLinks(on: boolean) {
       })
       .catch(() => live && setFailed(true))
       .finally(() => live && setLoading(false));
-    // New links since the feed opened (Linkcast picks them up within a minute or so)
+    // New links since the feed opened
     const poll = async () => {
       try {
         const d: { casts: { fid: number; hash: string; ts: number }[] } = await (await fetch('/api/links/latest')).json();
@@ -190,10 +190,14 @@ function useLinks(on: boolean) {
         /* try again next time */
       }
     };
-    const timer = setInterval(poll, 60000);
+    // Linkcast picks up about one link an hour: check every 5 minutes, and not while the tab is hidden
+    const timer = setInterval(() => document.visibilityState === 'visible' && poll(), 5 * 60000);
+    const back = () => document.visibilityState === 'visible' && poll(); // catch up on returning to the tab
+    document.addEventListener('visibilitychange', back);
     return () => {
       live = false;
       clearInterval(timer);
+      document.removeEventListener('visibilitychange', back);
     };
   }, [on]);
   const list = useMemo(() => [...newer, ...top], [newer, top]);

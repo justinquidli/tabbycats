@@ -60,4 +60,4 @@ export const topLinks = () =>
 
 // The newest links (for ones posted after the feed opened)
 export const latestLinks = () =>
-  cached('latest', 30, async () => ({ casts: (await page(null)).casts.map(slim).filter(Boolean) }));
+  cached('latest', 120, async () => ({ casts: (await page(null)).casts.map(slim).filter(Boolean) }));
