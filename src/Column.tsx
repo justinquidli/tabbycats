@@ -153,8 +153,8 @@ function useChannelHistory(urls: string[] = [], perChannel = 60) {
 }
 
 // The Links feed (from Linkcast, via the Worker): the last 24 hours ranked by engagement, then links
-// posted after the feed opened, newest first above them. Linkcast sends cast ids; the casts themselves
-// are loaded from Farcaster like any other.
+// posted after the feed opened, newest first above them. Linkcast sends cast ids (it reads both
+// Farcaster and Hypersnap); each cast loads from Farcaster, or from Hypersnap if it's only there.
 function useLinks(on: boolean) {
   const [top, setTop] = useState<Cast[]>([]);
   const [newer, setNewer] = useState<Cast[]>([]);
@@ -166,7 +166,11 @@ function useLinks(on: boolean) {
     const opened = Date.now();
     const seen = new Set<string>();
     const load = async (ids: { fid: number; hash: string }[]) =>
-      (await Promise.all(ids.map((id) => getCast('farcaster', id).catch(() => null)))).filter((c): c is Cast => !!c);
+      (
+        await Promise.all(
+          ids.map(async (id) => (await getCast('farcaster', id).catch(() => null)) ?? (await getCast('hypersnap', id).catch(() => null))),
+        )
+      ).filter((c): c is Cast => !!c);
     setLoading(true);
     fetch('/api/links/top')
       .then((r) => (r.ok ? r.json() : Promise.reject()))
