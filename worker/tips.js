@@ -163,7 +163,9 @@ async function chainAssets(key, chainId) {
   for (const t of tokens) {
     const p = prices[norm(chain.dex, t.tokenContract)];
     if (!p || p.liq < MIN_LIQUIDITY) continue;
-    list.push({ symbol: t.symbol, name: t.name, contract: t.tokenContract, decimals: t.decimals, amount: amount(t), price: p.price });
+    // Dollar stablecoins count as exactly $1, so a "$0.25" tip sends 0.25, not 0.249988
+    const stable = /^(USDC|USDT|USD₮|DAI|USDS|PYUSD|USDBC)$/i.test(t.symbol ?? '') && Math.abs(p.price - 1) < 0.02;
+    list.push({ symbol: t.symbol, name: t.name, contract: t.tokenContract, decimals: t.decimals, amount: amount(t), price: stable ? 1 : p.price });
   }
   list.sort((x, y) => (y.price ?? 0) * y.amount - (x.price ?? 0) * x.amount);
   // wallet: where tips are sent from, so where to add funds
