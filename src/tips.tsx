@@ -7,6 +7,7 @@ import { useProfile } from './CastCard';
 import { type Cast, getProfile, getReplies } from './api';
 import { createPortal } from 'react-dom';
 import { useWrite } from './account';
+import { getSigner } from './vault';
 
 const STORE = 'tabbycats:tips';
 const CONNECT = 'https://connect.quid.li';
@@ -53,6 +54,98 @@ async function api<T>(path: string, key: string, body?: unknown): Promise<T> {
   return d as T;
 }
 
+// Can these accounts receive tips? Farcaster accounts always can (through Connect); accounts made
+// on Hypersnap only once they've registered a Connect wallet (Receive tips)
+export async function readyToReceive(fids: number[]): Promise<Set<number>> {
+  const natives = fids.filter((f) => f >= 2 ** 32);
+  const ready = new Set(fids.filter((f) => f < 2 ** 32));
+  if (!natives.length) return ready;
+  try {
+    const r = await fetch('/api/tip/recipients', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ fids: natives }) });
+    for (const f of (await r.json()).ready ?? []) ready.add(f);
+  } catch {
+    /* unknown: treat as not set up */
+  }
+  return ready;
+}
+
+export const RECEIVE_LINK = 'https://tabbycats.party/?tips=receive';
+
+// Shown to a tipper when the person can't receive tips yet: no money moves, but they can nudge them
+function NotSetUp({ who, cast, onClose }: { who: string; cast?: Cast; onClose: () => void }) {
+  const write = useWrite();
+  return (
+    <>
+      <div className="tip-icon">🐾</div>
+      <h2>{who} can't receive tips yet</h2>
+      <p className="hint">Accounts made on Hypersnap connect Quidli once to get tips. Let them know, and tip again once they have.</p>
+      <div className="tip-actions tip-share">
+        <button className="btn-quiet" onClick={onClose}>
+          Close
+        </button>
+        <button
+          className="btn"
+          onClick={() => {
+            onClose();
+            // A reply when there's a cast; otherwise a new cast that mentions them
+            write.compose(cast, `${cast ? 'I' : `${who} I`} tried to tip you on TabbyCats 🐾 set up tips here and I'll send it: ${RECEIVE_LINK}`);
+          }}
+        >
+          Let them know
+        </button>
+      </div>
+    </>
+  );
+}
+
+// For accounts made on Hypersnap: send my tips to my Connect wallet
+export function ReceiveTips({ saved }: { saved: Saved }) {
+  const { accounts } = useWrite();
+  const hs = accounts.hypersnap;
+  const [state, setState] = useState<'checking' | 'off' | 'working' | 'on'>('checking');
+  const [wallet, setWallet] = useState('');
+  const [error, setError] = useState('');
+  useEffect(() => {
+    if (!hs || hs.fid < 2 ** 32) return;
+    readyToReceive([hs.fid]).then((r) => setState(r.has(hs.fid) ? 'on' : 'off'));
+  }, [hs?.fid]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!hs || hs.fid < 2 ** 32) return null; // Farcaster accounts receive through Connect already
+  const register = async () => {
+    setError('');
+    setState('working');
+    try {
+      const signer = await getSigner(hs.signer);
+      if (!signer) throw new Error('Sign in again with your recovery phrase, then try this.');
+      const at = new Date().toISOString();
+      const message = `TabbyCats: send tips for Hypersnap account ${hs.fid} to my Connect wallet (${at})`;
+      const sig = await signer.sign(new TextEncoder().encode(message));
+      const hex = (b: Uint8Array) => '0x' + [...b].map((x) => x.toString(16).padStart(2, '0')).join('');
+      const r = await api<{ wallet: string }>('receive', saved.key, { fid: hs.fid, signer: hex(signer.pub), at, signature: hex(sig) });
+      setWallet(r.wallet);
+      setState('on');
+    } catch (e) {
+      setError((e as Error).message);
+      setState('off');
+    }
+  };
+  return (
+    <div className="field tip-receive">
+      <label>Receive tips</label>
+      {state === 'on' ? (
+        <p className="tip-ok">✓ Tips to you go to your Connect wallet{wallet ? ` (${wallet.slice(0, 6)}…${wallet.slice(-4)})` : ''}.</p>
+      ) : (
+        <>
+          <p className="hint">Your account was made on Hypersnap, so Quidli can't find you by name yet. Send tips for it to your Connect wallet, where you can see and spend them.</p>
+          <button className="btn" disabled={state !== 'off'} onClick={register}>
+            {state === 'working' ? 'Confirming…' : state === 'checking' ? 'Checking…' : 'Receive tips at my Connect wallet'}
+          </button>
+        </>
+      )}
+      {error && <p className="error">{error}</p>}
+    </div>
+  );
+}
+
 export function TipButton({ fid, cast, className = '' }: { fid: number; cast?: Cast; className?: string }) {
   const [open, setOpen] = useState(false);
   const { accounts } = useWrite();
@@ -70,10 +163,14 @@ export function TipButton({ fid, cast, className = '' }: { fid: number; cast?: C
 function TipModal({ fid, cast, onClose }: { fid: number; cast?: Cast; onClose: () => void }) {
   const [saved, setSaved] = useState(load);
   const [view, setView] = useState<'setup' | 'tip' | 'manage'>(saved ? 'tip' : 'setup');
+  const [canReceive, setCanReceive] = useState<boolean | null>(fid < 2 ** 32 ? true : null);
+  useEffect(() => {
+    if (fid >= 2 ** 32) readyToReceive([fid]).then((r) => setCanReceive(r.has(fid)));
+  }, [fid]);
   const [status, setStatus] = useState<Status | null>(null);
   // The name comes from the network, never from a share link, so a link can't dress up someone else's fid
   const profile = useProfile(fid >= 2 ** 32 ? 'hypersnap' : 'farcaster', fid);
-  const who = profile?.username ? `@${profile.username}` : `fid ${fid}`;
+  const who = profile?.username ? `@${profile.username}` : profile?.display || `fid ${fid}`; // many Hypersnap-made accounts have only a display name
 
   // Count the open once (not on every re-render of the feed behind it)
   useEffect(() => {
@@ -102,9 +199,11 @@ function TipModal({ fid, cast, onClose }: { fid: number; cast?: Cast; onClose: (
         <button className="modal-close" aria-label="Close" onClick={onClose}>
           ×
         </button>
-        {view === 'setup' && <Setup onDone={(s, st) => (store(s), setStatus(st), setView('tip'))} onCancel={onClose} />}
-        {view === 'tip' && saved && <Tip saved={saved} fid={fid} cast={cast} onClose={onClose} who={who} onSpent={(usd) => store({ ...saved, spent: saved.spent + usd })} onPay={(pay) => store({ ...(load() ?? saved), pay })} onManage={() => setView('manage')} onReconnect={() => (store(null), setView('setup'))} />}
-        {view === 'manage' && saved && (
+        {canReceive === false && <NotSetUp who={who} cast={cast} onClose={onClose} />}
+        {canReceive === null && <p className="hint">Checking…</p>}
+        {canReceive && view === 'setup' && <Setup onDone={(s, st) => (store(s), setStatus(st), setView('tip'))} onCancel={onClose} />}
+        {canReceive && view === 'tip' && saved && <Tip saved={saved} fid={fid} cast={cast} onClose={onClose} who={who} onSpent={(usd) => store({ ...saved, spent: saved.spent + usd })} onPay={(pay) => store({ ...(load() ?? saved), pay })} onManage={() => setView('manage')} onReconnect={() => (store(null), setView('setup'))} />}
+        {canReceive && view === 'manage' && saved && (
           <Manage
             saved={saved}
             status={status}
@@ -561,6 +660,7 @@ function Manage({ saved, status, onLimit, onBack, onDisconnect }: { saved: Saved
         {status?.usdc !== null && status?.usdc !== undefined && ` · ${money(status.usdc)} USDC`}
       </p>
       {status?.wallet && <Deposit apiKey={saved.key} wallet={status.wallet} chain="Base" what="USDC (or any token)" />}
+      <ReceiveTips saved={saved} />
       <div className="field tip-limit">
         <label>Daily tip limit</label>
         <div className="switch small">
@@ -650,15 +750,15 @@ function ThankModal({ cast, onClose }: { cast: Cast; onClose: () => void }) {
   );
 }
 
-function ReplierRow({ r, checked, onToggle }: { r: Replier; checked: boolean; onToggle: () => void }) {
+function ReplierRow({ r, checked, disabled, onToggle }: { r: Replier; checked: boolean; disabled?: boolean; onToggle: () => void }) {
   const p = useProfile(r.fid >= 2 ** 32 ? 'hypersnap' : 'farcaster', r.fid);
   return (
-    <label className="thank-row">
-      <input type="checkbox" checked={checked} onChange={onToggle} />
+    <label className={disabled ? 'thank-row off' : 'thank-row'} title={disabled ? "Hasn't set up tips yet (account made on Hypersnap)" : undefined}>
+      <input type="checkbox" checked={checked} disabled={disabled} onChange={onToggle} />
       {p?.pfp ? <img src={p.pfp} alt="" referrerPolicy="no-referrer" /> : <span className="thank-pfp">🐈</span>}
       <span className="thank-who">
-        <b>@{p?.username ?? `fid ${r.fid}`}</b>
-        <span>{r.text || '(a picture or sticker)'}</span>
+        <b>{p?.username ? `@${p.username}` : p?.display || `fid ${r.fid}`}</b>
+        <span>{disabled ? "hasn't set up tips yet" : r.text || '(a picture or sticker)'}</span>
       </span>
     </label>
   );
@@ -668,6 +768,7 @@ function Thank({ saved, cast, onClose, onSpent }: { saved: Saved; cast: Cast; on
   const write = useWrite();
   const mine = new Set(Object.values(write.accounts).map((a) => a?.fid));
   const [repliers, setRepliers] = useState<Replier[] | null>(null);
+  const [canGet, setCanGet] = useState<Set<number>>(new Set());
   const [picked, setPicked] = useState<Set<number>>(new Set());
   const [per, setPer] = useState(0.25);
   const [balance, setBalance] = useState<Balance | null>(null);
@@ -686,8 +787,11 @@ function Thank({ saved, cast, onClose, onSpent }: { saved: Saved; cast: Cast; on
       const byFid = new Map<number, Replier>();
       for (const c of lists.flat().sort((a, b) => b.ts - a.ts)) if (!mine.has(c.fid) && !byFid.has(c.fid)) byFid.set(c.fid, { fid: c.fid, text: c.text.trim() });
       const all = [...byFid.values()];
-      setRepliers(all);
-      setPicked(new Set(all.filter((r) => !thanked.includes(r.fid)).map((r) => r.fid)));
+      readyToReceive(all.map((r) => r.fid)).then((ready) => {
+        setCanGet(ready);
+        setRepliers(all);
+        setPicked(new Set(all.filter((r) => !thanked.includes(r.fid) && ready.has(r.fid)).map((r) => r.fid)));
+      });
     });
     api<Balance>('balance', saved.key, { chainId: 8453 }).then(setBalance, (e) => setError((e as Error).message));
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -770,6 +874,7 @@ function Thank({ saved, cast, onClose, onSpent }: { saved: Saved; cast: Cast; on
               <ReplierRow
                 key={r.fid}
                 r={r}
+                disabled={!canGet.has(r.fid)}
                 checked={picked.has(r.fid)}
                 onToggle={() =>
                   setPicked((s) => {
@@ -844,5 +949,49 @@ function ThankReply({ fids, per, hash, cast, onClose }: { fids: number[]; per: n
     >
       Reply about it
     </button>
+  );
+}
+
+// tabbycats.party/?tips=receive: the link a tipper sends to someone who can't receive tips yet
+export function ReceiveModal({ onClose }: { onClose: () => void }) {
+  const write = useWrite();
+  const [saved, setSaved] = useState(load);
+  const hs = write.accounts.hypersnap;
+  const native = !!hs && hs.fid >= 2 ** 32;
+  const farcasterOnly = !native && Object.values(write.accounts).some((a) => a && a.fid < 2 ** 32);
+  return (
+    <div className="modal-backdrop" onClick={onClose}>
+      <div className="modal tip-modal" role="dialog" aria-modal="true" aria-label="Receive tips" onClick={(e) => e.stopPropagation()}>
+        <button className="modal-close" aria-label="Close" onClick={onClose}>
+          ×
+        </button>
+        {farcasterOnly ? (
+          <>
+            <div className="tip-icon">🐾</div>
+            <h2>You're all set</h2>
+            <p className="hint">Your account is on Farcaster, so tips reach you through Quidli Connect automatically. Sign in at connect.quid.li with Farcaster to see them.</p>
+          </>
+        ) : !native ? (
+          <>
+            <div className="tip-icon">🐾</div>
+            <h2>Receive tips</h2>
+            <p className="hint">Sign in to TabbyCats with your Hypersnap account first (the recovery phrase sign-in), then open this link again.</p>
+            <div className="tip-actions tip-share">
+              <button className="btn" onClick={() => (onClose(), write.signIn('hypersnap'))}>
+                Sign in with Hypersnap
+              </button>
+            </div>
+          </>
+        ) : !saved ? (
+          <Setup onDone={(s) => (save(s), setSaved(s))} onCancel={onClose} />
+        ) : (
+          <>
+            <div className="tip-icon">🐾</div>
+            <h2>Receive tips</h2>
+            <ReceiveTips saved={saved} />
+          </>
+        )}
+      </div>
+    </div>
   );
 }

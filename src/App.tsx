@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { ReceiveModal } from './tips';
 import { StickerPackModal, packFromShareLink } from './stickers';
 import { NewFeed } from './NewFeed';
 import { type Cast, NETWORKS, type Network, getCast, peekProfile } from './api';
@@ -204,6 +205,12 @@ export default function App() {
   const [incoming, setIncoming] = useState<SharedFeed | null>(readSharedFeed);
   // A sticker pack to show ("add this pack"): from ?stickers=<pack link>, a sticker, or a pack link in a cast
   const [stickerPack, setStickerPack] = useState<string | null>(() => packFromShareLink(location.href));
+  // tabbycats.party/?tips=receive: set up receiving tips (sent to people who can't receive yet)
+  const [receiving, setReceiving] = useState(() => new URLSearchParams(location.search).get('tips') === 'receive');
+  useEffect(() => {
+    if (receiving) history.replaceState(null, '', location.pathname);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   useEffect(() => {
     if (stickerPack && location.search.includes('stickers=')) history.replaceState(null, '', location.pathname);
     const onPack = (e: Event) => setStickerPack((e as CustomEvent<string>).detail);
@@ -217,6 +224,10 @@ export default function App() {
     const onClick = (e: MouseEvent) => {
       if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
       const a = (e.target as Element | null)?.closest?.('a[href]') as HTMLAnchorElement | null;
+      if (a && /^https:\/\/(www\.)?tabbycats?\.party\/\?tips=receive$/.test(a.href)) {
+        e.preventDefault();
+        return setReceiving(true);
+      }
       const pack = a && packFromShareLink(a.href);
       if (pack) {
         e.preventDefault();
@@ -419,6 +430,7 @@ export default function App() {
         {sharedModal}
         {boardModal}
         {stickerPack && <StickerPackModal manifestUrl={stickerPack} onClose={() => setStickerPack(null)} />}
+        {receiving && <ReceiveModal onClose={() => setReceiving(false)} />}
         {toast && <div className="toast">{toast}</div>}
       </div>
     );
@@ -529,6 +541,7 @@ export default function App() {
       </main>
 
       {stickerPack && <StickerPackModal manifestUrl={stickerPack} onClose={() => setStickerPack(null)} />}
+      {receiving && <ReceiveModal onClose={() => setReceiving(false)} />}
       {draft && <NewFeed key={draft.id} initial={draft} muted={mutedSet} onMute={(fid, username) => mute(draft.source === 'hypersnap' ? 'hypersnap' : 'farcaster', fid, username)} onCreate={create} onCancel={() => setDraft(null)} />}
 
       {signingIn === 'choose' && (

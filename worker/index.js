@@ -5,7 +5,7 @@ import { searchGifs } from './gifs.js';
 import { noteSignin } from './signins.js';
 import { catPics } from './catpics.js';
 import { stickerDirectory, stickerPack } from './stickers.js';
-import { noteTipOpen, sendTip, tipBalance, tipPortfolio, tipStatus } from './tips.js';
+import { noteTipOpen, receiveTips, sendTip, tipBalance, tipPortfolio, tipRecipients, tipStatus } from './tips.js';
 import { unfurl } from './unfurl.js';
 
 const CANONICAL = 'tabbycats.party';
@@ -325,6 +325,8 @@ export default {
       if (url.pathname === '/api/tip/send') return sendTip(request, env, ctx);
       if (url.pathname === '/api/tip/balance') return tipBalance(request);
       if (url.pathname === '/api/tip/portfolio') return tipPortfolio(request);
+      if (url.pathname === '/api/tip/receive') return receiveTips(request, env);
+      if (url.pathname === '/api/tip/recipients') return tipRecipients(request, env);
       if (url.pathname === '/api/tip/open') return noteTipOpen();
     }
     if (request.method === 'POST' && url.pathname === '/api/catpics') {

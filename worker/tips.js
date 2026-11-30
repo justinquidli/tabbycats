@@ -2,6 +2,8 @@
 // so tips go from *their* Connect wallet with no signing step. Connect doesn't accept calls
 // from other websites, so the page sends the key here with each request and this forwards it.
 // The key is never stored or logged. Only daily totals are kept, to see whether tipping gets used.
+import { ed25519 } from '@noble/curves/ed25519.js';
+
 const CONNECT = 'https://api.connect.quid.li';
 const BASE = 8453;
 const USDC = '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913'; // shown in the setup check
@@ -215,17 +217,57 @@ export async function tipPortfolio(request) {
   return reply({ total, chains, failed });
 }
 
-// Where a tip to a Hypersnap-made account goes: the wallet that owns it
-async function hypersnapOwner(fid) {
+// ── Accounts made on Hypersnap receive tips at a Connect wallet they register here ──
+// Connect can't look up Hypersnap accounts, and the wallet that owns one is often a recovery
+// phrase on paper. So such accounts opt in: they prove they own the account (a signature from
+// their TabbyCats posting key, checked against the Hypersnap node) and connect their own Connect
+// key (which tells us their Connect wallet). One KV write per person.
+const RECEIVE_MESSAGE = (fid, at) => `TabbyCats: send tips for Hypersnap account ${fid} to my Connect wallet (${at})`;
+
+export async function receiveTips(request, env) {
+  const key = keyFrom(request);
+  if (!key) return reply({ error: 'Connect Quidli first.' }, 400);
+  const body = await request.json().catch(() => null);
+  const fid = Number(body?.fid);
+  const signer = String(body?.signer ?? '').toLowerCase();
+  const at = String(body?.at ?? '');
+  const sig = String(body?.signature ?? '');
+  if (!Number.isSafeInteger(fid) || fid < NATIVE_FIDS) return reply({ error: 'Only accounts made on Hypersnap need this.' }, 400);
+  if (!/^0x[0-9a-f]{64}$/.test(signer) || !/^0x[0-9a-f]{128}$/i.test(sig)) return reply({ error: 'Bad request' }, 400);
+  if (!(Math.abs(Date.now() - Date.parse(at)) < 10 * 60 * 1000)) return reply({ error: 'That took too long. Try again.' }, 400);
+  // The signature must come from a posting key that's active for this account on Hypersnap
+  const hex = (h) => Uint8Array.from(h.slice(2).match(/../g).map((b) => parseInt(b, 16)));
+  if (!ed25519.verify(hex(sig), new TextEncoder().encode(RECEIVE_MESSAGE(fid, at)), hex(signer))) return reply({ error: "That signature didn't check out." }, 400);
+  let active = false;
   for (const node of HYPERSNAP_NODES) {
     try {
-      const r = await fetch(`${node}/v1/nativeAccount?fid=${fid}`, { signal: AbortSignal.timeout(6000) });
-      if (r.ok) return (await r.json()).custodyAddress ?? null;
+      const r = await fetch(`${node}/v1/signer?fid=${fid}&signer=${signer}`, { signal: AbortSignal.timeout(6000) });
+      if (r.ok) active = true;
+      if (r.ok || r.status < 500) break;
     } catch {
       /* try the other node */
     }
   }
-  return null;
+  if (!active) return reply({ error: "Couldn't confirm you own this Hypersnap account. Sign in again with your recovery phrase." }, 400);
+  // Their Connect wallet (where Connect would send their tips by default)
+  const me = await connect('/account/me', key);
+  if (!me.ok) return reply({ error: "Your Connect key didn't work. Copy it again from connect.quid.li." }, 401);
+  const wallet = (await me.json())?.profile?.defaultEthWalletAddress;
+  if (!EVM_ADDRESS.test(String(wallet ?? ''))) return reply({ error: "Your Connect account has no wallet yet. Open connect.quid.li once, then try again." }, 400);
+  await env.FEEDS.put(`tipto:${fid}`, JSON.stringify({ wallet, at: new Date().toISOString() }));
+  return reply({ wallet });
+}
+
+// Which of these accounts can receive tips? (Farcaster accounts always can, through Connect)
+export async function tipRecipients(request, env) {
+  const fids = [...new Set(((await request.json().catch(() => null))?.fids ?? []).map(Number))].filter((f) => Number.isSafeInteger(f) && f > 0).slice(0, 100);
+  const ready = await Promise.all(fids.map(async (f) => (f < NATIVE_FIDS ? f : (await env.FEEDS.get(`tipto:${f}`)) ? f : null)));
+  return reply({ ready: ready.filter((f) => f !== null) });
+}
+
+async function registeredWallet(env, fid) {
+  const rec = JSON.parse((await env.FEEDS.get(`tipto:${fid}`)) ?? 'null');
+  return rec?.wallet ?? null;
 }
 
 export async function sendTip(request, env, ctx) {
@@ -257,9 +299,10 @@ export async function sendTip(request, env, ctx) {
   let recipients = fids.map((f) => ({ type: 'farcaster', id: String(f) }));
   if (native) {
     if (chainId === SOLANA) return reply({ error: 'Accounts made on Hypersnap only have an Ethereum-style wallet, so tip them on Base or another EVM chain.' }, 400);
-    const owners = await Promise.all(fids.map(hypersnapOwner));
-    if (owners.some((o) => !o)) return reply({ error: "Couldn't find a wallet on Hypersnap. Try again in a moment." }, 502);
-    recipients = owners.map((o) => ({ type: 'wallet', id: o }));
+    // Only to a Connect wallet they registered (see receiveTips), never to a wallet they may not be able to use
+    const wallets = await Promise.all(fids.map((f) => registeredWallet(env, f)));
+    if (wallets.some((w) => !w)) return reply({ error: 'not-set-up' }, 400);
+    recipients = wallets.map((w) => ({ type: 'wallet', id: w }));
   }
 
   // If Connect is slow or errors, the tip may still have gone out: report it as pending so the page

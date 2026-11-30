@@ -2593,3 +2593,21 @@ button.link {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+
+.thank-row.off {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.thank-row.off:hover {
+  background: none;
+}
+
+.tip-receive {
+  align-self: stretch;
+  text-align: left;
+}
+
+.tip-receive .btn {
+  align-self: flex-start;
+}

@@ -86,6 +86,14 @@ export interface Profile {
   pfp?: string;
 }
 
+// Hypersnap nodes send account ids over 2^32 (accounts made on Hypersnap) as strings, e.g.
+// "fid": "4294967354". Read them as numbers so those accounts' casts, likes and follows aren't
+// thrown away by the checks below (they were, before this).
+const ID_KEYS = new Set(['fid', 'targetFid', 'requestFid']);
+const asId = (v: unknown) => (typeof v === 'string' && /^\d{1,16}$/.test(v) ? Number(v) : v);
+const idsAsNumbers = (key: string, value: unknown) =>
+  ID_KEYS.has(key) ? asId(value) : key === 'mentions' && Array.isArray(value) ? value.map(asId) : value;
+
 async function get<T>(network: Network, path: string): Promise<T> {
   if (network === 'hypersnap') await hypersnapReady;
   const ctrl = new AbortController();
@@ -93,7 +101,7 @@ async function get<T>(network: Network, path: string): Promise<T> {
   try {
     const res = await fetch(NETWORKS[network].node + path, { signal: ctrl.signal });
     if (!res.ok) throw new Error(`Node returned ${res.status}`);
-    return (await res.json()) as T;
+    return JSON.parse(await res.text(), idsAsNumbers) as T;
   } finally {
     clearTimeout(timer);
   }
