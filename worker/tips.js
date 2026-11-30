@@ -265,6 +265,19 @@ export async function tipRecipients(request, env) {
   return reply({ ready: ready.filter((f) => f !== null) });
 }
 
+// Where tips to a Farcaster account land, per Connect (the wallet they chose there, or the one
+// Connect keeps for them). Asked with the user's own key, about their own account.
+export async function tipDestination(request) {
+  const key = keyFrom(request);
+  if (!key) return reply({ error: 'Connect Quidli first.' }, 400);
+  const fid = Number((await request.json().catch(() => null))?.fid);
+  if (!Number.isSafeInteger(fid) || fid <= 0 || fid >= NATIVE_FIDS) return reply({ error: 'Bad request' }, 400);
+  const res = await connect('/lookup', key, { method: 'POST', body: JSON.stringify({ recipients: [{ type: 'farcaster', id: String(fid) }] }) });
+  if (!res.ok) return reply({ error: (await errorText(res)) || "Couldn't ask Connect right now." }, 502);
+  const d = await res.json();
+  return reply({ wallet: d.results?.[0]?.ethWalletAddress ?? null, pending: d.status === 'processing' });
+}
+
 async function registeredWallet(env, fid) {
   const rec = JSON.parse((await env.FEEDS.get(`tipto:${fid}`)) ?? 'null');
   return rec?.wallet ?? null;

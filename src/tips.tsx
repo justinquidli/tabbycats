@@ -99,18 +99,51 @@ function NotSetUp({ who, cast, onClose }: { who: string; cast?: Cast; onClose: (
   );
 }
 
-// For accounts made on Hypersnap: send my tips to my Connect wallet
+// Receive tips: where tips to you land. Farcaster accounts (and Hypersnap ones from before the
+// split) are found by Connect automatically; accounts made on Hypersnap register a wallet here.
 export function ReceiveTips({ saved }: { saved: Saved }) {
   const { accounts } = useWrite();
   const hs = accounts.hypersnap;
+  const native = !!hs && hs.fid >= 2 ** 32;
+  const me = !native ? Object.values(accounts).find((a) => a && a.fid < 2 ** 32) : undefined;
+  if (me) return <ReceiveFarcaster saved={saved} fid={me.fid} />;
+  if (!native) return null; // not signed in: nothing to say yet
+  return <ReceiveHypersnap saved={saved} />;
+}
+
+function ReceiveFarcaster({ saved, fid }: { saved: Saved; fid: number }) {
+  const [wallet, setWallet] = useState<string | null | undefined>(undefined);
+  useEffect(() => {
+    api<{ wallet: string | null }>('destination', saved.key, { fid }).then((d) => setWallet(d.wallet), () => setWallet(null));
+  }, [fid, saved.key]);
+  return (
+    <div className="field tip-receive">
+      <label>Receive tips</label>
+      {wallet === undefined ? (
+        <p className="hint">Checking…</p>
+      ) : wallet ? (
+        <p className="tip-ok">
+          ✓ Tips to you arrive at {wallet.slice(0, 6)}…{wallet.slice(-4)}, the wallet Connect uses for your Farcaster account.{' '}
+          <a href={CONNECT} target="_blank" rel="noreferrer noopener">
+            Change it at connect.quid.li ↗
+          </a>
+        </p>
+      ) : (
+        <p className="hint">Tips to you reach you through Quidli Connect automatically. Sign in at connect.quid.li with Farcaster to see them.</p>
+      )}
+    </div>
+  );
+}
+
+function ReceiveHypersnap({ saved }: { saved: Saved }) {
+  const { accounts } = useWrite();
+  const hs = accounts.hypersnap!;
   const [state, setState] = useState<'checking' | 'off' | 'working' | 'on'>('checking');
   const [wallet, setWallet] = useState('');
   const [error, setError] = useState('');
   useEffect(() => {
-    if (!hs || hs.fid < 2 ** 32) return;
     readyToReceive([hs.fid]).then((r) => setState(r.has(hs.fid) ? 'on' : 'off'));
-  }, [hs?.fid]); // eslint-disable-line react-hooks/exhaustive-deps
-  if (!hs || hs.fid < 2 ** 32) return null; // Farcaster accounts receive through Connect already
+  }, [hs.fid]);
   const register = async () => {
     setError('');
     setState('working');
@@ -327,6 +360,7 @@ function Setup({ onDone, onCancel }: { onDone: (s: Saved, st: Status) => void; o
           </div>
         </li>
       </ol>
+      {status && <ReceiveTips saved={{ key: key.trim(), limit, day: today(), spent: 0 }} />}
       <p className="tip-fine">
         Your key stays in this browser and is only passed to Connect when you tip. It can spend everything in your Connect wallet, so treat that wallet as a tip jar. Rotate the key at connect.quid.li to cut TabbyCats off anytime, and only ever paste it on tabbycats.party.
       </p>
