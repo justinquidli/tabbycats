@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { type Cast, NETWORKS, type Network, peekProfile } from './api';
 import { react, targetsFor } from './write';
 import { AboutModal } from './About';
@@ -99,6 +99,11 @@ function AddColumn({
         <span>🐈</span>
         <b>Cats</b>
         <small>Every cast with cats, in words, emoji or photos</small>
+      </button>
+      <button onClick={() => onAdd('keywords')}>
+        <span>🔎</span>
+        <b>Keywords</b>
+        <small>Casts with words or hashtags you pick</small>
       </button>
       <button onClick={() => onAdd('list')}>
         <span>📋</span>
@@ -245,12 +250,26 @@ export default function App() {
 
   const setColumns = (fn: (cols: Column[]) => Column[]) => setState((s) => ({ ...s, columns: fn(s.columns) }));
 
-  const add = (kind: ColumnKind, channel?: Channel) => {
-    const base = presetColumn(state.lastSource, kind);
+  const add = (kind: ColumnKind, channel?: Channel, patch?: Partial<Column>) => {
+    const base = { ...presetColumn(state.lastSource, kind), ...patch };
     const col = channel ? { ...base, name: channel.name || `/${channel.id}`, channel } : base;
     setJustAdded(col.id); // scroll to it (and open settings for custom feeds)
     setColumns((cols) => [...cols, col]);
   };
+
+  // A tapped hashtag: show its feed if there is one, otherwise preview a new one
+  const latest = useRef({ columns: state.columns, add });
+  latest.current = { columns: state.columns, add };
+  useEffect(() => {
+    const onTag = (e: Event) => {
+      const tag = (e as CustomEvent<string>).detail;
+      const have = latest.current.columns.find((c) => c.kind === 'keywords' && c.words?.length === 1 && c.words[0] === tag);
+      if (have) document.getElementById(`col-${have.id}`)?.scrollIntoView({ behavior: 'smooth', inline: 'start', block: 'nearest' });
+      else latest.current.add('keywords', undefined, { name: tag, emoji: '#️⃣', words: [tag], source: 'combined' });
+    };
+    window.addEventListener('tabbycats:hashtag', onTag);
+    return () => window.removeEventListener('tabbycats:hashtag', onTag);
+  }, []);
 
   // A board sent from another device (/b/<id>)
   const [board, setBoard] = useState<Board | { error: string } | null>(null);

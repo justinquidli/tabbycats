@@ -1857,3 +1857,94 @@ button.brand {
   padding-left: 4px;
   font-weight: 600;
 }
+
+/* New feeds open as a preview */
+.column.previewing {
+  outline: 2px dashed rgba(204, 85, 0, 0.45);
+  outline-offset: -2px;
+}
+
+.fresh-bar {
+  margin: 10px 10px 2px;
+  padding: 12px 14px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  box-shadow: 0 8px 20px -14px rgba(139, 64, 0, 0.55);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  animation: fresh-in 0.22s ease-out;
+}
+
+@keyframes fresh-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+
+.fresh-text {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--ink);
+}
+
+.fresh-tag {
+  display: inline-block;
+  margin-right: 8px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--peach);
+  color: var(--burnt-orange);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  vertical-align: 1px;
+}
+
+.fresh-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.fresh-actions .btn-quiet {
+  background: var(--peach);
+}
+
+.fresh-link {
+  margin-right: auto;
+  padding: 6px 0;
+  background: none;
+  border: 0;
+  color: var(--dark-orange);
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-color: var(--line);
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.fresh-link:hover {
+  color: var(--burnt-orange);
+  text-decoration-color: currentColor;
+}
+
+/* Hashtags in casts open a keyword feed */
+.hashtag {
+  padding: 0;
+  background: none;
+  border: 0;
+  font: inherit;
+  color: var(--burnt-orange);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.hashtag:hover {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}

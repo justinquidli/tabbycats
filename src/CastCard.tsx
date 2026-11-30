@@ -1,4 +1,5 @@
 import { Component, type ReactNode, memo, useEffect, useMemo, useRef, useState } from 'react';
+import { HASHTAG, openHashtag } from './keywords';
 import { type Cast, type Network, type Profile, getProfile, peekProfile } from './api';
 import { openLinks, primaryLink } from './clients';
 import { findLinks } from './links';
@@ -27,13 +28,39 @@ export function timeAgo(ts: number) {
   return new Date(ts).toLocaleDateString();
 }
 
+// Hashtags become buttons that open a keyword feed for them (only in TabbyCats: the cast is unchanged)
+function Tagged({ text }: { text: string }) {
+  const parts: ReactNode[] = [];
+  let at = 0;
+  for (const m of text.matchAll(HASHTAG)) {
+    parts.push(text.slice(at, m.index));
+    parts.push(
+      <button
+        key={m.index}
+        className="hashtag"
+        title={`Open a feed for ${m[0]}`}
+        onClick={(e) => {
+          e.stopPropagation();
+          openHashtag(m[0]);
+        }}
+      >
+        {m[0]}
+      </button>,
+    );
+    at = m.index! + m[0].length;
+  }
+  if (!parts.length) return <>{text}</>;
+  parts.push(text.slice(at));
+  return <>{parts}</>;
+}
+
 function Linkified({ text }: { text: string }) {
   const links = findLinks(text);
-  if (!links.length) return <>{text}</>;
+  if (!links.length) return <Tagged text={text} />;
   const parts: ReactNode[] = [];
   let at = 0;
   links.forEach((l, i) => {
-    parts.push(text.slice(at, l.start));
+    parts.push(<Tagged key={`t${i}`} text={text.slice(at, l.start)} />);
     parts.push(
       <a key={i} href={l.href} target="_blank" rel="noreferrer noopener">
         {l.label.replace(/^https?:\/\//, '')}
@@ -41,7 +68,7 @@ function Linkified({ text }: { text: string }) {
     );
     at = l.end;
   });
-  parts.push(text.slice(at));
+  parts.push(<Tagged key="tail" text={text.slice(at)} />);
   return <>{parts}</>;
 }
 

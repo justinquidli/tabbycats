@@ -1,6 +1,7 @@
 // Move your whole board (feeds, their order, mutes) to another device with a one-time link.
 // Sign-ins stay behind: each device makes its own posting key.
 import type { Network } from './api';
+import { cleanWords } from './keywords';
 import type { AppState, Column, ColumnKind, Member, MutedAccount } from './store';
 import type { Source } from './sources';
 
@@ -32,7 +33,7 @@ export async function takeBoard(id: string): Promise<Board> {
 
 // Anyone can make a board link, so treat its contents as untrusted: keep only well-formed fields.
 const SOURCES: Source[] = ['combined', 'farcaster', 'hypersnap'];
-const KINDS: ColumnKind[] = ['all', 'following', 'favorites', 'notifications', 'list', 'channel', 'cats'];
+const KINDS: ColumnKind[] = ['all', 'following', 'favorites', 'notifications', 'list', 'channel', 'cats', 'keywords'];
 const NETS: Network[] = ['farcaster', 'hypersnap'];
 const str = (v: unknown, max: number) => (typeof v === 'string' ? v.replace(/[\u0000-\u001f]/g, '').slice(0, max) : undefined);
 const isFid = (v: unknown): v is number => Number.isSafeInteger(v) && (v as number) > 0;
@@ -69,6 +70,7 @@ function cleanColumn(c: any): Column | null {
       if (typeof c.live.token === 'string' && /^[A-Za-z0-9_-]{20,64}$/.test(c.live.token)) col.live.token = c.live.token;
     }
   }
+  if (c.kind === 'keywords') col.words = cleanWords(Array.isArray(c.words) ? c.words.filter((w: unknown) => typeof w === 'string') : []);
   if (c.kind === 'channel') {
     const url = https(c.channel?.url) ?? str(c.channel?.url, 500);
     if (!url) return null;

@@ -6,6 +6,7 @@ import { useWrite } from './account';
 import { useMentionSuggestions } from './mentions';
 import { FIRST_NATIVE_FID, SOURCES, type Source, mergeByHash, useCombinedFirehose, useSourceFilter } from './sources';
 import { CAT_CHANNELS, isCatCast, useCatPhotos } from './cats';
+import { cleanWords, describeWords, keywordMatcher } from './keywords';
 import { notePosts, pickAccounts } from './activity';
 import { Notifications } from './Notifications';
 import { fetchLiveFeed, liveShareLink, shareLink, syncLiveFeed } from './share';
@@ -144,6 +145,31 @@ function useChannelHistory(urls: string[] = [], perChannel = 60) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
   return { casts, loading };
+}
+
+function WordsForm({ words, label, onSubmit }: { words: string[]; label: string; onSubmit: (words: string[]) => void }) {
+  const [value, setValue] = useState(words.join(', '));
+  const submit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const w = cleanWords(value);
+    if (w.length) onSubmit(w);
+  };
+  return (
+    <form className="inline-form handle-form" onSubmit={submit}>
+      <input
+        value={value}
+        onChange={(e) => setValue(e.target.value)}
+        placeholder="e.g. #gm, base, onchain summer"
+        aria-label="Words or hashtags"
+        autoCapitalize="off"
+        autoCorrect="off"
+        spellCheck={false}
+      />
+      <button className="btn" disabled={!cleanWords(value).length}>
+        {label}
+      </button>
+    </form>
+  );
 }
 
 function EmojiField({ value, onChange }: { value: string; onChange: (v: string) => void }) {
@@ -334,6 +360,10 @@ function about(col: Column): string {
       return 'Hand-pick the accounts yourself. You can share the feed as a link.';
     case 'channel':
       return `Everything posted in /${col.channel?.id ?? 'this channel'}.`;
+    case 'keywords':
+      return col.words?.length
+        ? `Casts that mention ${describeWords(col.words)}. New ones show up as they're posted.`
+        : "Casts with words or hashtags you pick. New ones show up as they're posted.";
   }
 }
 
@@ -349,12 +379,16 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
     [col, autoFollow, account?.fid],
   );
   const fids = useColumnFids(source, effective);
-  const history = useHistory(source, col.kind === 'all' || col.kind === 'channel' || col.kind === 'notifications' || col.kind === 'cats' ? undefined : fids.fids);
+  const history = useHistory(source, col.kind === 'all' || col.kind === 'channel' || col.kind === 'notifications' || col.kind === 'cats' || col.kind === 'keywords' ? undefined : fids.fids);
   const channelHistory = useChannelHistory(col.kind === 'channel' && col.channel?.url ? [col.channel.url] : col.kind === 'cats' ? CAT_CHANNELS : undefined, col.kind === 'cats' ? 40 : 60);
   // Custom feeds open their settings right away so you can add accounts
-  // New feeds open with their settings and what they show, so you can tweak or back out first
-  const [editing, setEditing] = useState(justAdded);
+  // New feeds open as a preview: what they show, with Customize, Cancel and Add feed on top
+  const [editing, setEditing] = useState(false);
   const [fresh, setFresh] = useState(justAdded);
+  const cancelNew = () => {
+    section.current?.previousElementSibling?.scrollIntoView({ behavior: 'smooth', inline: 'start', block: 'nearest' });
+    onRemove();
+  };
   const section = useRef<HTMLElement>(null);
   useEffect(() => {
     // New feeds land at the end of the board, often off-screen (always on phones)
@@ -409,9 +443,13 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
   }, [following, col.live?.id]);
 
   const catPhotos = useCatPhotos(fh.casts, col.kind === 'cats');
+  const wordsKey = (col.words ?? []).join('\n');
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const matchWords = useMemo(() => keywordMatcher(col.kind === 'keywords' ? col.words ?? [] : []), [col.kind, wordsKey]);
   const merged = useMemo(() => {
     let list: Cast[];
     if (col.kind === 'all') list = fh.casts;
+    else if (col.kind === 'keywords') list = fh.casts.filter(matchWords);
     else if (col.kind === 'cats')
       list = mergeByHash([
         { network: 'farcaster', casts: channelHistory.casts },
@@ -438,7 +476,7 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
         !muted.has(`hypersnap:${c.fid}`) &&
         !(col.hideReplies && c.parent),
     );
-  }, [col.kind, col.channel?.url, col.hideReplies, catPhotos, fh.casts, fh.removed, fids.fids, history.casts, channelHistory.casts, muted]);
+  }, [col.kind, col.channel?.url, col.hideReplies, catPhotos, matchWords, fh.casts, fh.removed, fids.fids, history.casts, channelHistory.casts, muted]);
   // Remember who posts in big follow lists and lists, so the next visit loads them first
   const tracksActivity = (col.kind === 'following' || col.kind === 'list') && (fids.fids?.length ?? 0) > MAX_HISTORY_FIDS;
   useEffect(() => {
@@ -453,7 +491,7 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
     setCutoff(Math.max(Date.now(), live[0]?.ts ?? 0));
     body.current?.scrollTo({ top: 0, behavior: 'smooth' });
   };
-  const loading = fids.loading || history.loading || channelHistory.loading || ((col.kind === 'all' || col.kind === 'cats') && fh.status === 'loading');
+  const loading = fids.loading || history.loading || channelHistory.loading || ((col.kind === 'all' || col.kind === 'cats' || col.kind === 'keywords') && fh.status === 'loading');
 
   let notice: ReactNode = null;
   if (col.kind === 'notifications' && !effective.handle) {
@@ -479,6 +517,17 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
         <HandleForm label="Show" onSubmit={(h) => onChange({ handle: h })} network={graphNetwork(source)} />
       </div>
     );
+  } else if (col.kind === 'keywords' && !(col.words ?? []).length) {
+    notice = (
+      <div className="empty">
+        <p>Which words or hashtags should this feed watch for?</p>
+        <WordsForm
+          words={[]}
+          label="Watch"
+          onSubmit={(words) => onChange({ words, ...(col.name === 'Keywords' ? { name: words.join(', ').slice(0, 60) } : {}) })}
+        />
+      </div>
+    );
   } else if (col.kind === 'list' && !(col.members ?? []).length && !editing) {
     notice = (
       <div className="empty">
@@ -495,7 +544,7 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
   }
 
   return (
-    <section className="column" ref={section}>
+    <section className={fresh ? 'column previewing' : 'column'} id={`col-${col.id}`} ref={section}>
       <header className="col-head">
         <button className="col-move" title="Move left" aria-label="Move feed left" disabled={index === 0} onClick={() => onMove(-1)}>
           ‹
@@ -511,7 +560,7 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
         </span>
         {col.kind === 'all' && fh.status === 'live' && <span className="live-dot" title="Live" />}
         <div className="col-tools">
-          <button title="Edit feed" aria-label="Edit feed" className={editing ? 'on' : ''} onClick={() => (setEditing(!editing), setFresh(false))}>
+          <button title="Edit feed" aria-label="Edit feed" className={editing ? 'on' : ''} onClick={() => setEditing(!editing)}>
             ⚙
           </button>
         </div>
@@ -519,6 +568,26 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
           ›
         </button>
       </header>
+
+      {fresh && !editing && (
+        <div className="fresh-bar" role="region" aria-label="New feed preview">
+          <p className="fresh-text">
+            <span className="fresh-tag">Preview</span>
+            {about(col)}
+          </p>
+          <div className="fresh-actions">
+            <button className="fresh-link" onClick={() => setEditing(true)}>
+              Customize
+            </button>
+            <button className="btn-quiet" onClick={cancelNew}>
+              Cancel
+            </button>
+            <button className="btn" onClick={() => setFresh(false)}>
+              Add feed
+            </button>
+          </div>
+        </div>
+      )}
 
       {editing && (
         <div className="col-settings">
@@ -561,6 +630,13 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
                 onChange={(e) => onChange({ description: e.target.value })}
                 aria-label="Feed description"
               />
+            </div>
+          )}
+          {col.kind === 'keywords' && (
+            <div className="field">
+              <label>Words or hashtags</label>
+              <WordsForm words={col.words ?? []} label="Update" onSubmit={(words) => onChange({ words })} />
+              <p className="hint">Separate with commas. "gm" also matches #gm; "#gm" matches only the hashtag.</p>
             </div>
           )}
           <label className="check">
@@ -637,13 +713,7 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
           <div className="settings-actions">
             {fresh ? (
               // Just created: one tap backs out of it
-              <button
-                className="btn-quiet"
-                onClick={() => {
-                  section.current?.previousElementSibling?.scrollIntoView({ behavior: 'smooth', inline: 'start', block: 'nearest' });
-                  onRemove();
-                }}
-              >
+              <button className="btn-quiet" onClick={cancelNew}>
                 Cancel
               </button>
             ) : (
@@ -678,7 +748,7 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
       <div className="col-body" ref={body}>
         {notice}
         {!notice && shown.length === 0 && (
-          <div className="empty">{loading || checking ? 'Pouncing on the latest casts…' : source === 'hypersnap' ? 'Quiet as a cat nap. Nobody has posted from a Hypersnap app in this window yet.' : 'Quiet as a cat nap. No casts yet.'}</div>
+          <div className="empty">{col.kind === 'keywords' && !loading ? `Watching for ${describeWords(col.words ?? [])}. Matching casts show up here as they're posted.` : loading || checking ? 'Pouncing on the latest casts…' : source === 'hypersnap' ? 'Quiet as a cat nap. Nobody has posted from a Hypersnap app in this window yet.' : 'Quiet as a cat nap. No casts yet.'}</div>
         )}
         {shown.slice(0, limit).map((c) => (
           <CastBoundary key={c.hash}>

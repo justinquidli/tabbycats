@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import type { Network } from './api';
 import type { Source } from './sources';
 
-export type ColumnKind = 'all' | 'following' | 'favorites' | 'notifications' | 'list' | 'channel' | 'cats';
+export type ColumnKind = 'all' | 'following' | 'favorites' | 'notifications' | 'list' | 'channel' | 'cats' | 'keywords';
 
 export interface Channel {
   id: string;
@@ -26,6 +26,7 @@ export interface Column {
   members?: Member[]; // list
   description?: string; // custom feeds: shown in share-link previews
   channel?: Channel; // channel feeds
+  words?: string[]; // keyword feeds: words, phrases or #hashtags to watch for
   live?: { id: string; token?: string }; // a synced shared feed: with token you curate it, without you follow it
   hideReplies?: boolean;
 }
@@ -61,6 +62,7 @@ export function presetColumn(source: Source, kind: ColumnKind): Column {
   if (kind === 'notifications') return { id: newId(), source, kind, name: 'Notifications', emoji: '🔔' };
   if (kind === 'favorites') return { id: newId(), source, kind, name: 'Favorites', emoji: '💛' };
   if (kind === 'cats') return { id: newId(), source, kind, name: 'Cats', emoji: '🐈' };
+  if (kind === 'keywords') return { id: newId(), source, kind, name: 'Keywords', emoji: '🔎', words: [] };
   if (kind === 'channel') return { id: newId(), source, kind, name: 'Channel', emoji: '📺' };
   return { id: newId(), source, kind, name: 'Custom feed', emoji: '📋', members: [] };
 }
