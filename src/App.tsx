@@ -156,7 +156,7 @@ function Welcome({ onStart }: { onStart: () => void }) {
           </button>
         </div>
         <div className="welcome-notes">
-        <p className="hint">Add, remove and rearrange feeds any time. No herding required.</p>
+        <p className="hint">Add, remove and rearrange tabs any time. No herding required.</p>
         <p className="hint">
           News and updates: @tabbycats on{' '}
           <a href="https://farcaster.xyz/tabbycats" target="_blank" rel="noreferrer noopener">
@@ -385,9 +385,9 @@ export default function App() {
               {board.columns.map((c) => `${c.emoji} ${c.name}`).join(' · ')}
             </p>
             <p className="hint">
-              {board.columns.length} {board.columns.length === 1 ? 'feed' : 'feeds'}
+              {board.columns.length} {board.columns.length === 1 ? 'tab' : 'tabs'}
               {board.muted.length > 0 && `, ${board.muted.length} muted ${board.muted.length === 1 ? 'account' : 'accounts'}`}.
-              {state.onboarded && state.columns.length > 0 && ' This replaces the feeds on this device.'}
+              {state.onboarded && state.columns.length > 0 && ' This replaces the tabs on this device.'}
             </p>
             <div className="shared-actions">
               <button className="btn-quiet" onClick={() => setBoard(null)}>
@@ -401,7 +401,7 @@ export default function App() {
                   flash('Board moved in 🐾');
                 }}
               >
-                {state.onboarded && state.columns.length > 0 ? 'Replace my feeds' : 'Use this board'}
+                {state.onboarded && state.columns.length > 0 ? 'Replace my tabs' : 'Use this board'}
               </button>
             </div>
             <p className="hint">Sign in again on this device to post. Your sign-in stays on the other one.</p>

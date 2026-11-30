@@ -302,7 +302,7 @@ export function EmojiField({ value, onChange }: { value: string; onChange: (v: s
     <div className="field">
       <label>Icon</label>
       <div className="emoji-row">
-        <input className="emoji-input" value={value} maxLength={8} onChange={(e) => onChange(e.target.value)} aria-label="Feed icon" />
+        <input className="emoji-input" value={value} maxLength={8} onChange={(e) => onChange(e.target.value)} aria-label="Tab icon" />
         <span className="hint">Type any emoji, or pick one:</span>
       </div>
       <div className="emoji-grid">
@@ -515,6 +515,8 @@ function Credit({ by }: { by: NonNullable<Column['by']> }) {
   );
 }
 
+const NET_ICON = { farcaster: '⛩️', hypersnap: '🫰' } as const;
+
 export function ColumnView({ col, index, count, justAdded, onChange, onRemove, onMove, muted, onMute, preview }: Props) {
   const source = col.source;
   const fh = useCombinedFirehose();
@@ -712,7 +714,7 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
     <section className={preview ? 'column column-preview' : 'column'} id={preview ? undefined : `col-${col.id}`} ref={section}>
       <header className="col-head">
         {!preview && (
-        <button className="col-move" title="Move left" aria-label="Move feed left" disabled={index === 0} onClick={() => onMove(-1)}>
+        <button className="col-move" title="Move left" aria-label="Move tab left" disabled={index === 0} onClick={() => onMove(-1)}>
           ‹
         </button>
         )}
@@ -724,10 +726,11 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
           <span className="col-emoji">{col.emoji || '📋'}</span>
         )}
         <h2 title={col.name}>{col.name || 'Untitled'}</h2>
-        <span className="net-pills" title={SOURCES[source].about}>
+        {/* The tab's networks as small icons (⛩️ Farcaster, 🫰 Hypersnap), so the name keeps the room */}
+        <span className="net-icons" title={`${source === 'combined' ? 'Farcaster & Hypersnap' : SOURCES[source].label}: ${SOURCES[source].about}`}>
           {(source === 'combined' ? (['farcaster', 'hypersnap'] as const) : [source]).map((n) => (
-            <span key={n} className={`net net-${n}`}>
-              {SOURCES[n].tag}
+            <span key={n} role="img" aria-label={SOURCES[n].label}>
+              {NET_ICON[n]}
             </span>
           ))}
         </span>
@@ -735,11 +738,11 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
         {!preview && (
           <>
             <div className="col-tools">
-              <button title="Edit feed" aria-label="Edit feed" className={editing ? 'on' : ''} onClick={() => setEditing(!editing)}>
+              <button title="Edit tab" aria-label="Edit tab" className={editing ? 'on' : ''} onClick={() => setEditing(!editing)}>
                 ⚙
               </button>
             </div>
-            <button className="col-move" title="Move right" aria-label="Move feed right" disabled={index === count - 1} onClick={() => onMove(1)}>
+            <button className="col-move" title="Move right" aria-label="Move tab right" disabled={index === count - 1} onClick={() => onMove(1)}>
               ›
             </button>
           </>
@@ -753,7 +756,7 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
           {col.kind === 'list' && <MemberEditor source={source} col={col} onChange={onChange} />}
           <div className="field">
             <label>Name</label>
-            <input value={col.name} onChange={(e) => onChange({ name: e.target.value })} aria-label="Feed name" />
+            <input value={col.name} onChange={(e) => onChange({ name: e.target.value })} aria-label="Tab name" />
           </div>
           <EmojiField value={col.emoji} onChange={(emoji) => onChange({ emoji })} />
           {col.kind === 'following' && (
@@ -874,7 +877,7 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
             <button
               className="btn-danger"
               onClick={() => {
-                if (confirm(`Remove the "${col.name}" feed?`)) onRemove();
+                if (confirm(`Remove the "${col.name}" tab?`)) onRemove();
               }}
             >
               Remove

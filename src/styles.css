@@ -2943,11 +2943,14 @@ button.link {
   text-decoration: underline;
 }
 
-/* A feed's networks, one pill each */
-.net-pills {
+/* A tab's networks, as small icons next to its name */
+.net-icons {
   flex: none;
   display: inline-flex;
-  gap: 4px;
+  gap: 2px;
+  font-size: 14px;
+  line-height: 1;
+  cursor: default;
 }
 
 /* Small per-cast network tag */

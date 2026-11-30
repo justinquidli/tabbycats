@@ -72,7 +72,7 @@ function MoveBoard({ state }: { state: AppState }) {
   return (
     <section className="about-section">
       <h3>Move to another device</h3>
-      <p className="hint">Your feeds, their order and your mutes, in a link that works once, for an hour. You'll sign in again there.</p>
+      <p className="hint">Your tabs, their order and your mutes, in a link that works once, for an hour. You'll sign in again there.</p>
       {link ? (
         <div className="move-board">
           <img className="qr" src={link.qr} alt="QR code with the link to your board" />
