@@ -368,6 +368,8 @@ export default {
     // Our sticker pack is for every app: let other sites read it (it's public artwork)
     if (url.pathname.startsWith('/stickers/')) {
       const asset = await env.ASSETS.fetch(request);
+      const type = asset.headers.get('content-type') ?? '';
+      if (!asset.ok || !/^(application\/json|image\/)/.test(type)) return withSecurityHeaders(asset); // not one of our files (e.g. the app's fallback page)
       const res = new Response(asset.body, asset);
       res.headers.set('access-control-allow-origin', '*');
       res.headers.set('cache-control', 'public, max-age=3600');

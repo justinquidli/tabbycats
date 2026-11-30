@@ -2,7 +2,8 @@
 // then tipping is one tap from your Connect wallet to theirs, no signing step. USDC on Base by
 // default (gas covered there); any real token on Connect's other chains, where you pay the gas.
 // The key stays in this browser. TabbyCats's server only passes it along to Connect.
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { useProfile } from './CastCard';
 import { createPortal } from 'react-dom';
 import { useWrite } from './account';
 
@@ -51,32 +52,44 @@ async function api<T>(path: string, key: string, body?: unknown): Promise<T> {
   return d as T;
 }
 
-export function TipButton({ fid, username, className = '' }: { fid: number; username?: string; className?: string }) {
+export function TipButton({ fid, className = '' }: { fid: number; className?: string }) {
   const [open, setOpen] = useState(false);
   const { accounts } = useWrite();
   if (Object.values(accounts).some((a) => a?.fid === fid)) return null; // not yourself
   return (
     <>
-      <button className={className} title={`Tip @${username ?? fid} in USDC`} onClick={() => setOpen(true)}>
+      <button className={className} title="Send a tip" onClick={() => setOpen(true)}>
         🐾 Tip
       </button>
-      {open && createPortal(<TipModal fid={fid} username={username} onClose={() => setOpen(false)} />, document.body)}
+      {open && createPortal(<TipModal fid={fid} onClose={() => setOpen(false)} />, document.body)}
     </>
   );
 }
 
-function TipModal({ fid, username, onClose }: { fid: number; username?: string; onClose: () => void }) {
+function TipModal({ fid, onClose }: { fid: number; onClose: () => void }) {
   const [saved, setSaved] = useState(load);
   const [view, setView] = useState<'setup' | 'tip' | 'manage'>(saved ? 'tip' : 'setup');
   const [status, setStatus] = useState<Status | null>(null);
-  const who = username ? `@${username}` : `fid ${fid}`;
+  // The name comes from the network, never from a share link, so a link can't dress up someone else's fid
+  const profile = useProfile(fid >= 2 ** 32 ? 'hypersnap' : 'farcaster', fid);
+  const who = profile?.username ? `@${profile.username}` : `fid ${fid}`;
 
+  // Count the open once (not on every re-render of the feed behind it)
   useEffect(() => {
     fetch('/api/tip/open', { method: 'POST' }).catch(() => {});
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
+  }, []);
+  const close = useRef(onClose);
+  close.current = onClose;
+  useEffect(() => {
+    // Capture phase, so Escape closes only this window, not a dialog underneath (e.g. New feed)
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      e.preventDefault();
+      close.current();
+    };
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
+  }, []);
   useEffect(() => {
     if (saved) api<Status>('status', saved.key).then(setStatus, () => setStatus(null));
   }, [saved?.key]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -89,7 +102,7 @@ function TipModal({ fid, username, onClose }: { fid: number; username?: string; 
           ×
         </button>
         {view === 'setup' && <Setup onDone={(s, st) => (store(s), setStatus(st), setView('tip'))} onCancel={onClose} />}
-        {view === 'tip' && saved && <Tip saved={saved} status={status} fid={fid} who={who} onSpent={(usd) => store({ ...saved, spent: saved.spent + usd })} onPay={(pay) => store({ ...(load() ?? saved), pay })} onManage={() => setView('manage')} onReconnect={() => (store(null), setView('setup'))} />}
+        {view === 'tip' && saved && <Tip saved={saved} fid={fid} who={who} onSpent={(usd) => store({ ...saved, spent: saved.spent + usd })} onPay={(pay) => store({ ...(load() ?? saved), pay })} onManage={() => setView('manage')} onReconnect={() => (store(null), setView('setup'))} />}
         {view === 'manage' && saved && (
           <Manage
             saved={saved}
@@ -337,20 +350,21 @@ function toUnits(usd: number, price: number, decimals: number): string {
   return (base * 10n ** BigInt(decimals - shown)).toString();
 }
 
-function Tip({ saved, status, fid, who, onSpent, onPay, onManage, onReconnect }: { saved: Saved; status: Status | null; fid: number; who: string; onSpent: (usd: number) => void; onPay: (p: Pay) => void; onManage: () => void; onReconnect: () => void }) {
+function Tip({ saved, fid, who, onSpent, onPay, onManage, onReconnect }: { saved: Saved; fid: number; who: string; onSpent: (usd: number) => void; onPay: (p: Pay) => void; onManage: () => void; onReconnect: () => void }) {
   const [amount, setAmount] = useState(1);
   const [custom, setCustom] = useState('');
   const [state, setState] = useState<'idle' | 'sending' | 'sent'>('idle');
   const [hash, setHash] = useState<string | null>(null);
   const [error, setError] = useState('');
-  const [chainId, setChainId] = useState(saved.pay?.chainId ?? 8453);
+  const hypersnapMade = fid >= 2 ** 32; // only an Ethereum-style wallet: no Solana
+  const chains = hypersnapMade ? CHAINS.filter((c) => c.id !== SOLANA) : CHAINS;
+  const [chainId, setChainId] = useState(() => (chains.some((c) => c.id === saved.pay?.chainId) ? saved.pay!.chainId : 8453));
+  const attempt = useRef<{ what: string; id: string } | null>(null);
   const [balance, setBalance] = useState<Balance | null>(null);
   const [loading, setLoading] = useState(false);
   const [pick, setPick] = useState<string | null | undefined>(saved.pay?.chainId === chainId ? saved.pay.contract : undefined);
   const usd = custom ? Math.round(Number(custom) * 100) / 100 : amount;
   const left = Math.max(0, saved.limit - saved.spent);
-  const hypersnapMade = fid >= 2 ** 32; // only an Ethereum-style wallet: no Solana
-  const chains = hypersnapMade ? CHAINS.filter((c) => c.id !== SOLANA) : CHAINS;
 
   useEffect(() => {
     let live = true;
@@ -390,12 +404,16 @@ function Tip({ saved, status, fid, who, onSpent, onPay, onManage, onReconnect }:
     if (tokens > asset.amount) return setError(`You have ${fmt(asset.amount)} ${asset.symbol} on ${balance.chain.name}. Add more above, or pick another token.`);
     if (!sponsored && !asset.contract && tokens >= asset.amount * 0.98) return setError(`Leave a little ${native} for the network fee.`);
     setState('sending');
-    const id = crypto.randomUUID();
+    // Same tip, same id: if an earlier attempt's result was unknown, Connect won't send it twice
+    const what = `${fid}:${chainId}:${asset.contract}:${usd}`;
+    if (attempt.current?.what !== what) attempt.current = { what, id: crypto.randomUUID() };
+    const id = attempt.current.id;
     const pay = { chainId, contract: asset.contract };
     try {
       for (let i = 0; i < 8; i++) {
         const r = await api<{ hash?: string; pending?: boolean }>('send', saved.key, { fid, usd, id, chainId, token: asset.contract, amount: toUnits(usd, asset.price, asset.decimals) });
         if (!r.pending) {
+          attempt.current = null;
           setHash(r.hash ?? null);
           onSpent(usd);
           onPay(pay);
@@ -403,9 +421,10 @@ function Tip({ saved, status, fid, who, onSpent, onPay, onManage, onReconnect }:
         }
         await new Promise((res) => setTimeout(res, 2500)); // Connect is still setting up their wallet
       }
-      throw new Error('Still working on it. Check your Connect history in a minute before trying again.');
+      throw Object.assign(new Error('Still working on it. Check your Connect history in a minute; trying again sends the same tip, not a second one.'), { unknown: true });
     } catch (e) {
       setState('idle');
+      if (!(e as { unknown?: boolean }).unknown) attempt.current = null; // a clear failure: a retry is a new tip
       const m = (e as Error).message;
       setError(m === 'smart-send-off' ? 'Smart Send is off. Turn it on at connect.quid.li, then try again.' : m);
     }

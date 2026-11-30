@@ -83,7 +83,13 @@ export function StickerPicker({ onPick, onClose }: { onPick: (sticker: Sticker, 
   useEffect(() => {
     let live = true;
     if (firstTime()) fetchPack(TABBYCATS_PACK).then((p) => live && store([p]), () => live && (store([]), setView('browse')));
-    else Promise.all(loadPacks().map((p) => fetchPack(p.manifestUrl).catch(() => p))).then((fresh) => live && fresh.length && store(fresh));
+    else
+      Promise.all(loadPacks().map((p) => fetchPack(p.manifestUrl).catch(() => p))).then((fresh) => {
+        if (!live) return;
+        // Merge into what's installed now: packs added or removed meanwhile stay that way
+        const byUrl = new Map(fresh.map((p) => [p.manifestUrl, p]));
+        store(loadPacks().map((p) => byUrl.get(p.manifestUrl) ?? p));
+      });
     return () => {
       live = false;
     };

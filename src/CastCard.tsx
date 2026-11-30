@@ -305,7 +305,7 @@ export const CastCard = memo(function CastCard({
       await write.react(kind, cast);
     } catch (e) {
       setDone((d) => ({ ...d, [kind]: false }));
-      if (write.accounts[cast.network]) setFailed((e as Error).message);
+      if ((e as Error).message !== 'signed out') setFailed((e as Error).message); // (signing in shows its own prompt)
     }
   };
 
@@ -350,7 +350,7 @@ export const CastCard = memo(function CastCard({
             <button className={done.like ? 'on' : ''} onClick={() => doReact('like')} title="Like">
               {done.like ? '❤️ Liked' : '🤍 Like'}
             </button>
-            <TipButton fid={cast.fid} username={p?.username} />
+            <TipButton fid={cast.fid} />
           </div>
         )}
         {failed && <div className="error">{failed}</div>}

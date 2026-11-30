@@ -1,7 +1,7 @@
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { TipButton } from './tips';
 import { type Cast, type Network, getCastsByChannel, searchCasts, getCastsByFid, getFollowing, getMostLiked, getProfile, resolveHandle } from './api';
-import { CastBoundary, CastCard } from './CastCard';
+import { CastBoundary, CastCard, useProfile } from './CastCard';
 import type { Column } from './store';
 import { useWrite } from './account';
 import { useMentionSuggestions } from './mentions';
@@ -153,7 +153,7 @@ function useChannelHistory(urls: string[] = [], perChannel = 60) {
 }
 
 // What the Cats feed searches for older casts (each result is still checked by isCatCast)
-const CAT_SEARCH = ['cat', 'cats', 'kitten', 'meow'];
+const CAT_SEARCH = ['cat', 'kitten']; // two searches: Cats is a starter feed, so every new visitor runs these
 
 // Past casts for a keyword feed, from Hypersnap's search (emoji can't be searched). Each word is
 // searched on its own (hashtags without the #), then everything is re-checked with the feed's own
@@ -165,7 +165,7 @@ function useKeywordHistory(words: string[] | undefined) {
   useEffect(() => {
     setCasts([]);
     const queries = [...new Set((words ?? []).map((w) => w.replace(/^#/, '').trim()).filter((w) => /[\p{L}\p{N}]/u.test(w)))];
-    if (!queries.length) return;
+    if (!queries.length) return setLoading(false);
     let live = true;
     setLoading(true);
     const match = keywordMatcher(words ?? []);
@@ -176,6 +176,7 @@ function useKeywordHistory(words: string[] | undefined) {
     });
     return () => {
       live = false;
+      setLoading(false);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
@@ -429,6 +430,22 @@ export function about(col: Column): string {
   }
 }
 
+// "Paw-picked by" for feeds from someone else's share link. The name shown is the one the network
+// has for that fid (a link's own name could be made up, and the Tip button pays that fid).
+function Credit({ by }: { by: NonNullable<Column['by']> }) {
+  const p = useProfile(by.network, by.fid);
+  const name = p?.username ?? by.username;
+  return (
+    <div className="col-credit">
+      🐾 Paw-picked by{' '}
+      <a href={by.network === 'hypersnap' ? `https://quilcast.com/u/${by.fid}` : `https://farcaster.xyz/${p?.username ?? `~/profiles/${by.fid}`}`} target="_blank" rel="noreferrer noopener">
+        @{name ?? `fid:${by.fid}`}
+      </a>
+      <TipButton className="credit-tip" fid={by.fid} />
+    </div>
+  );
+}
+
 export function ColumnView({ col, index, count, justAdded, onChange, onRemove, onMove, muted, onMute, preview }: Props) {
   const source = col.source;
   const fh = useCombinedFirehose();
@@ -644,15 +661,7 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
         )}
       </header>
 
-      {col.by && !preview && (
-        <div className="col-credit">
-          🐾 Paw-picked by{' '}
-          <a href={col.by.network === 'hypersnap' ? `https://quilcast.com/u/${col.by.fid}` : `https://farcaster.xyz/${col.by.username ?? `~/profiles/${col.by.fid}`}`} target="_blank" rel="noreferrer noopener">
-            @{col.by.username ?? `fid:${col.by.fid}`}
-          </a>
-          <TipButton className="credit-tip" fid={col.by.fid} username={col.by.username} />
-        </div>
-      )}
+      {col.by && !preview && <Credit by={col.by} />}
 
       {editing && !preview && (
         <div className="col-settings">

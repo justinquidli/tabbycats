@@ -253,7 +253,11 @@ export async function sendTip(request, env, ctx) {
     recipient = { type: 'wallet', id: owner };
   }
 
-  const res = await connect('/drop', key, {
+  // If Connect is slow or errors, the tip may still have gone out: report it as pending so the page
+  // retries with the same idempotency key (Connect won't send the same key twice)
+  let res;
+  try {
+    res = await connect('/drop', key, {
     method: 'POST',
     timeout: 60000,
     body: JSON.stringify({
@@ -264,7 +268,10 @@ export async function sendTip(request, env, ctx) {
       recipients: [recipient],
     }),
   });
-  if (res.status === 202) return reply({ pending: true }); // still resolving the recipient: the page retries with the same id
+  } catch {
+    return reply({ pending: true });
+  }
+  if (res.status === 202 || res.status >= 500) return reply({ pending: true }); // still resolving the recipient: the page retries with the same id
   if (res.ok) {
     const d = await res.json();
     ctx.waitUntil(Promise.all([bump(env, 'sends'), bump(env, 'usd', usd)]).catch(() => {}));
