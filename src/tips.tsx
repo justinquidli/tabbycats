@@ -82,6 +82,7 @@ export async function readyToReceive(fids: number[]): Promise<Set<number>> {
 function PoweredBy() {
   return (
     <a className="powered-by" href={CONNECT} target="_blank" rel="noreferrer noopener">
+      <img src="/quidli-squid.svg" alt="" width={13} height={13} />
       Powered by Quidli Connect
     </a>
   );

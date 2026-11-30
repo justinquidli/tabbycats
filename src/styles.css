@@ -2971,6 +2971,9 @@ button.link {
 
 /* "Powered by Quidli Connect" at the foot of payment windows */
 .powered-by {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
   margin-top: 2px;
   font-size: 11px;
   color: var(--dark-orange);
