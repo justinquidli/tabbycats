@@ -131,7 +131,7 @@ export function NewFeed({ initial, muted, onMute, onCreate, onCancel }: Props) {
               />
             </div>
             <EmojiField value={col.emoji} onChange={(emoji) => change({ emoji })} />
-            {col.kind === 'list' && (
+            {(col.kind === 'list' || col.kind === 'keywords') && (
               <div className="field">
                 <label htmlFor="nf-desc">Description</label>
                 <textarea

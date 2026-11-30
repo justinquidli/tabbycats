@@ -356,11 +356,11 @@ export default function App() {
           }}
           onAdd={(members) => {
             const col = {
-              ...presetColumn(incoming.source, 'list'),
+              ...presetColumn(incoming.source, incoming.words ? 'keywords' : 'list'),
               name: incoming.name,
               emoji: incoming.emoji,
               description: incoming.description,
-              members,
+              ...(incoming.words ? { words: incoming.words } : { members }),
               // credit whoever made it (unless that's you)
               ...(incoming.by && incoming.by.fid !== (accounts[incoming.by.network]?.fid ?? -1) ? { by: incoming.by } : {}),
               ...(incoming.live ? { live: { id: incoming.live } } : {}),

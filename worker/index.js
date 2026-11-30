@@ -109,17 +109,21 @@ function newFeedId() {
 
 // Accept only the fields a feed needs, with sane sizes (it all ends up in other people's previews).
 function cleanFeed(d) {
-  const fids = Array.isArray(d?.m) ? [...new Set(d.m.filter((x) => Number.isSafeInteger(x) && x > 0))].slice(0, 1000) : [];
-  if (!fids.length) return null;
   const text = (v, max) => (typeof v === 'string' ? v.replace(/[\u0000-\u001f]/g, '').trim().slice(0, max) : '');
+  const fids = Array.isArray(d?.m) ? [...new Set(d.m.filter((x) => Number.isSafeInteger(x) && x > 0))].slice(0, 1000) : [];
+  // Keyword feeds share their words instead of accounts
+  const keywords = d?.k === 'keywords';
+  const words = keywords && Array.isArray(d.w) ? [...new Set(d.w.map((w) => text(w, 40).toLowerCase()).filter(Boolean))].slice(0, 10) : [];
+  if (keywords ? !words.length : !fids.length) return null;
   const names = Array.isArray(d?.names) ? d.names.filter((n) => typeof n === 'string' && /^[a-z0-9][a-z0-9._-]{0,40}$/i.test(n)).slice(0, 3) : [];
   return {
     n: text(d.n, 60) || 'Shared feed',
     d: text(d.d, 200),
     e: text(d.e, 8) || '📋',
     src: ['combined', 'farcaster', 'hypersnap'].includes(d.src) ? d.src : 'combined',
-    m: fids,
-    names,
+    m: keywords ? [] : fids,
+    names: keywords ? [] : names,
+    ...(keywords ? { k: 'keywords', w: words } : {}),
     // who first made it: [network, fid, username?]
     by:
       Array.isArray(d?.by) && (d.by[0] === 'f' || d.by[0] === 'h') && Number.isSafeInteger(d.by[1]) && d.by[1] > 0
@@ -169,7 +173,7 @@ async function feedPage(request, env, id) {
   const page = await env.ASSETS.fetch(new Request(new URL('/', request.url)));
   if (!raw) return withSecurityHeaders(page);
   const f = JSON.parse(raw);
-  const count = `${f.m.length} ${f.m.length === 1 ? 'account' : 'accounts'}`;
+  const count = f.k === 'keywords' ? `watching for ${f.w.join(', ')}` : `${f.m.length} ${f.m.length === 1 ? 'account' : 'accounts'}`;
   const who = f.names.length ? `: ${f.names.map((n) => '@' + n).join(', ')}${f.m.length > f.names.length ? ` and ${f.m.length - f.names.length} more` : ''}` : '';
   const title = `${f.e} ${f.n}`;
   const maker = Array.isArray(f.by) && f.by[2] ? ` by @${f.by[2]}` : '';

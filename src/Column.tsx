@@ -481,7 +481,7 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
   const following = !!col.live && !col.live.token;
 
   // Curator: push edits to everyone following this feed (batched, a few seconds after the last change)
-  const liveKey = curating ? JSON.stringify([col.name, col.emoji, col.description, col.source, (col.members ?? []).map((m) => m.fid)]) : '';
+  const liveKey = curating ? JSON.stringify([col.name, col.emoji, col.description, col.source, (col.members ?? []).map((m) => m.fid), col.words ?? []]) : '';
   const firstSync = useRef(true);
   useEffect(() => {
     if (!curating) return;
@@ -500,6 +500,10 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
     const pull = async () => {
       const feed = await fetchLiveFeed(col.live!.id);
       if (!alive || !feed) return;
+      if (feed.words) {
+        if (feed.words.join('\n') !== (col.words ?? []).join('\n') || feed.description !== col.description) onChange({ words: feed.words, description: feed.description });
+        return;
+      }
       const known = new Map((col.members ?? []).map((m) => [m.fid, m]));
       const same = feed.fids.length === known.size && feed.fids.every((f) => known.has(f));
       if (same && feed.description === col.description) return;
@@ -691,7 +695,7 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
               <p className="hint">The 42 accounts they've liked most in the past 4 weeks, refreshed every visit. Leave empty to use your own likes.</p>
             </div>
           )}
-          {col.kind === 'list' && !following && (
+          {(col.kind === 'list' || col.kind === 'keywords') && !following && (
             <div className="field">
               <label>Description</label>
               <textarea
@@ -705,7 +709,15 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
               />
             </div>
           )}
-          {col.kind === 'keywords' && <WordsEditor words={col.words ?? []} onChange={(words) => onChange({ words })} />}
+          {col.kind === 'keywords' &&
+            (following ? (
+              <div className="field">
+                <label>Words or hashtags</label>
+                <p className="hint">{describeWords(col.words ?? [])}. Kept in sync with the curator's feed.</p>
+              </div>
+            ) : (
+              <WordsEditor words={col.words ?? []} onChange={(words) => onChange({ words })} />
+            ))}
           <label className="check">
             <input type="checkbox" checked={!!col.hideReplies} onChange={(e) => onChange({ hideReplies: e.target.checked })} />
             Hide replies
@@ -720,7 +732,7 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
               ))}
             </div>
           </div>
-          {col.kind === 'list' && (col.members ?? []).length > 0 && (
+          {((col.kind === 'list' && (col.members ?? []).length > 0) || (col.kind === 'keywords' && (col.words ?? []).length > 0)) && (
             <div className="field">
               <label>Share this feed</label>
               {!following && (
