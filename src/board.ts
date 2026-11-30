@@ -33,7 +33,7 @@ export async function takeBoard(id: string): Promise<Board> {
 
 // Anyone can make a board link, so treat its contents as untrusted: keep only well-formed fields.
 const SOURCES: Source[] = ['combined', 'farcaster', 'hypersnap'];
-const KINDS: ColumnKind[] = ['all', 'following', 'favorites', 'notifications', 'list', 'channel', 'cats', 'keywords'];
+const KINDS: ColumnKind[] = ['all', 'following', 'favorites', 'notifications', 'list', 'channel', 'cats', 'keywords', 'links'];
 const NETS: Network[] = ['farcaster', 'hypersnap'];
 const str = (v: unknown, max: number) => (typeof v === 'string' ? v.replace(/[\u0000-\u001f]/g, '').slice(0, max) : undefined);
 const isFid = (v: unknown): v is number => Number.isSafeInteger(v) && (v as number) > 0;

@@ -103,6 +103,11 @@ function AddColumn({
         <b>Cats</b>
         <small>Every cast with cats, in words, emoji or photos</small>
       </button>
+      <button onClick={() => onAdd('links')}>
+        <span>🔗</span>
+        <b>Links</b>
+        <small>The day's top links, then new ones as they're shared</small>
+      </button>
       <button onClick={() => onAdd('keywords')}>
         <span>🔎</span>
         <b>Keywords</b>

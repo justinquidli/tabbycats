@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import type { Network } from './api';
 import type { Source } from './sources';
 
-export type ColumnKind = 'all' | 'following' | 'favorites' | 'notifications' | 'list' | 'channel' | 'cats' | 'keywords';
+export type ColumnKind = 'all' | 'following' | 'favorites' | 'notifications' | 'list' | 'channel' | 'cats' | 'keywords' | 'links';
 
 export interface Channel {
   id: string;
@@ -69,6 +69,7 @@ export function presetColumn(source: Source, kind: ColumnKind): Column {
   if (kind === 'notifications') return { id: newId(), source, kind, name: 'Notifications', emoji: '🔔' };
   if (kind === 'favorites') return { id: newId(), source, kind, name: 'Favorites', emoji: '💛' };
   if (kind === 'cats') return { id: newId(), source, kind, name: 'Cats', emoji: '🐈' };
+  if (kind === 'links') return { id: newId(), source, kind, name: 'Links', emoji: '🔗' };
   if (kind === 'keywords') return { id: newId(), source, kind, name: 'Keywords', emoji: '🔎', words: [] };
   if (kind === 'channel') return { id: newId(), source, kind, name: 'Channel', emoji: '📺' };
   return { id: newId(), source, kind, name: 'Custom feed', emoji: '📋', members: [] };
@@ -79,6 +80,7 @@ export const starterColumns = (): Column[] => [
   presetColumn('farcaster', 'all'),
   presetColumn('hypersnap', 'all'),
   presetColumn('combined', 'cats'),
+  presetColumn('combined', 'links'),
 ];
 
 function initial(): AppState {

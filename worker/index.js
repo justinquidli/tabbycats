@@ -5,6 +5,7 @@ import { searchGifs } from './gifs.js';
 import { noteSignin } from './signins.js';
 import { catPics } from './catpics.js';
 import { stickerDirectory, stickerPack } from './stickers.js';
+import { latestLinks, topLinks } from './links.js';
 import { noteTipOpen, receiveTips, sendTip, tipBalance, tipDestination, tipPortfolio, tipRecipients, tipStatus } from './tips.js';
 import { unfurl } from './unfurl.js';
 
@@ -335,6 +336,10 @@ export default {
       const ip = request.headers.get('cf-connecting-ip') ?? 'unknown';
       if (env.UNFURL_LIMIT && !(await env.UNFURL_LIMIT.limit({ key: ip })).success) return json({ cats: [] }, 429);
       return catPics(request, env);
+    }
+    if (request.method === 'GET' && (url.pathname === '/api/links/top' || url.pathname === '/api/links/latest')) {
+      if (request.headers.get('sec-fetch-site') !== 'same-origin') return json({ error: 'Forbidden' }, 403);
+      return url.pathname === '/api/links/top' ? topLinks() : latestLinks();
     }
     if (request.method === 'GET' && url.pathname.startsWith('/api/stickers')) {
       if (request.headers.get('sec-fetch-site') !== 'same-origin') return json({ error: 'Forbidden' }, 403);

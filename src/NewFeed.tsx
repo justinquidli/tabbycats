@@ -16,6 +16,7 @@ const TITLES: Record<Column['kind'], string> = {
   list: 'Custom feed',
   channel: 'Channel',
   keywords: 'Keyword feed',
+  links: 'Links',
 };
 
 const autoName = (words: string[]) => words.join(', ').slice(0, 60) || 'Keywords';

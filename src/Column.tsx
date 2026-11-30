@@ -1,6 +1,6 @@
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { TipButton } from './tips';
-import { type Cast, type Network, getCastsByChannel, searchCasts, getCastsByFid, getFollowing, getMostLiked, getProfile, resolveHandle } from './api';
+import { type Cast, type Network, getCast, getCastsByChannel, searchCasts, getCastsByFid, getFollowing, getMostLiked, getProfile, resolveHandle } from './api';
 import { CastBoundary, CastCard, useProfile } from './CastCard';
 import type { Column } from './store';
 import { useWrite } from './account';
@@ -150,6 +150,54 @@ function useChannelHistory(urls: string[] = [], perChannel = 60) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
   return { casts, loading };
+}
+
+// The Links feed (from Linkcast, via the Worker): the last 24 hours ranked by engagement, then links
+// posted after the feed opened, newest first above them. Linkcast sends cast ids; the casts themselves
+// are loaded from Farcaster like any other.
+function useLinks(on: boolean) {
+  const [top, setTop] = useState<Cast[]>([]);
+  const [newer, setNewer] = useState<Cast[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    if (!on) return;
+    let live = true;
+    const opened = Date.now();
+    const seen = new Set<string>();
+    const load = async (ids: { fid: number; hash: string }[]) =>
+      (await Promise.all(ids.map((id) => getCast('farcaster', id).catch(() => null)))).filter((c): c is Cast => !!c);
+    setLoading(true);
+    fetch('/api/links/top')
+      .then((r) => (r.ok ? r.json() : Promise.reject()))
+      .then(async (d: { casts: { fid: number; hash: string }[] }) => {
+        d.casts.forEach((c) => seen.add(c.hash));
+        const casts = await load(d.casts);
+        if (live) setTop(casts);
+      })
+      .catch(() => live && setFailed(true))
+      .finally(() => live && setLoading(false));
+    // New links since the feed opened (Linkcast picks them up within a minute or so)
+    const poll = async () => {
+      try {
+        const d: { casts: { fid: number; hash: string; ts: number }[] } = await (await fetch('/api/links/latest')).json();
+        const fresh = d.casts.filter((c) => c.ts > opened - 60000 && !seen.has(c.hash));
+        if (!fresh.length) return;
+        fresh.forEach((c) => seen.add(c.hash));
+        const casts = await load(fresh);
+        if (live) setNewer((n) => [...casts, ...n].sort((a, b) => b.ts - a.ts));
+      } catch {
+        /* try again next time */
+      }
+    };
+    const timer = setInterval(poll, 60000);
+    return () => {
+      live = false;
+      clearInterval(timer);
+    };
+  }, [on]);
+  const list = useMemo(() => [...newer, ...top], [newer, top]);
+  return { list, loading, failed };
 }
 
 // What the Cats feed searches for older casts (each result is still checked by isCatCast)
@@ -423,6 +471,8 @@ export function about(col: Column): string {
       return "Casts from accounts you hand-pick. You can share it as a link once it's on your board.";
     case 'channel':
       return `Everything posted in /${col.channel?.id ?? 'this channel'}.`;
+    case 'links':
+      return "Links people are sharing on Farcaster, from Linkcast: the day's most liked and recast first, then new ones as they're shared.";
     case 'keywords':
       return col.words?.length
         ? `Casts that mention ${describeWords(col.words)}. New ones show up as they're posted.`
@@ -458,7 +508,7 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
     [col, autoFollow, account?.fid],
   );
   const fids = useColumnFids(source, effective);
-  const history = useHistory(source, col.kind === 'all' || col.kind === 'channel' || col.kind === 'notifications' || col.kind === 'cats' || col.kind === 'keywords' ? undefined : fids.fids);
+  const history = useHistory(source, col.kind === 'all' || col.kind === 'channel' || col.kind === 'notifications' || col.kind === 'cats' || col.kind === 'keywords' || col.kind === 'links' ? undefined : fids.fids);
   const channelHistory = useChannelHistory(col.kind === 'channel' && col.channel?.url ? [col.channel.url] : col.kind === 'cats' ? CAT_CHANNELS : undefined, col.kind === 'cats' ? 40 : 60);
   const [editing, setEditing] = useState(false);
   const section = useRef<HTMLElement>(null);
@@ -522,6 +572,7 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
   }, [following, col.live?.id]);
 
   const catPhotos = useCatPhotos(fh.casts, col.kind === 'cats');
+  const links = useLinks(col.kind === 'links');
   const keywordHistory = useKeywordHistory(col.kind === 'keywords' ? col.words : col.kind === 'cats' ? CAT_SEARCH : undefined);
   const wordsKey = (col.words ?? []).join('\n');
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -529,6 +580,7 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
   const merged = useMemo(() => {
     let list: Cast[];
     if (col.kind === 'all') list = fh.casts;
+    else if (col.kind === 'links') list = links.list; // already in order: new links, then the day's top
     else if (col.kind === 'keywords')
       list = mergeByHash([
         { network: 'hypersnap', casts: keywordHistory.casts },
@@ -561,7 +613,7 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
         !muted.has(`hypersnap:${c.fid}`) &&
         !(col.hideReplies && c.parent),
     );
-  }, [col.kind, col.channel?.url, col.hideReplies, catPhotos, matchWords, keywordHistory.casts, fh.casts, fh.removed, fids.fids, history.casts, channelHistory.casts, muted]);
+  }, [col.kind, col.channel?.url, col.hideReplies, catPhotos, matchWords, keywordHistory.casts, links.list, fh.casts, fh.removed, fids.fids, history.casts, channelHistory.casts, muted]);
   // Remember who posts in big follow lists and lists, so the next visit loads them first
   const tracksActivity = (col.kind === 'following' || col.kind === 'list') && (fids.fids?.length ?? 0) > MAX_HISTORY_FIDS;
   useEffect(() => {
@@ -576,7 +628,7 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
     setCutoff(Math.max(Date.now(), live[0]?.ts ?? 0));
     body.current?.scrollTo({ top: 0, behavior: 'smooth' });
   };
-  const loading = fids.loading || history.loading || channelHistory.loading || keywordHistory.loading || ((col.kind === 'all' || col.kind === 'cats' || col.kind === 'keywords') && fh.status === 'loading');
+  const loading = fids.loading || history.loading || channelHistory.loading || keywordHistory.loading || links.loading || ((col.kind === 'all' || col.kind === 'cats' || col.kind === 'keywords') && fh.status === 'loading');
 
   const whose = col.kind === 'following' || col.kind === 'favorites' || col.kind === 'notifications';
   let notice: ReactNode = null;
@@ -832,6 +884,16 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
             Show more
           </button>
         )}
+        {shown.length > 0 && shown.length <= limit && col.kind === 'links' && (
+          <div className="note">
+            Links from{' '}
+            <a href="https://linkcast.xyz" target="_blank" rel="noreferrer noopener">
+              Linkcast
+            </a>
+            : the day's most liked and recast first, then new ones as they're shared.
+          </div>
+        )}
+        {col.kind === 'links' && links.failed && !shown.length && <div className="empty error">Couldn't reach Linkcast right now. Try again in a bit.</div>}
         {shown.length > 0 && shown.length <= limit && col.kind === 'keywords' && (
           <div className="note">Older casts come from Hypersnap's search, so emoji and casts only on Farcaster show up from now on.</div>
         )}
