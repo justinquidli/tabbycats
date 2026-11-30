@@ -68,6 +68,94 @@ export function stickerEmbed(sticker: Sticker, pack: Pack): string {
 }
 
 // Is this embed a sticker? (draft 0.2 marker in the link's fragment)
+// The pack a sticker embed points to (draft 0.2 puts it in the fragment), if any
+export const stickerPackOf = (url: string): string | null => {
+  const hash = url.indexOf('#');
+  if (hash < 0) return null;
+  const pack = new URLSearchParams(url.slice(hash + 1)).get('pack');
+  return pack && /^https:\/\//.test(pack) ? pack : null;
+};
+
+// A link that opens "add this sticker pack" in TabbyCats (works for any pack, anywhere)
+export const packShareLink = (manifestUrl: string) => `https://tabbycats.party/?stickers=${encodeURIComponent(manifestUrl)}`;
+export const packFromShareLink = (href: string): string | null => {
+  try {
+    const u = new URL(href);
+    if (!/^(www\.)?tabbycats?\.party$/i.test(u.hostname)) return null;
+    const pack = u.searchParams.get('stickers');
+    return pack && /^https:\/\//.test(pack) ? pack : null;
+  } catch {
+    return null;
+  }
+};
+
+// Ask TabbyCats to show the "add this pack" pop-up (from a sticker in a cast, or a share link)
+export const openStickerPack = (manifestUrl: string) => window.dispatchEvent(new CustomEvent('tabbycats:stickerpack', { detail: manifestUrl }));
+
+export function StickerPackModal({ manifestUrl, onClose }: { manifestUrl: string; onClose: () => void }) {
+  const [pack, setPack] = useState<Pack | null>(null);
+  const [error, setError] = useState('');
+  const [have, setHave] = useState(() => loadPacks().some((p) => p.manifestUrl === manifestUrl));
+  const [copied, setCopied] = useState(false);
+  useEffect(() => {
+    fetchPack(manifestUrl).then(setPack, (e) => setError((e as Error).message));
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [manifestUrl, onClose]);
+  const add = () => {
+    if (!pack) return;
+    savePacks([...loadPacks().filter((p) => p.manifestUrl !== pack.manifestUrl), pack]); // saved on this device only
+    setHave(true);
+  };
+  return (
+    <div className="modal-backdrop" onClick={onClose}>
+      <div className="modal sticker-pack-modal" role="dialog" aria-modal="true" aria-label="Sticker pack" onClick={(e) => e.stopPropagation()}>
+        <button className="modal-close" aria-label="Close" onClick={onClose}>
+          ×
+        </button>
+        {!pack && !error && <p className="hint">Loading sticker pack…</p>}
+        {error && <p className="error">{error}</p>}
+        {pack && (
+          <>
+            <h2>{pack.name}</h2>
+            <p className="hint">
+              {pack.stickers.length} {pack.stickers.length === 1 ? 'sticker' : 'stickers'}
+              {pack.author?.name ? ` by ${pack.author.name}` : ''}
+            </p>
+            {pack.description && <p className="shared-description">{pack.description}</p>}
+            <div className="sticker-grid pack-preview">
+              {pack.stickers.slice(0, 12).map((s) => (
+                <span key={s.id} title={s.name}>
+                  <img src={s.url} alt={s.alt} loading="lazy" referrerPolicy="no-referrer" />
+                </span>
+              ))}
+            </div>
+            <div className="shared-actions">
+              <button
+                className="btn-quiet"
+                onClick={() => navigator.clipboard.writeText(packShareLink(pack.manifestUrl)).then(() => (setCopied(true), setTimeout(() => setCopied(false), 1500)), () => {})}
+              >
+                {copied ? 'Link copied ✓' : '🔗 Copy link'}
+              </button>
+              {have ? (
+                <button className="btn" onClick={onClose}>
+                  Added ✓
+                </button>
+              ) : (
+                <button className="btn" onClick={add}>
+                  Add pack
+                </button>
+              )}
+            </div>
+            {have && <p className="hint">It's in your stickers, under the Sticker button when you write a cast.</p>}
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+
 export const isStickerUrl = (url: string) => {
   const hash = url.indexOf('#');
   return hash > 0 && new URLSearchParams(url.slice(hash + 1)).get('sticker') === 'v1';
@@ -119,6 +207,19 @@ export function StickerPicker({ onPick, onClose }: { onPick: (sticker: Sticker, 
   );
 }
 
+function ShareButton({ url }: { url: string }) {
+  const [copied, setCopied] = useState(false);
+  return (
+    <button
+      className="sticker-share"
+      title="Copy a link that adds this pack"
+      onClick={() => navigator.clipboard.writeText(packShareLink(url)).then(() => (setCopied(true), setTimeout(() => setCopied(false), 1500)), () => {})}
+    >
+      {copied ? 'Copied ✓' : 'Share'}
+    </button>
+  );
+}
+
 function Mine({ packs, q, onPick, onBrowse }: { packs: Pack[]; q: string; onPick: (s: Sticker, p: Pack) => void; onBrowse: () => void }) {
   const query = q.trim().toLowerCase();
   const match = (s: Sticker) => !query || [s.name, ...s.tags, s.rule?.title ?? '', s.rule?.code ?? ''].some((t) => t.toLowerCase().includes(query));
@@ -151,7 +252,10 @@ function Mine({ packs, q, onPick, onBrowse }: { packs: Pack[]; q: string; onPick
         const rest = list.filter((s) => !isCharge(s));
         return (
           <section key={pack.manifestUrl} className="sticker-pack">
-            <h4>{pack.name}</h4>
+            <h4>
+              {pack.name}
+              <ShareButton url={pack.manifestUrl} />
+            </h4>
             {rest.length > 0 && grid(rest, pack)}
             {charges.length > 0 && (
               <>

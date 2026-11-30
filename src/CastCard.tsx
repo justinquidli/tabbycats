@@ -1,5 +1,5 @@
 import { Component, type ReactNode, memo, useEffect, useMemo, useRef, useState } from 'react';
-import { isStickerUrl } from './stickers';
+import { isStickerUrl, openStickerPack, stickerPackOf } from './stickers';
 import { TipButton } from './tips';
 import { HASHTAG, openHashtag } from './keywords';
 import { type Cast, type Network, type Profile, getProfile, peekProfile } from './api';
@@ -255,7 +255,20 @@ function Embeds({ cast }: { cast: Cast }) {
         if (isStickerUrl(e.url) && IMG_RE.test(e.url)) {
           const src = e.url.slice(0, e.url.indexOf('#'));
           return (
-            <a key={i} className="embed-sticker" href={src} target="_blank" rel="noreferrer noopener" title="Sticker">
+            <a
+              key={i}
+              className="embed-sticker"
+              href={src}
+              target="_blank"
+              rel="noreferrer noopener"
+              title={stickerPackOf(e.url) ? 'Sticker: tap to see its pack' : 'Sticker'}
+              onClick={(ev) => {
+                const pack = stickerPackOf(e.url!);
+                if (!pack || ev.metaKey || ev.ctrlKey || ev.shiftKey) return;
+                ev.preventDefault();
+                openStickerPack(pack);
+              }}
+            >
               <img src={src} alt="Sticker" loading="lazy" referrerPolicy="no-referrer" />
             </a>
           );

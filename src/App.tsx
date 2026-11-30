@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { StickerPackModal, packFromShareLink } from './stickers';
 import { NewFeed } from './NewFeed';
 import { type Cast, NETWORKS, type Network, getCast, peekProfile } from './api';
 import { react, targetsFor, writerFor } from './write';
@@ -201,12 +202,26 @@ export default function App() {
   const [toast, setToast] = useState('');
   const [showAbout, setShowAbout] = useState(false);
   const [incoming, setIncoming] = useState<SharedFeed | null>(readSharedFeed);
+  // A sticker pack to show ("add this pack"): from ?stickers=<pack link>, a sticker, or a pack link in a cast
+  const [stickerPack, setStickerPack] = useState<string | null>(() => packFromShareLink(location.href));
+  useEffect(() => {
+    if (stickerPack && location.search.includes('stickers=')) history.replaceState(null, '', location.pathname);
+    const onPack = (e: Event) => setStickerPack((e as CustomEvent<string>).detail);
+    window.addEventListener('tabbycats:stickerpack', onPack);
+    return () => window.removeEventListener('tabbycats:stickerpack', onPack);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   // Shared-feed links inside TabbyCats (in casts or link previews) open the add-feed pop-up right
   // here instead of a new tab. Cmd/Ctrl-click still opens a new tab as usual.
   useEffect(() => {
     const onClick = (e: MouseEvent) => {
       if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
       const a = (e.target as Element | null)?.closest?.('a[href]') as HTMLAnchorElement | null;
+      const pack = a && packFromShareLink(a.href);
+      if (pack) {
+        e.preventDefault();
+        return setStickerPack(pack);
+      }
       const id = a && sharedFeedId(a.href);
       if (!id) return;
       e.preventDefault();
@@ -403,6 +418,7 @@ export default function App() {
         />
         {sharedModal}
         {boardModal}
+        {stickerPack && <StickerPackModal manifestUrl={stickerPack} onClose={() => setStickerPack(null)} />}
         {toast && <div className="toast">{toast}</div>}
       </div>
     );
@@ -512,6 +528,7 @@ export default function App() {
         <AddColumn source={state.lastSource} onSource={(src) => setState((s) => ({ ...s, lastSource: src }))} onAdd={add} />
       </main>
 
+      {stickerPack && <StickerPackModal manifestUrl={stickerPack} onClose={() => setStickerPack(null)} />}
       {draft && <NewFeed key={draft.id} initial={draft} muted={mutedSet} onMute={(fid, username) => mute(draft.source === 'hypersnap' ? 'hypersnap' : 'farcaster', fid, username)} onCreate={create} onCancel={() => setDraft(null)} />}
 
       {signingIn === 'choose' && (

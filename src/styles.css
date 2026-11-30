@@ -2490,3 +2490,40 @@ button.link {
   font-size: 14px;
   color: var(--dark-orange);
 }
+
+.sticker-pack h4 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.sticker-share {
+  margin-left: auto;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-weight: 600;
+  color: var(--burnt-orange);
+  cursor: pointer;
+}
+
+.modal.sticker-pack-modal {
+  max-width: 460px;
+}
+
+.pack-preview {
+  width: 100%;
+  grid-template-columns: repeat(4, 1fr);
+}
+
+.pack-preview span {
+  aspect-ratio: 1;
+  padding: 4px;
+}
+
+.pack-preview img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
