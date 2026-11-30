@@ -86,15 +86,22 @@ export async function fetchLiveFeed(id: string): Promise<SharedFeed | null> {
 // Short links: /f/<id>
 export async function fetchSharedFeed(): Promise<SharedFeed | null> {
   const m = location.pathname.match(/^\/f\/([A-Za-z0-9]{8})$/);
-  if (!m) return null;
+  return m ? fetchSharedFeedById(m[1]) : null;
+}
+
+export async function fetchSharedFeedById(id: string): Promise<SharedFeed | null> {
   try {
-    const res = await fetch(`/api/feeds/${m[1]}`);
+    const res = await fetch(`/api/feeds/${id}`);
     if (!res.ok) return null;
-    return parseFeed(await res.json(), m[1]);
+    return parseFeed(await res.json(), id);
   } catch {
     return null;
   }
 }
+
+// A TabbyCats share link (tabbycats.party/f/<id>, any of our domains): its feed id
+export const sharedFeedId = (href: string): string | null =>
+  href.match(/^https?:\/\/(?:www\.)?tabbycats?\.party\/f\/([A-Za-z0-9]{8})\/?(?:[?#].*)?$/i)?.[1] ?? null;
 
 export function readSharedFeed(): SharedFeed | null {
   const m = location.hash.match(/^#feed=([A-Za-z0-9_-]+)$/);

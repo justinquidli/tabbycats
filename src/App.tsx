@@ -4,7 +4,7 @@ import { type Cast, NETWORKS, type Network, getCast, peekProfile } from './api';
 import { react, targetsFor, writerFor } from './write';
 import { AboutModal } from './About';
 import { type Board, boardIdFromUrl, takeBoard } from './board';
-import { type SharedFeed, SharedFeedModal, clearSharedFeedFromUrl, fetchSharedFeed, readSharedFeed } from './share';
+import { type SharedFeed, SharedFeedModal, clearSharedFeedFromUrl, fetchSharedFeed, fetchSharedFeedById, readSharedFeed, sharedFeedId } from './share';
 import { useProfile } from './CastCard';
 import { type Account, type Accounts, Composer, FarcasterSignIn, HypersnapSignIn, SignInChooser, WriteContext, forgetKey, loadAccounts, migrateKeys, saveAccount } from './account';
 import { ColumnView } from './Column';
@@ -201,6 +201,21 @@ export default function App() {
   const [toast, setToast] = useState('');
   const [showAbout, setShowAbout] = useState(false);
   const [incoming, setIncoming] = useState<SharedFeed | null>(readSharedFeed);
+  // Shared-feed links inside TabbyCats (in casts or link previews) open the add-feed pop-up right
+  // here instead of a new tab. Cmd/Ctrl-click still opens a new tab as usual.
+  useEffect(() => {
+    const onClick = (e: MouseEvent) => {
+      if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      const a = (e.target as Element | null)?.closest?.('a[href]') as HTMLAnchorElement | null;
+      const id = a && sharedFeedId(a.href);
+      if (!id) return;
+      e.preventDefault();
+      fetchSharedFeedById(id).then((f) => (f ? setIncoming(f) : flash("That shared feed isn't available anymore")));
+    };
+    document.addEventListener('click', onClick, true);
+    return () => document.removeEventListener('click', onClick, true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const flash = (msg: string) => {
     setToast(msg);
     setTimeout(() => setToast(''), 2500);
