@@ -46,7 +46,7 @@ Treat anyone on your feed with tokens, whether they're on Farcaster or Hypersnap
 - **One button.** 🐾 Treat on a cast (or a profile card, or a shared feed's "Paw-picked by" credit) sends that person a treat. On your own casts, the same button treats everyone who engaged in one go: replied and quoted start ticked, recast and liked start unticked, and you set one amount per person.
 - **Your spending wallet, not your account's.** Treats come from your [Quidli Connect](https://connect.quid.li) wallet, never the wallet that owns your Farcaster or Hypersnap account. Keep in it only what you want to spend.
 - **A daily limit you set.** TabbyCats won't send more than your limit in a day.
-- **Any token, any Connect chain.** USDC on Base by default, with network fees covered there. Or pick any token you hold on Connect's other chains, where you pay the network fee.
+- **Any token, any Connect chain.** USDC on Base by default, or any token you hold on Connect's other chains. Your Connect wallet also needs a little of the chain's own coin for network fees (a few cents of ETH on Base).
 - **Receiving.** Accounts that exist on both networks (everyone from before the Nov 12, 2026 split) receive automatically, wherever they've chosen in Connect. Accounts made on Hypersnap set up receiving once at `tabbycats.party/?treats=receive`. Until they do, senders get a "Let them know" link instead of paying.
 
 **Setting it up:** sign in at [connect.quid.li](https://connect.quid.li), turn on Smart Send, copy your API key, and paste it into TabbyCats the first time you press 🐾 Treat. After that, each treat is one tap, with no signing step.

@@ -1,6 +1,7 @@
 // 🐾 Tips with Quidli Connect. You connect your own Connect API key once (Smart Send on), and
 // then tipping is one tap from your Connect wallet to theirs, no signing step. USDC on Base by
-// default (gas covered there); any real token on Connect's other chains, where you pay the gas.
+// default; any real token on Connect's other chains. The sender's Connect wallet pays the network fee
+// (gas) in the chain's own coin, Base included, so it needs a little of that too.
 // The key stays in this browser. TabbyCats's server only passes it along to Connect.
 import { useEffect, useRef, useState } from 'react';
 import { useProfile } from './CastCard';
@@ -346,7 +347,7 @@ function Setup({ onDone, onCancel }: { onDone: (s: Saved, st: Status) => void; o
     <>
       <div className="tip-icon">🐾</div>
       <h2>Treats with Quidli</h2>
-      <p className="hint">Treats come from your Quidli Connect wallet: USDC on Base by default, with network fees covered, or any token on Connect's other chains. Set it up once, then every treat is one tap.</p>
+      <p className="hint">Treats come from your Quidli Connect wallet: USDC on Base by default, or any token on Connect's other chains. Keep a little of the chain's own coin there too (a few cents of ETH on Base) for network fees. Set it up once, then every treat is one tap.</p>
       <ol className="tip-steps">
         <li>
           <a className="btn-quiet" href={CONNECT} target="_blank" rel="noreferrer noopener">
@@ -411,7 +412,7 @@ function Setup({ onDone, onCancel }: { onDone: (s: Saved, st: Status) => void; o
   );
 }
 
-// Chains you can tip on (Connect's Smart Send chains). Gas is covered on Base only.
+// Chains you can tip on (Connect's Smart Send chains). The sender pays gas on every chain.
 const CHAINS: { id: number; name: string }[] = [
   { id: 8453, name: 'Base' },
   { id: 1, name: 'Ethereum' },
@@ -588,7 +589,7 @@ function Tip({ saved, fid, cast, onClose, who, onSpent, onPay, onManage, onRecon
   const send = async () => {
     setError('');
     if (!asset || !balance) return setError('Pick something to pay with.');
-    if (!sponsored && balance.nativeAmount <= 0) return setError(`You need some ${native} on ${balance.chain.name} to pay the network fee. Add some above, or pay on Base.`);
+    if (!sponsored && balance.nativeAmount <= 0) return setError(`You need some ${native} on ${balance.chain.name} to pay the network fee. A few cents' worth is plenty. Add some above.`);
     if (asset.amount <= 0) return setError(`You don't have any ${asset.symbol} on ${balance.chain.name}. Add some above, or pick another token.`);
     if (!asset.price || !tokens) return setError(`Can't price ${asset.symbol} right now, so it can't count toward your daily limit. Pick another token.`);
     if (!(usd >= 0.01)) return setError('Pick an amount.');
@@ -763,7 +764,7 @@ function Manage({ saved, status, onLimit, onBack, onDisconnect }: { saved: Saved
 // ── Thank everyone who replied ───────────────────────────────────────────────────────
 // On your own cast: tip the people who replied, in one go (Connect pays up to 10 people per
 // payment, found by their accounts). Everyone's ticked to start; untick anyone you'd rather not.
-// Paid on Base (fees covered there), in USDC or another token you hold on Base.
+// Paid on Base, in USDC or another token you hold on Base (plus a little ETH there for the network fee).
 const THANKED = 'tabbycats:thanked'; // cast hash -> fids already thanked, so nobody's paid twice
 
 const loadThanked = (): Record<string, number[]> => {
@@ -907,6 +908,7 @@ function Thank({ saved, cast, onClose, onSpent }: { saved: Saved; cast: Cast; on
     if (!count) return setError('Tick at least one person.');
     if (total > left) return setError(`That's ${money(total)}, over your daily limit (${money(left)} left). Pick a smaller amount or fewer people.`);
     if (!asset?.price) return setError('Pick a token to pay with.');
+    if (balance && balance.nativeAmount <= 0) return setError("You need a little ETH on Base for the network fee (a few cents' worth is plenty). Send some to your Connect wallet, then try again.");
     if (per / asset.price * count > asset.amount) return setError(`You have ${fmt(asset.amount)} ${asset.symbol} on Base. Add more, or pick fewer people.`);
     setState('sending');
     const done = [...sent.fids];

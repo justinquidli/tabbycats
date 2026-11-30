@@ -15,7 +15,7 @@ const MAX_USD = 100;
 // Chains Connect can send on. Gas is covered on Base only; elsewhere the tipper pays fees in the
 // chain's own coin. `dex` is DexScreener's name for the chain (prices, and spotting real tokens).
 const CHAINS = {
-  8453: { name: 'Base', dex: 'base', native: 'ETH', sponsored: true },
+  8453: { name: 'Base', dex: 'base', native: 'ETH' }, // Smart Send pays gas from the sender's own wallet, Base included
   1: { name: 'Ethereum', dex: 'ethereum', native: 'ETH' },
   10: { name: 'OP Mainnet', dex: 'optimism', native: 'ETH' },
   42161: { name: 'Arbitrum', dex: 'arbitrum', native: 'ETH' },
