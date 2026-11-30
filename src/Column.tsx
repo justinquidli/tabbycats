@@ -578,7 +578,7 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
       } else {
         await navigator.clipboard.writeText(url);
         setShared('copied');
-        setTimeout(() => setShared(''), 2000);
+        setTimeout(() => setShared(''), 1500);
       }
     } catch {
       setShared(''); /* share sheet dismissed or clipboard blocked */
@@ -779,14 +779,15 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
                   disabled={shared === 'making'}
                   onClick={share}
                 >
-                  {shared === 'copied' ? (
-                    '✓'
-                  ) : (
                   <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                     <path d="M12 15V3M7 8l5-5 5 5M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6" />
                   </svg>
-                  )}
                 </button>
+              )}
+              {shareable && shared === 'copied' && (
+                <span className="copied-note" role="status">
+                  Link copied
+                </span>
               )}
               <button title="Edit tab" aria-label="Edit tab" className={editing ? 'on' : ''} onClick={() => setEditing(!editing)}>
                 ⚙

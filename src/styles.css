@@ -217,6 +217,29 @@ a:focus-visible {
   margin-left: auto;
   display: flex;
   gap: 2px;
+  position: relative;
+}
+
+/* "Link copied" under the share button, gone after a moment */
+.copied-note {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 5;
+  padding: 4px 9px;
+  border-radius: 8px;
+  background: var(--ink);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  pointer-events: none;
+  animation: copied-note 1.5s ease forwards;
+}
+@keyframes copied-note {
+  0% { opacity: 0; transform: translateY(-2px); }
+  12%, 75% { opacity: 1; transform: none; }
+  100% { opacity: 0; }
 }
 
 .col-tools button {
