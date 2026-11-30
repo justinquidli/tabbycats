@@ -182,7 +182,8 @@ export function StickerPicker({ onPick, onClose }: { onPick: (sticker: Sticker, 
   // Refresh installed packs quietly (creators add stickers; old links keep working)
   useEffect(() => {
     let live = true;
-    if (firstTime()) fetchPack(TABBYCATS_PACK).then((p) => live && store([p]), () => live && (store([]), setView('browse')));
+    // First open: add ours, keeping anything added meanwhile
+    if (firstTime()) fetchPack(TABBYCATS_PACK).then((p) => live && store([p, ...loadPacks().filter((x) => x.manifestUrl !== p.manifestUrl)]), () => live && (store(loadPacks()), setView('browse')));
     else
       Promise.all(loadPacks().map((p) => fetchPack(p.manifestUrl).catch(() => p))).then((fresh) => {
         if (!live) return;

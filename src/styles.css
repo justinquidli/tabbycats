@@ -2503,13 +2503,29 @@ button.link {
 
 .sticker-share {
   margin-left: auto;
-  padding: 0;
+  padding: 3px 10px;
   border: 0;
-  background: none;
+  border-radius: 999px;
+  background: var(--peach);
   font: inherit;
+  font-size: 12px;
   font-weight: 600;
   color: var(--burnt-orange);
   cursor: pointer;
+}
+
+.sticker-share:hover {
+  background: var(--light-orange);
+}
+
+/* Room for the scrollbar, and breathing space between packs */
+.sticker-body {
+  padding-right: 8px;
+  gap: 16px;
+}
+
+.sticker-pack h4 {
+  margin-bottom: 8px;
 }
 
 .modal.sticker-pack-modal {
