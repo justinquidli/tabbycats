@@ -136,7 +136,7 @@ async function ownLink(url, env) {
     const count = `${f.m.length} ${f.m.length === 1 ? 'account' : 'accounts'}`;
     return { ...base, title: `${f.e} ${f.n}`, description: f.d || `A TabbyCats feed, ${count}. Add it to your board in one click, meow!` };
   }
-  return { ...base, title: 'TabbyCats', description: 'Curate multiple feeds on Farcaster & Hypersnap in a single client, meow!' };
+  return { ...base, title: 'TabbyCats', description: 'Curate multiple feeds on Farcaster & Hypersnap as tabs in a single client, meow!' };
 }
 
 export async function unfurl(request, env, ctx) {

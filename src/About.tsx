@@ -113,7 +113,7 @@ export function AboutModal({ state, onClose }: { state: AppState; onClose: () =>
         </button>
         <img className="about-logo" src="/pfp-2.png" alt="" />
         <h2>TabbyCats</h2>
-        <p className="about-tagline">Curate multiple feeds on Farcaster &amp; Hypersnap in a single client, meow! 😺</p>
+        <p className="about-tagline">Curate multiple feeds on Farcaster &amp; Hypersnap as tabs in a single client, meow! 😺</p>
 
         <section className="about-section">
           <h3>Where your feeds come from</h3>

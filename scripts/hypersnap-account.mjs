@@ -15,7 +15,7 @@ const FARCASTER_EPOCH = 1609459200;
 const PROFILE = {
   2: 'TabbyCats', // DISPLAY
   1: 'https://tabbycats.party/pfp-2.png', // PFP
-  3: 'Curate multiple feeds on Farcaster & Hypersnap in a single client, meow! 😺 By @ahn.eth', // BIO
+  3: 'Curate multiple feeds on Farcaster & Hypersnap as tabs in a single client, meow! 😺 By @ahn.eth', // BIO
   5: 'https://tabbycats.party', // URL
 };
 
