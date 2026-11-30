@@ -7,6 +7,7 @@ import { ProfileHover } from './ProfileCard';
 import { openLinks, primaryLink } from './clients';
 import { findLinks } from './links';
 import { useWrite } from './account';
+import { createPortal } from 'react-dom';
 
 export function useProfile(network: Network, fid: number): Profile | undefined {
   const [profile, setProfile] = useState(() => peekProfile(network, fid));
@@ -247,11 +248,78 @@ function Video({ url }: { url: string }) {
   );
 }
 
+// Photos open in a full-screen viewer inside the app (cmd/ctrl-click still opens a new tab).
+// Arrows or swipe move between a cast's photos; Escape, ✕ or tapping outside closes it.
+function Lightbox({ urls, start, onClose }: { urls: string[]; start: number; onClose: () => void }) {
+  const [i, setI] = useState(start);
+  const touch = useRef<number | null>(null);
+  const many = urls.length > 1;
+  const go = (d: number) => setI((n) => (n + d + urls.length) % urls.length);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+      else if (e.key === 'ArrowRight' && many) go(1);
+      else if (e.key === 'ArrowLeft' && many) go(-1);
+      else return;
+      e.stopImmediatePropagation();
+    };
+    window.addEventListener('keydown', onKey, true);
+    const overflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      window.removeEventListener('keydown', onKey, true);
+      document.body.style.overflow = overflow;
+    };
+  }, [onClose, many]);
+  return createPortal(
+    <div
+      className="lightbox"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Photo"
+      onClick={onClose}
+      onTouchStart={(e) => (touch.current = e.touches[0].clientX)}
+      onTouchEnd={(e) => {
+        const from = touch.current;
+        touch.current = null;
+        if (from === null || !many) return;
+        const dx = e.changedTouches[0].clientX - from;
+        if (Math.abs(dx) > 50) go(dx < 0 ? 1 : -1);
+      }}
+    >
+      <img src={urls[i]} alt="" referrerPolicy="no-referrer" onClick={(e) => e.stopPropagation()} />
+      <button className="lightbox-close" aria-label="Close" onClick={onClose}>✕</button>
+      {many && (
+        <>
+          <button className="lightbox-nav prev" aria-label="Previous photo" onClick={(e) => (e.stopPropagation(), go(-1))}>‹</button>
+          <button className="lightbox-nav next" aria-label="Next photo" onClick={(e) => (e.stopPropagation(), go(1))}>›</button>
+          <span className="lightbox-count">{i + 1} / {urls.length}</span>
+        </>
+      )}
+      <a className="lightbox-open" href={urls[i]} target="_blank" rel="noreferrer noopener" onClick={(e) => e.stopPropagation()}>
+        Open original ↗
+      </a>
+    </div>,
+    document.body,
+  );
+}
+
+const isPhoto = (url: string) => IMG_RE.test(url) || url.includes('imagedelivery.net');
+
 function Embeds({ cast }: { cast: Cast }) {
   const known = useKnownStickers();
+  const [viewing, setViewing] = useState<number | null>(null);
+  const photos = useMemo(
+    () =>
+      cast.embeds
+        .map((e) => e.url)
+        .filter((u): u is string => !!u && /^https?:\/\//i.test(u) && !VIDEO_RE.test(u) && isPhoto(u) && !((isStickerUrl(u) || known?.images[u.split('#')[0]]) && IMG_RE.test(u))),
+    [cast.embeds, known],
+  );
   if (!cast.embeds.length) return null;
   return (
     <div className="embeds">
+      {viewing !== null && <Lightbox urls={photos} start={viewing} onClose={() => setViewing(null)} />}
       {cast.embeds.map((e, i) => {
         if (e.castId) {
           return (
@@ -286,9 +354,22 @@ function Embeds({ cast }: { cast: Cast }) {
             </a>
           );
         }
-        if (IMG_RE.test(e.url) || e.url.includes('imagedelivery.net')) {
+        if (isPhoto(e.url)) {
+          const url = e.url;
           return (
-            <a key={i} className="embed-img-link" href={e.url} target="_blank" rel="noreferrer noopener">
+            <a
+              key={i}
+              className="embed-img-link"
+              href={url}
+              target="_blank"
+              rel="noreferrer noopener"
+              onClick={(ev) => {
+                ev.stopPropagation();
+                if (ev.metaKey || ev.ctrlKey || ev.shiftKey) return;
+                ev.preventDefault();
+                setViewing(Math.max(0, photos.indexOf(url)));
+              }}
+            >
               <img className="embed-img" src={e.url} alt="" loading="lazy" referrerPolicy="no-referrer" />
             </a>
           );

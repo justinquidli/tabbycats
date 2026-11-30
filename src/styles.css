@@ -2872,3 +2872,73 @@ button.link {
   text-transform: uppercase;
   color: var(--dark-orange);
 }
+
+/* In-app photo viewer */
+.lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  background: rgba(20, 12, 4, 0.92);
+  display: grid;
+  place-items: center;
+  padding: 48px 16px;
+  cursor: zoom-out;
+}
+.lightbox img {
+  max-width: 100%;
+  max-height: calc(100vh - 96px);
+  max-height: calc(100dvh - 96px);
+  object-fit: contain;
+  border-radius: 8px;
+  cursor: default;
+}
+.lightbox button {
+  position: absolute;
+  border: 0;
+  background: rgba(255, 255, 255, 0.14);
+  color: #fff;
+  border-radius: 999px;
+  cursor: pointer;
+}
+.lightbox button:hover {
+  background: rgba(255, 255, 255, 0.26);
+}
+.lightbox-close {
+  top: 12px;
+  right: 12px;
+  width: 40px;
+  height: 40px;
+  font-size: 18px;
+}
+.lightbox-nav {
+  top: 50%;
+  transform: translateY(-50%);
+  width: 44px;
+  height: 44px;
+  font-size: 28px;
+  line-height: 1;
+}
+.lightbox-nav.prev {
+  left: 12px;
+}
+.lightbox-nav.next {
+  right: 12px;
+}
+.lightbox-count,
+.lightbox-open {
+  position: absolute;
+  bottom: 14px;
+  color: rgba(255, 255, 255, 0.8);
+  font-size: 13px;
+}
+.lightbox-count {
+  left: 16px;
+}
+.lightbox-open {
+  right: 16px;
+  text-decoration: none;
+}
+.lightbox-open:hover {
+  color: #fff;
+  text-decoration: underline;
+}
