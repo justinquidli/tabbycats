@@ -5,6 +5,7 @@ import { CAST_LIMIT, castEmbeds, postCast, targetsFor } from './write';
 import { LinkCard } from './CastCard';
 import { MAX_PHOTOS, uploadPhoto } from './upload';
 import { type Gif, GifPicker } from './gifs';
+import { type Pack, type Sticker, StickerPicker, stickerEmbed } from './stickers';
 import { createKey, deleteKey, importKey } from './vault';
 import { mentionAt, useMentionSuggestions } from './mentions';
 
@@ -333,6 +334,7 @@ export function Composer({
   useEffect(() => setPicked(0), [open?.query]);
   const [emojiOpen, setEmojiOpen] = useState(false);
   const [gifOpen, setGifOpen] = useState(false);
+  const [stickerOpen, setStickerOpen] = useState(false);
 
   // Photos upload as soon as they're attached, so Cast is quick
   type Photo = { id: number; preview: string; url?: string; host?: string; error?: string };
@@ -359,6 +361,12 @@ export function Composer({
     if (photos.length >= MAX_PHOTOS) return setError(`Up to ${MAX_PHOTOS} photos or GIFs per cast`);
     setPhotos((p) => [...p, { id: nextPhoto.current++, preview: g.preview, url: g.url, host: 'Tenor' }]);
     setGifOpen(false);
+  };
+  // A sticker is attached by its image link plus the sticker marker: nothing to upload
+  const addSticker = (s: Sticker, pack: Pack) => {
+    if (photos.length >= MAX_PHOTOS) return setError(`Up to ${MAX_PHOTOS} photos, GIFs or stickers per cast`);
+    setPhotos((p) => [...p, { id: nextPhoto.current++, preview: s.url, url: stickerEmbed(s, pack), host: pack.name }]);
+    setStickerOpen(false);
   };
   const removePhoto = (id: number) =>
     setPhotos((p) => {
@@ -518,6 +526,7 @@ export function Composer({
         </div>
       )}
       {gifOpen && <GifPicker onPick={addGif} onClose={() => setGifOpen(false)} />}
+      {stickerOpen && <StickerPicker onPick={addSticker} onClose={() => setStickerOpen(false)} />}
       {emojiOpen && (
         <div className="emoji-picker-wrap">
         <div className="emoji-picker" role="listbox" aria-label="Emoji">
@@ -568,9 +577,24 @@ export function Composer({
           onClick={() => {
             setGifOpen(!gifOpen);
             setEmojiOpen(false);
+            setStickerOpen(false);
           }}
         >
           GIF
+        </button>
+        <button
+          className={`emoji-toggle gif-toggle ${stickerOpen ? 'on' : ''}`}
+          title="Add a sticker"
+          aria-label="Add a sticker"
+          aria-expanded={stickerOpen}
+          disabled={photos.length >= MAX_PHOTOS}
+          onClick={() => {
+            setStickerOpen(!stickerOpen);
+            setGifOpen(false);
+            setEmojiOpen(false);
+          }}
+        >
+          Sticker
         </button>
         <input
           ref={picker}

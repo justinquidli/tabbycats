@@ -24,7 +24,7 @@ export function isCatCast(c: Cast): boolean {
 // Images in casts that didn't mention cats go to the Worker, which asks an image classifier
 // whether there's a cat in them. Answers are shared by everyone and kept for 30 days there,
 // and for this visit here.
-const IMG = /\.(png|jpe?g|gif|webp)(\?|$)/i;
+const IMG = /\.(png|jpe?g|gif|webp)(\?|#|$)/i;
 const imageUrls = (c: Cast) =>
   c.embeds.map((e) => e.url).filter((u): u is string => !!u && (IMG.test(u) || u.includes('imagedelivery.net')));
 

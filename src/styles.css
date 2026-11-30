@@ -2331,3 +2331,145 @@ button.link {
   font-size: 12px;
   color: var(--dark-orange);
 }
+
+/* Stickers: picker in the composer, and small frameless stickers in casts */
+.sticker-picker {
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.sticker-tabs {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.sticker-tabs > button {
+  border: 0;
+  background: transparent;
+  padding: 5px 10px;
+  border-radius: 999px;
+  font-weight: 600;
+  font-size: 13px;
+  color: var(--dark-orange);
+}
+
+.sticker-tabs > button.on {
+  background: var(--peach);
+  color: var(--ink);
+}
+
+.sticker-tabs input {
+  flex: 1;
+  min-width: 0;
+  padding: 5px 10px;
+  font-size: 13px;
+}
+
+.sticker-tabs .sticker-close {
+  margin-left: auto;
+  font-size: 18px;
+  padding: 0 6px;
+}
+
+.sticker-tabs input + .sticker-close {
+  margin-left: 0;
+}
+
+.sticker-body {
+  max-height: 300px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.sticker-pack h4,
+.sticker-pack h5 {
+  margin: 0 0 4px;
+  font-size: 12px;
+  color: var(--dark-orange);
+}
+
+.sticker-pack h5 {
+  margin-top: 8px;
+  letter-spacing: 0.1em;
+  cursor: help;
+}
+
+.sticker-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(64px, 1fr));
+  gap: 4px;
+}
+
+.sticker-grid button {
+  border: 0;
+  background: transparent;
+  padding: 4px;
+  border-radius: 10px;
+  aspect-ratio: 1;
+}
+
+.sticker-grid button:hover {
+  background: var(--peach);
+}
+
+.sticker-grid img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.sticker-empty {
+  text-align: center;
+  color: var(--dark-orange);
+  padding: 12px;
+  margin: 0;
+}
+
+.sticker-empty .btn-quiet {
+  margin-top: 6px;
+  background: var(--peach);
+}
+
+.sticker-dir {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.sticker-dir li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--card);
+  font-size: 14px;
+}
+
+.sticker-link input {
+  font-size: 13px;
+}
+
+.embed-sticker {
+  display: inline-block;
+  margin-top: 6px;
+}
+
+.embed-sticker img {
+  width: 140px;
+  height: 140px;
+  object-fit: contain;
+  display: block;
+}

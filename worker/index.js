@@ -4,6 +4,7 @@ import { privateKeyToAccount } from 'viem/accounts';
 import { searchGifs } from './gifs.js';
 import { noteSignin } from './signins.js';
 import { catPics } from './catpics.js';
+import { stickerDirectory, stickerPack } from './stickers.js';
 import { noteTipOpen, sendTip, tipBalance, tipPortfolio, tipStatus } from './tips.js';
 import { unfurl } from './unfurl.js';
 
@@ -327,6 +328,13 @@ export default {
       const ip = request.headers.get('cf-connecting-ip') ?? 'unknown';
       if (env.UNFURL_LIMIT && !(await env.UNFURL_LIMIT.limit({ key: ip })).success) return json({ cats: [] }, 429);
       return catPics(request, env);
+    }
+    if (request.method === 'GET' && url.pathname.startsWith('/api/stickers')) {
+      if (request.headers.get('sec-fetch-site') !== 'same-origin') return json({ error: 'Forbidden' }, 403);
+      const ip = request.headers.get('cf-connecting-ip') ?? 'unknown';
+      if (env.UNFURL_LIMIT && !(await env.UNFURL_LIMIT.limit({ key: ip })).success) return json({ error: 'Slow down a little' }, 429);
+      if (url.pathname === '/api/stickers') return stickerDirectory();
+      if (url.pathname === '/api/stickers/pack') return stickerPack(url.searchParams.get('url'));
     }
     if (request.method === 'GET' && url.pathname === '/api/gifs') {
       if (request.headers.get('sec-fetch-site') !== 'same-origin') return json({ error: 'Forbidden' }, 403);

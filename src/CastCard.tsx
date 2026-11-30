@@ -1,4 +1,5 @@
 import { Component, type ReactNode, memo, useEffect, useMemo, useRef, useState } from 'react';
+import { isStickerUrl } from './stickers';
 import { TipButton } from './tips';
 import { HASHTAG, openHashtag } from './keywords';
 import { type Cast, type Network, type Profile, getProfile, peekProfile } from './api';
@@ -103,7 +104,7 @@ function CastText({ cast }: { cast: Cast }) {
   );
 }
 
-const IMG_RE = /\.(png|jpe?g|gif|webp|avif)(\?|$)/i;
+const IMG_RE = /\.(png|jpe?g|gif|webp|avif)(\?|#|$)/i; // a #fragment can follow (stickers)
 interface Preview {
   title?: string;
   description?: string;
@@ -251,6 +252,14 @@ function Embeds({ cast }: { cast: Cast }) {
         // never javascript: or other schemes that could run code on this page.
         if (!e.url || !/^https?:\/\//i.test(e.url)) return null;
         if (VIDEO_RE.test(e.url)) return <Video key={i} url={e.url} />;
+        if (isStickerUrl(e.url) && IMG_RE.test(e.url)) {
+          const src = e.url.slice(0, e.url.indexOf('#'));
+          return (
+            <a key={i} className="embed-sticker" href={src} target="_blank" rel="noreferrer noopener" title="Sticker">
+              <img src={src} alt="Sticker" loading="lazy" referrerPolicy="no-referrer" />
+            </a>
+          );
+        }
         if (IMG_RE.test(e.url) || e.url.includes('imagedelivery.net')) {
           return (
             <a key={i} className="embed-img-link" href={e.url} target="_blank" rel="noreferrer noopener">
