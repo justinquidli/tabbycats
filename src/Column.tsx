@@ -1,4 +1,5 @@
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
+import { TipButton } from './tips';
 import { type Cast, type Network, getCastsByChannel, getCastsByFid, getFollowing, getMostLiked, getProfile, resolveHandle } from './api';
 import { CastBoundary, CastCard } from './CastCard';
 import type { Column } from './store';
@@ -613,6 +614,7 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
           <a href={col.by.network === 'hypersnap' ? `https://quilcast.com/u/${col.by.fid}` : `https://farcaster.xyz/${col.by.username ?? `~/profiles/${col.by.fid}`}`} target="_blank" rel="noreferrer noopener">
             @{col.by.username ?? `fid:${col.by.fid}`}
           </a>
+          <TipButton className="credit-tip" fid={col.by.fid} username={col.by.username} />
         </div>
       )}
 

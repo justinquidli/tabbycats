@@ -1,4 +1,5 @@
 import { Component, type ReactNode, memo, useEffect, useMemo, useRef, useState } from 'react';
+import { TipButton } from './tips';
 import { HASHTAG, openHashtag } from './keywords';
 import { type Cast, type Network, type Profile, getProfile, peekProfile } from './api';
 import { openLinks, primaryLink } from './clients';
@@ -340,6 +341,7 @@ export const CastCard = memo(function CastCard({
             <button className={done.like ? 'on' : ''} onClick={() => doReact('like')} title="Like">
               {done.like ? '❤️ Liked' : '🤍 Like'}
             </button>
+            <TipButton fid={cast.fid} username={p?.username} />
           </div>
         )}
         {failed && <div className="error">{failed}</div>}

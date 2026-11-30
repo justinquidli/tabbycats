@@ -4,6 +4,7 @@ import { privateKeyToAccount } from 'viem/accounts';
 import { searchGifs } from './gifs.js';
 import { noteSignin } from './signins.js';
 import { catPics } from './catpics.js';
+import { noteTipOpen, sendTip, tipStatus } from './tips.js';
 import { unfurl } from './unfurl.js';
 
 const CANONICAL = 'tabbycats.party';
@@ -310,6 +311,14 @@ export default {
       const ip = request.headers.get('cf-connecting-ip') ?? 'unknown';
       if (env.UNFURL_LIMIT && !(await env.UNFURL_LIMIT.limit({ key: ip })).success) return json({}, 429);
       return unfurl(request, env, ctx);
+    }
+    if (request.method === 'POST' && url.pathname.startsWith('/api/tip')) {
+      if (request.headers.get('origin') !== `https://${CANONICAL}`) return json({ error: 'Forbidden' }, 403);
+      const ip = request.headers.get('cf-connecting-ip') ?? 'unknown';
+      if (env.SUBMIT_LIMIT && !(await env.SUBMIT_LIMIT.limit({ key: ip })).success) return json({ error: 'Slow down a little' }, 429);
+      if (url.pathname === '/api/tip/status') return tipStatus(request);
+      if (url.pathname === '/api/tip/send') return sendTip(request, env, ctx);
+      if (url.pathname === '/api/tip/open') return noteTipOpen(env);
     }
     if (request.method === 'POST' && url.pathname === '/api/catpics') {
       if (request.headers.get('origin') !== `https://${CANONICAL}`) return json({ error: 'Forbidden' }, 403);

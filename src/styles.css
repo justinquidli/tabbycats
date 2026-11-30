@@ -2065,3 +2065,143 @@ button.link {
   font-size: 14px;
   font-weight: 600;
 }
+
+/* 🐾 Tips */
+.credit-tip {
+  margin-left: 8px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-weight: 600;
+  color: var(--burnt-orange);
+  cursor: pointer;
+}
+
+.modal.tip-modal {
+  max-width: 440px;
+  gap: 10px;
+}
+
+.tip-icon {
+  font-size: 34px;
+}
+
+.tip-steps {
+  width: 100%;
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: step;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  text-align: left;
+}
+
+.tip-steps li {
+  counter-increment: step;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-left: 34px;
+  position: relative;
+  font-size: 14px;
+}
+
+.tip-steps li::before {
+  content: counter(step);
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--peach);
+  color: var(--burnt-orange);
+  font-weight: 700;
+  font-size: 13px;
+  display: grid;
+  place-items: center;
+}
+
+.tip-steps label {
+  font-weight: 600;
+}
+
+.tip-steps .btn-quiet {
+  align-self: flex-start;
+  background: var(--peach);
+  text-decoration: none;
+}
+
+.tip-steps .switch {
+  align-self: flex-start;
+}
+
+.tip-ok {
+  color: #2e7d32;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.tip-fine {
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--dark-orange);
+  text-align: left;
+  background: var(--peach);
+  border-radius: 10px;
+  padding: 10px 12px;
+}
+
+.tip-actions {
+  width: 100%;
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.tip-actions .link {
+  margin-right: auto;
+}
+
+.tip-actions .btn-quiet {
+  background: var(--peach);
+}
+
+.tip-amounts {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.tip-amounts button,
+.tip-amounts input {
+  min-width: 64px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  border: 2px solid transparent;
+  background: var(--peach);
+  font-weight: 700;
+  font-size: 16px;
+  text-align: center;
+}
+
+.tip-amounts input {
+  width: 90px;
+  background: #fff;
+  border-color: var(--line);
+}
+
+.tip-amounts .on {
+  border-color: var(--burnt-orange);
+}
+
+.tip-limit {
+  align-self: stretch;
+  text-align: left;
+}
