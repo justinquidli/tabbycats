@@ -179,6 +179,18 @@ export async function getMentions(network: Network, fid: number, pageSize = 40):
   return (d.messages ?? []).map((m) => toCast(network, m)).filter((x): x is Cast => !!x);
 }
 
+/** Past casts mentioning `q`, newest first, from Hypersnap's search (the same one Quilcast uses).
+ *  Search results are fetched again as real casts, so they carry signatures like everything else. */
+export async function searchCasts(q: string, limit = 25): Promise<Cast[]> {
+  const d = await limited(() =>
+    get<{ result?: { casts?: unknown[] }; casts?: unknown[] }>('hypersnap', `/v2/farcaster/cast/search?q=${encodeURIComponent(q)}&limit=${limit}&sort_type=desc_chronological`),
+  );
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const hits = ((d.result?.casts ?? d.casts ?? []) as any[]).filter((c) => okId(c?.author?.fid) && typeof c?.hash === 'string');
+  const casts = await Promise.all(hits.map((c) => getCast('hypersnap', { fid: c.author.fid, hash: c.hash }).catch(() => null)));
+  return casts.filter((c): c is Cast => !!c);
+}
+
 export async function getCast(network: Network, c: CastId): Promise<Cast | null> {
   const d = await limited(() => get<unknown>(network, `/v1/castById?fid=${c.fid}&hash=${c.hash}`)).catch(() => null);
   return d ? toCast(network, d) : null;

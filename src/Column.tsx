@@ -1,6 +1,6 @@
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { TipButton } from './tips';
-import { type Cast, type Network, getCastsByChannel, getCastsByFid, getFollowing, getMostLiked, getProfile, resolveHandle } from './api';
+import { type Cast, type Network, getCastsByChannel, searchCasts, getCastsByFid, getFollowing, getMostLiked, getProfile, resolveHandle } from './api';
 import { CastBoundary, CastCard } from './CastCard';
 import type { Column } from './store';
 import { useWrite } from './account';
@@ -142,6 +142,36 @@ function useChannelHistory(urls: string[] = [], perChannel = 60) {
     ).then((lists) => {
       if (!live) return;
       setCasts(mergeByHash(lists));
+      setLoading(false);
+    });
+    return () => {
+      live = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key]);
+  return { casts, loading };
+}
+
+// What the Cats feed searches for older casts (each result is still checked by isCatCast)
+const CAT_SEARCH = ['cat', 'cats', 'kitten', 'meow'];
+
+// Past casts for a keyword feed, from Hypersnap's search (emoji can't be searched). Each word is
+// searched on its own (hashtags without the #), then everything is re-checked with the feed's own
+// exact matching, since search also matches loosely ("yerba mate" finds any "mate").
+function useKeywordHistory(words: string[] | undefined) {
+  const [casts, setCasts] = useState<Cast[]>([]);
+  const [loading, setLoading] = useState(false);
+  const key = (words ?? []).join('\n');
+  useEffect(() => {
+    setCasts([]);
+    const queries = [...new Set((words ?? []).map((w) => w.replace(/^#/, '').trim()).filter((w) => /[\p{L}\p{N}]/u.test(w)))];
+    if (!queries.length) return;
+    let live = true;
+    setLoading(true);
+    const match = keywordMatcher(words ?? []);
+    Promise.all(queries.map((q) => searchCasts(q, 25).catch(() => [] as Cast[]))).then((lists) => {
+      if (!live) return;
+      setCasts(mergeByHash([{ network: 'hypersnap', casts: lists.flat().filter(match) }]));
       setLoading(false);
     });
     return () => {
@@ -471,16 +501,22 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
   }, [following, col.live?.id]);
 
   const catPhotos = useCatPhotos(fh.casts, col.kind === 'cats');
+  const keywordHistory = useKeywordHistory(col.kind === 'keywords' ? col.words : col.kind === 'cats' ? CAT_SEARCH : undefined);
   const wordsKey = (col.words ?? []).join('\n');
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const matchWords = useMemo(() => keywordMatcher(col.kind === 'keywords' ? col.words ?? [] : []), [col.kind, wordsKey]);
   const merged = useMemo(() => {
     let list: Cast[];
     if (col.kind === 'all') list = fh.casts;
-    else if (col.kind === 'keywords') list = fh.casts.filter(matchWords);
+    else if (col.kind === 'keywords')
+      list = mergeByHash([
+        { network: 'hypersnap', casts: keywordHistory.casts },
+        { network: 'farcaster', casts: fh.casts.filter(matchWords) },
+      ]);
     else if (col.kind === 'cats')
       list = mergeByHash([
         { network: 'farcaster', casts: channelHistory.casts },
+        { network: 'hypersnap', casts: keywordHistory.casts.filter(isCatCast) },
         { network: 'farcaster', casts: fh.casts.filter((c) => isCatCast(c) || catPhotos.has(c.hash)) },
       ]);
     else if (col.kind === 'channel') {
@@ -504,7 +540,7 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
         !muted.has(`hypersnap:${c.fid}`) &&
         !(col.hideReplies && c.parent),
     );
-  }, [col.kind, col.channel?.url, col.hideReplies, catPhotos, matchWords, fh.casts, fh.removed, fids.fids, history.casts, channelHistory.casts, muted]);
+  }, [col.kind, col.channel?.url, col.hideReplies, catPhotos, matchWords, keywordHistory.casts, fh.casts, fh.removed, fids.fids, history.casts, channelHistory.casts, muted]);
   // Remember who posts in big follow lists and lists, so the next visit loads them first
   const tracksActivity = (col.kind === 'following' || col.kind === 'list') && (fids.fids?.length ?? 0) > MAX_HISTORY_FIDS;
   useEffect(() => {
@@ -519,7 +555,7 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
     setCutoff(Math.max(Date.now(), live[0]?.ts ?? 0));
     body.current?.scrollTo({ top: 0, behavior: 'smooth' });
   };
-  const loading = fids.loading || history.loading || channelHistory.loading || ((col.kind === 'all' || col.kind === 'cats' || col.kind === 'keywords') && fh.status === 'loading');
+  const loading = fids.loading || history.loading || channelHistory.loading || keywordHistory.loading || ((col.kind === 'all' || col.kind === 'cats' || col.kind === 'keywords') && fh.status === 'loading');
 
   const whose = col.kind === 'following' || col.kind === 'favorites' || col.kind === 'notifications';
   let notice: ReactNode = null;
@@ -775,8 +811,11 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
             Show more
           </button>
         )}
+        {shown.length > 0 && shown.length <= limit && col.kind === 'keywords' && (
+          <div className="note">Older casts come from Hypersnap's search, so emoji and casts only on Farcaster show up from now on.</div>
+        )}
         {shown.length > 0 && shown.length <= limit && col.kind === 'cats' && (
-          <div className="note">Older casts are from /cats and /catwalk. Casts anywhere that mention cats (cat, kitten, meow, 🐈 and friends) or have a cat in a photo show up here as they're posted.</div>
+          <div className="note">Older casts are from /cats, /catwalk and Hypersnap's search. Casts anywhere that mention cats (cat, kitten, meow, 🐈 and friends) or have a cat in a photo show up here as they're posted.</div>
         )}
         {shown.length > 0 && shown.length <= limit && col.kind === 'all' && (
           <div className="note">That's everything since you curled up here, plus the 30 minutes before.</div>
