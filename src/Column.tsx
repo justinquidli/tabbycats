@@ -534,7 +534,6 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
   const [editing, setEditing] = useState(false);
   // Custom and keyword tabs with something in them can be shared (from settings, or the header button)
   const shareable = (col.kind === 'list' && (col.members ?? []).length > 0) || (col.kind === 'keywords' && (col.words ?? []).length > 0);
-  const shareField = useRef<HTMLDivElement>(null);
   const section = useRef<HTMLElement>(null);
   useEffect(() => {
     // New feeds land at the end of the board, often off-screen (always on phones)
@@ -554,6 +553,37 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
   const curating = !!col.live?.token;
   const following = !!col.live && !col.live.token;
 
+  // Make the share link (their own copy, or synced, per the setting) and copy it, or open the share
+  // sheet on phones. Used by the header's share button and by Share in settings.
+  const share = async () => {
+    setShared('making');
+    setShareError('');
+    let url: string;
+    try {
+      if (following || shareMode === 'live') {
+        const r = await liveShareLink(credited);
+        if (!col.live) onChange({ live: r.live });
+        url = r.url;
+      } else url = await shareLink(credited);
+    } catch (e) {
+      setShared('');
+      setShareError((e as Error).message);
+      setEditing(true); // the error shows in settings
+      return;
+    }
+    try {
+      if (navigator.share && matchMedia('(pointer: coarse)').matches) {
+        setShared('');
+        await navigator.share({ title: col.name, url });
+      } else {
+        await navigator.clipboard.writeText(url);
+        setShared('copied');
+        setTimeout(() => setShared(''), 2000);
+      }
+    } catch {
+      setShared(''); /* share sheet dismissed or clipboard blocked */
+    }
+  };
   // Curator: push edits to everyone following this feed (batched, a few seconds after the last change)
   const liveKey = curating ? JSON.stringify([col.name, col.emoji, col.description, col.source, (col.members ?? []).map((m) => m.fid), col.words ?? []]) : '';
   const firstSync = useRef(true);
@@ -743,17 +773,19 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
             <div className="col-tools">
               {shareable && (
                 <button
-                  title="Share this feed"
-                  aria-label="Share this feed"
-                  onClick={() => {
-                    // Opens the settings at Share, where you pick their own copy or synced
-                    setEditing(true);
-                    requestAnimationFrame(() => shareField.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }));
-                  }}
+                  title={shared === 'copied' ? 'Link copied' : 'Copy share link (change how in ⚙)'}
+                  aria-label="Copy share link"
+                  className={shared === 'copied' ? 'on' : ''}
+                  disabled={shared === 'making'}
+                  onClick={share}
                 >
+                  {shared === 'copied' ? (
+                    '✓'
+                  ) : (
                   <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                     <path d="M12 15V3M7 8l5-5 5 5M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6" />
                   </svg>
+                  )}
                 </button>
               )}
               <button title="Edit tab" aria-label="Edit tab" className={editing ? 'on' : ''} onClick={() => setEditing(!editing)}>
@@ -835,7 +867,7 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
             </div>
           </div>
           {shareable && (
-            <div className="field" ref={shareField}>
+            <div className="field">
               <label>Share this feed</label>
               {!following && (
                 <div className="switch small share-mode" role="radiogroup" aria-label="What people get">
@@ -850,33 +882,7 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
               <div className="share-row">
                 <button
                   className="btn-quiet"
-                  onClick={async () => {
-                    setShared('making');
-                    setShareError('');
-                    let url: string;
-                    try {
-                      if (following || shareMode === 'live') {
-                        const r = await liveShareLink(credited);
-                        if (!col.live) onChange({ live: r.live });
-                        url = r.url;
-                      } else url = await shareLink(credited);
-                    } catch (e) {
-                      setShared('');
-                      return setShareError((e as Error).message);
-                    }
-                    try {
-                      if (navigator.share && matchMedia('(pointer: coarse)').matches) {
-                        setShared('');
-                        await navigator.share({ title: col.name, url });
-                      } else {
-                        await navigator.clipboard.writeText(url);
-                        setShared('copied');
-                        setTimeout(() => setShared(''), 2000);
-                      }
-                    } catch {
-                      setShared(''); /* share sheet dismissed or clipboard blocked */
-                    }
-                  }}
+                  onClick={share}
                 >
                   {shared === 'copied' ? 'Link copied ✓' : shared === 'making' ? 'Making link…' : '🔗 Copy share link'}
                 </button>
