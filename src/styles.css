@@ -2484,3 +2484,9 @@ button.link {
   justify-content: center;
   margin-top: 8px;
 }
+
+.tip-limit-hit {
+  margin: 4px 0;
+  font-size: 14px;
+  color: var(--dark-orange);
+}

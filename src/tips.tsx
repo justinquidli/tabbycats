@@ -352,7 +352,6 @@ function toUnits(usd: number, price: number, decimals: number): string {
 }
 
 function Tip({ saved, fid, cast, onClose, who, onSpent, onPay, onManage, onReconnect }: { saved: Saved; fid: number; cast?: Cast; onClose: () => void; who: string; onSpent: (usd: number) => void; onPay: (p: Pay) => void; onManage: () => void; onReconnect: () => void }) {
-  const [amount, setAmount] = useState(1);
   const [custom, setCustom] = useState('');
   const [state, setState] = useState<'idle' | 'sending' | 'sent'>('idle');
   const [hash, setHash] = useState<string | null>(null);
@@ -365,8 +364,12 @@ function Tip({ saved, fid, cast, onClose, who, onSpent, onPay, onManage, onRecon
   const [balance, setBalance] = useState<Balance | null>(null);
   const [loading, setLoading] = useState(false);
   const [pick, setPick] = useState<string | null | undefined>(saved.pay?.chainId === chainId ? saved.pay.contract : undefined);
+  const left = Math.round(Math.max(0, saved.limit - saved.spent) * 100) / 100;
+  // Only offer what today's limit allows; if what's left isn't a preset, offer it exactly
+  const presets = AMOUNTS.filter((a) => a <= left);
+  const choices = left > 0 && !presets.includes(left) && left < AMOUNTS[AMOUNTS.length - 1] ? [...presets, left] : presets;
+  const [amount, setAmount] = useState(() => [...choices].reverse().find((a) => a <= 1) ?? choices[0] ?? 0);
   const usd = custom ? Math.round(Number(custom) * 100) / 100 : amount;
-  const left = Math.max(0, saved.limit - saved.spent);
 
   useEffect(() => {
     let live = true;
@@ -469,14 +472,35 @@ function Tip({ saved, fid, cast, onClose, who, onSpent, onPay, onManage, onRecon
     <>
       <div className="tip-icon">🐾</div>
       <h2>Tip {who}</h2>
-      <div className="tip-amounts">
-        {AMOUNTS.map((a) => (
-          <button key={a} className={!custom && a === amount ? 'on' : ''} onClick={() => (setAmount(a), setCustom(''))}>
-            {money(a)}
-          </button>
-        ))}
-        <input className={custom ? 'on' : ''} inputMode="decimal" placeholder="Other" value={custom} onChange={(e) => setCustom(e.target.value.replace(/[^\d.]/g, ''))} aria-label="Other amount in dollars" />
-      </div>
+      {left <= 0 ? (
+        <p className="tip-limit-hit">
+          You've hit today's {money(saved.limit)} limit.{' '}
+          <button className="link" onClick={onManage}>
+            Raise it
+          </button>{' '}
+          or tip again tomorrow.
+        </p>
+      ) : (
+        <div className="tip-amounts">
+          {choices.map((a) => (
+            <button key={a} className={!custom && a === amount ? 'on' : ''} onClick={() => (setAmount(a), setCustom(''))}>
+              {money(a)}
+            </button>
+          ))}
+          <input
+            className={custom ? 'on' : ''}
+            inputMode="decimal"
+            placeholder="Other"
+            value={custom}
+            onChange={(e) => {
+              const v = e.target.value.replace(/[^\d.]/g, '').replace(/^(\d*\.\d{0,2}).*$/, '$1'); // dollars and cents
+              setCustom(Number(v) > left ? String(left) : v); // never more than today's limit allows
+            }}
+            aria-label={`Other amount in dollars, up to ${money(left)}`}
+            title={`Up to ${money(left)} today`}
+          />
+        </div>
+      )}
 
       <div className="tip-pay">
         <span className="tip-pay-label">Pay with</span>
@@ -517,9 +541,11 @@ function Tip({ saved, fid, cast, onClose, who, onSpent, onPay, onManage, onRecon
         <button className="link" onClick={onManage}>
           Manage
         </button>
-        <button className="btn" disabled={state === 'sending'} onClick={send}>
-          {state === 'sending' ? 'Sending…' : `Send ${money(usd || 0)}`}
-        </button>
+        {left > 0 && (
+          <button className="btn" disabled={state === 'sending'} onClick={send}>
+            {state === 'sending' ? 'Sending…' : `Send ${money(usd || 0)}`}
+          </button>
+        )}
       </div>
     </>
   );
