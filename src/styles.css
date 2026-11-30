@@ -2942,3 +2942,29 @@ button.link {
   color: #fff;
   text-decoration: underline;
 }
+
+/* A feed's networks, one pill each */
+.net-pills {
+  flex: none;
+  display: inline-flex;
+  gap: 4px;
+}
+
+/* Small per-cast network tag */
+.net.net-mini {
+  font-size: 9.5px;
+  padding: 1px 6px;
+  margin-left: 2px;
+  align-self: center;
+}
+
+/* In a cast's header the name gives way first, so the time and network tag always show */
+.cast-head .profile-hover {
+  min-width: 0;
+  overflow: hidden;
+}
+.cast-head .dot,
+.cast-head time,
+.cast-head .net-mini {
+  flex: none;
+}

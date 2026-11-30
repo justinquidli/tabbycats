@@ -80,8 +80,13 @@ function lookup(fid: number, signer: string) {
   pending.add(k);
   slot(async () => {
     try {
-      const r = await fetch(`${NETWORKS.farcaster.node}/v1/signer?fid=${fid}&signer=${encodeURIComponent(signer)}`);
-      const source = r.ok ? (await r.json()).signer?.source : undefined;
+      // Farcaster's node knows every key. If it can't be reached (some networks block its port),
+      // Hypersnap's node can say too, but only for keys it knows, so a miss there stays unknown.
+      const ask = async (node: string) => {
+        const r = await fetch(`${node}/v1/signer?fid=${fid}&signer=${encodeURIComponent(signer)}`);
+        return r.ok ? ((await r.json()).signer?.source as string | undefined) : undefined;
+      };
+      const source = await ask(NETWORKS.farcaster.node).catch(() => ask(NETWORKS.hypersnap.node).catch(() => undefined));
       if (source) {
         origins.set(k, source === 'SIGNER_SOURCE_OFFCHAIN' ? 'hypersnap' : 'farcaster');
         persist();
@@ -97,6 +102,27 @@ export function originOf(c: Cast): Network | undefined {
   if (c.fid >= FIRST_NATIVE_FID) return 'hypersnap';
   if (!c.signer) return undefined;
   return origins.get(`${c.fid}:${c.signer}`);
+}
+
+// Where one cast was written, looked up on demand (for its network tag). Undefined until known.
+export function useOrigin(c: Cast): Network | undefined {
+  const [origin, setOrigin] = useState(() => originOf(c));
+  useEffect(() => {
+    const now = originOf(c);
+    setOrigin(now);
+    if (now || !c.signer) return;
+    const l = () => {
+      const o = originOf(c);
+      if (o) setOrigin(o);
+    };
+    listeners.add(l);
+    lookup(c.fid, c.signer);
+    return () => {
+      listeners.delete(l);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [c.fid, c.signer]);
+  return origin;
 }
 
 // Keep the casts a feed wants, looking up any keys it hasn't seen yet. Returns how many are

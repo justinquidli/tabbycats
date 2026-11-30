@@ -710,8 +710,12 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
           <span className="col-emoji">{col.emoji || '📋'}</span>
         )}
         <h2 title={col.name}>{col.name || 'Untitled'}</h2>
-        <span className={`net net-${source}`} title={SOURCES[source].about}>
-          {SOURCES[source].tag}
+        <span className="net-pills" title={SOURCES[source].about}>
+          {(source === 'combined' ? (['farcaster', 'hypersnap'] as const) : [source]).map((n) => (
+            <span key={n} className={`net net-${n}`}>
+              {SOURCES[n].tag}
+            </span>
+          ))}
         </span>
         {col.kind === 'all' && fh.status === 'live' && <span className="live-dot" title="Live" />}
         {!preview && (

@@ -2,12 +2,13 @@ import { Component, type ReactNode, memo, useEffect, useMemo, useRef, useState }
 import { SHORTCODE, isStickerUrl, openStickerPack, stickerPackOf, useKnownStickers } from './stickers';
 import { ThankButton, TipButton } from './tips';
 import { HASHTAG, openHashtag } from './keywords';
-import { type Cast, type Network, type Profile, getCast, getProfile, peekProfile } from './api';
+import { type Cast, NETWORKS, type Network, type Profile, getCast, getProfile, peekProfile } from './api';
 import { ProfileHover } from './ProfileCard';
 import { openLinks, primaryLink } from './clients';
 import { findLinks } from './links';
 import { useWrite } from './account';
 import { createPortal } from 'react-dom';
+import { useOrigin } from './sources';
 
 export function useProfile(network: Network, fid: number): Profile | undefined {
   const [profile, setProfile] = useState(() => peekProfile(network, fid));
@@ -306,6 +307,17 @@ function Lightbox({ urls, start, onClose }: { urls: string[]; start: number; onC
 
 const isPhoto = (url: string) => IMG_RE.test(url) || url.includes('imagedelivery.net');
 
+// Which network the cast was written on (from the key that signed it)
+function NetworkTag({ cast }: { cast: Cast }) {
+  const origin = useOrigin(cast);
+  if (!origin) return null;
+  return (
+    <span className={`net net-mini net-${origin}`} title={`Posted from ${NETWORKS[origin].label}`}>
+      {NETWORKS[origin].label}
+    </span>
+  );
+}
+
 function Embeds({ cast }: { cast: Cast }) {
   const known = useKnownStickers();
   const [viewing, setViewing] = useState<number | null>(null);
@@ -526,6 +538,7 @@ export const CastCard = memo(function CastCard({
           <time dateTime={new Date(cast.ts).toISOString()} title={new Date(cast.ts).toLocaleString()}>
             {timeAgo(cast.ts)}
           </time>
+          <NetworkTag cast={cast} />
         </header>
         {cast.parent && <ReplyTo cast={cast} />}
         <CastText cast={cast} />
