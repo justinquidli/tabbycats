@@ -2473,3 +2473,9 @@ button.link {
   object-fit: contain;
   display: block;
 }
+
+.composer-reach {
+  display: block;
+  margin-top: 4px;
+  color: var(--dark-orange);
+}

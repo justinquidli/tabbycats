@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import QR from 'qrcode';
 import { type Cast, NETWORKS, type Network, getCast, getProfile } from './api';
-import { CAST_LIMIT, castEmbeds, postCast, targetsFor } from './write';
+import { CAST_LIMIT, castEmbeds, postCast, targetsFor, writerFor } from './write';
 import { LinkCard } from './CastCard';
 import { MAX_PHOTOS, uploadPhoto } from './upload';
 import { type Gif, GifPicker } from './gifs';
@@ -317,7 +317,8 @@ export function Composer({
   const [error, setError] = useState('');
   const limit = CAST_LIMIT;
   const bytes = new TextEncoder().encode(text).length;
-  const account = accounts[network]!;
+  const account = writerFor(accounts, network)!; // a Hypersnap key can also write to Farcaster (pre-split accounts)
+  const { signIn } = useWrite();
   // Where this goes: a reply goes where its cast lives; when both sign-ins are the same account, it goes to both.
   // Feeds don't always know every network a cast is on (older casts are loaded from one), so check
   // the other networks you're signed in to before replying.
@@ -325,7 +326,7 @@ export function Composer({
   useEffect(() => {
     if (!parent) return;
     let live = true;
-    const missing = available.filter((n) => !parentOn.includes(n));
+    const missing = (['farcaster', 'hypersnap'] as Network[]).filter((n) => writerFor(accounts, n) && !parentOn.includes(n));
     Promise.all(missing.map((n) => getCast(n, { fid: parent.fid, hash: parent.hash }).then((c) => (c ? n : null)))).then(
       (found) => live && found.some(Boolean) && setParentOn((on) => [...new Set([...on, ...(found.filter(Boolean) as Network[])])]),
     );
@@ -334,7 +335,7 @@ export function Composer({
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [parent?.hash]);
-  const targets = targetsFor(accounts, parent ? parentOn : available, network);
+  const targets = targetsFor(accounts, parent ? parentOn : (['farcaster', 'hypersnap'] as Network[]), network); // new casts: everywhere you can write
   const everywhere = targets.length > 1;
 
   // @mention autocomplete
@@ -651,6 +652,17 @@ export function Composer({
       ) : (
         <p className="hint">
           Posting to {NETWORKS[network].label} as @{account.username ?? account.fid}
+          {/* A Farcaster sign-in key doesn't carry over to Hypersnap (keys made after the split), so say so,
+              for accounts that also exist on Hypersnap: the recovery-phrase key reaches both */}
+          {network === 'farcaster' && !accounts.hypersnap && account.fid < 2 ** 32 && (!parent || parentOn.includes('hypersnap')) && (
+            <span className="composer-reach">
+              Hypersnap apps like Quilcast won't see this.{' '}
+              <button className="link" onClick={() => signIn('hypersnap')}>
+                Sign in with your recovery phrase
+              </button>{' '}
+              to post on both.
+            </span>
+          )}
         </p>
       )}
     </Modal>

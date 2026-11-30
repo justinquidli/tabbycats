@@ -97,12 +97,21 @@ export interface Target {
 /** Which of your sign-ins should a post or reaction go to? When both sign-ins are the same account
  * (accounts from before the split), it goes to every network that can take it, as one identical
  * message: same content and timestamp give the same cast ID, so nobody ever sees it twice. */
+// Which key can write to a network. A Hypersnap key (the recovery-phrase sign-in) also works on
+// Farcaster for accounts from before the split: Farcaster nodes list those keys too. A Farcaster
+// sign-in key (registered on Optimism after the split) works on Farcaster only.
+export function writerFor<A extends WriteAccount>(accounts: Partial<Record<Network, A>>, network: Network): A | undefined {
+  if (accounts[network]) return accounts[network];
+  const hs = accounts.hypersnap;
+  return network === 'farcaster' && hs && hs.fid < 2 ** 32 ? hs : undefined;
+}
+
 export function targetsFor(accounts: Partial<Record<Network, WriteAccount>>, networks: Network[], primary?: Network): Target[] {
-  const signed = networks.filter((n) => accounts[n]);
+  const signed = networks.filter((n) => writerFor(accounts, n));
   const first = primary && signed.includes(primary) ? primary : signed[0];
   if (!first) return [];
-  const fid = accounts[first]!.fid;
-  return [first, ...signed.filter((n) => n !== first && accounts[n]!.fid === fid)].map((network) => ({ account: accounts[network]!, network }));
+  const fid = writerFor(accounts, first)!.fid;
+  return [first, ...signed.filter((n) => n !== first && writerFor(accounts, n)!.fid === fid)].map((network) => ({ account: writerFor(accounts, network)!, network }));
 }
 
 export interface Sent {
