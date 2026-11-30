@@ -648,7 +648,8 @@ function Tip({ saved, fid, cast, onClose, who, onSpent, onPay, onManage, onRecon
             onClick={() => {
               // A reply to the cast you tipped (or a new cast, for a feed credit), ready to edit and post
               const detail = tokens && asset ? ` (${fmt(tokens)} ${asset.symbol} on ${balance?.chain.name})` : '';
-              const text = cast ? `🐾 sent you a ${money(usd)} treat${detail}` : `🐾 sent ${who} a ${money(usd)} treat${detail} for their feed`;
+              // Credits read as part of the sentence (on @tabbycats via @quidli); the sender can delete them
+              const text = cast ? `🐾 sent you a ${money(usd)} treat on @tabbycats via @quidli${detail}` : `🐾 sent ${who} a ${money(usd)} treat for their feed on @tabbycats via @quidli${detail}`;
               onClose();
               write.compose(cast, hash ? `${text}\n${explorer}` : text);
             }}
@@ -1083,7 +1084,7 @@ function ThankReply({ fids, per, hash, cast, onClose }: { fids: number[]; per: n
       onClick={() => {
         const who = names.map((n) => `@${n}`).join(' ');
         onClose();
-        write.compose(cast, `🐾 thanks for the love! sent ${money(per)} treats to ${who}${hash ? `\nhttps://basescan.org/tx/${hash}` : ''}`);
+        write.compose(cast, `🐾 thanks for the love! sent ${money(per)} treats to ${who} on @tabbycats via @quidli${hash ? `\nhttps://basescan.org/tx/${hash}` : ''}`);
       }}
     >
       Reply about it
