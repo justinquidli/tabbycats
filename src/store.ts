@@ -69,6 +69,7 @@ export const starterColumns = (): Column[] => [
   presetColumn('combined', 'all'),
   presetColumn('farcaster', 'all'),
   presetColumn('hypersnap', 'all'),
+  presetColumn('combined', 'cats'),
 ];
 
 function initial(): AppState {
