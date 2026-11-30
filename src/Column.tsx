@@ -173,7 +173,7 @@ function useLinks(on: boolean) {
         )
       ).filter((c): c is Cast => !!c);
     setLoading(true);
-    fetch('/api/links/top')
+    fetch('/api/links/top?v=24h', { cache: 'no-cache' }) // always check back (our server caches it); ?v skips copies kept from the daily-digest version
       .then((r) => (r.ok ? r.json() : Promise.reject()))
       .then(async (d: { period?: string; casts: { fid: number; hash: string }[] }) => {
         d.casts.forEach((c) => seen.add(c.hash));
@@ -187,7 +187,7 @@ function useLinks(on: boolean) {
     // New links since the feed opened
     const poll = async () => {
       try {
-        const d: { casts: { fid: number; hash: string; ts: number }[] } = await (await fetch('/api/links/latest')).json();
+        const d: { casts: { fid: number; hash: string; ts: number }[] } = await (await fetch('/api/links/latest', { cache: 'no-cache' })).json();
         const fresh = d.casts.filter((c) => c.ts > opened - 60000 && !seen.has(c.hash));
         if (!fresh.length) return;
         fresh.forEach((c) => seen.add(c.hash));

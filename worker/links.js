@@ -13,8 +13,8 @@ const NODE = 'https://haatz.quilibrium.com';
 const CAST_LINK = /linkcast\.xyz\/cast\/(?:0x)?([0-9a-f]{40})/gi;
 const MAX_TOP = 24; // a node lookup each (two if retried); Workers allow 50 outgoing requests per call
 
-const reply = (data, maxAge) =>
-  new Response(JSON.stringify(data), { headers: { 'content-type': 'application/json', 'cache-control': `public, max-age=${maxAge}` } });
+// Kept in the Worker's cache for maxAge; browsers keep it only a minute, so a reload is never far behind
+const reply = (data) => new Response(JSON.stringify(data), { headers: { 'content-type': 'application/json', 'cache-control': 'public, max-age=60' } });
 
 const decode = (s) => s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'").replace(/&amp;/g, '&');
 
@@ -57,10 +57,12 @@ async function castRefs(hashes) {
 async function cached(key, maxAge, make) {
   const req = new Request(`https://links.tabbycats.party/${key}`);
   const hit = await caches.default.match(req);
-  if (hit) return hit;
+  if (hit) return new Response(hit.body, { headers: { 'content-type': 'application/json', 'cache-control': 'public, max-age=60' } });
   try {
-    const res = reply(await make(), maxAge);
-    await caches.default.put(req, res.clone());
+    const res = reply(await make());
+    const stored = res.clone();
+    stored.headers.set('cache-control', `public, max-age=${maxAge}`); // how long the Worker's own cache keeps it
+    await caches.default.put(req, stored);
     return res;
   } catch (e) {
     console.log('links failed', String(e));
