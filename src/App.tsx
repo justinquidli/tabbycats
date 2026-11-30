@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ReceiveModal } from './tips';
+import { ReceiveModal, TipHost } from './tips';
 import { StickerPackModal, packFromShareLink } from './stickers';
 import { NewFeed } from './NewFeed';
 import { type Cast, NETWORKS, type Network, getCast, peekProfile } from './api';
@@ -542,6 +542,7 @@ export default function App() {
 
       {stickerPack && <StickerPackModal manifestUrl={stickerPack} onClose={() => setStickerPack(null)} />}
       {receiving && <ReceiveModal onClose={() => setReceiving(false)} />}
+      <TipHost />
       {draft && <NewFeed key={draft.id} initial={draft} muted={mutedSet} onMute={(fid, username) => mute(draft.source === 'hypersnap' ? 'hypersnap' : 'farcaster', fid, username)} onCreate={create} onCancel={() => setDraft(null)} />}
 
       {signingIn === 'choose' && (

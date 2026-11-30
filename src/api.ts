@@ -199,6 +199,30 @@ export async function searchCasts(q: string, limit = 25): Promise<Cast[]> {
   return casts.filter((c): c is Cast => !!c);
 }
 
+export interface ProfileCard {
+  bio: string;
+  followers: number | null;
+  following: number | null;
+}
+const cards = new Map<number, Promise<ProfileCard | null>>();
+/** Bio and follower counts for the hover card (Hypersnap's v2 API; null if it doesn't know them). */
+export function getProfileCard(fid: number): Promise<ProfileCard | null> {
+  if (!cards.has(fid))
+    cards.set(
+      fid,
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      get<{ users?: any[] }>('hypersnap', `/v2/farcaster/user/bulk?fids=${fid}`)
+        .then((d) => {
+          const u = d.users?.[0];
+          if (!u) return null;
+          const n = (v: unknown) => (Number.isSafeInteger(v) ? (v as number) : null);
+          return { bio: typeof u.profile?.bio?.text === 'string' ? u.profile.bio.text.slice(0, 400) : '', followers: n(u.follower_count), following: n(u.following_count) };
+        })
+        .catch(() => null),
+    );
+  return cards.get(fid)!;
+}
+
 /** Who quoted a cast (accounts only), from Hypersnap's v2 API. */
 export async function getQuoters(hash: string): Promise<number[]> {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any

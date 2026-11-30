@@ -2,7 +2,8 @@ import { Component, type ReactNode, memo, useEffect, useMemo, useRef, useState }
 import { isStickerUrl, openStickerPack, stickerPackOf } from './stickers';
 import { ThankButton, TipButton } from './tips';
 import { HASHTAG, openHashtag } from './keywords';
-import { type Cast, type Network, type Profile, getProfile, peekProfile } from './api';
+import { type Cast, type Network, type Profile, getCast, getProfile, peekProfile } from './api';
+import { ProfileHover } from './ProfileCard';
 import { openLinks, primaryLink } from './clients';
 import { findLinks } from './links';
 import { useWrite } from './account';
@@ -292,9 +293,75 @@ function Embeds({ cast }: { cast: Cast }) {
   );
 }
 
+// "replying to @x": tap to read the cast it answers, then "Show earlier" to climb the conversation
+const MAX_THREAD = 12;
+async function findCast(id: { fid: number; hash: string }, prefer: Network): Promise<Cast | null> {
+  for (const n of [prefer, prefer === 'farcaster' ? 'hypersnap' : 'farcaster'] as Network[]) {
+    const c = await getCast(n, id).catch(() => null);
+    if (c) return c;
+  }
+  return null;
+}
+
 function ReplyTo({ cast }: { cast: Cast }) {
   const p = useProfile(cast.network, cast.parent!.fid);
-  return <div className="reply-to">↳ replying to @{p?.username ?? '…'}</div>;
+  const [chain, setChain] = useState<Cast[] | null>(null); // nearest first
+  const [busy, setBusy] = useState(false);
+  const [gone, setGone] = useState(false);
+  const climb = async (from: { fid: number; hash: string }) => {
+    setBusy(true);
+    const c = await findCast(from, cast.network);
+    setBusy(false);
+    if (c) setChain((ch) => [...(ch ?? []), c]);
+    else if (!chain?.length) setGone(true);
+  };
+  const top = chain?.[chain.length - 1];
+  return (
+    <div className="reply-to">
+      {chain === null ? (
+        <button className="reply-to-toggle" onClick={() => climb(cast.parent!)} title="Show the cast this replies to">
+          ↳ replying to @{p?.username ?? '…'} {busy ? '…' : '▾'}
+        </button>
+      ) : (
+        <>
+          {top?.parent && chain.length < MAX_THREAD && (
+            <button className="reply-to-toggle" disabled={busy} onClick={() => climb(top.parent!)}>
+              {busy ? 'Loading…' : '↑ Show earlier'}
+            </button>
+          )}
+          <div className="thread">
+            {[...chain].reverse().map((c) => (
+              <ParentCast key={c.hash} cast={c} />
+            ))}
+          </div>
+          <button className="reply-to-toggle" onClick={() => setChain(null)}>
+            ↳ replying to @{p?.username ?? '…'} ▴
+          </button>
+        </>
+      )}
+      {gone && <span className="hint"> (that cast was deleted or can't be found)</span>}
+    </div>
+  );
+}
+
+function ParentCast({ cast }: { cast: Cast }) {
+  const p = useProfile(cast.network, cast.fid);
+  const [full, setFull] = useState(false); // earlier casts start short (5 lines, small pictures); tap to read it all
+  return (
+    <div className={full ? 'thread-cast full' : 'thread-cast'} onClick={() => setFull(true)} title={full ? undefined : 'Tap to read it all'}>
+      {p?.pfp ? <img className="thread-pfp" src={p.pfp} alt="" loading="lazy" referrerPolicy="no-referrer" /> : <span className="thread-pfp">🐈</span>}
+      <div className="thread-body">
+        <div className="thread-head">
+          <b>{p?.display || p?.username || `fid ${cast.fid}`}</b>
+          {p?.username && <span className="handle">@{p.username}</span>}
+          <span className="dot">·</span>
+          <time title={new Date(cast.ts).toLocaleString()}>{timeAgo(cast.ts)}</time>
+        </div>
+        <CastText cast={cast} />
+        <Embeds cast={cast} />
+      </div>
+    </div>
+  );
 }
 
 export const CastCard = memo(function CastCard({
@@ -334,15 +401,19 @@ export const CastCard = memo(function CastCard({
 
   return (
     <article className="cast">
-      {p?.pfp ? (
-        <img className="pfp" src={p.pfp} alt="" loading="lazy" referrerPolicy="no-referrer" />
-      ) : (
-        <div className="pfp pfp-empty">🐈</div>
-      )}
+      <ProfileHover network={cast.network} fid={cast.fid} onMute={() => onMute(cast.fid, p?.username)}>
+        {p?.pfp ? (
+          <img className="pfp" src={p.pfp} alt="" loading="lazy" referrerPolicy="no-referrer" />
+        ) : (
+          <div className="pfp pfp-empty">🐈</div>
+        )}
+      </ProfileHover>
       <div className="cast-body">
         <header className="cast-head">
-          <span className="display">{p?.display || p?.username || `fid ${cast.fid}`}</span>
-          {p?.username && <span className="handle">@{p.username}</span>}
+          <ProfileHover network={cast.network} fid={cast.fid} onMute={() => onMute(cast.fid, p?.username)}>
+            <span className="display">{p?.display || p?.username || `fid ${cast.fid}`}</span>
+            {p?.username && <span className="handle"> @{p.username}</span>}
+          </ProfileHover>
           <span className="dot">·</span>
           <time dateTime={new Date(cast.ts).toISOString()} title={new Date(cast.ts).toLocaleString()}>
             {timeAgo(cast.ts)}

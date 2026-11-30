@@ -200,6 +200,19 @@ function Dollars({ value, max, onChange, label }: { value: string; max: number; 
   );
 }
 
+export const openTip = (fid: number) => window.dispatchEvent(new CustomEvent('tabbycats:tip', { detail: fid }));
+
+// Mounted once in App: shows a tip window for openTip(), independent of whatever opened it
+export function TipHost() {
+  const [fid, setFid] = useState<number | null>(null);
+  useEffect(() => {
+    const on = (e: Event) => setFid((e as CustomEvent<number>).detail);
+    window.addEventListener('tabbycats:tip', on);
+    return () => window.removeEventListener('tabbycats:tip', on);
+  }, []);
+  return fid === null ? null : createPortal(<TipModal fid={fid} onClose={() => setFid(null)} />, document.body);
+}
+
 export function TipButton({ fid, cast, className = '' }: { fid: number; cast?: Cast; className?: string }) {
   const [open, setOpen] = useState(false);
   const { accounts } = useWrite();
