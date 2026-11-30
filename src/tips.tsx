@@ -99,19 +99,19 @@ function NotSetUp({ who, cast, onClose }: { who: string; cast?: Cast; onClose: (
   );
 }
 
-// Receive tips: where tips to you land. Farcaster accounts (and Hypersnap ones from before the
-// split) are found by Connect automatically; accounts made on Hypersnap register a wallet here.
+// Receive tips: where tips to you land. Accounts that exist on both networks (everything from
+// before the split) are found by Connect automatically; accounts made on Hypersnap register a wallet here.
 export function ReceiveTips({ saved }: { saved: Saved }) {
   const { accounts } = useWrite();
   const hs = accounts.hypersnap;
   const native = !!hs && hs.fid >= 2 ** 32;
   const me = !native ? Object.values(accounts).find((a) => a && a.fid < 2 ** 32) : undefined;
-  if (me) return <ReceiveFarcaster saved={saved} fid={me.fid} />;
+  if (me) return <ReceiveFound saved={saved} fid={me.fid} />;
   if (!native) return null; // not signed in: nothing to say yet
   return <ReceiveHypersnap saved={saved} />;
 }
 
-function ReceiveFarcaster({ saved, fid }: { saved: Saved; fid: number }) {
+function ReceiveFound({ saved, fid }: { saved: Saved; fid: number }) {
   const [wallet, setWallet] = useState<string | null | undefined>(undefined);
   useEffect(() => {
     api<{ wallet: string | null }>('destination', saved.key, { fid }).then((d) => setWallet(d.wallet), () => setWallet(null));
@@ -123,13 +123,13 @@ function ReceiveFarcaster({ saved, fid }: { saved: Saved; fid: number }) {
         <p className="hint">Checking…</p>
       ) : wallet ? (
         <p className="tip-ok">
-          ✓ Tips to you arrive at {wallet.slice(0, 6)}…{wallet.slice(-4)}, the wallet Connect uses for your Farcaster account.{' '}
+          ✓ Tips to you arrive at {wallet.slice(0, 6)}…{wallet.slice(-4)}, the wallet Connect uses for your account.{' '}
           <a href={CONNECT} target="_blank" rel="noreferrer noopener">
             Change it at connect.quid.li ↗
           </a>
         </p>
       ) : (
-        <p className="hint">Tips to you reach you through Quidli Connect automatically. Sign in at connect.quid.li with Farcaster to see them.</p>
+        <p className="hint">Tips reach you through Quidli Connect automatically. Sign in at connect.quid.li to see them.</p>
       )}
     </div>
   );
@@ -1051,7 +1051,7 @@ export function ReceiveModal({ onClose }: { onClose: () => void }) {
           <>
             <div className="tip-icon">🐾</div>
             <h2>You're all set</h2>
-            <p className="hint">Your account is on Farcaster, so tips reach you through Quidli Connect automatically. Sign in at connect.quid.li with Farcaster to see them.</p>
+            <p className="hint">Your account is on both Farcaster and Hypersnap, so tips reach you through Quidli Connect automatically. Sign in at connect.quid.li to see them.</p>
           </>
         ) : !native ? (
           <>
