@@ -218,8 +218,8 @@ export default function App() {
   const [incoming, setIncoming] = useState<SharedFeed | null>(readSharedFeed);
   // A sticker pack to show ("add this pack"): from ?stickers=<pack link>, a sticker, or a pack link in a cast
   const [stickerPack, setStickerPack] = useState<string | null>(() => packFromShareLink(location.href));
-  // tabbycats.party/?tips=receive: set up receiving tips (sent to people who can't receive yet)
-  const [receiving, setReceiving] = useState(() => new URLSearchParams(location.search).get('tips') === 'receive');
+  // tabbycats.party/?treats=receive: set up receiving treats (sent to people who can't receive yet)
+  const [receiving, setReceiving] = useState(() => new URLSearchParams(location.search).get('treats') === 'receive' || new URLSearchParams(location.search).get('tips') === 'receive'); // ?tips= is the older link
   useEffect(() => {
     if (receiving) history.replaceState(null, '', location.pathname);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -237,7 +237,7 @@ export default function App() {
     const onClick = (e: MouseEvent) => {
       if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
       const a = (e.target as Element | null)?.closest?.('a[href]') as HTMLAnchorElement | null;
-      if (a && /^https:\/\/(www\.)?tabbycats?\.party\/\?tips=receive$/.test(a.href)) {
+      if (a && /^https:\/\/(www\.)?tabbycats?\.party\/\?(treats|tips)=receive$/.test(a.href)) {
         e.preventDefault();
         return setReceiving(true);
       }

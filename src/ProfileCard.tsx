@@ -110,7 +110,7 @@ function ProfileCard({ network, fid, onMute }: { network: Network; fid: number; 
         </a>
         {!me && (
           <button className="btn-quiet small" onClick={() => openTip(fid)}>
-            🐾 Tip
+            🐾 Treat
           </button>
         )}
         {!me && (

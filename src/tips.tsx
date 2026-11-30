@@ -88,7 +88,7 @@ function PoweredBy() {
   );
 }
 
-export const RECEIVE_LINK = 'https://tabbycats.party/?tips=receive';
+export const RECEIVE_LINK = 'https://tabbycats.party/?treats=receive';
 
 // Shown to a tipper when the person can't receive tips yet: no money moves, but they can nudge them
 function NotSetUp({ who, cast, onClose }: { who: string; cast?: Cast; onClose: () => void }) {
@@ -96,8 +96,8 @@ function NotSetUp({ who, cast, onClose }: { who: string; cast?: Cast; onClose: (
   return (
     <>
       <div className="tip-icon">🐾</div>
-      <h2>{who.startsWith('fid ') ? "This account can't receive tips yet" : `${who} can't receive tips yet`}</h2>
-      <p className="hint">Accounts made on Hypersnap connect Quidli once to get tips. Let them know, and tip again once they have.</p>
+      <h2>{who.startsWith('fid ') ? "This account can't receive treats yet" : `${who} can't receive treats yet`}</h2>
+      <p className="hint">Accounts made on Hypersnap connect Quidli once to get treats. Let them know, and send it once they have.</p>
       <div className="tip-actions tip-share">
         <button className="btn-quiet" onClick={onClose}>
           Close
@@ -107,7 +107,7 @@ function NotSetUp({ who, cast, onClose }: { who: string; cast?: Cast; onClose: (
           onClick={() => {
             onClose();
             // A reply when there's a cast; otherwise a new cast that mentions them
-            write.compose(cast, `${cast ? 'I' : `${who} I`} tried to tip you on TabbyCats 🐾 set up tips here and I'll send it: ${RECEIVE_LINK}`);
+            write.compose(cast, `${cast ? 'I' : `${who} I`} tried to send you a treat on TabbyCats 🐾 set up treats here and I'll send it: ${RECEIVE_LINK}`);
           }}
         >
           Let them know
@@ -136,18 +136,18 @@ function ReceiveFound({ saved, fid }: { saved: Saved; fid: number }) {
   }, [fid, saved.key]);
   return (
     <div className="field tip-receive">
-      <label>Receive tips</label>
+      <label>Receive treats</label>
       {wallet === undefined ? (
         <p className="hint">Checking…</p>
       ) : wallet ? (
         <p className="tip-ok">
-          ✓ Tips to you arrive at {wallet.slice(0, 6)}…{wallet.slice(-4)}, the wallet Connect uses for your account.{' '}
+          ✓ Treats to you arrive at {wallet.slice(0, 6)}…{wallet.slice(-4)}, the wallet Connect uses for your account.{' '}
           <a href={CONNECT} target="_blank" rel="noreferrer noopener">
             Change it at connect.quid.li ↗
           </a>
         </p>
       ) : (
-        <p className="hint">Tips reach you through Quidli Connect automatically. Sign in at connect.quid.li to see them.</p>
+        <p className="hint">Treats reach you through Quidli Connect automatically. Sign in at connect.quid.li to see them.</p>
       )}
     </div>
   );
@@ -185,14 +185,14 @@ function ReceiveHypersnap({ saved }: { saved: Saved }) {
   };
   return (
     <div className="field tip-receive">
-      <label>Receive tips</label>
+      <label>Receive treats</label>
       {state === 'on' ? (
-        <p className="tip-ok">✓ Tips to you go to your Connect wallet{wallet ? ` (${wallet.slice(0, 6)}…${wallet.slice(-4)})` : ''}.</p>
+        <p className="tip-ok">✓ Treats to you go to your Connect wallet{wallet ? ` (${wallet.slice(0, 6)}…${wallet.slice(-4)})` : ''}.</p>
       ) : (
         <>
-          <p className="hint">Your account was made on Hypersnap, so Quidli can't find you by name yet. Send tips for it to your Connect wallet, where you can see and spend them.</p>
+          <p className="hint">Your account was made on Hypersnap, so Quidli can't find you by name yet. Send treats for it to your Connect wallet, where you can see and spend them.</p>
           <button className="btn" disabled={state !== 'off'} onClick={register}>
-            {state === 'working' ? 'Confirming…' : state === 'checking' ? 'Checking…' : 'Receive tips at my Connect wallet'}
+            {state === 'working' ? 'Confirming…' : state === 'checking' ? 'Checking…' : 'Receive treats at my Connect wallet'}
           </button>
         </>
       )}
@@ -240,8 +240,8 @@ export function TipButton({ fid, cast, className = '' }: { fid: number; cast?: C
   if (Object.values(accounts).some((a) => a?.fid === fid)) return null; // not yourself
   return (
     <>
-      <button className={className} title="Send a tip" onClick={() => setOpen(true)}>
-        🐾 Tip
+      <button className={className} title="Send a treat" onClick={() => setOpen(true)}>
+        🐾 Treat
       </button>
       {open && createPortal(<TipModal fid={fid} cast={cast} onClose={() => setOpen(false)} />, document.body)}
     </>
@@ -283,7 +283,7 @@ function TipModal({ fid, cast, onClose }: { fid: number; cast?: Cast; onClose: (
   const store = (s: Saved | null) => (save(s), setSaved(s));
   return (
     <div className="modal-backdrop" onClick={onClose}>
-      <div className="modal tip-modal" role="dialog" aria-modal="true" aria-label="Tip" onClick={(e) => e.stopPropagation()}>
+      <div className="modal tip-modal" role="dialog" aria-modal="true" aria-label="Treat" onClick={(e) => e.stopPropagation()}>
         <button className="modal-close" aria-label="Close" onClick={onClose}>
           ×
         </button>
@@ -345,8 +345,8 @@ function Setup({ onDone, onCancel }: { onDone: (s: Saved, st: Status) => void; o
   return (
     <>
       <div className="tip-icon">🐾</div>
-      <h2>Tip with Quidli</h2>
-      <p className="hint">Tips come from your Quidli Connect wallet: USDC on Base by default, with network fees covered, or any token on Connect's other chains. Set it up once, then every tip is one tap.</p>
+      <h2>Treats with Quidli</h2>
+      <p className="hint">Treats come from your Quidli Connect wallet: USDC on Base by default, with network fees covered, or any token on Connect's other chains. Set it up once, then every treat is one tap.</p>
       <ol className="tip-steps">
         <li>
           <a className="btn-quiet" href={CONNECT} target="_blank" rel="noreferrer noopener">
@@ -385,7 +385,7 @@ function Setup({ onDone, onCancel }: { onDone: (s: Saved, st: Status) => void; o
           {error && <span className="error">{error}</span>}
         </li>
         <li>
-          <label>Daily tip limit</label>
+          <label>Daily treat limit</label>
           <div className="switch small">
             {LIMITS.map((l) => (
               <button key={l} className={l === limit ? 'on' : ''} onClick={() => setLimit(l)}>
@@ -397,14 +397,14 @@ function Setup({ onDone, onCancel }: { onDone: (s: Saved, st: Status) => void; o
       </ol>
       {status && <ReceiveTips saved={{ key: key.trim(), limit, day: today(), spent: 0 }} />}
       <p className="tip-fine">
-        Your key stays in this browser and is only passed to Connect when you tip. It can spend everything in your Connect wallet, so treat that wallet as a tip jar. Rotate the key at connect.quid.li to cut TabbyCats off anytime, and only ever paste it on tabbycats.party.
+        Your key stays in this browser and is only passed to Connect when you send a treat. It can spend everything in your Connect wallet, so think of that wallet as a treat jar. Rotate the key at connect.quid.li to cut TabbyCats off anytime, and only ever paste it on tabbycats.party.
       </p>
       <div className="tip-actions">
         <button className="btn-quiet" onClick={onCancel}>
           Cancel
         </button>
         <button className="btn" onClick={finish}>
-          Turn on tipping
+          Turn on treats
         </button>
       </div>
     </>
@@ -525,7 +525,7 @@ function Deposit({ wallet, what, chain, apiKey }: { wallet: string; what: string
       <span className="tip-deposit-warn">
         {chain === 'Solana'
           ? 'This is your Solana address: send Solana tokens only.'
-          : `The same address works on every EVM chain, so make sure you send on ${chain}: that's where this tip comes from.`}
+          : `The same address works on every EVM chain, so make sure you send on ${chain}: that's where this treat comes from.`}
         {' '}Hover the address to see your balances.
       </span>
     </div>
@@ -587,12 +587,12 @@ function Tip({ saved, fid, cast, onClose, who, onSpent, onPay, onManage, onRecon
 
   const send = async () => {
     setError('');
-    if (!asset || !balance) return setError('Pick something to tip with.');
-    if (!sponsored && balance.nativeAmount <= 0) return setError(`You need some ${native} on ${balance.chain.name} to pay the network fee. Add some above, or tip on Base.`);
+    if (!asset || !balance) return setError('Pick something to pay with.');
+    if (!sponsored && balance.nativeAmount <= 0) return setError(`You need some ${native} on ${balance.chain.name} to pay the network fee. Add some above, or pay on Base.`);
     if (asset.amount <= 0) return setError(`You don't have any ${asset.symbol} on ${balance.chain.name}. Add some above, or pick another token.`);
     if (!asset.price || !tokens) return setError(`Can't price ${asset.symbol} right now, so it can't count toward your daily limit. Pick another token.`);
     if (!(usd >= 0.01)) return setError('Pick an amount.');
-    if (usd > left) return setError(left ? `That's over your daily limit. ${money(left)} left today.` : 'You’ve hit your daily limit. Raise it in Manage, or tip again tomorrow.');
+    if (usd > left) return setError(left ? `That's over your daily limit. ${money(left)} left today.` : 'You’ve hit your daily limit. Raise it in Manage, or send more tomorrow.');
     if (tokens > asset.amount) return setError(`You have ${fmt(asset.amount)} ${asset.symbol} on ${balance.chain.name}. Add more above, or pick another token.`);
     if (!sponsored && !asset.contract && tokens >= asset.amount * 0.98) return setError(`Leave a little ${native} for the network fee.`);
     setState('sending');
@@ -615,7 +615,7 @@ function Tip({ saved, fid, cast, onClose, who, onSpent, onPay, onManage, onRecon
         }
         await new Promise((res) => setTimeout(res, 2500)); // Connect is still setting up their wallet
       }
-      throw Object.assign(new Error('Still working on it. Check your Connect history in a minute; trying again sends the same tip, not a second one.'), { unknown: true });
+      throw Object.assign(new Error('Still working on it. Check your Connect history in a minute; trying again sends the same treat, not a second one.'), { unknown: true });
     } catch (e) {
       setState('idle');
       if (definitelyNotSent(e, accepted)) attempt.current = null; // a clear failure: a retry is a new tip
@@ -647,7 +647,7 @@ function Tip({ saved, fid, cast, onClose, who, onSpent, onPay, onManage, onRecon
             onClick={() => {
               // A reply to the cast you tipped (or a new cast, for a feed credit), ready to edit and post
               const detail = tokens && asset ? ` (${fmt(tokens)} ${asset.symbol} on ${balance?.chain.name})` : '';
-              const text = cast ? `🐾 sent you a ${money(usd)} tip${detail}` : `🐾 tipped ${who} ${money(usd)}${detail} for their feed`;
+              const text = cast ? `🐾 sent you a ${money(usd)} treat${detail}` : `🐾 sent ${who} a ${money(usd)} treat${detail} for their feed`;
               onClose();
               write.compose(cast, hash ? `${text}\n${explorer}` : text);
             }}
@@ -660,17 +660,17 @@ function Tip({ saved, fid, cast, onClose, who, onSpent, onPay, onManage, onRecon
   return (
     <>
       <div className="tip-icon">🐾</div>
-      <h2>{who.startsWith('fid ') ? 'Send a tip' : `Tip ${who}`}</h2>
+      <h2>{who.startsWith('fid ') ? 'Send a treat' : `Treat ${who}`}</h2>
       {left <= 0 ? (
         <p className="tip-limit-hit">
           You've hit today's {money(saved.limit)} limit.{' '}
           <button className="link" onClick={onManage}>
             Raise it
           </button>{' '}
-          or tip again tomorrow.
+          or send more tomorrow.
         </p>
       ) : (
-        <Dollars value={amount} max={left} onChange={setAmount} label={`Tip amount in dollars, up to ${money(left)}`} />
+        <Dollars value={amount} max={left} onChange={setAmount} label={`Treat amount in dollars, up to ${money(left)}`} />
       )}
 
       <div className="tip-pay">
@@ -695,7 +695,7 @@ function Tip({ saved, fid, cast, onClose, who, onSpent, onPay, onManage, onRecon
       <p className="hint tip-pay-note">
         {tokens && asset ? <>≈ {fmt(tokens)} {asset.symbol}. </> : null}
         {balance && (sponsored ? `Network fees on ${balance.chain.name} are covered.` : `You pay the network fee on ${balance.chain.name} in ${native}${balance.nativeAmount > 0 ? '' : ', and you have none there yet'}.`)}
-        {chainId === SOLANA && ' The first tip of a token to someone also costs about 0.002 SOL.'}
+        {chainId === SOLANA && ' The first treat of a token to someone also costs about 0.002 SOL.'}
       </p>
       {balance?.wallet && asset && (needsGas || short) && (
         <Deposit apiKey={saved.key} wallet={balance.wallet} chain={balance.chain.name} what={needsGas && short && asset.contract ? `${asset.symbol} and some ${native} for fees` : needsGas ? native : asset.symbol} />
@@ -726,7 +726,7 @@ function Manage({ saved, status, onLimit, onBack, onDisconnect }: { saved: Saved
   return (
     <>
       <div className="tip-icon">🐾</div>
-      <h2>Tipping</h2>
+      <h2>Treats</h2>
       <p className="hint">
         Connected as {status?.username ? `@${status.username}` : 'your Connect account'}
         {status?.usdc !== null && status?.usdc !== undefined && ` · ${money(status.usdc)} USDC`}
@@ -734,7 +734,7 @@ function Manage({ saved, status, onLimit, onBack, onDisconnect }: { saved: Saved
       {status?.wallet && <Deposit apiKey={saved.key} wallet={status.wallet} chain="Base" what="USDC (or any token)" />}
       <ReceiveTips saved={saved} />
       <div className="field tip-limit">
-        <label>Daily tip limit</label>
+        <label>Daily treat limit</label>
         <div className="switch small">
           {LIMITS.map((l) => (
             <button key={l} className={l === saved.limit ? 'on' : ''} onClick={() => onLimit(l)}>
@@ -745,11 +745,11 @@ function Manage({ saved, status, onLimit, onBack, onDisconnect }: { saved: Saved
       </div>
       <p className="hint">
         <a href={CONNECT} target="_blank" rel="noreferrer noopener">
-          Choose where tips to you arrive, see your history, or rotate your key at connect.quid.li ↗
+          Choose where treats to you arrive, see your history, or rotate your key at connect.quid.li ↗
         </a>
       </p>
       <div className="tip-actions">
-        <button className="btn-danger" onClick={() => confirm('Disconnect tipping from this browser?') && onDisconnect()}>
+        <button className="btn-danger" onClick={() => confirm('Turn off treats in this browser?') && onDisconnect()}>
           Disconnect
         </button>
         <button className="btn" onClick={onBack}>
@@ -783,8 +783,8 @@ export function ThankButton({ cast }: { cast: Cast }) {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <button title="Tip people who replied, quoted, recast or liked" onClick={() => setOpen(true)}>
-        🐾 Thank
+      <button title="Treat the people who replied, quoted, recast or liked" onClick={() => setOpen(true)}>
+        🐾 Treat
       </button>
       {open && createPortal(<ThankModal cast={cast} onClose={() => setOpen(false)} />, document.body)}
     </>
@@ -821,7 +821,7 @@ function ThankModal({ cast, onClose }: { cast: Cast; onClose: () => void }) {
   }, []);
   return (
     <div className="modal-backdrop" onClick={onClose}>
-      <div className="modal tip-modal thank-modal" role="dialog" aria-modal="true" aria-label="Thank everyone who replied" onClick={(e) => e.stopPropagation()}>
+      <div className="modal tip-modal thank-modal" role="dialog" aria-modal="true" aria-label="Treat everyone who engaged" onClick={(e) => e.stopPropagation()}>
         <button className="modal-close" aria-label="Close" onClick={onClose}>
           ×
         </button>
@@ -835,12 +835,12 @@ function ThankModal({ cast, onClose }: { cast: Cast; onClose: () => void }) {
 function ReplierRow({ r, checked, disabled, paid, onToggle }: { r: Replier; checked: boolean; disabled?: boolean; paid?: boolean; onToggle: () => void }) {
   const p = useProfile(r.fid >= 2 ** 32 ? 'hypersnap' : 'farcaster', r.fid);
   return (
-    <label className={disabled && !paid ? 'thank-row off' : 'thank-row'} title={disabled && !paid ? "Hasn't set up tips yet (account made on Hypersnap)" : undefined}>
+    <label className={disabled && !paid ? 'thank-row off' : 'thank-row'} title={disabled && !paid ? "Hasn't set up treats yet (account made on Hypersnap)" : undefined}>
       <input type="checkbox" checked={checked || !!paid} disabled={disabled || paid} onChange={onToggle} />
       {p?.pfp ? <img src={p.pfp} alt="" referrerPolicy="no-referrer" /> : <span className="thank-pfp">🐈</span>}
       <span className="thank-who">
         <b>{p?.username ? `@${p.username}` : p?.display || `fid ${r.fid}`}</b>
-        <span>{paid ? 'Sent ✓' : disabled ? "hasn't set up tips yet" : r.how === 'replied' ? r.text || '(a picture or sticker)' : ''}</span>
+        <span>{paid ? 'Sent ✓' : disabled ? "hasn't set up treats yet" : r.how === 'replied' ? r.text || '(a picture or sticker)' : ''}</span>
       </span>
     </label>
   );
@@ -975,7 +975,7 @@ function Thank({ saved, cast, onClose, onSpent }: { saved: Saved; cast: Cast; on
   return (
     <>
       <div className="tip-icon">🐾</div>
-      <h2>Thank the people who engaged</h2>
+      <h2>Treat everyone who engaged</h2>
       {!repliers && <p className="hint">Finding who replied, quoted, recast and liked…</p>}
       {repliers && !repliers.length && <p className="hint">No one else has engaged with this cast yet.</p>}
       {repliers && repliers.length > 0 && (
@@ -1027,7 +1027,7 @@ function Thank({ saved, cast, onClose, onSpent }: { saved: Saved; cast: Cast; on
               );
             })}
           </div>
-          {thanked.length > 0 && <p className="hint">People you've already thanked for this cast start unticked.</p>}
+          {thanked.length > 0 && <p className="hint">People you've already treated for this cast start unticked.</p>}
           <div className="thank-per">
             <Dollars value={perText} max={maxPer} onChange={setPerText} label={`Amount per person in dollars, up to ${money(maxPer)}`} />
             <span className="hint">each</span>
@@ -1081,7 +1081,7 @@ function ThankReply({ fids, per, hash, cast, onClose }: { fids: number[]; per: n
       onClick={() => {
         const who = names.map((n) => `@${n}`).join(' ');
         onClose();
-        write.compose(cast, `🐾 thanks for the love! sent ${money(per)} each to ${who}${hash ? `\nhttps://basescan.org/tx/${hash}` : ''}`);
+        write.compose(cast, `🐾 thanks for the love! sent ${money(per)} treats to ${who}${hash ? `\nhttps://basescan.org/tx/${hash}` : ''}`);
       }}
     >
       Reply about it
@@ -1089,7 +1089,7 @@ function ThankReply({ fids, per, hash, cast, onClose }: { fids: number[]; per: n
   );
 }
 
-// tabbycats.party/?tips=receive: the link a tipper sends to someone who can't receive tips yet
+// tabbycats.party/?treats=receive: the link a sender shares with someone who can't receive treats yet
 export function ReceiveModal({ onClose }: { onClose: () => void }) {
   const write = useWrite();
   const [saved, setSaved] = useState(load);
@@ -1098,7 +1098,7 @@ export function ReceiveModal({ onClose }: { onClose: () => void }) {
   const farcasterOnly = !native && Object.values(write.accounts).some((a) => a && a.fid < 2 ** 32);
   return (
     <div className="modal-backdrop" onClick={onClose}>
-      <div className="modal tip-modal" role="dialog" aria-modal="true" aria-label="Receive tips" onClick={(e) => e.stopPropagation()}>
+      <div className="modal tip-modal" role="dialog" aria-modal="true" aria-label="Receive treats" onClick={(e) => e.stopPropagation()}>
         <button className="modal-close" aria-label="Close" onClick={onClose}>
           ×
         </button>
@@ -1106,12 +1106,12 @@ export function ReceiveModal({ onClose }: { onClose: () => void }) {
           <>
             <div className="tip-icon">🐾</div>
             <h2>You're all set</h2>
-            <p className="hint">Your account is on both Farcaster and Hypersnap, so tips reach you through Quidli Connect automatically. Sign in at connect.quid.li to see them.</p>
+            <p className="hint">Your account is on both Farcaster and Hypersnap, so treats reach you through Quidli Connect automatically. Sign in at connect.quid.li to see them.</p>
           </>
         ) : !native ? (
           <>
             <div className="tip-icon">🐾</div>
-            <h2>Receive tips</h2>
+            <h2>Receive treats</h2>
             <p className="hint">Sign in to TabbyCats with your Hypersnap account first (the recovery phrase sign-in), then open this link again.</p>
             <div className="tip-actions tip-share">
               <button className="btn" onClick={() => (onClose(), write.signIn('hypersnap'))}>
@@ -1124,7 +1124,7 @@ export function ReceiveModal({ onClose }: { onClose: () => void }) {
         ) : (
           <>
             <div className="tip-icon">🐾</div>
-            <h2>Receive tips</h2>
+            <h2>Receive treats</h2>
             <ReceiveTips saved={saved} />
           </>
         )}

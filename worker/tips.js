@@ -151,7 +151,7 @@ export async function tipStatus(request) {
 async function chainAssets(key, chainId) {
   const chain = CHAINS[chainId];
   const res = await connect(`/drop/balance?chainId=${chainId}`, key);
-  if (res.status === 401 || res.status === 403) throw Object.assign(new Error('Your Connect key stopped working. Set up tipping again.'), { status: 401 });
+  if (res.status === 401 || res.status === 403) throw Object.assign(new Error('Your Connect key stopped working. Set up treats again.'), { status: 401 });
   if (!res.ok) throw Object.assign(new Error((await errorText(res)) || `Couldn't load your ${chain.name} balance.`), { status: 502 });
   const data = await res.json();
   const assets = data.assets ?? [];
@@ -179,7 +179,7 @@ async function chainAssets(key, chainId) {
 
 export async function tipBalance(request) {
   const key = keyFrom(request);
-  if (!key) return reply({ error: 'Set up tipping first.' }, 400);
+  if (!key) return reply({ error: 'Set up treats first.' }, 400);
   const chainId = Number((await request.json().catch(() => ({})))?.chainId);
   if (!CHAINS[chainId]) return reply({ error: 'Unsupported chain' }, 400);
   try {
@@ -193,7 +193,7 @@ export async function tipBalance(request) {
 // own), for the hover card on the wallet address. A few chains at a time, to be gentle on Connect.
 export async function tipPortfolio(request) {
   const key = keyFrom(request);
-  if (!key) return reply({ error: 'Set up tipping first.' }, 400);
+  if (!key) return reply({ error: 'Set up treats first.' }, 400);
   const solana = (await request.json().catch(() => ({})))?.family === 'solana';
   const ids = Object.keys(CHAINS).map(Number).filter((id) => (id === SOLANA) === solana);
   const results = [];
@@ -289,7 +289,7 @@ async function registeredWallet(env, fid) {
 
 export async function sendTip(request, env, ctx) {
   const key = keyFrom(request);
-  if (!key) return reply({ error: 'Set up tipping first.' }, 400);
+  if (!key) return reply({ error: 'Set up treats first.' }, 400);
   let body;
   try {
     body = await request.json();
@@ -310,12 +310,12 @@ export async function sendTip(request, env, ctx) {
   // Connect can't mix accounts and plain wallets in one payment: the page sends Hypersnap-made accounts separately
   const native = fids[0] >= NATIVE_FIDS;
   if (fids.some((f) => f >= NATIVE_FIDS !== native)) return reply({ error: 'Bad recipient' }, 400);
-  if (!(usd >= 0.01 && usd <= MAX_USD)) return reply({ error: `Tips can be $0.01 to $${MAX_USD}.` }, 400);
+  if (!(usd >= 0.01 && usd <= MAX_USD)) return reply({ error: `Treats can be $0.01 to $${MAX_USD}.` }, 400);
   if (!UUID.test(String(body?.id ?? ''))) return reply({ error: 'Bad request' }, 400);
 
   let recipients = fids.map((f) => ({ type: 'farcaster', id: String(f) }));
   if (native) {
-    if (chainId === SOLANA) return reply({ error: 'Accounts made on Hypersnap only have an Ethereum-style wallet, so tip them on Base or another EVM chain.' }, 400);
+    if (chainId === SOLANA) return reply({ error: 'Accounts made on Hypersnap only have an Ethereum-style wallet, so pay them on Base or another EVM chain.' }, 400);
     // Only to a Connect wallet they registered (see receiveTips), never to a wallet they may not be able to use
     const wallets = await Promise.all(fids.map((f) => registeredWallet(env, f)));
     if (wallets.some((w) => !w)) return reply({ error: 'not-set-up' }, 400);
@@ -349,11 +349,11 @@ export async function sendTip(request, env, ctx) {
   const why = await errorText(res);
   console.log('tip failed', res.status, why); // never the key
   if (/smart send is disabled/i.test(why)) return reply({ error: 'smart-send-off' }, 400);
-  if (res.status === 401 || res.status === 403) return reply({ error: 'Your Connect key stopped working. Set up tipping again.' }, 401);
+  if (res.status === 401 || res.status === 403) return reply({ error: 'Your Connect key stopped working. Set up treats again.' }, 401);
   if (/no active delegation/i.test(why)) return reply({ error: `Smart Send isn't set up for ${chain.name} yet. Turn it on for ${chain.name} at connect.quid.li.` }, 400);
   if (/insufficient|balance|funds|gas|rent/i.test(why))
     return reply({ error: chain.sponsored ? `Not enough in your Connect wallet on ${chain.name}. Top it up at connect.quid.li.` : `Not enough in your Connect wallet on ${chain.name}. Remember you pay network fees there in ${chain.native}.` }, 400);
-  return reply({ error: why || "The tip didn't go through. Try again." }, 502);
+  return reply({ error: why || "The treat didn't go through. Try again." }, 502);
 }
 
 // Someone opened the tip window (to see whether tipping is wanted at all)
