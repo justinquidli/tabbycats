@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { NewFeed } from './NewFeed';
 import { type Cast, NETWORKS, type Network, peekProfile } from './api';
 import { react, targetsFor } from './write';
 import { AboutModal } from './About';
@@ -250,10 +251,15 @@ export default function App() {
 
   const setColumns = (fn: (cols: Column[]) => Column[]) => setState((s) => ({ ...s, columns: fn(s.columns) }));
 
+  // New feeds are set up in the New feed dialog first, then land on the board
+  const [draft, setDraft] = useState<Column | null>(null);
   const add = (kind: ColumnKind, channel?: Channel, patch?: Partial<Column>) => {
     const base = { ...presetColumn(state.lastSource, kind), ...patch };
-    const col = channel ? { ...base, name: channel.name || `/${channel.id}`, channel } : base;
-    setJustAdded(col.id); // scroll to it (and open settings for custom feeds)
+    setDraft(channel ? { ...base, name: channel.name || `/${channel.id}`, channel } : base);
+  };
+  const create = (col: Column) => {
+    setDraft(null);
+    setJustAdded(col.id); // scroll to it
     setColumns((cols) => [...cols, col]);
   };
 
@@ -476,6 +482,8 @@ export default function App() {
         ))}
         <AddColumn source={state.lastSource} onSource={(src) => setState((s) => ({ ...s, lastSource: src }))} onAdd={add} />
       </main>
+
+      {draft && <NewFeed key={draft.id} initial={draft} muted={mutedSet} onMute={(fid, username) => mute(draft.source === 'hypersnap' ? 'hypersnap' : 'farcaster', fid, username)} onCreate={create} onCancel={() => setDraft(null)} />}
 
       {signingIn === 'choose' && (
         <SignInChooser accounts={accounts} onPick={(n) => setSigningIn(n)} onClose={() => setSigningIn(null)} />

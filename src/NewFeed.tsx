@@ -1,0 +1,193 @@
+// "New feed": one dialog to set up a feed before it goes on the board. The form is on the left
+// (what's in it first, then how it looks), and a live preview of the feed is on the right, so
+// you see exactly what you'll get. On phones the preview sits under the form.
+import { useEffect, useRef, useState } from 'react';
+import { useWrite } from './account';
+import { ColumnView, EmojiField, HandleForm, MemberEditor, WordsEditor, about, graphNetwork } from './Column';
+import { SOURCES, type Source } from './sources';
+import type { Column } from './store';
+
+const TITLES: Record<Column['kind'], string> = {
+  all: 'Straight from Tap',
+  following: 'Following',
+  notifications: 'Notifications',
+  favorites: 'Favorites',
+  cats: 'Cats',
+  list: 'Custom feed',
+  channel: 'Channel',
+  keywords: 'Keyword feed',
+};
+
+const autoName = (words: string[]) => words.join(', ').slice(0, 60) || 'Keywords';
+
+interface Props {
+  initial: Column;
+  muted: Set<string>;
+  onMute: (fid: number, username?: string) => void;
+  onCreate: (col: Column) => void;
+  onCancel: () => void;
+}
+
+export function NewFeed({ initial, muted, onMute, onCreate, onCancel }: Props) {
+  const [col, setCol] = useState(initial);
+  const [named, setNamed] = useState(initial.kind !== 'keywords' || !!initial.words?.length); // keep auto-naming keyword feeds until you type a name
+  const [problem, setProblem] = useState('');
+  const what = useRef<HTMLDivElement>(null);
+  const { accounts } = useWrite();
+  const signedIn = !!(accounts.farcaster ?? accounts.hypersnap);
+  const whose = col.kind === 'following' || col.kind === 'favorites' || col.kind === 'notifications';
+
+  const change = (patch: Partial<Column>) => {
+    setProblem('');
+    setCol((c) => {
+      const next = { ...c, ...patch };
+      if (c.kind === 'keywords' && patch.words && !named) next.name = autoName(patch.words);
+      return next;
+    });
+  };
+
+  const missing =
+    col.kind === 'list' && !(col.members ?? []).length
+      ? 'Add at least one account first.'
+      : col.kind === 'keywords' && !(col.words ?? []).length
+        ? 'Add at least one word or hashtag first.'
+        : whose && !col.handle && !signedIn
+          ? 'Pick an account first, or sign in to use your own.'
+          : '';
+  const create = () => {
+    if (!missing) return onCreate({ ...col, name: col.name.trim() || TITLES[col.kind] });
+    setProblem(missing);
+    what.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    what.current?.querySelector('input')?.focus();
+  };
+
+  // Closing by accident shouldn't lose what you've picked: outside clicks only close an untouched dialog
+  const touched = col !== initial;
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && !e.defaultPrevented && onCancel();
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onCancel]);
+
+  const handleLabel = col.kind === 'following' ? 'Whose follows' : col.kind === 'favorites' ? 'Whose likes' : 'Whose notifications';
+  return (
+    <div className="modal-backdrop" onClick={touched ? undefined : onCancel}>
+      <div className="modal new-feed" role="dialog" aria-modal="true" aria-label={`New ${TITLES[col.kind]}`} onClick={(e) => e.stopPropagation()}>
+        <button className="modal-close" aria-label="Close" onClick={onCancel}>
+          ×
+        </button>
+        <header className="nf-head">
+          <span className="nf-icon" aria-hidden>
+            {col.kind === 'channel' && col.channel?.image ? <img src={col.channel.image} alt="" referrerPolicy="no-referrer" /> : col.emoji}
+          </span>
+          <div>
+            <h2>New feed · {col.kind === 'channel' ? `/${col.channel?.id}` : TITLES[col.kind]}</h2>
+            <p>{about(col)}</p>
+          </div>
+        </header>
+
+        <div className="nf-body">
+          <div className="nf-form">
+            {(col.kind === 'list' || col.kind === 'keywords' || whose) && (
+              <section className={problem ? 'nf-what nf-needs' : 'nf-what'} ref={what}>
+                {col.kind === 'list' && <MemberEditor source={col.source} col={col} onChange={change} />}
+                {col.kind === 'keywords' && <WordsEditor words={col.words ?? []} onChange={(words) => change({ words })} autoFocus={!col.words?.length} />}
+                {whose && (
+                  <div className="field">
+                    <label>{handleLabel}</label>
+                    <HandleForm initial={col.handle} label={col.handle ? 'Change' : 'Use'} onSubmit={(h) => change({ handle: h })} network={graphNetwork(col.source)} />
+                    <p className="hint">
+                      {col.handle ? (
+                        <>
+                          Showing @{col.handle}.{' '}
+                          {signedIn && (
+                            <button className="link" onClick={() => change({ handle: undefined })}>
+                              Use mine instead
+                            </button>
+                          )}
+                        </>
+                      ) : signedIn ? (
+                        'Yours, since you’re signed in. Pick anyone else to see theirs.'
+                      ) : (
+                        'Sign in to use your own, or pick anyone.'
+                      )}
+                    </p>
+                  </div>
+                )}
+                {problem && <p className="nf-problem">{problem}</p>}
+              </section>
+            )}
+
+            <div className="field">
+              <label htmlFor="nf-name">Name</label>
+              <input
+                id="nf-name"
+                value={col.name}
+                maxLength={60}
+                onChange={(e) => {
+                  setNamed(true);
+                  change({ name: e.target.value });
+                }}
+              />
+            </div>
+            <EmojiField value={col.emoji} onChange={(emoji) => change({ emoji })} />
+            {col.kind === 'list' && (
+              <div className="field">
+                <label htmlFor="nf-desc">Description</label>
+                <textarea
+                  id="nf-desc"
+                  className="feed-description"
+                  value={col.description ?? ''}
+                  maxLength={200}
+                  rows={2}
+                  placeholder="What's this feed about? Shown when you share it."
+                  onChange={(e) => change({ description: e.target.value })}
+                />
+              </div>
+            )}
+            <div className="field">
+              <label>Show casts from</label>
+              <div className="switch small source-switch" role="radiogroup" aria-label="Which casts">
+                {(['combined', 'farcaster', 'hypersnap'] as Source[]).map((s) => (
+                  <button key={s} role="radio" aria-checked={s === col.source} className={s === col.source ? 'on' : ''} title={SOURCES[s].about} onClick={() => change({ source: s })}>
+                    {SOURCES[s].label}
+                  </button>
+                ))}
+              </div>
+              <p className="hint">{SOURCES[col.source].about}</p>
+            </div>
+            <label className="check">
+              <input type="checkbox" checked={!!col.hideReplies} onChange={(e) => change({ hideReplies: e.target.checked })} />
+              Hide replies
+            </label>
+          </div>
+
+          <div className="nf-preview" aria-label="Preview">
+            <div className="nf-preview-label">Preview</div>
+            <ColumnView
+              preview
+              col={col}
+              index={0}
+              count={1}
+              justAdded={false}
+              muted={muted}
+              onMute={onMute}
+              onChange={change}
+              onRemove={() => {}}
+              onMove={() => {}}
+            />
+          </div>
+        </div>
+
+        <footer className="nf-actions">
+          <button className="btn-quiet" onClick={onCancel}>
+            Cancel
+          </button>
+          <button className="btn" onClick={create}>
+            Add to board
+          </button>
+        </footer>
+      </div>
+    </div>
+  );
+}
