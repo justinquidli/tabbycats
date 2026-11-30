@@ -152,7 +152,7 @@ function useChannelHistory(urls: string[] = [], perChannel = 60) {
   return { casts, loading };
 }
 
-// The Links feed (from Linkcast, via the Worker): the last 24 hours ranked by engagement, then links
+// The Linkcast feed (from Linkcast's RSS, via the Worker): yesterday's top links in Linkcast's order, then links
 // posted after the feed opened, newest first above them. Linkcast sends cast ids (it reads both
 // Farcaster and Hypersnap); each cast loads from Farcaster, or from Hypersnap if it's only there.
 function useLinks(on: boolean) {
@@ -194,7 +194,7 @@ function useLinks(on: boolean) {
         /* try again next time */
       }
     };
-    // Linkcast picks up about one link an hour: check every 5 minutes, and not while the tab is hidden
+    // Linkcast's trusted sharers post about one link an hour: check every 5 minutes, and not while the tab is hidden
     const timer = setInterval(() => document.visibilityState === 'visible' && poll(), 5 * 60000);
     const back = () => document.visibilityState === 'visible' && poll(); // catch up on returning to the tab
     document.addEventListener('visibilitychange', back);
@@ -488,7 +488,7 @@ export function about(col: Column): string {
     case 'channel':
       return `Everything posted in /${col.channel?.id ?? 'this channel'}.`;
     case 'links':
-      return "Links people are sharing on Farcaster, from Linkcast: the day's most liked and recast first, then new ones as they're shared.";
+      return "Links people are sharing, from Linkcast: yesterday's top links first, then new ones from Linkcast's trusted sharers as they come in.";
     case 'keywords':
       return col.words?.length
         ? `Casts that mention ${describeWords(col.words)}. New ones show up as they're posted.`
@@ -907,7 +907,7 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
             col.kind !== 'links'
               ? null
               : isTop && (i === 0 || !links.topHashes.has(all[i - 1].hash))
-                ? '🔥 Top of the last 24h'
+                ? "🔥 Yesterday's top links"
                 : !isTop && i === 0
                   ? 'New since you opened'
                   : null;
