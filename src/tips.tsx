@@ -222,6 +222,39 @@ function Dollars({ value, max, onChange, label }: { value: string; max: number; 
   );
 }
 
+// Amounts are typed in the token itself (dollars only make sense for stablecoins)
+function TokenAmount({ value, symbol, decimals, onChange, label }: { value: string; symbol: string; decimals: number; onChange: (v: string) => void; label: string }) {
+  const places = Math.min(decimals, 9);
+  return (
+    <div className="tip-dollars tip-tokens">
+      <input
+        inputMode="decimal"
+        value={value}
+        placeholder="0"
+        onChange={(e) => onChange(e.target.value.replace(/[^\d.]/g, '').replace(new RegExp(`^(\\d*\\.?\\d{0,${places}}).*$`), '$1'))}
+        onFocus={(e) => e.currentTarget.select()}
+        aria-label={label}
+      />
+      <span>{symbol}</span>
+    </div>
+  );
+}
+
+// The exact amount typed, in the token's smallest units (no rounding through floats)
+function unitsOf(amount: string, decimals: number): string {
+  const [whole = '0', frac = ''] = amount.split('.');
+  const digits = (whole.replace(/^0+(?=\d)/, '') || '0') + frac.slice(0, decimals).padEnd(decimals, '0');
+  return BigInt(digits).toString();
+}
+
+// A tidy starting amount worth about this many dollars
+function tokensWorth(usd: number, price?: number | null): string {
+  if (!price || !(usd > 0)) return '';
+  const t = usd / price;
+  const n = t >= 100 ? Math.round(t) : t >= 1 ? Math.round(t * 100) / 100 : Number(t.toPrecision(2));
+  return String(n);
+}
+
 export const openTip = (fid: number) => window.dispatchEvent(new CustomEvent('tabbycats:tip', { detail: fid }));
 
 // Mounted once in App: shows a tip window for openTip(), independent of whatever opened it
@@ -555,9 +588,7 @@ function Tip({ saved, fid, cast, onClose, who, onSpent, onPay, onManage, onRecon
   const [loading, setLoading] = useState(false);
   const [pick, setPick] = useState<string | null | undefined>(saved.pay?.chainId === chainId ? saved.pay.contract : undefined);
   const left = Math.round(Math.max(0, saved.limit - saved.spent) * 100) / 100;
-  // Only offer what today's limit allows; if what's left isn't a preset, offer it exactly
-  const [amount, setAmount] = useState(() => String(Math.min(saved.last ?? 1, left)));
-  const usd = Math.round(Number(amount || 0) * 100) / 100;
+  const [amount, setAmount] = useState(''); // in the chosen token
 
   useEffect(() => {
     let live = true;
@@ -580,32 +611,41 @@ function Tip({ saved, fid, cast, onClose, who, onSpent, onPay, onManage, onRecon
     assets.find((a) => a.symbol === 'USDC' && a.amount > 0) ??
     assets.find((a) => a.amount > 0 && a.price) ??
     assets[0];
-  const tokens = asset?.price ? usd / asset.price : null;
+  // Start (and restart, when the token changes) at about the last treat's dollar value, so switching
+  // tokens never turns "1 USDC" into "1 ETH"
+  const startUsd = Math.min(saved.last ?? 1, left);
+  useEffect(() => {
+    setAmount(tokensWorth(startUsd, asset?.price));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [chainId, asset?.contract, !!asset?.price]);
+  const tokens = Number(amount) || 0;
+  const usd = asset?.price ? Math.round(tokens * asset.price * 100) / 100 : 0; // what counts toward the daily limit
   const sponsored = !!balance?.chain.sponsored;
   const native = balance?.chain.native ?? '';
   const needsGas = !!balance && !sponsored && balance.nativeAmount <= 0;
-  const short = !!asset && (asset.amount <= 0 || (tokens !== null && tokens > asset.amount));
+  const short = !!asset && (asset.amount <= 0 || tokens > asset.amount);
 
   const send = async () => {
     setError('');
     if (!asset || !balance) return setError('Pick something to pay with.');
     if (!sponsored && balance.nativeAmount <= 0) return setError(`You need some ${native} on ${balance.chain.name} to pay the network fee. A few cents' worth is plenty. Add some above.`);
     if (asset.amount <= 0) return setError(`You don't have any ${asset.symbol} on ${balance.chain.name}. Add some above, or pick another token.`);
-    if (!asset.price || !tokens) return setError(`Can't price ${asset.symbol} right now, so it can't count toward your daily limit. Pick another token.`);
-    if (!(usd >= 0.01)) return setError('Pick an amount.');
+    if (!(tokens > 0)) return setError('Pick an amount.');
+    if (!asset.price) return setError(`Can't price ${asset.symbol} right now, so it can't count toward your daily limit. Pick another token.`);
+    if (!(usd >= 0.01)) return setError(`That's under a cent. Send a little more ${asset.symbol}.`);
     if (usd > left) return setError(left ? `That's over your daily limit. ${money(left)} left today.` : 'You’ve hit your daily limit. Raise it in Manage, or send more tomorrow.');
     if (tokens > asset.amount) return setError(`You have ${fmt(asset.amount)} ${asset.symbol} on ${balance.chain.name}. Add more above, or pick another token.`);
     if (!sponsored && !asset.contract && tokens >= asset.amount * 0.98) return setError(`Leave a little ${native} for the network fee.`);
     setState('sending');
     // Same tip, same id: if an earlier attempt's result was unknown, Connect won't send it twice
-    const what = `${fid}:${chainId}:${asset.contract}:${usd}`;
+    const what = `${fid}:${chainId}:${asset.contract}:${amount}`;
     if (attempt.current?.what !== what) attempt.current = { what, id: crypto.randomUUID() };
     const id = attempt.current.id;
     const pay = { chainId, contract: asset.contract };
     let accepted = false; // Connect has this payment: from here on it's only ever the same one
     try {
       for (let i = 0; i < 8; i++) {
-        const r = await api<{ hash?: string; pending?: boolean }>('send', saved.key, { fid, usd, id, chainId, token: asset.contract, amount: toUnits(usd, asset.price, asset.decimals) });
+        const r = await api<{ hash?: string; pending?: boolean }>('send', saved.key, { fid, usd, id, chainId, token: asset.contract, amount: unitsOf(amount, asset.decimals), symbol: asset.symbol, decimals: asset.decimals, cast: cast?.hash });
         if (r.pending) accepted = true;
         if (!r.pending) {
           attempt.current = null;
@@ -630,9 +670,9 @@ function Tip({ saved, fid, cast, onClose, who, onSpent, onPay, onManage, onRecon
     return (
       <>
         <div className="tip-icon">🐟</div>
-        <h2>{who.startsWith('fid ') ? `Sent ${money(usd)}` : `Sent ${money(usd)} to ${who}`}</h2>
+        <h2>{who.startsWith('fid ') ? `Sent ${fmt(tokens)} ${asset?.symbol}` : `Sent ${fmt(tokens)} ${asset?.symbol} to ${who}`}</h2>
         <p className="hint">
-          {tokens && asset ? `${fmt(tokens)} ${asset.symbol}` : asset?.symbol} on {balance?.chain.name}, from your Connect wallet.
+          On {balance?.chain.name}{usd ? ` (≈ ${money(usd)})` : ''}, from your Connect wallet.
         </p>
         {hash && (
           <a className="hint" href={explorer} target="_blank" rel="noreferrer noopener">
@@ -647,9 +687,9 @@ function Tip({ saved, fid, cast, onClose, who, onSpent, onPay, onManage, onRecon
             className="btn"
             onClick={() => {
               // A reply to the cast you tipped (or a new cast, for a feed credit), ready to edit and post
-              const detail = tokens && asset ? ` (${fmt(tokens)} ${asset.symbol} on ${balance?.chain.name})` : '';
+              const what = `${fmt(tokens)} ${asset?.symbol} (on ${balance?.chain.name})`;
               // Credits read as part of the sentence (on @tabbycats via @quidli); the sender can delete them
-              const text = cast ? `🐟 sent you a ${money(usd)} treat on @tabbycats via @quidli${detail}` : `🐟 sent ${who} a ${money(usd)} treat for their feed on @tabbycats via @quidli${detail}`;
+              const text = cast ? `🐟 sent you ${what} on @tabbycats via @quidli` : `🐟 sent ${who} ${what} for their feed on @tabbycats via @quidli`;
               onClose();
               write.compose(cast, hash ? `${text}\n${explorer}` : text);
             }}
@@ -672,7 +712,7 @@ function Tip({ saved, fid, cast, onClose, who, onSpent, onPay, onManage, onRecon
           or send more tomorrow.
         </p>
       ) : (
-        <Dollars value={amount} max={left} onChange={setAmount} label={`Treat amount in dollars, up to ${money(left)}`} />
+        <TokenAmount value={amount} symbol={asset?.symbol ?? ''} decimals={asset?.decimals ?? 18} onChange={setAmount} label={`Treat amount in ${asset?.symbol ?? 'tokens'}`} />
       )}
 
       <div className="tip-pay">
@@ -695,7 +735,7 @@ function Tip({ saved, fid, cast, onClose, who, onSpent, onPay, onManage, onRecon
         </select>
       </div>
       <p className="hint tip-pay-note">
-        {tokens && asset ? <>≈ {fmt(tokens)} {asset.symbol}. </> : null}
+        {asset?.price && tokens ? <>≈ {money(usd)}. </> : asset && !asset.price ? <>No price for {asset.symbol} right now. </> : null}
         {balance && (sponsored ? `Network fees on ${balance.chain.name} are covered.` : `You pay the network fee on ${balance.chain.name} in ${native}${balance.nativeAmount > 0 ? '' : ', and you have none there yet'}.`)}
         {chainId === SOLANA && ' The first treat of a token to an account also costs about 0.002 SOL.'}
       </p>
@@ -716,7 +756,7 @@ function Tip({ saved, fid, cast, onClose, who, onSpent, onPay, onManage, onRecon
         </button>
         {left > 0 && (
           <button className="btn" disabled={state === 'sending'} onClick={send}>
-            {state === 'sending' ? 'Sending…' : `Send ${money(usd || 0)}`}
+            {state === 'sending' ? 'Sending…' : `Send ${fmt(tokens)} ${asset?.symbol ?? ''}`.trim()}
           </button>
         )}
       </div>
@@ -854,8 +894,7 @@ function Thank({ saved, cast, onClose, onSpent }: { saved: Saved; cast: Cast; on
   const [repliers, setRepliers] = useState<Replier[] | null>(null);
   const [canGet, setCanGet] = useState<Set<number>>(new Set());
   const [picked, setPicked] = useState<Set<number>>(new Set());
-  const [perText, setPerText] = useState(() => String(saved.lastPer ?? 0.25));
-  const per = Math.round(Number(perText || 0) * 100) / 100;
+  const [perText, setPerText] = useState(''); // per account, in the chosen token
   const [balance, setBalance] = useState<Balance | null>(null);
   const [pick, setPick] = useState<string | null | undefined>(undefined);
   const [state, setState] = useState<'idle' | 'sending' | 'sent'>('idle');
@@ -901,16 +940,26 @@ function Thank({ saved, cast, onClose, onSpent }: { saved: Saved; cast: Cast; on
   // Only people not yet paid count toward this payment (after a partial failure, a retry pays the rest)
   const toPay = [...picked].filter((f) => !sent.fids.includes(f));
   const count = toPay.length;
+  // Start (and restart, when the token changes) at about the last per-account dollar value
+  useEffect(() => {
+    setPerText(tokensWorth(saved.lastPer ?? 0.25, asset?.price));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [asset?.contract, !!asset?.price]);
+  const perTokens = Number(perText) || 0;
+  const per = asset?.price ? Math.round(perTokens * asset.price * 100) / 100 : 0; // per account, in dollars, for the daily limit
   const total = Math.round(per * count * 100) / 100;
-  const maxPer = Math.floor((left / Math.max(1, count)) * 100) / 100; // keeps the total within today's limit
+  const totalTokens = perTokens * count;
+  const sym = asset?.symbol ?? '';
 
   const send = async () => {
     setError('');
     if (!count) return setError('Tick at least one account.');
-    if (total > left) return setError(`That's ${money(total)}, over your daily limit (${money(left)} left). Pick a smaller amount or fewer accounts.`);
+    if (!(perTokens > 0)) return setError('Pick an amount.');
     if (!asset?.price) return setError('Pick a token to pay with.');
+    if (!(per >= 0.01)) return setError(`That's under a cent each. Send a little more ${asset.symbol}.`);
+    if (total > left) return setError(`That's about ${money(total)}, over your daily limit (${money(left)} left). Pick a smaller amount or fewer accounts.`);
     if (balance && balance.nativeAmount <= 0) return setError("You need a little ETH on Base for the network fee (a few cents' worth is plenty). Send some to your Connect wallet, then try again.");
-    if (per / asset.price * count > asset.amount) return setError(`You have ${fmt(asset.amount)} ${asset.symbol} on Base. Add more, or pick fewer accounts.`);
+    if (totalTokens > asset.amount) return setError(`You have ${fmt(asset.amount)} ${asset.symbol} on Base. Add more, or pick fewer accounts.`);
     setState('sending');
     const done = [...sent.fids];
     const hashes = [...sent.hashes];
@@ -919,7 +968,7 @@ function Thank({ saved, cast, onClose, onSpent }: { saved: Saved; cast: Cast; on
     const retry = unresolved.current.filter((b) => !b.fids.every((f) => done.includes(f)));
     const covered = new Set(retry.flatMap((b) => b.fids));
     const rest = toPay.filter((f) => !covered.has(f));
-    const amount = toUnits(per, asset.price, asset.decimals);
+    const amount = unitsOf(perText, asset.decimals);
     const fresh: Batch[] = [rest.filter((f) => f < 2 ** 32), rest.filter((f) => f >= 2 ** 32)].flatMap((g) =>
       Array.from({ length: Math.ceil(g.length / 10) }, (_, i) => ({ id: crypto.randomUUID(), fids: g.slice(i * 10, i * 10 + 10), usd: per, token: asset.contract!, amount })),
     );
@@ -932,7 +981,7 @@ function Thank({ saved, cast, onClose, onSpent }: { saved: Saved; cast: Cast; on
           let r: { hash?: string; pending?: boolean } = { pending: true };
           for (let i = 0; i < 8 && r.pending; i++) {
             if (i) await new Promise((res) => setTimeout(res, 2500)); // Connect is setting up wallets for new people
-            r = await api('send', saved.key, { fids: b.fids, usd: b.usd, id: b.id, chainId: 8453, token: b.token, amount: b.amount });
+            r = await api('send', saved.key, { fids: b.fids, usd: b.usd, id: b.id, chainId: 8453, token: b.token, amount: b.amount, symbol: asset.symbol, decimals: asset.decimals, cast: cast.hash });
             if (r.pending) accepted = true;
           }
           if (r.pending) throw new Error('Still working on it. Check your Connect history in a minute; trying again sends the same payments, not new ones.');
@@ -961,16 +1010,16 @@ function Thank({ saved, cast, onClose, onSpent }: { saved: Saved; cast: Cast; on
       <>
         <div className="tip-icon">🐟</div>
         <h2>
-          Sent {money(per)} each to {sent.fids.length} {sent.fids.length === 1 ? 'account' : 'accounts'}
+          Sent {fmt(perTokens)} {sym} each to {sent.fids.length} {sent.fids.length === 1 ? 'account' : 'accounts'}
         </h2>
         <p className="hint">
-          {money(Math.round(per * sent.fids.length * 100) / 100)} in {asset?.symbol} on Base, from your Connect wallet.
+          {fmt(perTokens * sent.fids.length)} {sym} on Base (≈ {money(Math.round(per * sent.fids.length * 100) / 100)}), from your Connect wallet.
         </p>
         <div className="tip-actions tip-share">
           <button className="btn-quiet" onClick={onClose}>
             Done
           </button>
-          <ThankReply fids={sent.fids} per={per} hash={sent.hashes[0]} cast={cast} onClose={onClose} />
+          <ThankReply fids={sent.fids} each={`${fmt(perTokens)} ${sym} (on Base)`} hash={sent.hashes[0]} cast={cast} onClose={onClose} />
         </div>
       </>
     );
@@ -1032,12 +1081,12 @@ function Thank({ saved, cast, onClose, onSpent }: { saved: Saved; cast: Cast; on
           </div>
           {thanked.length > 0 && <p className="hint">Accounts you've already treated for this cast start unticked.</p>}
           <div className="thank-per">
-            <Dollars value={perText} max={maxPer} onChange={setPerText} label={`Amount per account in dollars, up to ${money(maxPer)}`} />
+            <TokenAmount value={perText} symbol={sym} decimals={asset?.decimals ?? 18} onChange={setPerText} label={`Amount per account in ${sym || 'tokens'}`} />
             <span className="hint">each</span>
           </div>
           <p className="hint">
-            {count} {count === 1 ? 'account' : 'accounts'} × {money(per)} = <b>{money(total)}</b>
-            {asset && ` in ${asset.symbol} on Base`} · {money(left)} of your daily limit left
+            {count} {count === 1 ? 'account' : 'accounts'} × {fmt(perTokens)} {sym} = <b>{fmt(totalTokens)} {sym}</b>
+            {asset?.price ? ` (≈ ${money(total)})` : ''} on Base · {money(left)} of your daily limit left
           </p>
           {assets.length > 1 && (
             <div className="tip-pay">
@@ -1059,7 +1108,7 @@ function Thank({ saved, cast, onClose, onSpent }: { saved: Saved; cast: Cast; on
             </button>
             {count > 0 && (
               <button className="btn" disabled={state === 'sending'} onClick={send}>
-                {state === 'sending' ? 'Sending…' : `Send ${money(total)}`}
+                {state === 'sending' ? 'Sending…' : `Send ${fmt(totalTokens)} ${sym}`.trim()}
               </button>
             )}
           </div>
@@ -1070,7 +1119,7 @@ function Thank({ saved, cast, onClose, onSpent }: { saved: Saved; cast: Cast; on
 }
 
 // "Reply about it": a reply on your cast naming everyone you thanked
-function ThankReply({ fids, per, hash, cast, onClose }: { fids: number[]; per: number; hash?: string; cast: Cast; onClose: () => void }) {
+function ThankReply({ fids, each, hash, cast, onClose }: { fids: number[]; each: string; hash?: string; cast: Cast; onClose: () => void }) {
   const write = useWrite();
   const [names, setNames] = useState<string[]>([]);
   useEffect(() => {
@@ -1084,7 +1133,7 @@ function ThankReply({ fids, per, hash, cast, onClose }: { fids: number[]; per: n
       onClick={() => {
         const who = names.map((n) => `@${n}`).join(' ');
         onClose();
-        write.compose(cast, `🐟 thanks for the love! sent ${money(per)} treats to ${who} on @tabbycats via @quidli${hash ? `\nhttps://basescan.org/tx/${hash}` : ''}`);
+        write.compose(cast, `🐟 thanks for the love! sent ${each} each to ${who} on @tabbycats via @quidli${hash ? `\nhttps://basescan.org/tx/${hash}` : ''}`);
       }}
     >
       Reply about it
@@ -1136,3 +1185,55 @@ export function ReceiveModal({ onClose }: { onClose: () => void }) {
     </div>
   );
 }
+
+// ── Treats you received (through TabbyCats), for Notifications ─────────────────────────────────
+export interface ReceivedTreat {
+  from: { fid: number; username: string | null } | null;
+  units: string;
+  decimals: number | null;
+  symbol: string | null;
+  chainId: number;
+  chain: string | null;
+  hash: string | null;
+  cast: string | null;
+  ts: number;
+}
+
+// Only the account itself can read its list: the request is signed with one of its posting keys
+export function useReceivedTreats(fid?: number): ReceivedTreat[] {
+  const { accounts } = useWrite();
+  const account = fid ? Object.values(accounts).find((a) => a?.fid === fid) : undefined;
+  const [treats, setTreats] = useState<ReceivedTreat[]>([]);
+  useEffect(() => {
+    setTreats([]);
+    if (!fid || !account) return;
+    let live = true;
+    (async () => {
+      const signer = await getSigner(account.signer);
+      if (!signer) return;
+      const at = new Date().toISOString();
+      const sig = await signer.sign(new TextEncoder().encode(`TabbyCats: show the treats sent to account ${fid} (${at})`));
+      const hex = (b: Uint8Array) => '0x' + [...b].map((x) => x.toString(16).padStart(2, '0')).join('');
+      const r = await fetch('/api/tip/received', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ fid, signer: hex(signer.pub), at, signature: hex(sig) }) });
+      const d = await r.json().catch(() => ({}));
+      if (live && Array.isArray(d.treats)) setTreats(d.treats);
+    })().catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [fid, account?.signer]);
+  return treats;
+}
+
+// The exact amount, written out (e.g. 250000000000000000 with 18 decimals is 0.25)
+export function treatAmount(t: ReceivedTreat): string {
+  if (t.decimals === null) return t.units;
+  const v = BigInt(t.units);
+  const base = 10n ** BigInt(t.decimals);
+  const whole = v / base;
+  const frac = (v % base).toString().padStart(t.decimals, '0').replace(/0+$/, '').slice(0, 6);
+  return `${whole.toLocaleString()}${frac ? `.${frac}` : ''}`;
+}
+
+export const treatTxLink = (t: ReceivedTreat) =>
+  !t.hash ? null : t.chainId === SOLANA ? `https://solscan.io/tx/${t.hash}` : t.chainId === 8453 ? `https://basescan.org/tx/${t.hash}` : `https://blockscan.com/tx/${t.hash}`;

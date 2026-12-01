@@ -16,7 +16,10 @@ import {
   getReplies,
   resolveHandle,
 } from './api';
-import { CastBoundary, CastCard, timeAgo, useProfile } from './CastCard';
+import { CastBoundary, CastCard, findCast, timeAgo, useProfile } from './CastCard';
+import { type ReceivedTreat, treatAmount, treatTxLink, useReceivedTreats } from './tips';
+import { ProfileHover } from './ProfileCard';
+import { openThread } from './ThreadView';
 import { watchAccount } from './firehose';
 import { FIRST_NATIVE_FID, type Source, mergeByHash, useCombinedFirehose } from './sources';
 
@@ -37,7 +40,8 @@ type Why = 'reply' | 'quote' | 'mention';
 type Item =
   | { type: 'reactions'; key: string; ts: number; target: CastId; cast?: Cast; likes: Actor[]; recasts: Actor[] }
   | { type: 'follows'; key: string; ts: number; actors: Actor[] }
-  | { type: 'cast'; key: string; ts: number; cast: Cast; why: Why };
+  | { type: 'cast'; key: string; ts: number; cast: Cast; why: Why }
+  | { type: 'treat'; key: string; ts: number; treat: ReceivedTreat };
 
 interface Backlog {
   own: Cast[];
@@ -170,6 +174,47 @@ function FollowsItem({ item }: { item: Extract<Item, { type: 'follows' }> }) {
   );
 }
 
+// "🐟 @x sent you 1 USDC (on Base) via Quidli Connect", from TabbyCats' own record of treats
+function TreatItem({ treat: t, fid }: { treat: ReceivedTreat; fid: number }) {
+  const tx = treatTxLink(t);
+  return (
+    <div className="notif">
+      <div className="notif-head">
+        {t.from && <Faces actors={[{ fid: t.from.fid, network: 'farcaster', ts: t.ts }]} />}
+        <time title={new Date(t.ts).toLocaleString()}>{timeAgo(t.ts)}</time>
+      </div>
+      <div className="notif-line">
+        🐟{' '}
+        {t.from ? (
+          <ProfileHover network="farcaster" fid={t.from.fid}>
+            <b className="notif-name">@{t.from.username ?? `fid:${t.from.fid}`}</b>
+          </ProfileHover>
+        ) : (
+          'Someone'
+        )}{' '}
+        sent you {treatAmount(t)} {t.symbol ?? 'tokens'}
+        {t.chain ? ` (on ${t.chain})` : ''} via Quidli Connect
+        {t.cast && (
+          <>
+            {' · '}
+            <button className="link" onClick={() => findCast({ fid, hash: t.cast! }, 'farcaster').then((c) => c && openThread(c))}>
+              on your cast
+            </button>
+          </>
+        )}
+        {tx && (
+          <>
+            {' · '}
+            <a href={tx} target="_blank" rel="noreferrer noopener">
+              transaction ↗
+            </a>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+
 const WHY_LABEL: Record<Why, string> = { reply: '💬 Replied to you', quote: '🗨️ Quoted you', mention: '@ Mentioned you' };
 
 export function Notifications({
@@ -238,6 +283,7 @@ export function Notifications({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [liveActions, ownByHash]);
 
+  const treats = useReceivedTreats(fid); // only when it's your own account (signed with your key)
   const items = useMemo(() => {
     if (!fid || !backlog) return [];
     const isMuted = (f: number) => muted.has(`farcaster:${f}`) || muted.has(`hypersnap:${f}`);
@@ -292,8 +338,9 @@ export function Notifications({
       g.actors.push(f);
     }
 
-    return [...groups.values(), ...castItems.values(), ...days.values()].sort((a, b) => b.ts - a.ts);
-  }, [fid, backlog, liveActions, fh.casts, fh.removed, muted, source, ownByHash, extra]);
+    const treatItems: Item[] = treats.filter((t) => !t.from || !isMuted(t.from.fid)).map((t) => ({ type: 'treat', key: `t:${t.hash ?? t.ts}`, ts: t.ts, treat: t }));
+    return [...groups.values(), ...castItems.values(), ...days.values(), ...treatItems].sort((a, b) => b.ts - a.ts);
+  }, [fid, backlog, liveActions, fh.casts, fh.removed, muted, source, ownByHash, extra, treats]);
 
   if (error) return <div className="empty error">{error}</div>;
   if (!backlog) return <div className="empty">Sniffing out who's been talking to you…</div>;
@@ -306,6 +353,8 @@ export function Notifications({
             <ReactionsItem item={it} />
           ) : it.type === 'follows' ? (
             <FollowsItem item={it} />
+          ) : it.type === 'treat' ? (
+            <TreatItem treat={it.treat} fid={fid!} />
           ) : (
             <div className="notif-cast">
               <div className="notif-why">{WHY_LABEL[it.why]}</div>

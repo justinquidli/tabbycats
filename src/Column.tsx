@@ -528,7 +528,7 @@ export function about(col: Column): string {
     case 'channel':
       return `Everything posted in /${col.channel?.id ?? 'this channel'}.`;
     case 'strays':
-      return "Accounts you don't follow yet, mostly ones the accounts you follow have liked lately. Never one already in your tabs, or the handful of accounts that fill every feed. New faces each day, or tap 🎲 to shuffle.";
+      return "Accounts you don't follow yet, mostly ones the accounts you follow have liked lately. Never one already in your tabs, or the handful of accounts that fill every feed. New faces each day, or tap 🧶 to shuffle.";
     case 'links':
       return "Links being shared, from Linkcast: the last 24 hours' top links first, then new ones from Linkcast's trusted sharers as they come in.";
     case 'keywords':
@@ -854,7 +854,7 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
             <div className="col-tools">
               {col.kind === 'strays' && (
                 <button title={shuffling ? 'Rounding up strays…' : 'Shuffle: new strays'} aria-label="Shuffle strays" disabled={shuffling} className={shuffling ? 'on' : ''} onClick={shuffleStrays}>
-                  🎲
+                  🧶
                 </button>
               )}
               {shareable && (

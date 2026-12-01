@@ -344,6 +344,7 @@ export async function sendTip(request, env, ctx) {
   if (res.ok) {
     const d = await res.json();
     ctx.waitUntil(noteSend(env, usd * fids.length).catch(() => {}));
+    ctx.waitUntil(recordTreats(env, key, fids, { chainId, units, body, hash: d.transferHash ?? null }).catch((e) => console.log('treat record failed', String(e))));
     return reply({ hash: d.transferHash ?? null });
   }
   const why = await errorText(res);
@@ -354,6 +355,68 @@ export async function sendTip(request, env, ctx) {
   if (/insufficient|balance|funds|gas|rent/i.test(why))
     return reply({ error: chain.sponsored ? `Not enough in your Connect wallet on ${chain.name}. Top it up at connect.quid.li.` : `Not enough in your Connect wallet on ${chain.name}. Remember you pay network fees there in ${chain.native}.` }, 400);
   return reply({ error: why || "The treat didn't go through. Try again." }, 502);
+}
+
+// ---- Received treats, for the recipient's Notifications ----
+// Each treat sent through TabbyCats is noted for every account it went to: who sent it (checked from
+// the sender's own Connect account, so it can't be made up), the exact amount and token, the chain,
+// the transaction and the cast. Kept 30 days. Only the account itself can read its list (see
+// receivedTreats). Treats sent from elsewhere (Connect's site, other apps) aren't included.
+const TREATS_TTL = 30 * 86400;
+const SYMBOL = /^[A-Za-z0-9$._-]{1,16}$/;
+async function recordTreats(env, key, fids, { chainId, units, body, hash }) {
+  const me = await connect('/account/me', key).then((r) => (r.ok ? r.json() : null), () => null);
+  const fc = (me?.accounts ?? []).find((a) => a.platform === 'farcaster');
+  const from = fc ? { fid: Number(fc.socialId), username: typeof fc.username === 'string' ? fc.username.slice(0, 40) : null } : null;
+  const decimals = Number(body?.decimals);
+  const castHash = /^0x[0-9a-f]{40}$/i.test(String(body?.cast ?? '')) ? String(body.cast).toLowerCase() : null;
+  const treat = {
+    from,
+    units,
+    decimals: Number.isInteger(decimals) && decimals >= 0 && decimals <= 36 ? decimals : null,
+    symbol: SYMBOL.test(String(body?.symbol ?? '')) ? String(body.symbol) : null,
+    chainId,
+    chain: CHAINS[chainId]?.name ?? null,
+    hash: typeof hash === 'string' ? hash : null,
+    cast: castHash,
+    ts: Date.now(),
+  };
+  const cutoff = Date.now() - TREATS_TTL * 1000;
+  await Promise.all(
+    fids.map(async (fid) => {
+      const k = `treats:${fid}`;
+      const list = JSON.parse((await env.FEEDS.get(k)) ?? '[]').filter((t) => t.ts > cutoff);
+      list.push(treat);
+      await env.FEEDS.put(k, JSON.stringify(list.slice(-100)), { expirationTtl: TREATS_TTL });
+    }),
+  );
+}
+
+// The account's own received treats. The page proves it's that account by signing with one of its
+// posting keys, which must be active for the fid on Farcaster or Hypersnap.
+const TREATS_MESSAGE = (fid, at) => `TabbyCats: show the treats sent to account ${fid} (${at})`;
+async function keyActive(fid, signer) {
+  const checks = [
+    () => fetch(`https://snap.farcaster.xyz:3381/v1/onChainSignersByFid?fid=${fid}&signer=${signer}`, { signal: AbortSignal.timeout(6000) }).then(async (r) => r.ok && !!(await r.json())?.signerEventBody),
+    ...HYPERSNAP_NODES.map((n) => () => fetch(`${n}/v1/signer?fid=${fid}&signer=${signer}`, { signal: AbortSignal.timeout(6000) }).then((r) => r.ok)),
+  ];
+  for (const check of checks) if (await check().catch(() => false)) return true;
+  return false;
+}
+export async function receivedTreats(request, env) {
+  const body = await request.json().catch(() => null);
+  const fid = Number(body?.fid);
+  const signer = String(body?.signer ?? '').toLowerCase();
+  const at = String(body?.at ?? '');
+  const sig = String(body?.signature ?? '');
+  if (!Number.isSafeInteger(fid) || fid <= 0 || !/^0x[0-9a-f]{64}$/.test(signer) || !/^0x[0-9a-f]{128}$/i.test(sig)) return reply({ error: 'Bad request' }, 400);
+  if (!(Math.abs(Date.now() - Date.parse(at)) < 10 * 60 * 1000)) return reply({ error: 'That took too long. Try again.' }, 400);
+  const hex = (h) => Uint8Array.from(h.slice(2).match(/../g).map((b) => parseInt(b, 16)));
+  if (!ed25519.verify(hex(sig), new TextEncoder().encode(TREATS_MESSAGE(fid, at)), hex(signer))) return reply({ error: "That signature didn't check out." }, 403);
+  if (!(await keyActive(fid, signer))) return reply({ error: "That key isn't this account's." }, 403);
+  const cutoff = Date.now() - TREATS_TTL * 1000;
+  const list = JSON.parse((await env.FEEDS.get(`treats:${fid}`)) ?? '[]').filter((t) => t.ts > cutoff);
+  return new Response(JSON.stringify({ treats: list.reverse() }), { headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
 }
 
 // Someone opened the tip window (to see whether tipping is wanted at all)
