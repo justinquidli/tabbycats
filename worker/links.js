@@ -54,18 +54,34 @@ async function castRefs(hashes) {
   return out.filter(Boolean);
 }
 
+// Cached for maxAge. The last good list is also kept for a week and served (marked stale) whenever
+// Linkcast doesn't answer or answers with nothing, so the feed doesn't go blank during its outages.
+const KEEP_LAST = 7 * 24 * 3600;
 async function cached(key, maxAge, make) {
   const req = new Request(`https://links.tabbycats.party/${key}`);
+  const lastReq = new Request(`https://links.tabbycats.party/${key}-last-good`);
   const hit = await caches.default.match(req);
   if (hit) return new Response(hit.body, { headers: { 'content-type': 'application/json', 'cache-control': 'public, max-age=60' } });
+  const store = async (r, res, age) => {
+    const copy = res.clone();
+    copy.headers.set('cache-control', `public, max-age=${age}`); // how long the Worker's own cache keeps it
+    await caches.default.put(r, copy);
+  };
   try {
-    const res = reply(await make());
-    const stored = res.clone();
-    stored.headers.set('cache-control', `public, max-age=${maxAge}`); // how long the Worker's own cache keeps it
-    await caches.default.put(req, stored);
+    const data = await make();
+    if (!data.casts?.length) throw new Error('Linkcast sent an empty list');
+    const res = reply(data);
+    await Promise.all([store(req, res, maxAge), store(lastReq, res, KEEP_LAST)]);
     return res;
   } catch (e) {
     console.log('links failed', String(e));
+    const last = await caches.default.match(lastReq);
+    if (last) {
+      const data = await last.json();
+      const res = reply({ ...data, stale: true });
+      await store(req, res, 120); // try Linkcast again in a couple of minutes
+      return res;
+    }
     return new Response(JSON.stringify({ error: "Couldn't reach Linkcast right now" }), { status: 502, headers: { 'content-type': 'application/json' } });
   }
 }
