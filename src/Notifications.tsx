@@ -285,7 +285,8 @@ export function Notifications({
   }, [liveActions, ownByHash]);
 
   // Only when it's your own account (signed with your key); looked at again whenever something new arrives
-  const treats = useReceivedTreats(fid, fh.casts.length + liveActions.length);
+  const mine = useMemo(() => (fid ? fh.casts.filter((c) => whyFor(c, fid)).length : 0), [fh.casts, fid]);
+  const treats = useReceivedTreats(fid, mine + liveActions.length);
   const items = useMemo(() => {
     if (!fid || !backlog) return [];
     const isMuted = (f: number) => muted.has(`farcaster:${f}`) || muted.has(`hypersnap:${f}`);
