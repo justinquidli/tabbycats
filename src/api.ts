@@ -340,44 +340,42 @@ export function peekProfile(network: Network, fid: number): Profile | undefined 
 
 export function getProfile(network: Network, fid: number): Promise<Profile> {
   const key = `${network}:${fid}`;
-  // Accounts from before the split have the same profile on both networks: one lookup serves both
-  if (fid < 2 ** 32 && !profileRequests.has(key)) {
-    const otherKey = `${network === 'farcaster' ? 'hypersnap' : 'farcaster'}:${fid}`;
-    const other = profileRequests.get(otherKey);
-    if (other) {
-      const shared = other.then((p) => (profiles.set(key, p), p));
-      profileRequests.set(key, shared);
-      return shared;
-    }
-  }
   let req = profileRequests.get(key);
-  if (!req) {
-    type UserData = { messages: { data: { userDataBody: { type: string; value: string } } }[] };
-    // If Farcaster's node can't be reached (some networks block its port), Hypersnap's node has
-    // the same profile for accounts from before the split.
-    req = limited(() =>
-      get<UserData>(network, `/v1/userDataByFid?fid=${fid}`).catch((e) =>
-        network === 'farcaster' && fid < 2 ** 32 ? get<UserData>('hypersnap', `/v1/userDataByFid?fid=${fid}`) : Promise.reject(e),
-      ),
-    )
-      .then((d) => {
-        const p: Profile = { fid };
-        for (const m of d.messages ?? []) {
-          const { type, value } = m.data.userDataBody;
-          if (type === 'USER_DATA_TYPE_USERNAME') p.username = value;
-          else if (type === 'USER_DATA_TYPE_DISPLAY') p.display = value;
-          else if (type === 'USER_DATA_TYPE_PFP') p.pfp = value;
-        }
-        profiles.set(key, p);
-        return p;
-      })
-      .catch(() => {
-        profileRequests.delete(key);
-        return { fid };
-      });
-    profileRequests.set(key, req);
-  }
+  if (req) return req;
+  // Accounts from before the split have the same profile on both networks: one lookup serves both
+  // (unless it came back empty, then look it up here too)
+  const other = fid < 2 ** 32 ? profileRequests.get(`${network === 'farcaster' ? 'hypersnap' : 'farcaster'}:${fid}`) : undefined;
+  req = other
+    ? other.then((p) => (p.username || p.display || p.pfp ? (profiles.set(key, p), p) : fetchProfile(network, fid, key)))
+    : fetchProfile(network, fid, key);
+  profileRequests.set(key, req);
   return req;
+}
+
+function fetchProfile(network: Network, fid: number, key: string): Promise<Profile> {
+  type UserData = { messages: { data: { userDataBody: { type: string; value: string } } }[] };
+  // If Farcaster's node can't be reached (some networks block its port), Hypersnap's node has
+  // the same profile for accounts from before the split.
+  return limited(() =>
+    get<UserData>(network, `/v1/userDataByFid?fid=${fid}`).catch((e) =>
+      network === 'farcaster' && fid < 2 ** 32 ? get<UserData>('hypersnap', `/v1/userDataByFid?fid=${fid}`) : Promise.reject(e),
+    ),
+  )
+    .then((d) => {
+      const p: Profile = { fid };
+      for (const m of d.messages ?? []) {
+        const { type, value } = m.data.userDataBody;
+        if (type === 'USER_DATA_TYPE_USERNAME') p.username = value;
+        else if (type === 'USER_DATA_TYPE_DISPLAY') p.display = value;
+        else if (type === 'USER_DATA_TYPE_PFP') p.pfp = value;
+      }
+      profiles.set(key, p);
+      return p;
+    })
+    .catch(() => {
+      profileRequests.delete(key); // try again next time
+      return { fid };
+    });
 }
 
 export async function getShardHeads(network: Network): Promise<{ shard: number; height: number }[]> {
