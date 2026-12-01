@@ -115,7 +115,7 @@ export function SignInChooser({ accounts, onPick, onClose }: { accounts: Account
       <button className="choice" disabled={!!accounts.hypersnap} onClick={() => onPick('hypersnap')}>
         <span className="net net-hypersnap">Hypersnap</span>
         <b>{accounts.hypersnap ? 'Signed in' : 'Connect wallet or use your recovery phrase'}</b>
-        <small>Posts to Hypersnap, and to Farcaster too for accounts made before the Nov 12 split.</small>
+        <small>Posts to Hypersnap.</small>
       </button>
       <button className="choice" disabled={!!accounts.farcaster} onClick={() => onPick('farcaster')}>
         <span className="net net-farcaster">Farcaster</span>
