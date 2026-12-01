@@ -88,7 +88,7 @@ function useHistory(source: Source, fids?: number[]) {
     if (!fids?.length) return;
     let live = true;
     const target = pickAccounts(fids, MAX_HISTORY_FIDS); // recent posters first, then a random mix
-    const pageSize = target.length <= 20 ? 25 : target.length <= 100 ? 10 : 5;
+    const pageSize = target.length === 1 ? 100 : target.length <= 20 ? 25 : target.length <= 100 ? 10 : 5; // one person (a profile): enough to fill it with their own casts
     const jobs = target.map((fid) => ({ network: (fid >= FIRST_NATIVE_FID ? 'hypersnap' : 'farcaster') as Network, fid }));
     const found: Record<Network, Cast[]> = { farcaster: [], hypersnap: [] };
     const publish = () =>
@@ -786,6 +786,8 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
           <img className="col-channel-img" src={col.channel.image} alt="" referrerPolicy="no-referrer" />
         ) : col.kind === 'links' ? (
           <img className="col-channel-img" src={LINKCAST_ICON} alt="" referrerPolicy="no-referrer" />
+        ) : col.icon && /^https:\/\//.test(col.icon) ? (
+          <img className="col-channel-img col-person-img" src={col.icon} alt="" referrerPolicy="no-referrer" />
         ) : (
           <span className="col-emoji">{col.emoji || '📋'}</span>
         )}
@@ -840,7 +842,7 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
             <label>Name</label>
             <input value={col.name} onChange={(e) => onChange({ name: e.target.value })} aria-label="Tab name" />
           </div>
-          <EmojiField value={col.emoji} onChange={(emoji) => onChange({ emoji })} />
+          <EmojiField value={col.emoji} onChange={(emoji) => onChange({ emoji, icon: undefined })} /> {/* picking an emoji replaces a picture icon */}
           {col.kind === 'following' && (
             <div className="field">
               <label>Show follows of</label>

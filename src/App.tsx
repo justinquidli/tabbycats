@@ -1,3 +1,4 @@
+import { ProfileView } from './ProfileView';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ReceiveModal, TipHost } from './tips';
 import { LINKCAST_ICON } from './store';
@@ -191,6 +192,12 @@ export default function App() {
     setSignInNote(note);
     setSigningInRaw(n);
   };
+  const [profileOpen, setProfileOpen] = useState<{ network: Network; fid: number } | null>(null);
+  useEffect(() => {
+    const on = (e: Event) => setProfileOpen((e as CustomEvent<{ network: Network; fid: number }>).detail);
+    window.addEventListener('tabbycats:profile', on);
+    return () => window.removeEventListener('tabbycats:profile', on);
+  }, []);
   const [composing, setComposing] = useState<{ parent?: Cast; network?: Network; text?: string; quote?: Cast } | null>(null);
   const hasAccount = Object.keys(accounts).length > 0;
   useEffect(() => {
@@ -567,6 +574,22 @@ export default function App() {
       {stickerPack && <StickerPackModal manifestUrl={stickerPack} onClose={() => setStickerPack(null)} />}
       {receiving && <ReceiveModal onClose={() => setReceiving(false)} />}
       <TipHost />
+      {profileOpen && (
+        <ProfileView
+          key={`${profileOpen.network}:${profileOpen.fid}`}
+          network={profileOpen.network}
+          fid={profileOpen.fid}
+          muted={mutedSet}
+          onMute={(fid, username) => mute(profileOpen.network, fid, username)}
+          hasTab={state.columns.some((c) => c.kind === 'list' && c.members?.length === 1 && c.members[0].fid === profileOpen.fid)}
+          onAddTab={(col) => {
+            setProfileOpen(null);
+            create(col);
+            flash(`Added ${col.name} as a tab 🐾`);
+          }}
+          onClose={() => setProfileOpen(null)}
+        />
+      )}
       {draft && <NewFeed key={draft.id} initial={draft} muted={mutedSet} onMute={(fid, username) => mute(draft.source === 'hypersnap' ? 'hypersnap' : 'farcaster', fid, username)} onCreate={create} onCancel={() => setDraft(null)} />}
 
       {signingIn === 'choose' && (

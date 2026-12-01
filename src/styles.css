@@ -3073,3 +3073,82 @@ button.link {
 .recast-menu button:hover:not(:disabled) {
   background: var(--light-orange);
 }
+
+/* A person's profile, inside TabbyCats */
+.modal.profile-view {
+  max-width: 560px;
+  height: min(860px, calc(100vh - 32px));
+  height: min(860px, calc(100dvh - 32px));
+  padding: 20px 0 0;
+  gap: 10px;
+  align-items: stretch;
+  text-align: left;
+  overflow: hidden;
+}
+.pv-head,
+.pv-bio,
+.pv-actions {
+  padding: 0 20px;
+}
+.pv-head {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+}
+.pv-pfp {
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  object-fit: cover;
+  flex: none;
+  display: grid;
+  place-items: center;
+  font-size: 32px;
+  background: var(--light-orange);
+}
+.pv-who {
+  min-width: 0;
+}
+.pv-who h2 {
+  margin: 0;
+  font-size: 20px;
+  overflow-wrap: anywhere;
+}
+.pv-counts {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: var(--dark-orange);
+}
+.pv-bio {
+  margin: 0;
+  font-size: 14px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.pv-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.pv-actions .btn {
+  margin-left: auto;
+}
+.pv-feed {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  background: var(--golden-yellow);
+  padding: 12px 12px 0;
+}
+.pv-feed > .column {
+  flex: 1;
+  width: auto;
+  max-width: none;
+}
+.pv-feed > .column > header {
+  display: none; /* the profile header above already says whose feed this is */
+}
+.col-person-img {
+  border-radius: 50%;
+}

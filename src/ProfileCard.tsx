@@ -1,5 +1,6 @@
 // Hover a name or picture to see who someone is: bio, follower counts, and quick actions.
 // Only on devices that can hover (phones skip it rather than fighting taps).
+import { openProfile } from './ProfileView';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { type Network, type ProfileCard as Card, getProfileCard } from './api';
@@ -31,6 +32,12 @@ export function ProfileHover({ network, fid, onMute, tap, children }: { network:
     timer.current = setTimeout(() => setAt(null), 200); // time to move onto the card
   };
   useEffect(() => () => clearTimeout(timer.current), []);
+  // Opening someone's profile view closes any hover card
+  useEffect(() => {
+    const close = () => setAt(null);
+    window.addEventListener('tabbycats:profile', close);
+    return () => window.removeEventListener('tabbycats:profile', close);
+  }, []);
   const card = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!at) return;
@@ -105,8 +112,18 @@ function ProfileCard({ network, fid, onMute }: { network: Network; fid: number; 
         </p>
       )}
       <div className="profile-card-actions">
-        <a className="btn-quiet small" href={link} target="_blank" rel="noreferrer noopener">
-          Profile ↗
+        <a
+          className="btn-quiet small"
+          href={link}
+          target="_blank"
+          rel="noreferrer noopener"
+          onClick={(e) => {
+            if (e.metaKey || e.ctrlKey || e.shiftKey) return; // still opens their page elsewhere
+            e.preventDefault();
+            openProfile(network, fid);
+          }}
+        >
+          Profile
         </a>
         {!me && (
           <button className="btn-quiet small" onClick={() => openTip(fid)}>

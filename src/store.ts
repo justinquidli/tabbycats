@@ -28,6 +28,7 @@ export interface Column {
   kind: ColumnKind;
   name: string;
   emoji: string;
+  icon?: string; // an image instead of the emoji (a person's tab shows their picture)
   handle?: string; // following: whose follows to show
   members?: Member[]; // list
   description?: string; // custom feeds: shown in share-link previews
