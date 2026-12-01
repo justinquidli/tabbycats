@@ -1,6 +1,6 @@
 import { Fragment, type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { TipButton } from './tips';
-import { type Cast, type Network, getCast, getCastsByChannel, searchCasts, getCastsByFid, getFollowing, getMostLiked, getProfile, resolveHandle } from './api';
+import { type Cast, type Network, getCast, getCastsByChannel, searchCasts, getCastsByFid, getFollowing, getMostLiked, getProfile, resolveHandle, searchHypersnapAccounts } from './api';
 import { CastBoundary, CastCard, useProfile } from './CastCard';
 import { type Column, LINKCAST_ICON } from './store';
 import { useWrite } from './account';
@@ -335,8 +335,26 @@ export function HandleForm({
   const { accounts } = useWrite();
   const me = accounts[network] ?? accounts.farcaster;
   const query = v.trim().replace(/^@/, '');
+  // A typed fid (also "!123" or "fid:123", as Quilcast writes them) is used as is, never swapped for a suggestion
+  const fidQuery = /^(?:!|fid:)?\d+$/i.test(query) ? query.replace(/^(?:!|fid:)/i, '') : null;
   // Same suggestions as the composer: people you follow, people in your feeds, exact names
-  const suggestions = useMentionSuggestions(focused && query ? query : null, network, me?.fid);
+  const named = useMentionSuggestions(focused && query && !fidQuery ? query : null, network, me?.fid);
+  // Plus accounts made on Hypersnap, which have no @username: found by display name
+  const [natives, setNatives] = useState<{ fid: number; display?: string; pfp?: string }[]>([]);
+  useEffect(() => {
+    setNatives([]);
+    if (!focused || fidQuery || query.length < 2) return;
+    let live = true;
+    const t = setTimeout(() => searchHypersnapAccounts(query).then((n) => live && setNatives(n), () => {}), 350);
+    return () => {
+      live = false;
+      clearTimeout(t);
+    };
+  }, [focused, query, fidQuery]);
+  const suggestions: { username: string; fid: number; display?: string; pfp?: string; native?: boolean }[] = [
+    ...named,
+    ...natives.filter((n) => !named.some((s) => s.fid === n.fid)).map((n) => ({ ...n, username: String(n.fid), native: true })),
+  ];
   const showList = focused && suggestions.length > 0; // an exact match just shows up first
   useEffect(() => setPicked(0), [query]);
   const submit = (h: string) => {
@@ -347,7 +365,8 @@ export function HandleForm({
       className="inline-form handle-form"
       onSubmit={(e) => {
         e.preventDefault();
-        if (showList) submit(suggestions[picked].username);
+        if (fidQuery) submit(fidQuery);
+        else if (showList) submit(suggestions[picked].username);
         else if (query) submit(query);
       }}
     >
@@ -371,7 +390,7 @@ export function HandleForm({
           if (e.key === 'ArrowUp') return e.preventDefault(), setPicked((picked - 1 + suggestions.length) % suggestions.length);
           if (e.key === 'Escape') return e.preventDefault(), setFocused(false); // just close the list, not the dialog around it
         }}
-        placeholder="@handle"
+        placeholder="@handle or fid"
         aria-label="Handle"
         autoFocus={autoFocus && canAutoFocus}
         autoCapitalize="off"
@@ -395,8 +414,17 @@ export function HandleForm({
                 }}
               >
                 {s.pfp ? <img src={s.pfp} alt="" referrerPolicy="no-referrer" /> : <span className="mention-dot">🐈</span>}
-                <b>@{s.username}</b>
-                {s.display && <span>{s.display}</span>}
+                {s.native ? (
+                  <>
+                    <b>{s.display || `fid ${s.fid}`}</b>
+                    <span>Hypersnap account · fid {s.fid}</span>
+                  </>
+                ) : (
+                  <>
+                    <b>@{s.username}</b>
+                    {s.display && <span>{s.display}</span>}
+                  </>
+                )}
               </button>
             </li>
           ))}
@@ -405,6 +433,9 @@ export function HandleForm({
     </form>
   );
 }
+
+// Accounts made on Hypersnap have no @username: show their display name (or fid) without the @
+const memberLabel = (m: { fid: number; username?: string }) => (m.fid >= 2 ** 32 ? m.username ?? `fid ${m.fid}` : `@${m.username ?? m.fid}`);
 
 export function MemberEditor({ source, col, onChange }: { source: Source; col: Column; onChange: (p: Partial<Column>) => void }) {
   const [error, setError] = useState('');
@@ -417,7 +448,7 @@ export function MemberEditor({ source, col, onChange }: { source: Source; col: C
       const fid = await resolveHandle(graphNetwork(source), handle);
       if (!members.some((m) => m.fid === fid)) {
         const p = await getProfile(graphNetwork(source, fid), fid);
-        onChange({ members: [...members, { fid, username: p.username ?? handle }] });
+        onChange({ members: [...members, { fid, username: p.username ?? p.display ?? handle }] });
       }
     } catch (e) {
       setError((e as Error).message);
@@ -433,7 +464,7 @@ export function MemberEditor({ source, col, onChange }: { source: Source; col: C
         <div className="chips">
           {members.map((m) => (
             <span key={m.fid} className="chip">
-              @{m.username ?? m.fid}
+              {memberLabel(m)}
             </span>
           ))}
         </div>
@@ -448,7 +479,7 @@ export function MemberEditor({ source, col, onChange }: { source: Source; col: C
       <div className="chips">
         {members.map((m) => (
           <span key={m.fid} className="chip">
-            @{m.username ?? m.fid}
+            {memberLabel(m)}
             <button aria-label={`Remove ${m.username}`} onClick={() => onChange({ members: members.filter((x) => x.fid !== m.fid) })}>
               ×
             </button>

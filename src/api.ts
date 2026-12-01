@@ -265,6 +265,16 @@ export async function getCastsByChannel(network: Network, url: string, pageSize:
   return (d.messages ?? []).map((m) => toCast(network, m)).filter((c): c is Cast => !!c);
 }
 
+/** Accounts made on Hypersnap (no @username) whose display name matches, from Hypersnap's user search. */
+export async function searchHypersnapAccounts(q: string): Promise<{ fid: number; display?: string; pfp?: string }[]> {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const d = await get<{ users?: any[]; result?: { users?: any[] } }>('hypersnap', `/v2/farcaster/user/search?q=${encodeURIComponent(q)}&limit=50`);
+  return (d.users ?? d.result?.users ?? [])
+    .map((u) => ({ fid: Number(u?.fid), display: typeof u?.display_name === 'string' ? u.display_name : undefined, pfp: typeof u?.pfp_url === 'string' ? u.pfp_url : undefined }))
+    .filter((u) => Number.isSafeInteger(u.fid) && u.fid >= 2 ** 32)
+    .slice(0, 5);
+}
+
 export async function resolveHandle(network: Network, handle: string): Promise<number> {
   const name = handle.trim().replace(/^@/, '').toLowerCase();
   if (!name) throw new Error('Enter a handle');
