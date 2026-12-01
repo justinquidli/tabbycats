@@ -164,7 +164,9 @@ const previews = new Map<string, Promise<Preview>>();
 const getPreview = (url: string) => {
   let p = previews.get(url);
   if (!p) {
-    p = fetch(`/api/unfurl?url=${encodeURIComponent(url)}`)
+    // TabbyCats' own links change as we change them: always ask fresh (other sites' cards may be reused)
+    const own = /^https:\/\/(www\.)?tabbycats?\.party\//i.test(url);
+    p = fetch(`/api/unfurl?url=${encodeURIComponent(url)}`, own ? { cache: 'no-cache' } : undefined)
       .then((r) => (r.ok ? r.json() : {}))
       .catch(() => ({}));
     previews.set(url, p);

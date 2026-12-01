@@ -152,7 +152,7 @@ export async function unfurl(request, env, ctx) {
     new Response(JSON.stringify(data), { headers: { 'content-type': 'application/json', 'cache-control': `public, max-age=${maxAge}` } });
   try {
     const own = new URL(asked);
-    if (own.protocol === 'https:' && /^(www\.)?tabbycats?\.party$/.test(own.hostname)) return reply(await ownLink(own, env), 300);
+    if (own.protocol === 'https:' && /^(www\.)?tabbycats?\.party$/.test(own.hostname)) return reply(await ownLink(own, env), 60);
   } catch {
     /* checked below */
   }
