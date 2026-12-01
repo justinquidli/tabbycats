@@ -556,6 +556,20 @@ function Credit({ by }: { by: NonNullable<Column['by']> }) {
 
 const NET_ICON = { farcaster: '⛩️', hypersnap: '🫰' } as const;
 
+// The Linkcast tab's first bar credits Linkcast's own account (fid 3356783), with a Treat for them
+const LINKCAST_FID = 3356783;
+function LinkcastCredit() {
+  return (
+    <>
+      {' '}by{' '}
+      <ProfileHover network="farcaster" fid={LINKCAST_FID}>
+        <span className="credit-name">@linkcast</span>
+      </ProfileHover>
+      <TipButton className="credit-tip" fid={LINKCAST_FID} />
+    </>
+  );
+}
+
 export function ColumnView({ col, index, count, justAdded, onChange, onRemove, onMove, muted, onMute, preview }: Props) {
   const source = col.source;
   const fh = useCombinedFirehose();
@@ -1011,16 +1025,21 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
               ? null
               : isTop && (i === 0 || !links.topHashes.has(all[i - 1].hash))
                 ? links.period === 'latest'
-                  ? '🔗 Latest links'
+                  ? '🔗 Latest'
                   : links.period === 'yesterday'
-                    ? "🔥 Yesterday's top links"
+                    ? "🔥 Yesterday's top"
                     : '🔥 Top of the last 24h'
                 : !isTop && i === 0
                   ? 'New since you opened'
                   : null;
           return (
             <Fragment key={c.hash}>
-              {label && <div className="feed-section">{label}</div>}
+              {label && (
+                <div className="feed-section">
+                  {label}
+                  {i === 0 && <LinkcastCredit />}
+                </div>
+              )}
               <CastBoundary>
                 <CastCard cast={c} onMute={onMute} linkcast={col.kind === 'links'} />
               </CastBoundary>

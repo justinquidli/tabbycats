@@ -2081,12 +2081,14 @@ button.link {
   border-bottom: 1px solid var(--line);
 }
 
-.col-credit .credit-name {
+.col-credit .credit-name,
+.feed-section .credit-name {
   color: var(--burnt-orange);
   font-weight: 600;
 }
 
-.col-credit .profile-hover:hover .credit-name {
+.col-credit .profile-hover:hover .credit-name,
+.feed-section .profile-hover:hover .credit-name {
   text-decoration: underline;
 }
 
@@ -2098,7 +2100,7 @@ button.link {
 
 /* 🐾 Tips */
 .credit-tip {
-  margin-left: 8px;
+  margin-left: 16px; /* room between the byline and Treat */
   padding: 0;
   border: 0;
   background: none;
@@ -3251,4 +3253,10 @@ main.board > section.column:not(.add-column):nth-of-type(even) .col-move:hover:n
 }
 .col-body > .feed-section:not(:first-child) {
   border-top: 1px solid var(--line);
+}
+
+/* On the orange stripes, orange links need to be darker to read */
+main.board > section.column:not(.add-column):nth-of-type(even) .credit-name,
+main.board > section.column:not(.add-column):nth-of-type(even) .credit-tip {
+  color: #6e2f00;
 }
