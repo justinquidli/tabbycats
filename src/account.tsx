@@ -112,15 +112,15 @@ export function SignInChooser({ accounts, onPick, onClose }: { accounts: Account
     <Modal label="Sign in" onClose={onClose} className="chooser">
       <h2>Sign in to post</h2>
       <p className="hint">Pick where your posts go. Each gives TabbyCats its own posting key.</p>
-      <button className="choice" disabled={!!accounts.hypersnap} onClick={() => onPick('hypersnap')}>
-        <span className="net net-hypersnap">Hypersnap</span>
-        <b>{accounts.hypersnap ? 'Signed in' : 'Connect wallet or use your recovery phrase'}</b>
-        <small>Posts to Hypersnap.</small>
-      </button>
       <button className="choice" disabled={!!accounts.farcaster} onClick={() => onPick('farcaster')}>
         <span className="net net-farcaster">Farcaster</span>
         <b>{accounts.farcaster ? 'Signed in' : 'Approve with the Farcaster app'}</b>
         <small>Scan a QR code and approve on your phone. Posts to Farcaster only.</small>
+      </button>
+      <button className="choice" disabled={!!accounts.hypersnap} onClick={() => onPick('hypersnap')}>
+        <span className="net net-hypersnap">Hypersnap</span>
+        <b>{accounts.hypersnap ? 'Signed in' : 'Connect wallet or use your recovery phrase'}</b>
+        <small>Posts to Hypersnap.</small>
       </button>
     </Modal>
   );
