@@ -40,3 +40,67 @@ export async function noteSignin(request, env) {
   await env.FEEDS.put(key, JSON.stringify({ first: prev?.first ?? today, last: today, times: (prev?.times ?? 0) + 1, keys }));
   return new Response(null, { status: 204 });
 }
+
+// ── Farcaster sign-ins, for the sign-in race (the logo cat wears the leading network's emoji) ──
+// Farcaster keys are onchain, but scanning the chain on every visit is slow, so the page reports a
+// finished sign-in too. Only counted if Farcaster has that key for that fid AND TabbyCats' app
+// account (fid 3359500) requested it, so other apps' keys can't pad the tally.
+const FARCASTER_NODE = 'https://snap.farcaster.xyz:3381';
+const APP_FID = 3359500;
+
+async function tabbycatsKey(fid, signer) {
+  try {
+    const r = await fetch(`${FARCASTER_NODE}/v1/signer?fid=${fid}&signer=${signer}`);
+    if (!r.ok) return false;
+    const meta = (await r.json())?.signer?.onChainEvent?.signerEventBody?.metadata;
+    if (!meta) return false;
+    const bytes = Uint8Array.from(atob(meta), (c) => c.charCodeAt(0));
+    // SignedKeyRequestMetadata (ABI): offset word, then requestFid as the next 32-byte word
+    const requestFid = bytes.slice(32, 64).reduce((n, b) => n * 256n + BigInt(b), 0n);
+    return requestFid === BigInt(APP_FID);
+  } catch {
+    return false;
+  }
+}
+
+export async function noteFarcasterSignin(request, env) {
+  let body;
+  try {
+    body = await request.json();
+  } catch {
+    return new Response(null, { status: 400 });
+  }
+  const fid = Number(body?.fid);
+  const signer = String(body?.signer ?? '').toLowerCase();
+  if (!Number.isSafeInteger(fid) || fid <= 0 || fid === APP_FID || !HEX_KEY.test(signer)) return new Response(null, { status: 400 });
+  if (await env.FEEDS.get(`fc:${fid}`)) return new Response(null, { status: 204 }); // already counted: no write
+  if (!(await tabbycatsKey(fid, signer))) return new Response(null, { status: 404 });
+  await env.FEEDS.put(`fc:${fid}`, JSON.stringify({ first: new Date().toISOString().slice(0, 10) }));
+  return new Response(null, { status: 204 });
+}
+
+async function countKeys(env, prefix) {
+  let n = 0;
+  let cursor;
+  do {
+    const page = await env.FEEDS.list({ prefix, cursor });
+    n += page.keys.length;
+    cursor = page.list_complete ? undefined : page.cursor;
+  } while (cursor);
+  return n;
+}
+
+// GET /api/race: how many accounts signed in each way (accounts that did both count for both).
+// Cached for 30 minutes so it costs a couple of KV lists an hour, not one per visit.
+export async function signinRace(request, env, ctx) {
+  const cache = caches.default;
+  const key = new Request('https://tabbycats.party/api/race-v1');
+  const hit = await cache.match(key);
+  if (hit) return hit;
+  const [farcaster, hypersnap] = await Promise.all([countKeys(env, 'fc:'), countKeys(env, 'hs:')]);
+  const res = new Response(JSON.stringify({ farcaster, hypersnap }), {
+    headers: { 'content-type': 'application/json', 'cache-control': 'public, max-age=1800' },
+  });
+  ctx.waitUntil(cache.put(key, res.clone()));
+  return res;
+}

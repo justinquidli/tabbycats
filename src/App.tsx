@@ -508,7 +508,10 @@ export default function App() {
     <div className="app">
       <header className="topbar">
         <button className="brand" onClick={() => setShowAbout(true)} title="About TabbyCats">
-          <img className="logo" src="/pfp-2.png" alt="" />
+          <span className="logo-wrap">
+            <img className="logo" src="/pfp-2.png" alt="" />
+            <RaceBadge />
+          </span>
           <span className="wordmark">TabbyCats</span>
         </button>
         <div className="prefs">
@@ -673,5 +676,26 @@ export default function App() {
       {toast && <div className="toast">{toast}</div>}
     </div>
     </WriteContext.Provider>
+  );
+}
+
+// Easter egg: the logo cat wears the emoji of the network more accounts signed in with
+// (⛩️ Farcaster, 🫰 Hypersnap). Hover it for the score.
+function RaceBadge() {
+  const [race, setRace] = useState<{ farcaster: number; hypersnap: number } | null>(null);
+  useEffect(() => {
+    fetch('/api/race')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => d && Number.isFinite(d.farcaster) && Number.isFinite(d.hypersnap) && setRace(d))
+      .catch(() => {});
+  }, []);
+  if (!race || race.farcaster === race.hypersnap) return null;
+  const fc = race.farcaster > race.hypersnap;
+  const [lead, trail] = fc ? [race.farcaster, race.hypersnap] : [race.hypersnap, race.farcaster];
+  const score = `${fc ? 'Farcaster' : 'Hypersnap'} leads the sign-ins, ${lead} to ${trail}`;
+  return (
+    <span className="logo-badge" title={score} aria-label={score}>
+      {fc ? '⛩️' : '🫰'}
+    </span>
   );
 }

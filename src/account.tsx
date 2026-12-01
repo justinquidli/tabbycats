@@ -168,6 +168,8 @@ export function FarcasterSignIn({ note, onClose, onDone }: { note?: string; onCl
             const req = (await r.json())?.result?.signedKeyRequest;
             if (req?.state === 'completed' && req.userFid) {
               const p = await getProfile('farcaster', req.userFid);
+              // counts the sign-in for the sign-in race (fid and date only); never holds anything up
+              fetch('/api/farcaster-signin', { method: 'POST', body: JSON.stringify({ fid: req.userFid, signer: key }) }).catch(() => {});
               if (live) done.current({ fid: req.userFid, signer: key, username: p.username });
               return;
             }

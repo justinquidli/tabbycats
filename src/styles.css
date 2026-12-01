@@ -90,6 +90,22 @@ a:focus-visible {
   gap: 8px;
 }
 
+.logo-wrap {
+  position: relative;
+  display: block;
+}
+
+/* The sign-in race: the leading network's emoji, worn on the cat's corner */
+.logo-badge {
+  position: absolute;
+  right: -6px;
+  bottom: -5px;
+  font-size: 13px;
+  line-height: 1;
+  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.25));
+  pointer-events: auto;
+}
+
 .logo {
   width: 34px;
   height: 34px;

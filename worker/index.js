@@ -2,7 +2,7 @@
 // small endpoints that need the app account's key or can't be called from a browser.
 import { privateKeyToAccount } from 'viem/accounts';
 import { searchGifs } from './gifs.js';
-import { noteSignin } from './signins.js';
+import { noteFarcasterSignin, noteSignin, signinRace } from './signins.js';
 import { catPics } from './catpics.js';
 import { knownStickers, stickerDirectory, stickerPack } from './stickers.js';
 import { latestLinks, topLinks } from './links.js';
@@ -311,6 +311,13 @@ export default {
       if (env.SIGNIN_LIMIT && !(await env.SIGNIN_LIMIT.limit({ key: ip })).success) return json({}, 429);
       return noteSignin(request, env);
     }
+    if (request.method === 'POST' && url.pathname === '/api/farcaster-signin') {
+      if (request.headers.get('origin') !== `https://${CANONICAL}`) return json({ error: 'Forbidden' }, 403);
+      const ip = request.headers.get('cf-connecting-ip') ?? 'unknown';
+      if (env.SIGNIN_LIMIT && !(await env.SIGNIN_LIMIT.limit({ key: ip })).success) return json({}, 429);
+      return noteFarcasterSignin(request, env);
+    }
+    if (request.method === 'GET' && url.pathname === '/api/race') return signinRace(request, env, ctx);
     if (request.method === 'POST' && url.pathname === '/api/feeds') {
       if (request.headers.get('origin') !== `https://${CANONICAL}`) return json({ error: 'Forbidden' }, 403);
       const ip = request.headers.get('cf-connecting-ip') ?? 'unknown';
