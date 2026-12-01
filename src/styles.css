@@ -1360,8 +1360,8 @@ button.brand {
   background: transparent;
 }
 
-/* One move arrow on each edge of a feed header */
-.col-head {
+/* One move arrow on each edge of a feed header (previews have none, so they keep the usual padding) */
+.col-head:has(> .col-move) {
   padding-left: 4px !important;
   padding-right: 4px !important;
 }
