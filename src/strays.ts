@@ -1,5 +1,5 @@
 // Strays: a tab of accounts you don't follow yet, reshuffled daily (or on 🎲 Shuffle).
-//  - Mostly friends of friends: accounts the people you follow have liked lately (a built-in vouch).
+//  - Mostly friends of friends: accounts the accounts you follow have liked lately (a built-in vouch).
 //  - Topped up with accounts posting right now, when that's thin (or you're signed out).
 //  - Never anyone already in your tabs, you or your follows, or the ~20 accounts that dominate your
 //    board's feeds; and only accounts with a real profile, a few followers, a post this week, and

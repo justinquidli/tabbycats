@@ -97,7 +97,7 @@ function AddColumn({
       <button onClick={() => onAdd('strays')}>
         <span>🐈‍⬛</span>
         <b>Strays</b>
-        <small>New faces each day, from people your follows like</small>
+        <small>New faces each day, from accounts your follows like</small>
       </button>
 
       <h3 className="add-group">People</h3>
