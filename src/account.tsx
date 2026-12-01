@@ -116,7 +116,7 @@ export function SignInChooser({ accounts, onPick, onClose }: { accounts: Account
         <button className="choice" disabled={!!accounts.farcaster} onClick={() => onPick('farcaster')}>
           <span className="net net-farcaster">Farcaster</span>
           <b>{accounts.farcaster ? 'Signed in' : 'Approve with the Farcaster app'}</b>
-          <small>Scan a QR code and approve on your phone. Casts to Farcaster.</small>
+          <small>Casts to Farcaster.</small>
         </button>
         <button className="choice" disabled={!!accounts.hypersnap} onClick={() => onPick('hypersnap')}>
           <span className="net net-hypersnap">Hypersnap</span>
