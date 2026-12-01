@@ -274,7 +274,7 @@ export function HypersnapSignIn({ note, onClose, onDone }: { note?: string; onCl
       {note && <p className="signin-note">{note}</p>}
       {!usePhrase ? (
         <>
-          <p>Connect the wallet that holds your account (Rabby, MetaMask, or your wallet app's browser) and approve 2 signatures. No gas.</p>
+          <p>Connect the wallet that owns your account. No gas.</p>
           <div className="unlock-foot">
             <button className="link" disabled={!!busy} onClick={() => (setUsePhrase(true), setError(''))}>
               Use your recovery phrase instead
@@ -283,11 +283,11 @@ export function HypersnapSignIn({ note, onClose, onDone }: { note?: string; onCl
               {busy || 'Connect wallet'}
             </button>
           </div>
-          {!wallet && !busy && <p className="hint">No wallet found in this browser. Install one, open TabbyCats in your wallet app's browser, or use your recovery phrase.</p>}
+          {!wallet && !busy && <p className="hint">No wallet found. Open TabbyCats in your wallet app, or use your recovery phrase.</p>}
         </>
       ) : (
         <>
-          <p>Enter your account's recovery phrase to let TabbyCats cast for you on Hypersnap.</p>
+          <p>Enter your account's recovery phrase.</p>
           <textarea
             value={phrase}
             onChange={(e) => setPhrase(e.target.value)}
@@ -316,13 +316,13 @@ export function HypersnapSignIn({ note, onClose, onDone }: { note?: string; onCl
       {error && <p className="error">{error}</p>}
       <ul className="unlock-promises">
         {usePhrase ? (
-          <li>🔒 Your phrase stays in this browser. It's used once to create a posting key, then forgotten. It's never saved or sent anywhere.</li>
+          <li>🔒 Used once in this browser, then forgotten. Never saved or sent.</li>
         ) : (
-          <li>🔒 Your wallet only signs approval for a new posting key. TabbyCats never sees your wallet's keys, and nothing is spent.</li>
+          <li>🔒 Your wallet only approves a posting key. TabbyCats never sees its keys.</li>
         )}
-        <li>⏳ The posting key can only cast, reply, like and recast, for 90 days. It can't follow, edit your profile, or move your account or funds.</li>
-        <li>📊 To count users, TabbyCats notes your account number and the date you signed in. Nothing else.</li>
-        <li>🐾 TabbyCats is open source, so you can check exactly what it does.</li>
+        <li>⏳ The key can cast, reply, like and recast for 90 days. Nothing else.</li>
+        <li>📊 We only note your account number and sign-in date.</li>
+        <li>🐾 Open source.</li>
       </ul>
     </Modal>
   );
