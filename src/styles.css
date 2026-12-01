@@ -889,6 +889,7 @@ time {
   align-items: center;
   text-align: center;
   max-height: calc(100vh - 32px);
+  max-height: calc(100dvh - 32px);
   overflow-y: auto;
 }
 
@@ -1908,6 +1909,7 @@ button.brand {
 .modal.new-feed {
   max-width: 1040px;
   height: min(820px, calc(100vh - 32px));
+  height: min(820px, calc(100dvh - 32px));
   padding: 0;
   gap: 0;
   align-items: stretch;
@@ -2058,6 +2060,7 @@ button.link {
 @media (max-width: 760px) {
   .modal.new-feed {
     height: calc(100vh - 32px);
+    height: calc(100dvh - 32px);
   }
   .nf-body {
     display: flex;
@@ -3349,4 +3352,74 @@ main.board > section.column:not(.add-column):nth-of-type(even) .credit-tip {
 .quote .cast-text a,
 .quote .cast-text .mention {
   pointer-events: none;
+}
+
+/* Phones */
+@media (max-width: 640px) {
+  /* The top bar in one short row, so the tabs get the screen: the logo opens About, and the bar
+     scrolls sideways if it doesn't fit */
+  .topbar {
+    flex-wrap: nowrap;
+    gap: 8px;
+    padding: 8px 12px;
+  }
+  .wordmark,
+  .prefs .badge,
+  .prefs .follow-link {
+    display: none;
+  }
+  .logo {
+    width: 30px;
+    height: 30px;
+  }
+  .prefs {
+    flex: 1;
+    min-width: 0;
+    width: auto;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    gap: 8px;
+    scrollbar-width: none;
+  }
+  .prefs::-webkit-scrollbar {
+    display: none;
+  }
+  .prefs > * {
+    flex: none;
+  }
+}
+
+/* Touch screens: iPhone zooms the page into any text box under 16px and stays zoomed */
+@media (pointer: coarse) {
+  input,
+  textarea,
+  select,
+  .composer textarea,
+  .unlock textarea,
+  .sticker-tabs input,
+  .sticker-link input {
+    font-size: 16px;
+  }
+  .tip-dollars input {
+    font-size: inherit; /* already big (22px) */
+  }
+  .emoji-input {
+    font-size: 20px;
+  }
+}
+
+/* Scrolling inside a tab or a window stays there (no bouncing the page behind it), and swiping
+   past the first or last tab doesn't trigger the browser's back/forward */
+.board {
+  overscroll-behavior-x: contain;
+}
+.col-body,
+.col-settings,
+.modal,
+.tv-scroll,
+.nf-body,
+.gif-scroll,
+.sticker-body,
+.mention-list {
+  overscroll-behavior: contain;
 }
