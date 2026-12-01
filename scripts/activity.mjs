@@ -22,7 +22,9 @@ const TTL = 7776000;
 const TABBY_SCOPES = 'MESSAGE_TYPE_CAST_ADD,MESSAGE_TYPE_CAST_REMOVE,MESSAGE_TYPE_REACTION_ADD,MESSAGE_TYPE_REACTION_REMOVE';
 
 // --- Farcaster keys from the KeyRegistry ---
-const c = createPublicClient({ chain: optimism, transport: http('https://mainnet.optimism.io') });
+// Two public Optimism services: either can silently return an empty answer, so ask both and combine
+const clients = ['https://mainnet.optimism.io', 'https://optimism-rpc.publicnode.com'].map((url) => createPublicClient({ chain: optimism, transport: http(url) }));
+const c = clients[0];
 const ev = parseAbiItem('event Add(uint256 indexed fid, uint32 indexed keyType, bytes indexed key, bytes keyBytes, uint8 metadataType, bytes metadata)');
 const head = await c.getBlockNumber();
 const keys = new Map(); // fid -> Map(key -> where)
@@ -30,13 +32,19 @@ const addKey = (fid, key, where) => {
   if (!keys.has(fid)) keys.set(fid, new Map());
   keys.get(fid).set(key.toLowerCase(), where);
 };
-for (let from = head - 200_000n; from <= head; from += 9_999n) {
-  const to = from + 9_998n > head ? head : from + 9_998n;
-  let logs;
+// Back to launch day, however long ago (Optimism makes a block every 2 seconds), with a day to spare
+const back = BigInt(Math.ceil((Date.now() - SINCE) / 2000)) + 43_200n;
+const getLogs = async (client, from, to) => {
   for (let t = 0; ; t++) {
-    try { logs = await c.getLogs({ address: '0x00000000Fc1237824fb747aBDE0FF18990E59b7e', event: ev, fromBlock: from, toBlock: to }); break; }
-    catch (e) { if (t > 3) throw e; await new Promise((r) => setTimeout(r, 1500)); }
+    try { return await client.getLogs({ address: '0x00000000Fc1237824fb747aBDE0FF18990E59b7e', event: ev, fromBlock: from, toBlock: to }); }
+    catch (e) { if (t > 3) return null; await new Promise((r) => setTimeout(r, 1500)); }
   }
+};
+for (let from = head - back; from <= head; from += 9_999n) {
+  const to = from + 9_998n > head ? head : from + 9_998n;
+  const answers = await Promise.all(clients.map((cl) => getLogs(cl, from, to)));
+  if (answers.every((a) => a === null)) throw new Error(`Couldn't read blocks ${from}-${to} from either Optimism service`);
+  const logs = answers.flatMap((a) => a ?? []);
   for (const l of logs) {
     try {
       const [m] = decodeAbiParameters([{ type: 'tuple', components: [{ name: 'requestFid', type: 'uint256' }, { name: 'requestSigner', type: 'address' }, { name: 'signature', type: 'bytes' }, { name: 'deadline', type: 'uint256' }] }], l.args.metadata);
