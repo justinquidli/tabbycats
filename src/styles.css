@@ -2763,6 +2763,7 @@ button.link {
 
 /* Profile card on hover */
 .profile-hover {
+  cursor: pointer;
   position: relative;
   display: inline-flex;
   align-items: baseline;

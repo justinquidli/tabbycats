@@ -14,8 +14,9 @@ const count = (n: number | null) => (n === null ? '–' : n >= 10000 ? `${Math.r
 // Mute from a card that has no feed handler (e.g. a mention): App listens for this
 export const muteAccount = (network: Network, fid: number, username?: string) => window.dispatchEvent(new CustomEvent('tabbycats:mute', { detail: { network, fid, username } }));
 
-// tap: also opens on click/tap (mentions), so phones get the card too
-export function ProfileHover({ network, fid, onMute, tap, children }: { network: Network; fid: number; onMute?: () => void; tap?: boolean; children: ReactNode }) {
+// A name, picture or @mention: tap or click opens the person's profile inside TabbyCats; on devices
+// that can hover, resting on it also shows a quick card (who they are, Treat, Mute)
+export function ProfileHover({ network, fid, onMute, children }: { network: Network; fid: number; onMute?: () => void; children: ReactNode }) {
   // The card is drawn on top of the page (the cast header clips anything inside it), under the name
   const [at, setAt] = useState<{ top: number; left: number } | null>(null);
   const anchor = useRef<HTMLSpanElement>(null);
@@ -52,27 +53,22 @@ export function ProfileHover({ network, fid, onMute, tap, children }: { network:
       document.removeEventListener('pointerdown', outside, true);
     };
   }, [at]);
-  const show = () => {
-    const r = anchor.current?.getBoundingClientRect();
-    if (r) setAt({ top: r.bottom + 6, left: Math.max(8, Math.min(r.left, window.innerWidth - 296)) });
-  };
-  if (!canHover && !tap) return <>{children}</>;
   return (
     <span
       className="profile-hover"
       ref={anchor}
       onMouseEnter={canHover ? enter : undefined}
       onMouseLeave={canHover ? leave : undefined}
-      onClick={
-        tap
-          ? (e) => {
-              e.stopPropagation();
-              clearTimeout(timer.current);
-              if (at) setAt(null);
-              else show();
-            }
-          : undefined
-      }
+      onClick={(e) => {
+        e.stopPropagation();
+        clearTimeout(timer.current);
+        openProfile(network, fid);
+      }}
+      onKeyDown={(e) => {
+        if (e.key !== 'Enter' && e.key !== ' ') return;
+        e.preventDefault();
+        openProfile(network, fid);
+      }}
     >
       {children}
       {at &&
