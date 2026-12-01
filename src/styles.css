@@ -3295,7 +3295,43 @@ main.board > section.column:not(.add-column):nth-of-type(even) .credit-tip {
 .modal.tip-modal {
   width: 100%;
   max-width: 440px;
-  min-height: min(640px, calc(100vh - 32px));
-  min-height: min(640px, calc(100dvh - 32px));
+  min-height: min(600px, calc(100vh - 32px));
+  min-height: min(600px, calc(100dvh - 32px));
   justify-content: flex-start;
+}
+
+/* Treat windows: the fields run full width, flush left (the fish and title stay centred) */
+.tip-modal .tip-tokens,
+.tip-modal .treat-note,
+.tip-modal .tip-pay,
+.tip-modal .thank-per {
+  align-self: stretch;
+  max-width: none;
+}
+.tip-modal .tip-tokens {
+  display: flex;
+}
+.tip-modal .tip-tokens input {
+  flex: 1;
+  width: auto;
+  min-width: 0;
+}
+.tip-modal .tip-pay {
+  justify-content: flex-start;
+}
+.tip-modal .tip-pay select {
+  max-width: none;
+}
+.tip-modal .tip-pay-note,
+.tip-modal .tip-limit-line {
+  align-self: stretch;
+  text-align: left;
+}
+.tip-modal .tip-pay ~ .hint {
+  align-self: stretch;
+  text-align: left;
+}
+/* With the window's fixed height, the credit sits at the bottom edge rather than mid-air */
+.tip-modal .powered-by {
+  margin-top: auto;
 }

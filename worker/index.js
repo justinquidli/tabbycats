@@ -82,7 +82,7 @@ const CSP = [
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' https: data: blob:",
   "media-src 'self' https: blob:",
-  "connect-src 'self' https://snap.farcaster.xyz:3381 https://haatz.quilibrium.com https://hypersnap.rainonmeproductions.com https://blossom.primal.net https://nostr.download https://blossom.band https://stream.farcaster.xyz https://stream.warpcast.com https://*.cloudflarestream.com https://api.farcaster.xyz",
+  "connect-src 'self' https://api.dexscreener.com https://snap.farcaster.xyz:3381 https://haatz.quilibrium.com https://hypersnap.rainonmeproductions.com https://blossom.primal.net https://nostr.download https://blossom.band https://stream.farcaster.xyz https://stream.warpcast.com https://*.cloudflarestream.com https://api.farcaster.xyz",
   "font-src 'self'",
   "object-src 'none'",
   "base-uri 'none'",

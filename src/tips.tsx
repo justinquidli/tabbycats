@@ -485,10 +485,42 @@ interface Asset {
   price: number | null;
 }
 interface Balance {
-  chain: { id: number; name: string; native: string; sponsored?: boolean };
+  chain: { id: number; name: string; native: string; dex?: string | null; sponsored?: boolean };
   wallet: string | null;
   nativeAmount: number;
   assets: Asset[];
+  unpriced?: Omit<Asset, 'price'>[]; // our server couldn't reach DexScreener for these
+}
+
+// When our server can't reach DexScreener, the browser asks it directly (it allows that), and keeps
+// only tokens with real trading behind them, the same rule the server uses (airdropped spam has none)
+const MIN_LIQUIDITY = 25_000;
+async function withBrowserPrices(b: Balance): Promise<Balance> {
+  if (!b.unpriced?.length || !b.chain.dex) return b;
+  const best = new Map<string, { price: number; liq: number }>();
+  for (let i = 0; i < b.unpriced.length; i += 30) {
+    const batch = b.unpriced.slice(i, i + 30).map((t) => t.contract);
+    try {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const pairs: any[] = await fetch(`https://api.dexscreener.com/tokens/v1/${b.chain.dex}/${batch.join(',')}`).then((r) => (r.ok ? r.json() : []));
+      for (const p of pairs) {
+        const a = String(p?.baseToken?.address ?? '').toLowerCase();
+        const price = Number(p?.priceUsd);
+        const liq = Number(p?.liquidity?.usd ?? 0);
+        if (a && price > 0 && (!best.has(a) || liq > best.get(a)!.liq)) best.set(a, { price, liq });
+      }
+    } catch {
+      /* still unpriced: left out, like spam */
+    }
+  }
+  const stable = /^(USDC|USDT|USD₮|DAI|USDS|PYUSD|USDBC)$/i;
+  const priced = b.unpriced.flatMap((t) => {
+    const p = best.get(String(t.contract).toLowerCase());
+    if (!p || p.liq < MIN_LIQUIDITY) return [];
+    return [{ ...t, price: stable.test(t.symbol) && Math.abs(p.price - 1) < 0.02 ? 1 : p.price }];
+  });
+  const assets = [...b.assets, ...priced].sort((x, y) => (y.price ?? 0) * y.amount - (x.price ?? 0) * x.amount);
+  return { ...b, assets, unpriced: undefined };
 }
 const fmt = (n: number) => (n >= 1000 ? Math.round(n).toLocaleString() : n >= 0.995 ? n.toLocaleString(undefined, { maximumFractionDigits: 2 }) : String(Number(n.toPrecision(2))));
 
@@ -612,6 +644,7 @@ function Tip({ saved, fid, cast, onClose, who, onSpent, onPay, onManage, onRecon
     setError('');
     setLoading(true);
     api<Balance>('balance', saved.key, { chainId })
+      .then(withBrowserPrices)
       .then((b) => live && setBalance(b))
       .catch((e) => live && setError((e as Error).message))
       .finally(() => live && setLoading(false));
@@ -952,7 +985,7 @@ function Thank({ saved, cast, onClose, onSpent }: { saved: Saved; cast: Cast; on
         setPicked(new Set(all.filter((r) => start.has(r.how) && !thanked.includes(r.fid) && ready.has(r.fid)).map((r) => r.fid)));
       });
     });
-    api<Balance>('balance', saved.key, { chainId: 8453 }).then(setBalance, (e) => setError((e as Error).message));
+    api<Balance>('balance', saved.key, { chainId: 8453 }).then(withBrowserPrices).then(setBalance, (e) => setError((e as Error).message));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cast.hash]);
 

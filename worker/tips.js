@@ -180,25 +180,25 @@ async function chainAssets(key, chainId) {
   const list = [];
   const nativeAmount = native ? amount(native) : 0;
   list.push({ symbol: chain.native, name: chain.native, contract: null, decimals: native?.decimals ?? (chainId === SOLANA ? 9 : 18), amount: nativeAmount, price: nPrice });
+  const unpriced = []; // tokens DexScreener couldn't be asked about: the page prices them itself
   for (const t of tokens) {
     if (USDC_BY_CHAIN[chainId] && String(t.tokenContract).toLowerCase() === USDC_BY_CHAIN[chainId]) {
       list.push({ symbol: 'USDC', name: t.name ?? 'USD Coin', contract: t.tokenContract, decimals: t.decimals, amount: amount(t), price: 1 });
       continue;
     }
     const p = prices[norm(chain.dex, t.tokenContract)];
-    if (!p && (prices.failed || !chain.dex)) {
-      // No price data to judge it by (DexScreener down, or a chain it doesn't cover): show it, unpriced
-      list.push({ symbol: t.symbol, name: t.name, contract: t.tokenContract, decimals: t.decimals, amount: amount(t), price: null });
+    if (!p && prices.failed) {
+      unpriced.push({ symbol: t.symbol, name: t.name, contract: t.tokenContract, decimals: t.decimals, amount: amount(t) });
       continue;
     }
-    if (!p || p.liq < MIN_LIQUIDITY) continue;
+    if (!p || p.liq < MIN_LIQUIDITY) continue; // unpriced or thinly traded: most likely airdropped spam
     // Dollar stablecoins count as exactly $1, so a "$0.25" tip sends 0.25, not 0.249988
     const stable = /^(USDC|USDT|USD₮|DAI|USDS|PYUSD|USDBC)$/i.test(t.symbol ?? '') && Math.abs(p.price - 1) < 0.02;
     list.push({ symbol: t.symbol, name: t.name, contract: t.tokenContract, decimals: t.decimals, amount: amount(t), price: stable ? 1 : p.price });
   }
   list.sort((x, y) => (y.price ?? 0) * y.amount - (x.price ?? 0) * x.amount);
   // wallet: where tips are sent from, so where to add funds
-  return { chain: { id: chainId, ...chain }, wallet: data.walletAddress ?? null, nativeAmount, assets: list };
+  return { chain: { id: chainId, ...chain }, wallet: data.walletAddress ?? null, nativeAmount, assets: list, ...(unpriced.length ? { unpriced } : {}) };
 }
 
 export async function tipBalance(request) {
