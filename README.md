@@ -32,7 +32,7 @@ Everything is saved in your browser. Posting keys are created by the browser as 
 
 **GIFs:** the GIF button searches Tenor through the Worker (`/api/gifs`, using the keyless Tenor mirror from [Kite](https://github.com/sah-ban/kite)), so browsers never contact the GIF source directly. A picked GIF is attached by its `media.tenor.com` link; nothing is uploaded (see `worker/gifs.js`).
 
-**Treats:** 🐾 Treat sends tokens to anyone on your feed; see [Treats, powered by Quidli Connect](#treats-powered-by-quidli-connect).
+**Treats:** 🐟 Treat sends tokens to anyone on your feed; see [Treats, powered by Quidli Connect](#treats-powered-by-quidli-connect).
 
 **Stickers:** the Sticker button in the composer follows the community [sticker pack draft](https://vibeshift.onchain.cooking/miniapps/vibeshift/stickers/INTEGRATION.md) (format `farcaster-sticker-pack` v1, with the draft 0.2 `#sticker=v1` marker). A sticker is an ordinary image embed, so every app shows it; TabbyCats shows marked ones small and frameless. Only TabbyCats's own pack comes installed (ten cat stickers at 200×200, `public/stickers/tabbycats/pack.json`, made with `scripts/make-stickers.mjs`, cat faces from Noto Emoji, free for any app to use and mirror); Browse packs lists the public directory in its own order, and any pack can be added by link (saved on this device only). Stickers a pack labels as charges (like the Network Code pack's accusations) are grouped under **NSFNS**, not safe for Network School. Quilcast's own sticker packs work too: their stickers (`quilcast.com/st/<pack>/<sticker>.webp`) show as stickers, tapping one offers its pack, Quilcast's pack links (`stickers.quilcast.com/<id>`) open the same Add pack pop-up, and Quilcast packs from the directory are listed in Browse packs (read through an adapter in `worker/stickers.js`). Packs can be shared: Share in the picker copies `tabbycats.party/?stickers=<pack link>`, which opens an Add pack pop-up, and tapping a sticker in a cast opens its pack the same way. The Worker fetches packs for the page with size and format checks (`worker/stickers.js`).
 
@@ -46,13 +46,13 @@ The app's own accounts are [@tabbycats](https://farcaster.xyz/tabbycats) on Farc
 
 Treat anyone on your feed with tokens, whether they're on Farcaster or Hypersnap, right from the cast, without leaving TabbyCats or switching wallets.
 
-- **One button.** 🐾 Treat on a cast (or a profile card, or a shared feed's "Paw-picked by" credit) sends that account a treat. On your own casts, the same button treats everyone who engaged in one go: replied and quoted start ticked, recast and liked start unticked, and you set one amount per person.
+- **One button.** 🐟 Treat on a cast (or a profile card, or a shared feed's "Paw-picked by" credit) sends that account a treat. On your own casts, the same button treats everyone who engaged in one go: replied and quoted start ticked, recast and liked start unticked, and you set one amount per person.
 - **Your spending wallet, not your account's.** Treats come from your [Quidli Connect](https://connect.quid.li) wallet, never the wallet that owns your Farcaster or Hypersnap account. Keep in it only what you want to spend.
 - **A daily limit you set.** TabbyCats won't send more than your limit in a day.
 - **Any token, any Connect chain.** USDC on Base by default, or any token you hold on Connect's other chains. Your Connect wallet also needs a little of the chain's own coin for network fees (a few cents of ETH on Base).
 - **Receiving.** Accounts that exist on both networks (everyone from before the Nov 12, 2026 split) receive automatically, wherever they've chosen in Connect. Accounts made on Hypersnap set up receiving once at `tabbycats.party/?treats=receive`. Until they do, senders get a "Let them know" link instead of paying.
 
-**Setting it up:** sign in at [connect.quid.li](https://connect.quid.li), turn on Smart Send, copy your API key, and paste it into TabbyCats the first time you press 🐾 Treat. After that, each treat is one tap, with no signing step.
+**Setting it up:** sign in at [connect.quid.li](https://connect.quid.li), turn on Smart Send, copy your API key, and paste it into TabbyCats the first time you press 🐟 Treat. After that, each treat is one tap, with no signing step.
 
 **Details for developers:**
 - **Payments.** Payments use Connect's Smart Send (`/drop`). Amounts are in dollars, priced with DexScreener, which also hides airdropped spam tokens (dollar stablecoins count as exactly $1).

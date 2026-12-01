@@ -1,4 +1,4 @@
-// 🐾 Tips with Quidli Connect. You connect your own Connect API key once (Smart Send on), and
+// 🐟 Tips with Quidli Connect. You connect your own Connect API key once (Smart Send on), and
 // then tipping is one tap from your Connect wallet to theirs, no signing step. USDC on Base by
 // default; any real token on Connect's other chains. The sender's Connect wallet pays the network fee
 // (gas) in the chain's own coin, Base included, so it needs a little of that too.
@@ -96,7 +96,7 @@ function NotSetUp({ who, cast, onClose }: { who: string; cast?: Cast; onClose: (
   const write = useWrite();
   return (
     <>
-      <div className="tip-icon">🐾</div>
+      <div className="tip-icon">🐟</div>
       <h2>{who.startsWith('fid ') ? "This account can't receive treats yet" : `${who} can't receive treats yet`}</h2>
       <p className="hint">Accounts made on Hypersnap connect Quidli once to get treats. Let them know, and send it once they have.</p>
       <div className="tip-actions tip-share">
@@ -108,7 +108,7 @@ function NotSetUp({ who, cast, onClose }: { who: string; cast?: Cast; onClose: (
           onClick={() => {
             onClose();
             // A reply when there's a cast; otherwise a new cast that mentions them
-            write.compose(cast, `${cast ? 'I' : `${who} I`} tried to send you a treat on TabbyCats 🐾 set up treats here and I'll send it: ${RECEIVE_LINK}`);
+            write.compose(cast, `${cast ? 'I' : `${who} I`} tried to send you a treat on TabbyCats 🐟 set up treats here and I'll send it: ${RECEIVE_LINK}`);
           }}
         >
           Let them know
@@ -242,7 +242,7 @@ export function TipButton({ fid, cast, className = '' }: { fid: number; cast?: C
   return (
     <>
       <button className={className} title="Send a treat" onClick={() => setOpen(true)}>
-        🐾 Treat
+        🐟 Treat
       </button>
       {open && createPortal(<TipModal fid={fid} cast={cast} onClose={() => setOpen(false)} />, document.body)}
     </>
@@ -345,7 +345,7 @@ function Setup({ onDone, onCancel }: { onDone: (s: Saved, st: Status) => void; o
 
   return (
     <>
-      <div className="tip-icon">🐾</div>
+      <div className="tip-icon">🐟</div>
       <h2>Treats with Quidli</h2>
       <p className="hint">Treats come from your Quidli Connect wallet: USDC on Base by default, or any token on Connect's other chains. Keep a little of the chain's own coin there too (a few cents of ETH on Base) for network fees. Set it up once, then every treat is one tap.</p>
       <ol className="tip-steps">
@@ -629,7 +629,7 @@ function Tip({ saved, fid, cast, onClose, who, onSpent, onPay, onManage, onRecon
   if (state === 'sent')
     return (
       <>
-        <div className="tip-icon">🐾</div>
+        <div className="tip-icon">🐟</div>
         <h2>{who.startsWith('fid ') ? `Sent ${money(usd)}` : `Sent ${money(usd)} to ${who}`}</h2>
         <p className="hint">
           {tokens && asset ? `${fmt(tokens)} ${asset.symbol}` : asset?.symbol} on {balance?.chain.name}, from your Connect wallet.
@@ -649,7 +649,7 @@ function Tip({ saved, fid, cast, onClose, who, onSpent, onPay, onManage, onRecon
               // A reply to the cast you tipped (or a new cast, for a feed credit), ready to edit and post
               const detail = tokens && asset ? ` (${fmt(tokens)} ${asset.symbol} on ${balance?.chain.name})` : '';
               // Credits read as part of the sentence (on @tabbycats via @quidli); the sender can delete them
-              const text = cast ? `🐾 sent you a ${money(usd)} treat on @tabbycats via @quidli${detail}` : `🐾 sent ${who} a ${money(usd)} treat for their feed on @tabbycats via @quidli${detail}`;
+              const text = cast ? `🐟 sent you a ${money(usd)} treat on @tabbycats via @quidli${detail}` : `🐟 sent ${who} a ${money(usd)} treat for their feed on @tabbycats via @quidli${detail}`;
               onClose();
               write.compose(cast, hash ? `${text}\n${explorer}` : text);
             }}
@@ -661,7 +661,7 @@ function Tip({ saved, fid, cast, onClose, who, onSpent, onPay, onManage, onRecon
     );
   return (
     <>
-      <div className="tip-icon">🐾</div>
+      <div className="tip-icon">🐟</div>
       <h2>{who.startsWith('fid ') ? 'Send a treat' : `Treat ${who}`}</h2>
       {left <= 0 ? (
         <p className="tip-limit-hit">
@@ -727,7 +727,7 @@ function Tip({ saved, fid, cast, onClose, who, onSpent, onPay, onManage, onRecon
 function Manage({ saved, status, onLimit, onBack, onDisconnect }: { saved: Saved; status: Status | null; onLimit: (l: number) => void; onBack: () => void; onDisconnect: () => void }) {
   return (
     <>
-      <div className="tip-icon">🐾</div>
+      <div className="tip-icon">🐟</div>
       <h2>Treats</h2>
       <p className="hint">
         Connected as {status?.username ? `@${status.username}` : 'your Connect account'}
@@ -786,7 +786,7 @@ export function ThankButton({ cast }: { cast: Cast }) {
   return (
     <>
       <button title="Treat the accounts that replied, quoted, recast or liked" onClick={() => setOpen(true)}>
-        🐾 Treat
+        🐟 Treat
       </button>
       {open && createPortal(<ThankModal cast={cast} onClose={() => setOpen(false)} />, document.body)}
     </>
@@ -959,7 +959,7 @@ function Thank({ saved, cast, onClose, onSpent }: { saved: Saved; cast: Cast; on
   if (state === 'sent')
     return (
       <>
-        <div className="tip-icon">🐾</div>
+        <div className="tip-icon">🐟</div>
         <h2>
           Sent {money(per)} each to {sent.fids.length} {sent.fids.length === 1 ? 'account' : 'accounts'}
         </h2>
@@ -977,7 +977,7 @@ function Thank({ saved, cast, onClose, onSpent }: { saved: Saved; cast: Cast; on
 
   return (
     <>
-      <div className="tip-icon">🐾</div>
+      <div className="tip-icon">🐟</div>
       <h2>Treat every account that engaged</h2>
       {!repliers && <p className="hint">Finding who replied, quoted, recast and liked…</p>}
       {repliers && !repliers.length && <p className="hint">No one else has engaged with this cast yet.</p>}
@@ -1084,7 +1084,7 @@ function ThankReply({ fids, per, hash, cast, onClose }: { fids: number[]; per: n
       onClick={() => {
         const who = names.map((n) => `@${n}`).join(' ');
         onClose();
-        write.compose(cast, `🐾 thanks for the love! sent ${money(per)} treats to ${who} on @tabbycats via @quidli${hash ? `\nhttps://basescan.org/tx/${hash}` : ''}`);
+        write.compose(cast, `🐟 thanks for the love! sent ${money(per)} treats to ${who} on @tabbycats via @quidli${hash ? `\nhttps://basescan.org/tx/${hash}` : ''}`);
       }}
     >
       Reply about it
@@ -1107,13 +1107,13 @@ export function ReceiveModal({ onClose }: { onClose: () => void }) {
         </button>
         {farcasterOnly ? (
           <>
-            <div className="tip-icon">🐾</div>
+            <div className="tip-icon">🐟</div>
             <h2>You're all set</h2>
             <p className="hint">Your account is on both Farcaster and Hypersnap, so treats reach you through Quidli Connect automatically. Sign in at connect.quid.li to see them.</p>
           </>
         ) : !native ? (
           <>
-            <div className="tip-icon">🐾</div>
+            <div className="tip-icon">🐟</div>
             <h2>Receive treats</h2>
             <p className="hint">Sign in to TabbyCats with your Hypersnap account first (the recovery phrase sign-in), then open this link again.</p>
             <div className="tip-actions tip-share">
@@ -1126,7 +1126,7 @@ export function ReceiveModal({ onClose }: { onClose: () => void }) {
           <Setup onDone={(s) => (save(s), setSaved(s))} onCancel={onClose} />
         ) : (
           <>
-            <div className="tip-icon">🐾</div>
+            <div className="tip-icon">🐟</div>
             <h2>Receive treats</h2>
             <ReceiveTips saved={saved} />
           </>
