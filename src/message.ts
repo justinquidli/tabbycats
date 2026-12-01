@@ -65,11 +65,12 @@ class Writer {
 
 const castId = (c: CastIdBytes) => new Writer().uint(1, c.fid).bytesField(2, c.hash);
 
-export function castAddBody(b: { text: string; mentions: number[]; mentionsPositions: number[]; parentCastId?: CastIdBytes; embeds?: string[] }) {
+export function castAddBody(b: { text: string; mentions: number[]; mentionsPositions: number[]; parentCastId?: CastIdBytes; embeds?: (string | CastIdBytes)[] }) {
   const w = new Writer().packed(2, b.mentions);
   if (b.parentCastId) w.message(3, castId(b.parentCastId));
   w.string(4, b.text).packed(5, b.mentionsPositions);
-  for (const url of b.embeds ?? []) w.message(6, new Writer().string(1, url)); // Embed { url = 1 }
+  // Embed { url = 1, cast_id = 2 }: a link or picture, or a quoted cast
+  for (const e of b.embeds ?? []) w.message(6, typeof e === 'string' ? new Writer().string(1, e) : new Writer().message(2, castId(e)));
   return w;
 }
 

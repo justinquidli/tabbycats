@@ -74,6 +74,7 @@ export interface WriteApi {
   accounts: Accounts;
   signIn: (network?: Network) => void;
   compose: (parent?: Cast, text?: string) => void; // text: start the composer with this (e.g. a tip note)
+  quote: (cast: Cast) => void; // a new cast with this one attached
   react: (kind: 'like' | 'recast', cast: Cast) => Promise<void>;
 }
 
@@ -81,6 +82,7 @@ export const WriteContext = createContext<WriteApi>({
   accounts: {},
   signIn: () => {},
   compose: () => {},
+  quote: () => {},
   react: async () => {},
 });
 
@@ -301,12 +303,16 @@ export function Composer({
   parentName,
   replyNetwork,
   initialText,
+  quote,
+  quoteName,
   onClose,
   onSent,
 }: {
   accounts: Accounts;
   parent?: Cast;
   parentName?: string;
+  quote?: Cast; // quote this cast: it's attached below your text
+  quoteName?: string;
   replyNetwork?: Network; // replies go to the network chosen for the cast
   initialText?: string;
   onClose: () => void;
@@ -403,8 +409,9 @@ export function Composer({
   }, [text]);
   const [removedLinks, setRemovedLinks] = useState<Set<string>>(new Set());
   const photoSlots = photos.filter((p) => !p.error).length;
-  const linkCards = castEmbeds(settled, [], removedLinks).slice(0, Math.max(0, 2 - photoSlots));
-  const canSend = !busy && !uploading && (!!text.trim() || ready.length > 0) && bytes <= limit;
+  const slots = quote ? 1 : 2; // a cast carries two attachments; a quoted cast takes one
+  const linkCards = castEmbeds(settled, [], removedLinks).slice(0, Math.max(0, slots - photoSlots));
+  const canSend = !busy && !uploading && (!!text.trim() || ready.length > 0 || !!quote) && bytes <= limit;
 
   const insert = (snippet: string) => {
     const el = box.current;
@@ -433,10 +440,12 @@ export function Composer({
 
   const send = async () => {
     if (!canSend) return;
+    if (quote && ready.length > 1) return setError('With a quote, one photo or GIF fits. Remove one to post.');
     setBusy(true);
     setError('');
     try {
-      const sent = await postCast(targets, text, parent ? { fid: parent.fid, hash: parent.hash } : undefined, castEmbeds(text, ready, removedLinks));
+      const attached = castEmbeds(text, ready, removedLinks).slice(0, slots);
+      const sent = await postCast(targets, text, parent ? { fid: parent.fid, hash: parent.hash } : undefined, quote ? [...attached, { fid: quote.fid, hash: quote.hash }] : attached);
       const missed = targets.filter((t) => !sent.posted.includes(t.network)).map((t) => NETWORKS[t.network].label);
       onSent(missed.length ? `Sent, but not to ${missed.join(' or ')} this time` : undefined);
       onClose();
@@ -447,8 +456,8 @@ export function Composer({
   };
 
   return (
-    <Modal label={parent ? 'Reply' : 'New cast'} onClose={onClose} className="composer">
-      <h2>{parent ? `Reply to @${parentName ?? parent.fid}` : 'New cast'}</h2>
+    <Modal label={parent ? 'Reply' : quote ? 'Quote cast' : 'New cast'} onClose={onClose} className="composer">
+      <h2>{parent ? `Reply to @${parentName ?? parent.fid}` : quote ? `Quote ${quoteName ? `@${quoteName}` : 'cast'}` : 'New cast'}</h2>
       {parent && <blockquote className="quote">{parent.text.slice(0, 200)}</blockquote>}
       <div className="composer-box">
         <textarea
@@ -484,7 +493,7 @@ export function Composer({
             }
             if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) send();
           }}
-          placeholder={parent ? 'Write your reply…' : 'What has your whiskers twitching?'}
+          placeholder={parent ? 'Write your reply…' : quote ? 'Add your take…' : 'What has your whiskers twitching?'}
           rows={5}
           aria-autocomplete="list"
         />
@@ -522,6 +531,11 @@ export function Composer({
             </figure>
           ))}
         </div>
+      )}
+      {quote && (
+        <blockquote className="quote quote-attached">
+          <b>{quoteName ? `@${quoteName}` : 'Quoted cast'}</b> {quote.text.slice(0, 200)}
+        </blockquote>
       )}
       {linkCards.length > 0 && (
         <div className="composer-links">

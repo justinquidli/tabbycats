@@ -191,7 +191,7 @@ export default function App() {
     setSignInNote(note);
     setSigningInRaw(n);
   };
-  const [composing, setComposing] = useState<{ parent?: Cast; network?: Network; text?: string } | null>(null);
+  const [composing, setComposing] = useState<{ parent?: Cast; network?: Network; text?: string; quote?: Cast } | null>(null);
   const hasAccount = Object.keys(accounts).length > 0;
   useEffect(() => {
     fetchSharedFeed().then((f) => {
@@ -295,6 +295,7 @@ export default function App() {
         if (network) setComposing({ parent, network, text });
         else needOtherNetwork(parent, 'reply to');
       },
+      quote: (cast: Cast) => (hasAccount ? setComposing({ quote: cast }) : setSigningIn('choose')),
       react: async (kind: 'like' | 'recast', original: Cast) => {
         const cast = await withAllNetworks(original);
         const network = writableNetwork(cast);
@@ -600,8 +601,10 @@ export default function App() {
           parentName={composing.parent ? peekProfile(composing.parent.network, composing.parent.fid)?.username : undefined}
           replyNetwork={composing.network}
           initialText={composing.text}
+          quote={composing.quote}
+          quoteName={composing.quote ? peekProfile(composing.quote.network, composing.quote.fid)?.username : undefined}
           onClose={() => setComposing(null)}
-          onSent={(note) => flash(note ?? (composing.parent ? 'Reply sent 🐾' : 'Cast sent 🐾'))}
+          onSent={(note) => flash(note ?? (composing.parent ? 'Reply sent 🐾' : composing.quote ? 'Quote sent 🐾' : 'Cast sent 🐾'))}
         />
       )}
       {showAbout && <AboutModal state={state} onClose={() => setShowAbout(false)} />}

@@ -577,6 +577,13 @@ function CastCardBody({ cast, onMute, linkcast, cardRef }: CastCardProps & { car
   const [copied, setCopied] = useState(false);
   const write = useWrite();
   const [done, setDone] = useState<{ like?: boolean; recast?: boolean }>({});
+  const [recastMenu, setRecastMenu] = useState(false); // Recast or Quote
+  useEffect(() => {
+    if (!recastMenu) return;
+    const close = (e: MouseEvent) => !(e.target as Element).closest?.('.recast-wrap') && setRecastMenu(false);
+    document.addEventListener('click', close);
+    return () => document.removeEventListener('click', close);
+  }, [recastMenu]);
   const [failed, setFailed] = useState('');
   const doReact = async (kind: 'like' | 'recast') => {
     if (done[kind]) return;
@@ -643,9 +650,21 @@ function CastCardBody({ cast, onMute, linkcast, cardRef }: CastCardProps & { car
             <button onClick={() => write.compose(cast)} title="Reply">
               💬 Reply
             </button>
-            <button className={done.recast ? 'on' : ''} onClick={() => doReact('recast')} title="Recast">
-              🔁 {done.recast ? 'Recasted' : 'Recast'}
-            </button>
+            <span className="recast-wrap">
+              <button className={done.recast ? 'on' : recastMenu ? 'open' : ''} onClick={() => setRecastMenu(!recastMenu)} title="Recast or quote" aria-expanded={recastMenu}>
+                🔁 {done.recast ? 'Recasted' : 'Recast'}
+              </button>
+              {recastMenu && (
+                <span className="recast-menu" role="menu">
+                  <button role="menuitem" disabled={done.recast} onClick={() => (setRecastMenu(false), doReact('recast'))}>
+                    🔁 {done.recast ? 'Recasted' : 'Recast'}
+                  </button>
+                  <button role="menuitem" onClick={() => (setRecastMenu(false), write.quote(cast))}>
+                    💬 Quote
+                  </button>
+                </span>
+              )}
+            </span>
             <button className={done.like ? 'on' : ''} onClick={() => doReact('like')} title="Like">
               {done.like ? '❤️ Liked' : '🤍 Like'}
             </button>
