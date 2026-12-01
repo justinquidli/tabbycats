@@ -13,8 +13,8 @@ export type Source = 'combined' | 'farcaster' | 'hypersnap';
 
 export const SOURCES: Record<Source, { label: string; tag: string; about: string }> = {
   combined: { label: 'Combined', tag: 'Both', about: 'Farcaster and Hypersnap together, without duplicates' },
-  farcaster: { label: 'Farcaster', tag: 'Farcaster', about: 'Posts written in Farcaster apps' },
-  hypersnap: { label: 'Hypersnap', tag: 'Hypersnap', about: 'Posts written in Hypersnap apps, plus native Hypersnap accounts' },
+  farcaster: { label: 'Farcaster', tag: 'Farcaster', about: 'Casts written in Farcaster apps' },
+  hypersnap: { label: 'Hypersnap', tag: 'Hypersnap', about: 'Casts written in Hypersnap apps, plus native Hypersnap accounts' },
 };
 
 export const ALL_SOURCES = Object.keys(SOURCES) as Source[];

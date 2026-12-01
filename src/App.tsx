@@ -436,7 +436,7 @@ export default function App() {
                 {state.onboarded && state.columns.length > 0 ? 'Replace my tabs' : 'Use this board'}
               </button>
             </div>
-            <p className="hint">Sign in again on this device to post. Your sign-in stays on the other one.</p>
+            <p className="hint">Sign in again on this device to cast. Your sign-in stays on the other one.</p>
           </>
         )}
       </div>

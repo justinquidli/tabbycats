@@ -110,18 +110,20 @@ function Modal({ label, onClose, className = '', children }: { label: string; on
 export function SignInChooser({ accounts, onPick, onClose }: { accounts: Accounts; onPick: (n: Network) => void; onClose: () => void }) {
   return (
     <Modal label="Sign in" onClose={onClose} className="chooser">
-      <h2>Sign in to post</h2>
-      <p className="hint">Pick where your posts go. Each gives TabbyCats its own posting key.</p>
-      <button className="choice" disabled={!!accounts.farcaster} onClick={() => onPick('farcaster')}>
-        <span className="net net-farcaster">Farcaster</span>
-        <b>{accounts.farcaster ? 'Signed in' : 'Approve with the Farcaster app'}</b>
-        <small>Scan a QR code and approve on your phone. Posts to Farcaster only.</small>
-      </button>
-      <button className="choice" disabled={!!accounts.hypersnap} onClick={() => onPick('hypersnap')}>
-        <span className="net net-hypersnap">Hypersnap</span>
-        <b>{accounts.hypersnap ? 'Signed in' : 'Connect wallet or use your recovery phrase'}</b>
-        <small>Posts to Hypersnap.</small>
-      </button>
+      <h2>Sign in to cast</h2>
+      <p className="hint">Pick where your casts go. Each gives TabbyCats its own posting key.</p>
+      <div className="choices">
+        <button className="choice" disabled={!!accounts.farcaster} onClick={() => onPick('farcaster')}>
+          <span className="net net-farcaster">Farcaster</span>
+          <b>{accounts.farcaster ? 'Signed in' : 'Approve with the Farcaster app'}</b>
+          <small>Scan a QR code and approve on your phone. Casts to Farcaster.</small>
+        </button>
+        <button className="choice" disabled={!!accounts.hypersnap} onClick={() => onPick('hypersnap')}>
+          <span className="net net-hypersnap">Hypersnap</span>
+          <b>{accounts.hypersnap ? 'Signed in' : 'Connect wallet or use your recovery phrase'}</b>
+          <small>Casts to Hypersnap.</small>
+        </button>
+      </div>
     </Modal>
   );
 }
@@ -199,7 +201,7 @@ export function FarcasterSignIn({ note, onClose, onDone }: { note?: string; onCl
             On your phone? Open Farcaster
           </a>
           <p className="hint">
-            TabbyCats gets a key that can post as you. It can't move your account or funds, and you can remove it any time in
+            TabbyCats gets a key that can cast as you. It can't move your account or funds, and you can remove it any time in
             Farcaster's settings under Connected apps.
           </p>
         </>
@@ -285,7 +287,7 @@ export function HypersnapSignIn({ note, onClose, onDone }: { note?: string; onCl
         </>
       ) : (
         <>
-          <p>Enter your account's recovery phrase to let TabbyCats post for you on Hypersnap.</p>
+          <p>Enter your account's recovery phrase to let TabbyCats cast for you on Hypersnap.</p>
           <textarea
             value={phrase}
             onChange={(e) => setPhrase(e.target.value)}
@@ -487,7 +489,7 @@ export function Composer({
 
   const send = async () => {
     if (!canSend) return;
-    if (quote && ready.length > 1) return setError('With a quote, one photo or GIF fits. Remove one to post.');
+    if (quote && ready.length > 1) return setError('With a quote, one photo or GIF fits. Remove one to cast.');
     setBusy(true);
     setError('');
     try {
@@ -703,11 +705,11 @@ export function Composer({
       </div>
       {everywhere ? (
         <p className="hint">
-          Posting to {targets.map((t) => NETWORKS[t.network].label).join(' and ')} as @{account.username ?? account.fid}
+          Casting to {targets.map((t) => NETWORKS[t.network].label).join(' and ')} as @{account.username ?? account.fid}
         </p>
       ) : !parent && available.length > 1 ? (
         <div className="composer-network">
-          <span className="hint">Post to</span>
+          <span className="hint">Cast to</span>
           <div className="switch small" role="radiogroup" aria-label="Network">
             {available.map((n) => (
               <button key={n} role="radio" aria-checked={n === network} className={n === network ? 'on' : ''} onClick={() => setNetwork(n)}>
@@ -719,7 +721,7 @@ export function Composer({
         </div>
       ) : (
         <p className="hint">
-          Posting to {NETWORKS[network].label} as @{account.username ?? account.fid}
+          Casting to {NETWORKS[network].label} as @{account.username ?? account.fid}
           {/* A Farcaster sign-in key doesn't carry over to Hypersnap (keys made after the split), so say so,
               for accounts that also exist on Hypersnap: the recovery-phrase key reaches both */}
           {network === 'farcaster' && !accounts.hypersnap && account.fid < 2 ** 32 && (!parent || parentOn.includes('hypersnap')) && (
@@ -728,7 +730,7 @@ export function Composer({
               <button className="link" onClick={() => signIn('hypersnap')}>
                 Sign in with Hypersnap
               </button>{' '}
-              to post on both.
+              to cast on both.
             </span>
           )}
         </p>

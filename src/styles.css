@@ -1232,8 +1232,26 @@ button.brand {
   padding: 1px 6px;
 }
 
-/* Sign-in chooser */
+/* Sign-in chooser: the two networks side by side (stacked on phones) */
+.modal.chooser {
+  max-width: 560px;
+}
+
+.chooser .choices {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+@media (max-width: 520px) {
+  .chooser .choices {
+    grid-template-columns: 1fr;
+  }
+}
+
 .chooser .choice {
+  align-content: start;
   width: 100%;
   display: grid;
   grid-template-columns: 1fr;
