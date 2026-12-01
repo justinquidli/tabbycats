@@ -1256,13 +1256,13 @@ export interface ReceivedTreat {
 }
 
 // Only the account itself can read its list: the request is signed with one of its posting keys
-export function useReceivedTreats(fid?: number): ReceivedTreat[] {
+// `nudge` changes whenever something new lands in Notifications: a good moment to look for treats too
+export function useReceivedTreats(fid?: number, nudge = 0): ReceivedTreat[] {
   const { accounts } = useWrite();
   const account = fid ? Object.values(accounts).find((a) => a?.fid === fid) : undefined;
   const [treats, setTreats] = useState<ReceivedTreat[]>([]);
   useEffect(() => {
-    setTreats([]);
-    if (!fid || !account) return;
+    if (!fid || !account) return setTreats([]);
     let live = true;
     const load = async () => {
       const signer = await getSigner(account.signer);
@@ -1284,7 +1284,7 @@ export function useReceivedTreats(fid?: number): ReceivedTreat[] {
       clearInterval(timer);
       document.removeEventListener('visibilitychange', onShow);
     };
-  }, [fid, account?.signer]);
+  }, [fid, account?.signer, nudge]);
   return treats;
 }
 

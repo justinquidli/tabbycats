@@ -284,7 +284,8 @@ export function Notifications({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [liveActions, ownByHash]);
 
-  const treats = useReceivedTreats(fid); // only when it's your own account (signed with your key)
+  // Only when it's your own account (signed with your key); looked at again whenever something new arrives
+  const treats = useReceivedTreats(fid, fh.casts.length + liveActions.length);
   const items = useMemo(() => {
     if (!fid || !backlog) return [];
     const isMuted = (f: number) => muted.has(`farcaster:${f}`) || muted.has(`hypersnap:${f}`);
