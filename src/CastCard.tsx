@@ -124,7 +124,7 @@ function Mention({ network, fid }: { network: Network; fid: number }) {
   );
 }
 
-export function CastText({ cast }: { cast: Cast }) {
+export function CastText({ cast, clamp }: { cast: Cast; clamp?: boolean }) {
   // Mentions are stored as UTF-8 byte offsets into the text.
   const segments = useMemo(() => {
     if (!cast.mentions.length) return [{ text: cast.text }];
@@ -145,7 +145,7 @@ export function CastText({ cast }: { cast: Cast }) {
   const hasSticker = cast.embeds.some((e) => e.url && (isStickerUrl(e.url) || known?.images[e.url.split('#')[0]]));
   const clean = (t: string) => (hasSticker ? t.replace(SHORTCODE, (m, pack: string) => (known?.packs[pack.toLowerCase()] || /^quilcast/i.test(pack) ? '' : m)) : t);
   return (
-    <p className="cast-text">
+    <p className={clamp ? 'cast-text clamped' : 'cast-text'}>
       {segments.map((s, i) =>
         s.fid !== undefined ? <Mention key={i} network={cast.network} fid={s.fid} /> : <Linkified key={i} text={clean(s.text!).replace(/\s+$/, i === segments.length - 1 ? '' : '$&')} />,
       )}
@@ -610,6 +610,8 @@ function CastCardBody({ cast, onMute, linkcast, inThread, cardRef }: CastCardPro
   const p = useProfile(cast.network, cast.fid);
   const [openMenu, setOpenMenu] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [more, setMore] = useState(false);
+  const clamp = !inThread && !more && cast.text.length > 900; // long casts start at about 12 lines in a tab
   const write = useWrite();
   const [done, setDone] = useState<{ like?: boolean; recast?: boolean }>({});
   const [recastMenu, setRecastMenu] = useState(false); // Recast or Quote
@@ -678,7 +680,18 @@ function CastCardBody({ cast, onMute, linkcast, inThread, cardRef }: CastCardPro
           <NetworkTag cast={cast} />
         </header>
         {cast.parent && !inThread && <ReplyTo cast={cast} />}
-        <CastText cast={cast} />
+        <CastText cast={cast} clamp={clamp} />
+        {clamp && (
+          <button
+            className="link show-more"
+            onClick={(e) => {
+              e.stopPropagation();
+              setMore(true);
+            }}
+          >
+            Show more
+          </button>
+        )}
         <Embeds cast={cast} />
         {/* signed out: these open sign-in for this cast's network */}
         {(

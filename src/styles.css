@@ -525,6 +525,19 @@ time {
   overflow-wrap: anywhere;
 }
 
+.cast-text.clamped {
+  display: -webkit-box;
+  -webkit-line-clamp: 12;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.show-more {
+  margin-top: 2px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
 .mention {
   color: var(--burnt-orange);
   font-weight: 600;

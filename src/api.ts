@@ -1,7 +1,7 @@
 export type Network = 'farcaster' | 'hypersnap';
 
 // Public Hypersnap nodes; the one in use can be switched in About (saved in this browser).
-export const HYPERSNAP_NODES = ['https://haatz.quilibrium.com', 'https://hypersnap.rainonmeproductions.com'];
+export const HYPERSNAP_NODES = ['https://haatz.quilibrium.com', 'https://hypersnap.rainonmeproductions.com', 'https://hypersnap.imgnai.com'];
 const NODE_KEY = 'tabbycats:hypersnap-node';
 
 function chosenHypersnapNode(): string {

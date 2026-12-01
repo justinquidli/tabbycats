@@ -16,7 +16,10 @@ async function signerFor(account: WriteAccount) {
   return s;
 }
 
-export const CAST_LIMIT = 320; // bytes, for a standard cast
+// Bytes. Up to 320 is a standard cast; longer ones are sent as a long cast (up to 1,024) or a 10K cast.
+// Both networks opened 10K casts to every account on 23 Oct 2026 (it used to need Farcaster Pro).
+export const CAST_LIMIT = 10_000;
+const castType = (bytes: number) => (bytes <= 320 ? 0 : bytes <= 1024 ? 1 : 2);
 
 const hexToBytes = (hex: string) => {
   const h = hex.replace(/^0x/, '');
@@ -154,13 +157,15 @@ export async function postCast(targets: Target[], rawText: string, parent?: Cast
   if (!text && !embeds.length) throw new Error('Write something first');
   if (castBytes(text) > CAST_LIMIT) throw new Error('Too long');
   if (!targets.length) throw new Error('Sign in first');
-  return sendEverywhere(targets, MessageType.CAST_ADD, 5, async (network) =>
-    castAddBody({
-      ...(await extractMentions(network, text)),
+  return sendEverywhere(targets, MessageType.CAST_ADD, 5, async (network) => {
+    const m = await extractMentions(network, text); // the type follows the length once mentions are taken out
+    return castAddBody({
+      ...m,
+      type: castType(castBytes(m.text)),
       embeds: embeds.map((e) => (typeof e === 'string' ? e : { fid: e.fid, hash: hexToBytes(e.hash) })), // links, or a quoted cast
       parentCastId: parent ? { fid: parent.fid, hash: hexToBytes(parent.hash) } : undefined,
-    }),
-  );
+    });
+  });
 }
 
 export async function react(targets: Target[], kind: 'like' | 'recast', target: CastId): Promise<Sent> {
