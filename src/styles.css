@@ -2242,7 +2242,7 @@ button.link {
   display: flex;
   align-items: center;
   gap: 8px;
-  flex-wrap: wrap;
+  width: 100%;
   justify-content: center;
 }
 
@@ -2252,7 +2252,10 @@ button.link {
   color: var(--dark-orange);
 }
 
+/* Chain and token pickers share the row equally, whatever is selected (so the window doesn't shift) */
 .tip-pay select {
+  flex: 1 1 0;
+  min-width: 0;
   max-width: 220px;
 }
 
@@ -3286,4 +3289,13 @@ main.board > section.column:not(.add-column):nth-of-type(even) .credit-tip {
   font-size: 14px;
   color: var(--ink);
   overflow-wrap: anywhere;
+}
+
+/* Treat windows keep one size while you change things (lines like the add-funds box come and go) */
+.modal.tip-modal {
+  width: 100%;
+  max-width: 440px;
+  min-height: min(640px, calc(100vh - 32px));
+  min-height: min(640px, calc(100dvh - 32px));
+  justify-content: flex-start;
 }

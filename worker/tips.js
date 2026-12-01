@@ -51,8 +51,8 @@ async function dexFetch(url) {
   if (hit) return hit.json();
   const r = await fetch(url, { headers: { accept: 'application/json', 'user-agent': 'TabbyCats (+https://tabbycats.party)' }, signal: AbortSignal.timeout(8000) });
   if (!r.ok) {
-    console.log('dexscreener', r.status, url.split('/').slice(-2, -1)[0]);
-    return [];
+    console.log('dexscreener refused', r.status, url.split('/').slice(-2, -1)[0]);
+    throw new Error(`DexScreener answered ${r.status}`);
   }
   const pairs = await r.json();
   if (Array.isArray(pairs)) await caches.default.put(cacheKey, new Response(JSON.stringify(pairs), { headers: { 'cache-control': 'max-age=60' } }));
@@ -62,6 +62,7 @@ async function dexFetch(url) {
 // USD prices (and liquidity) from DexScreener, best pair per token
 async function dexPrices(chain, addresses) {
   const out = {};
+  let failed = false;
   for (let i = 0; i < addresses.length; i += 30) {
     const batch = addresses.slice(i, i + 30);
     try {
@@ -72,12 +73,26 @@ async function dexPrices(chain, addresses) {
         const price = Number(p.priceUsd);
         if (a && price > 0 && (!out[a] || liq > out[a].liq)) out[a] = { price, liq };
       }
-    } catch {
-      /* unpriced tokens just don't show */
+    } catch (e) {
+      failed = true; // DexScreener down or refusing: don't treat its silence as "spam"
+      console.log('dexscreener failed', String(e));
     }
   }
+  Object.defineProperty(out, 'failed', { value: failed });
   return out;
 }
+
+// Official USDC on each chain: always known, always $1, whatever DexScreener says
+const USDC_BY_CHAIN = {
+  8453: '0x833589fcd6edb6e08f4c7c32d4f71b54bda02913',
+  1: '0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48',
+  10: '0x0b2c639c533813f4aa9d7837caf62653d097ff85',
+  42161: '0xaf88d065e77c8cc2239327c5edb3a432268e5831',
+  137: '0x3c499c542cef5e3811e1192ce70d8cc03d5c3359',
+  43114: '0xb97ef9ef8734c71904d8002f8b6bc66dd9c48a6e',
+  480: '0x79a02482a880bce3f13e09da970dc34db4cd24d1',
+  42220: '0xceba9300f2b948710d2653dd7b07f33a8b32118c',
+};
 
 async function nativePrice(symbol) {
   if (symbol === 'USDC') return 1;
@@ -166,7 +181,16 @@ async function chainAssets(key, chainId) {
   const nativeAmount = native ? amount(native) : 0;
   list.push({ symbol: chain.native, name: chain.native, contract: null, decimals: native?.decimals ?? (chainId === SOLANA ? 9 : 18), amount: nativeAmount, price: nPrice });
   for (const t of tokens) {
+    if (USDC_BY_CHAIN[chainId] && String(t.tokenContract).toLowerCase() === USDC_BY_CHAIN[chainId]) {
+      list.push({ symbol: 'USDC', name: t.name ?? 'USD Coin', contract: t.tokenContract, decimals: t.decimals, amount: amount(t), price: 1 });
+      continue;
+    }
     const p = prices[norm(chain.dex, t.tokenContract)];
+    if (!p && (prices.failed || !chain.dex)) {
+      // No price data to judge it by (DexScreener down, or a chain it doesn't cover): show it, unpriced
+      list.push({ symbol: t.symbol, name: t.name, contract: t.tokenContract, decimals: t.decimals, amount: amount(t), price: null });
+      continue;
+    }
     if (!p || p.liq < MIN_LIQUIDITY) continue;
     // Dollar stablecoins count as exactly $1, so a "$0.25" tip sends 0.25, not 0.249988
     const stable = /^(USDC|USDT|USD₮|DAI|USDS|PYUSD|USDBC)$/i.test(t.symbol ?? '') && Math.abs(p.price - 1) < 0.02;
