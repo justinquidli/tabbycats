@@ -226,7 +226,7 @@ function useLinks(on: boolean) {
 }
 
 // What the Cats feed searches for older casts (each result is still checked by isCatCast)
-const CAT_SEARCH = ['cat', 'kitten', 'meow']; // three searches: Cats is a starter feed, so every new visitor runs these
+const CAT_SEARCH = ['cat', 'cats', 'kitten', 'meow']; // search matches whole words only ("cat" won't find "cats"). Four searches: Cats is a starter feed, so every new visitor runs these
 
 // Past casts for a keyword feed, from Hypersnap's search (emoji can't be searched). Each word is
 // searched on its own (hashtags without the #), then everything is re-checked with the feed's own
