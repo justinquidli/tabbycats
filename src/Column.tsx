@@ -158,7 +158,6 @@ function useChannelHistory(urls: string[] = [], perChannel = 60) {
 function useLinks(on: boolean) {
   const [top, setTop] = useState<Cast[]>([]);
   const [period, setPeriod] = useState<'24h' | 'yesterday' | 'latest'>('24h'); // which Linkcast list the top came from
-  const [stale, setStale] = useState(false); // Linkcast isn't answering: this is the last list we had
   const [newer, setNewer] = useState<Cast[]>([]);
   const [loading, setLoading] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -176,13 +175,12 @@ function useLinks(on: boolean) {
     setLoading(true);
     fetch('/api/links/top?v=24h', { cache: 'no-cache' }) // always check back (our server caches it); ?v skips copies kept from the daily-digest version
       .then((r) => (r.ok ? r.json() : Promise.reject()))
-      .then(async (d: { period?: string; stale?: boolean; casts: { fid: number; hash: string }[] }) => {
+      .then(async (d: { period?: string; casts: { fid: number; hash: string }[] }) => {
         d.casts.forEach((c) => seen.add(c.hash));
         const casts = await load(d.casts);
         if (!live) return;
         setTop(casts);
         setPeriod(d.period === 'yesterday' || d.period === 'latest' ? d.period : '24h');
-        setStale(!!d.stale);
       })
       .catch(() => live && setFailed(true))
       .finally(() => live && setLoading(false));
@@ -218,7 +216,7 @@ function useLinks(on: boolean) {
     const isNew = new Set(newer.map((c) => c.hash));
     return new Set(top.map((c) => c.hash).filter((h) => !isNew.has(h)));
   }, [newer, top]);
-  return { list, topHashes, period, stale, loading, failed };
+  return { list, topHashes, period, loading, failed };
 }
 
 // What the Cats feed searches for older casts (each result is still checked by isCatCast)
@@ -971,12 +969,11 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
             col.kind !== 'links'
               ? null
               : isTop && (i === 0 || !links.topHashes.has(all[i - 1].hash))
-                ? (links.period === 'latest'
-                    ? "🔗 Linkcast's latest links · its top list is napping"
-                    : links.period === 'yesterday'
-                      ? "🔥 Yesterday's top links"
-                      : '🔥 Top of the last 24h') +
-                  (links.stale ? " · Linkcast isn't answering, so this is the last list" : '')
+                ? links.period === 'latest'
+                  ? '🔗 Latest links'
+                  : links.period === 'yesterday'
+                    ? "🔥 Yesterday's top links"
+                    : '🔥 Top of the last 24h'
                 : !isTop && i === 0
                   ? 'New since you opened'
                   : null;
