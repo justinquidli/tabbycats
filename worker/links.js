@@ -1,16 +1,19 @@
 // The Linkcast feed comes from Linkcast (linkcast.xyz), a client for discovering links shared on
-// Farcaster. TabbyCats stays off its API (its robots.txt asks tools to) and reads its public pages:
-//  - Top: its live Top 24h page, the last 24 hours' most popular links across Farcaster in Linkcast's
-//    own order (falling back to the daily Top 24h RSS digest if the page can't be read)
+// Farcaster:
+//  - Top: its Top 24h API (api/v1/top/24h, which Linkcast pointed us to), the last 24 hours' most
+//    popular links in Linkcast's own order, with each author's fid. If that doesn't answer: its Top
+//    24h page, then the daily Top 24h RSS digest
 //  - Latest: its Latest RSS, new links from its trusted users, for ones posted after the feed opened
 // Neither gives authors' fids, which the page needs to load each cast, so each hash is looked up on
 // the Hypersnap node (casts from both networks are there). Cached so Linkcast and the node see only
 // a few requests.
 const LATEST_RSS = 'https://linkcast.xyz/rss.xml';
+const TOP_API = 'https://linkcast.xyz/api/v1/top/24h';
 const TOP_PAGE = 'https://linkcast.xyz/top/24h';
 const TOP_RSS = 'https://linkcast.xyz/top/24h/rss.xml';
 const NODE = 'https://haatz.quilibrium.com';
 const CAST_LINK = /linkcast\.xyz\/cast\/(?:0x)?([0-9a-f]{40})/gi;
+const MAX_API = 50; // the API's whole list: no lookups needed
 const MAX_TOP = 24; // a node lookup each (two if retried); Workers allow 50 outgoing requests per call
 
 // Kept in the Worker's cache for maxAge; browsers keep it only a minute, so a reload is never far behind
@@ -86,6 +89,24 @@ async function cached(key, maxAge, make) {
   }
 }
 
+// Linkcast's Top 24h, ranked, straight from its API: authors' fids included, so no node lookups
+async function topFromApi() {
+  const r = await fetch(TOP_API, { headers: { accept: 'application/json', 'user-agent': 'TabbyCats (+https://tabbycats.party)' }, signal: AbortSignal.timeout(10000) });
+  if (!r.ok) throw new Error(`Linkcast answered ${r.status}`);
+  const d = await r.json();
+  const seen = new Set();
+  const casts = [];
+  for (const c of d?.casts ?? []) {
+    const hash = String(c?.hash ?? '').toLowerCase().replace(/^0x/, '');
+    const fid = Number(c?.author?.fid);
+    if (!/^[0-9a-f]{40}$/.test(hash) || !Number.isSafeInteger(fid) || fid <= 0 || seen.has(hash)) continue;
+    seen.add(hash);
+    const ts = Date.parse(c?.createdAt ?? '');
+    casts.push({ fid, hash: `0x${hash}`, ts: Number.isFinite(ts) ? ts : 0 });
+  }
+  return casts.slice(0, MAX_API);
+}
+
 // The ranked casts on Linkcast's Top 24h page (each is an <li><article data-cast="hash">), in order
 async function topFromPage() {
   const r = await fetch(TOP_PAGE, { headers: { accept: 'text/html', 'user-agent': 'TabbyCats (+https://tabbycats.party)' }, signal: AbortSignal.timeout(10000) });
@@ -101,7 +122,9 @@ async function topFromDigest() {
 
 // The last 24 hours' top links on Farcaster, in Linkcast's order
 export const topLinks = () =>
-  cached('top-24h-v3', 900, async () => {
+  cached('top-24h-v4', 900, async () => {
+    const fromApi = await topFromApi().catch((e) => (console.log('linkcast api failed', String(e)), []));
+    if (fromApi.length) return { period: '24h', casts: fromApi };
     let hashes = await topFromPage().catch(() => []);
     let period = '24h';
     if (!hashes.length) {
