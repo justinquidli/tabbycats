@@ -193,6 +193,71 @@ async function feedPage(request, env, id) {
   return withSecurityHeaders(rewritten);
 }
 
+// ---- Cast links: tabbycats.party/c/<hash> opens the cast's thread in TabbyCats ----
+// The page is the app; the link preview shows who cast it and what they said. Looked up by hash on
+// the Hypersnap node (casts from both networks are there), cached an hour.
+const CAST_HASH = /^(?:0x)?([0-9a-f]{40})$/i;
+// The API keeps @mentions out of the text, with the byte positions where each goes: put them back
+function withMentions(c) {
+  const bytes = new TextEncoder().encode(String(c.text ?? ''));
+  const names = c.mentioned_profiles ?? [];
+  const spots = (c.mentioned_profiles_ranges ?? []).map((r, i) => ({ at: Number(r?.start), name: names[i]?.username })).filter((m) => Number.isInteger(m.at) && m.name && !String(m.name).startsWith('fid:')).sort((a, b) => a.at - b.at);
+  const dec = new TextDecoder();
+  let out = '';
+  let from = 0;
+  for (const m of spots) {
+    out += dec.decode(bytes.slice(from, m.at)) + '@' + m.name;
+    from = m.at;
+  }
+  return out + dec.decode(bytes.slice(from));
+}
+
+async function castPreview(hash) {
+  const req = new Request(`https://casts.tabbycats.party/v2/${hash}`);
+  const hit = await caches.default.match(req);
+  if (hit) return hit.json();
+  let info = null;
+  try {
+    const r = await fetch(`https://haatz.quilibrium.com/v2/farcaster/cast?identifier=0x${hash}&type=hash`, { signal: AbortSignal.timeout(5000) });
+    if (r.ok) {
+      const c = (await r.json())?.cast;
+      if (c) {
+        const a = c.author ?? {};
+        const image = (c.embeds ?? []).map((e) => e?.url).find((u) => typeof u === 'string' && /^https:\/\//.test(u) && (/\.(png|jpe?g|gif|webp)(\?|#|$)/i.test(u) || u.includes('imagedelivery.net')));
+        info = {
+          name: String(a.display_name || a.username || 'Someone').slice(0, 60),
+          username: typeof a.username === 'string' && !a.username.startsWith('fid:') ? a.username.slice(0, 40) : '',
+          text: withMentions(c).replace(/\s+/g, ' ').trim().slice(0, 240),
+          image: image ? image.split('#')[0] : '',
+        };
+      }
+    }
+  } catch {
+    /* the plain app preview */
+  }
+  await caches.default.put(req, new Response(JSON.stringify(info), { headers: { 'cache-control': `public, max-age=${info ? 3600 : 300}` } }));
+  return info;
+}
+
+async function castPage(request, env, hash) {
+  const page = await env.ASSETS.fetch(new Request(new URL('/', request.url)));
+  const c = await castPreview(hash);
+  if (!c) return withSecurityHeaders(page);
+  const title = `${c.name}${c.username ? ` (@${c.username})` : ''} on TabbyCats`;
+  const desc = c.text || 'A cast on TabbyCats';
+  const set = (attr) => ({ element: (el) => el.setAttribute('content', attr) });
+  let rewriter = new HTMLRewriter()
+    .on('title', { element: (el) => el.setInnerContent(title) })
+    .on('meta[property="og:title"]', set(title))
+    .on('meta[name="twitter:title"]', set(title))
+    .on('meta[property="og:description"]', set(desc))
+    .on('meta[name="twitter:description"]', set(desc))
+    .on('meta[name="description"]', set(desc))
+    .on('meta[property="og:url"]', set(`https://${CANONICAL}/c/${hash}`));
+  if (c.image) rewriter = rewriter.on('meta[property="og:image"]', set(c.image)).on('meta[name="twitter:image"]', set(c.image)).on('meta[property="og:image:width"]', { element: (el) => el.remove() }).on('meta[property="og:image:height"]', { element: (el) => el.remove() });
+  return withSecurityHeaders(rewriter.transform(page));
+}
+
 // ---- Moving a board to another device: a one-time link that lasts an hour ----
 const BOARD_ID = /^[A-Za-z0-9]{12}$/;
 const newBoardId = () => newFeedId() + newFeedId().slice(0, 4);
@@ -377,6 +442,8 @@ export default {
       if (env.SHARE_LIMIT && !(await env.SHARE_LIMIT.limit({ key: ip })).success) return json({ error: 'Too many updates. Try again in a minute.' }, 429);
       return updateFeed(request, env, feedApi[1]);
     }
+    const castLink = url.pathname.match(/^\/c\/((?:0x)?[0-9a-fA-F]{40})$/);
+    if (request.method === 'GET' && castLink) return castPage(request, env, castLink[1].replace(/^0x/i, '').toLowerCase());
     const feedLink = url.pathname.match(/^\/f\/([A-Za-z0-9]{8})$/);
     if (request.method === 'GET' && feedLink && FEED_ID.test(feedLink[1])) return feedPage(request, env, feedLink[1]);
     if (request.method === 'POST' && url.pathname === '/api/submit') {

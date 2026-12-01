@@ -463,6 +463,8 @@ function Embeds({ cast, depth = 0 }: { cast: Cast; depth?: number }) {
 
 // "replying to @x": tap to read the cast it answers, then "Show earlier" to climb the conversation
 const MAX_THREAD = 12;
+export const castLink = (hash: string) => `https://tabbycats.party/c/${hash.replace(/^0x/, '')}`;
+
 export async function findCast(id: { fid: number; hash: string }, prefer: Network): Promise<Cast | null> {
   for (const n of [prefer, prefer === 'farcaster' ? 'hypersnap' : 'farcaster'] as Network[]) {
     const c = await getCast(n, id).catch(() => null);
@@ -604,7 +606,8 @@ function CastCardBody({ cast, onMute, linkcast, inThread, cardRef }: CastCardPro
 
   const copy = async () => {
     try {
-      await navigator.clipboard.writeText(linkcastUrl ?? primaryLink(cast.network, cast, p?.username));
+      // TabbyCats' own link (opens the cast's thread here); in the Linkcast tab, Linkcast's
+      await navigator.clipboard.writeText(linkcastUrl ?? castLink(cast.hash));
       setCopied(true);
       setTimeout(() => setCopied(false), 1200);
     } catch {

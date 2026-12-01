@@ -265,6 +265,14 @@ export async function getCastsByChannel(network: Network, url: string, pageSize:
   return (d.messages ?? []).map((m) => toCast(network, m)).filter((c): c is Cast => !!c);
 }
 
+/** Who wrote a cast, from its hash alone (Hypersnap's API has casts from both networks). */
+export async function castAuthor(hash: string): Promise<number | null> {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const d = await get<{ cast?: any }>('hypersnap', `/v2/farcaster/cast?identifier=0x${hash.replace(/^0x/, '')}&type=hash`).catch(() => null);
+  const fid = Number(d?.cast?.author?.fid);
+  return Number.isSafeInteger(fid) && fid > 0 ? fid : null;
+}
+
 /** Whose casts someone liked lately (one page of their likes): fids, most-liked first. */
 export async function getRecentlyLiked(network: Network, fid: number, pageSize = 150): Promise<number[]> {
   const d = await limited(() =>

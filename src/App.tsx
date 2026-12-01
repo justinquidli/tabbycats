@@ -1,11 +1,12 @@
 import { ProfileView } from './ProfileView';
-import { ThreadView } from './ThreadView';
+import { ThreadView, openThread } from './ThreadView';
+import { findCast } from './CastCard';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ReceiveModal, TipHost } from './tips';
 import { LINKCAST_ICON } from './store';
 import { StickerPackModal, packFromShareLink } from './stickers';
 import { NewFeed } from './NewFeed';
-import { type Cast, NETWORKS, type Network, getCast, peekProfile } from './api';
+import { type Cast, NETWORKS, type Network, castAuthor, getCast, peekProfile } from './api';
 import { react, targetsFor, writerFor } from './write';
 import { AboutModal } from './About';
 import { type Board, boardIdFromUrl, takeBoard } from './board';
@@ -212,6 +213,17 @@ export default function App() {
   }, []);
   const [composing, setComposing] = useState<{ parent?: Cast; network?: Network; text?: string; quote?: Cast } | null>(null);
   const hasAccount = Object.keys(accounts).length > 0;
+  // A cast link (tabbycats.party/c/<hash>): open that cast's thread
+  useEffect(() => {
+    const m = location.pathname.match(/^\/c\/(?:0x)?([0-9a-fA-F]{40})$/);
+    if (!m) return;
+    const hash = `0x${m[1].toLowerCase()}`;
+    history.replaceState(null, '', '/');
+    castAuthor(hash)
+      .then((fid) => (fid ? findCast({ fid, hash }, fid >= 2 ** 32 ? 'hypersnap' : 'farcaster') : null))
+      .then((c) => (c ? openThread(c) : flash("That cast can't be found. It may have been deleted.")));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   useEffect(() => {
     fetchSharedFeed().then((f) => {
       if (f) setIncoming(f);
@@ -463,6 +475,17 @@ export default function App() {
         />
       );
 
+  const threadModal = threads.length > 0 && (
+    <ThreadView
+      key={threads[threads.length - 1].hash}
+      cast={threads[threads.length - 1]}
+      muted={mutedSet}
+      onMute={(fid, username) => mute('farcaster', fid, username)}
+      onBack={threads.length > 1 ? () => setThreads((t) => t.slice(0, -1)) : undefined}
+      onClose={() => setThreads([])}
+    />
+  );
+
   if (!state.onboarded) {
     return (
       <div className="app">
@@ -474,6 +497,7 @@ export default function App() {
         {boardModal}
         {stickerPack && <StickerPackModal manifestUrl={stickerPack} onClose={() => setStickerPack(null)} />}
         {receiving && <ReceiveModal onClose={() => setReceiving(false)} />}
+        {threadModal}
         {toast && <div className="toast">{toast}</div>}
       </div>
     );
@@ -586,16 +610,7 @@ export default function App() {
       {stickerPack && <StickerPackModal manifestUrl={stickerPack} onClose={() => setStickerPack(null)} />}
       {receiving && <ReceiveModal onClose={() => setReceiving(false)} />}
       <TipHost />
-      {threads.length > 0 && (
-        <ThreadView
-          key={threads[threads.length - 1].hash}
-          cast={threads[threads.length - 1]}
-          muted={mutedSet}
-          onMute={(fid, username) => mute('farcaster', fid, username)}
-          onBack={threads.length > 1 ? () => setThreads((t) => t.slice(0, -1)) : undefined}
-          onClose={() => setThreads([])}
-        />
-      )}
+      {threadModal}
       {profileOpen && (
         <ProfileView
           key={`${profileOpen.network}:${profileOpen.fid}`}
