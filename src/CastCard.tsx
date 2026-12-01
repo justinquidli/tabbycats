@@ -8,6 +8,7 @@ import { openLinks, primaryLink } from './clients';
 import { findLinks } from './links';
 import { useWrite } from './account';
 import { createPortal } from 'react-dom';
+import { openThread } from './ThreadView';
 import { useOrigin } from './sources';
 
 // Casts far down a feed (or in columns scrolled out of view) wait to load profiles, network tags and
@@ -462,7 +463,7 @@ function Embeds({ cast, depth = 0 }: { cast: Cast; depth?: number }) {
 
 // "replying to @x": tap to read the cast it answers, then "Show earlier" to climb the conversation
 const MAX_THREAD = 12;
-async function findCast(id: { fid: number; hash: string }, prefer: Network): Promise<Cast | null> {
+export async function findCast(id: { fid: number; hash: string }, prefer: Network): Promise<Cast | null> {
   for (const n of [prefer, prefer === 'farcaster' ? 'hypersnap' : 'farcaster'] as Network[]) {
     const c = await getCast(n, id).catch(() => null);
     if (c) return c;
@@ -503,6 +504,9 @@ function ReplyTo({ cast }: { cast: Cast }) {
           </div>
           <button className="reply-to-toggle" onClick={() => setChain(null)}>
             ↳ replying to @{p?.username ?? '…'} ▴
+          </button>
+          <button className="reply-to-toggle reply-to-thread" onClick={() => openThread(cast)}>
+            Read the whole thread →
           </button>
         </>
       )}
@@ -558,6 +562,7 @@ type CastCardProps = {
   cast: Cast;
   onMute: (fid: number, username?: string) => void;
   linkcast?: boolean; // in the Linkcast feed: the cast's home is its Linkcast page
+  inThread?: boolean; // inside the thread view: the conversation is already shown around it
 };
 
 // The card watches whether it's near the screen; everything inside it loads once it is
@@ -570,7 +575,7 @@ export const CastCard = memo(function CastCard(props: CastCardProps) {
   );
 });
 
-function CastCardBody({ cast, onMute, linkcast, cardRef }: CastCardProps & { cardRef: RefObject<HTMLElement> }) {
+function CastCardBody({ cast, onMute, linkcast, inThread, cardRef }: CastCardProps & { cardRef: RefObject<HTMLElement> }) {
   const linkcastUrl = linkcast ? `https://linkcast.xyz/cast/${cast.hash.replace(/^0x/, '')}` : null;
   const p = useProfile(cast.network, cast.fid);
   const [openMenu, setOpenMenu] = useState(false);
@@ -641,7 +646,7 @@ function CastCardBody({ cast, onMute, linkcast, cardRef }: CastCardProps & { car
           </time>
           <NetworkTag cast={cast} />
         </header>
-        {cast.parent && <ReplyTo cast={cast} />}
+        {cast.parent && !inThread && <ReplyTo cast={cast} />}
         <CastText cast={cast} />
         <Embeds cast={cast} />
         {/* signed out: these open sign-in for this cast's network */}
@@ -678,6 +683,9 @@ function CastCardBody({ cast, onMute, linkcast, cardRef }: CastCardProps & { car
           </button>
           <button className="quiet" onClick={copy}>
             {copied ? 'Copied' : 'Copy link'}
+          </button>
+          <button className="quiet" onClick={() => openThread(cast)} title="The whole conversation: where it started, and the replies">
+            Thread
           </button>
           <button
             className="quiet mute"

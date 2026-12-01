@@ -1,4 +1,5 @@
 import { ProfileView } from './ProfileView';
+import { ThreadView } from './ThreadView';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ReceiveModal, TipHost } from './tips';
 import { LINKCAST_ICON } from './store';
@@ -197,6 +198,12 @@ export default function App() {
     setSignInNote(note);
     setSigningInRaw(n);
   };
+  const [threads, setThreads] = useState<Cast[]>([]); // the thread view; the last one is showing
+  useEffect(() => {
+    const on = (e: Event) => setThreads((t) => [...t, (e as CustomEvent<Cast>).detail].slice(-20));
+    window.addEventListener('tabbycats:thread', on);
+    return () => window.removeEventListener('tabbycats:thread', on);
+  }, []);
   const [profileOpen, setProfileOpen] = useState<{ network: Network; fid: number } | null>(null);
   useEffect(() => {
     const on = (e: Event) => setProfileOpen((e as CustomEvent<{ network: Network; fid: number }>).detail);
@@ -579,6 +586,16 @@ export default function App() {
       {stickerPack && <StickerPackModal manifestUrl={stickerPack} onClose={() => setStickerPack(null)} />}
       {receiving && <ReceiveModal onClose={() => setReceiving(false)} />}
       <TipHost />
+      {threads.length > 0 && (
+        <ThreadView
+          key={threads[threads.length - 1].hash}
+          cast={threads[threads.length - 1]}
+          muted={mutedSet}
+          onMute={(fid, username) => mute('farcaster', fid, username)}
+          onBack={threads.length > 1 ? () => setThreads((t) => t.slice(0, -1)) : undefined}
+          onClose={() => setThreads([])}
+        />
+      )}
       {profileOpen && (
         <ProfileView
           key={`${profileOpen.network}:${profileOpen.fid}`}
