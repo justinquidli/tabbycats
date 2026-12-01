@@ -157,7 +157,7 @@ function useChannelHistory(urls: string[] = [], perChannel = 60) {
 // Farcaster and Hypersnap); each cast loads from Farcaster, or from Hypersnap if it's only there.
 function useLinks(on: boolean) {
   const [top, setTop] = useState<Cast[]>([]);
-  const [period, setPeriod] = useState<'24h' | 'yesterday'>('24h'); // which Linkcast ranking the top came from
+  const [period, setPeriod] = useState<'24h' | 'yesterday' | 'latest'>('24h'); // which Linkcast list the top came from
   const [stale, setStale] = useState(false); // Linkcast isn't answering: this is the last list we had
   const [newer, setNewer] = useState<Cast[]>([]);
   const [loading, setLoading] = useState(false);
@@ -181,7 +181,7 @@ function useLinks(on: boolean) {
         const casts = await load(d.casts);
         if (!live) return;
         setTop(casts);
-        setPeriod(d.period === 'yesterday' ? 'yesterday' : '24h');
+        setPeriod(d.period === 'yesterday' || d.period === 'latest' ? d.period : '24h');
         setStale(!!d.stale);
       })
       .catch(() => live && setFailed(true))
@@ -971,7 +971,11 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
             col.kind !== 'links'
               ? null
               : isTop && (i === 0 || !links.topHashes.has(all[i - 1].hash))
-                ? (links.period === 'yesterday' ? "🔥 Yesterday's top links" : '🔥 Top of the last 24h') +
+                ? (links.period === 'latest'
+                    ? "🔗 Linkcast's latest links · its top list is napping"
+                    : links.period === 'yesterday'
+                      ? "🔥 Yesterday's top links"
+                      : '🔥 Top of the last 24h') +
                   (links.stale ? " · Linkcast isn't answering, so this is the last list" : '')
                 : !isTop && i === 0
                   ? 'New since you opened'
@@ -999,7 +1003,7 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
             : the day's most liked and recast first, then new ones as they're shared.
           </div>
         )}
-        {col.kind === 'links' && links.failed && !shown.length && <div className="empty error">Couldn't reach Linkcast right now. Try again in a bit.</div>}
+        {col.kind === 'links' && links.failed && !shown.length && <div className="empty error">😿 Linkcast is napping right now. We'll keep checking; try again in a bit.</div>}
         {shown.length > 0 && shown.length <= limit && col.kind === 'keywords' && (
           <div className="note">Older casts come from Hypersnap's search, so emoji and casts only on Farcaster show up from now on.</div>
         )}

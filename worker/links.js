@@ -101,21 +101,30 @@ async function topFromDigest() {
 
 // The last 24 hours' top links on Farcaster, in Linkcast's order
 export const topLinks = () =>
-  cached('top-24h-v2', 900, async () => {
+  cached('top-24h-v3', 900, async () => {
     let hashes = await topFromPage().catch(() => []);
     let period = '24h';
     if (!hashes.length) {
-      hashes = await topFromDigest();
+      hashes = await topFromDigest().catch(() => []);
       period = 'yesterday';
+    }
+    if (!hashes.length) {
+      // Linkcast's rankings aren't answering: its latest links are better than nothing
+      hashes = await latestHashes();
+      period = 'latest';
     }
     const unique = [...new Set(hashes)].slice(0, MAX_TOP);
     return { period, casts: await castRefs(unique) };
   });
 
+// Cast hashes in Linkcast's Latest RSS, newest first
+async function latestHashes() {
+  const items = await rssItems(LATEST_RSS);
+  return [...new Set(items.map((it) => (tag(it, 'guid').match(/\/cast\/(?:0x)?([0-9a-f]{40})/i) ?? [])[1]?.toLowerCase()).filter(Boolean))];
+}
+
 // The newest links from Linkcast's trusted users (for ones posted after the feed opened)
 export const latestLinks = () =>
   cached('latest-rss-v2', 180, async () => {
-    const items = await rssItems(LATEST_RSS);
-    const hashes = [...new Set(items.map((it) => (tag(it, 'guid').match(/\/cast\/(?:0x)?([0-9a-f]{40})/i) ?? [])[1]?.toLowerCase()).filter(Boolean))].slice(0, MAX_TOP);
-    return { casts: await castRefs(hashes) };
+    return { casts: await castRefs((await latestHashes()).slice(0, MAX_TOP)) };
   });
