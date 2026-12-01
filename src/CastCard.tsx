@@ -1,5 +1,5 @@
 import { Component, type ReactNode, memo, useEffect, useMemo, useRef, useState } from 'react';
-import { SHORTCODE, isStickerUrl, openStickerPack, stickerPackOf, useKnownStickers } from './stickers';
+import { SHORTCODE, isStickerUrl, openStickerPack, packFromShareLink, stickerPackOf, useKnownStickers } from './stickers';
 import { ThankButton, TipButton } from './tips';
 import { HASHTAG, openHashtag } from './keywords';
 import { type Cast, NETWORKS, type Network, type Profile, getCast, getProfile, peekProfile } from './api';
@@ -321,6 +321,16 @@ function NetworkTag({ cast }: { cast: Cast }) {
 function Embeds({ cast }: { cast: Cast }) {
   const known = useKnownStickers();
   const [viewing, setViewing] = useState<number | null>(null);
+  // A cast sharing a sticker pack link (in an embed or its text) is showing that pack off: its
+  // pictures are previews of those stickers, so tapping one offers the pack
+  const sharedPack = useMemo(() => {
+    const urls = [...cast.embeds.map((e) => e.url ?? ''), ...(cast.text.match(/https?:\/\/\S+/g) ?? [])];
+    for (const u of urls) {
+      const pack = u && packFromShareLink(u);
+      if (pack) return pack;
+    }
+    return null;
+  }, [cast.embeds, cast.text]);
   const photos = useMemo(
     () =>
       cast.embeds
@@ -379,8 +389,10 @@ function Embeds({ cast }: { cast: Cast }) {
                 ev.stopPropagation();
                 if (ev.metaKey || ev.ctrlKey || ev.shiftKey) return;
                 ev.preventDefault();
-                setViewing(Math.max(0, photos.indexOf(url)));
+                if (sharedPack) openStickerPack(sharedPack);
+                else setViewing(Math.max(0, photos.indexOf(url)));
               }}
+              title={sharedPack ? 'Sticker pack: tap to see and add it' : undefined}
             >
               <img className="embed-img" src={e.url} alt="" loading="lazy" referrerPolicy="no-referrer" />
             </a>
