@@ -1,3 +1,4 @@
+import { castPreview } from './casts.js';
 // Link previews: fetch a page's title, description and image for cards in the feed.
 // Browsers can't read other sites' pages, so the Worker does it, carefully:
 // public http(s) addresses only, a few checked redirects, a capped read, and a day of caching.
@@ -129,6 +130,12 @@ const isYouTube = (h) => /(^|\.)youtube\.com$/.test(h) || h === 'youtu.be';
 // TabbyCats' own links (shared feeds especially) are read straight from storage
 async function ownLink(url, env) {
   const base = { site: 'TabbyCats', image: 'https://tabbycats.party/og-5.png' };
+  // A cast link: show the cast
+  const cast = url.pathname.match(/^\/c\/(?:0x)?([0-9a-fA-F]{40})$/)?.[1];
+  if (cast) {
+    const c = await castPreview(cast.toLowerCase());
+    if (c) return { ...base, title: `${c.name}${c.username ? ` (@${c.username})` : ''}`, description: c.text || 'A cast on TabbyCats', ...(c.image ? { image: c.image } : {}) };
+  }
   const id = url.pathname.match(/^\/f\/([A-Za-z0-9]{8})$/)?.[1];
   const raw = id ? await env.FEEDS.get(id) : null;
   if (raw) {

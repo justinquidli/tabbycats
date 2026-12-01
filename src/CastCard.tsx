@@ -2,7 +2,7 @@ import { Component, type ReactNode, type RefObject, createContext, memo, useCont
 import { SHORTCODE, isStickerUrl, openStickerPack, packFromShareLink, stickerPackOf, useKnownStickers } from './stickers';
 import { ThankButton, TipButton } from './tips';
 import { HASHTAG, openHashtag } from './keywords';
-import { type Cast, NETWORKS, type Network, type Profile, getCast, getProfile, peekProfile } from './api';
+import { type Cast, NETWORKS, type Network, type Profile, castAuthor, getCast, getProfile, peekProfile } from './api';
 import { ProfileHover } from './ProfileCard';
 import { openLinks, primaryLink } from './clients';
 import { findLinks } from './links';
@@ -406,6 +406,8 @@ function Embeds({ cast, depth = 0 }: { cast: Cast; depth?: number }) {
         // Embeds are written by whoever posted the cast: only ever link to web pages,
         // never javascript: or other schemes that could run code on this page.
         if (!e.url || !/^https?:\/\//i.test(e.url)) return null;
+        const own = depth < 1 && e.url.match(/^https:\/\/(?:www\.)?tabbycats?\.party\/c\/(?:0x)?([0-9a-f]{40})\/?$/i);
+        if (own) return <QuotedCast key={i} network={cast.network} id={{ hash: `0x${own[1].toLowerCase()}` }} fallback={<LinkCard url={e.url} host="tabbycats.party" />} />;
         if (VIDEO_RE.test(e.url)) return <Video key={i} url={e.url} />;
         const knownPack = known?.images[e.url.split('#')[0]];
         if ((isStickerUrl(e.url) || knownPack) && IMG_RE.test(e.url)) {
@@ -539,14 +541,19 @@ function ParentCast({ cast, depth = 0 }: { cast: Cast; depth?: number }) {
 
 // A quoted cast, shown inside the cast that quotes it (short until tapped, like earlier casts in a
 // thread). Loaded from the cast's network, or the other one; if it can't be found, the plain link.
-function QuotedCast({ network, id, fallback }: { network: Network; id: { fid: number; hash: string }; fallback: ReactNode }) {
+function QuotedCast({ network, id, fallback }: { network: Network; id: { fid?: number; hash: string }; fallback: ReactNode }) {
   const [quoted, setQuoted] = useState<Cast | null | undefined>(undefined);
   const near = useContext(NearScreen);
   useEffect(() => {
     if (!near) return;
     let live = true;
     const other: Network = network === 'farcaster' ? 'hypersnap' : 'farcaster';
-    (async () => (await getCast(network, id).catch(() => null)) ?? (await getCast(other, id).catch(() => null)))().then((c) => live && setQuoted(c));
+    (async () => {
+      const fid = id.fid ?? (await castAuthor(id.hash)); // a TabbyCats cast link has only the hash
+      if (!fid) return null;
+      const ref = { fid, hash: id.hash };
+      return (await getCast(network, ref).catch(() => null)) ?? (await getCast(other, ref).catch(() => null));
+    })().then((c) => live && setQuoted(c));
     return () => {
       live = false;
     };
