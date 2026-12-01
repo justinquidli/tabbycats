@@ -251,7 +251,7 @@ function Video({ url }: { url: string }) {
 
 // Photos open in a full-screen viewer inside the app (cmd/ctrl-click still opens a new tab).
 // Arrows or swipe move between a cast's photos; Escape, ✕ or tapping outside closes it.
-function Lightbox({ urls, start, onClose }: { urls: string[]; start: number; onClose: () => void }) {
+function Lightbox({ urls, start, pack, onClose }: { urls: string[]; start: number; pack?: string | null; onClose: () => void }) {
   const [i, setI] = useState(start);
   const touch = useRef<number | null>(null);
   const many = urls.length > 1;
@@ -297,6 +297,19 @@ function Lightbox({ urls, start, onClose }: { urls: string[]; start: number; onC
           <span className="lightbox-count">{i + 1} / {urls.length}</span>
         </>
       )}
+      {/* The cast shares a sticker pack (its pictures may be previews of it): offer it, without assuming this one is */}
+      {pack && (
+        <button
+          className="lightbox-pack"
+          onClick={(e) => {
+            e.stopPropagation();
+            onClose();
+            openStickerPack(pack);
+          }}
+        >
+          🐾 See the sticker pack
+        </button>
+      )}
       <a className="lightbox-open" href={urls[i]} target="_blank" rel="noreferrer noopener" onClick={(e) => e.stopPropagation()}>
         Open original ↗
       </a>
@@ -321,8 +334,8 @@ function NetworkTag({ cast }: { cast: Cast }) {
 function Embeds({ cast }: { cast: Cast }) {
   const known = useKnownStickers();
   const [viewing, setViewing] = useState<number | null>(null);
-  // A cast sharing a sticker pack link (in an embed or its text) is showing that pack off: its
-  // pictures are previews of those stickers, so tapping one offers the pack
+  // A cast sharing a sticker pack link (in an embed or its text) is usually showing that pack off:
+  // its pictures open in the viewer as usual, with a button for the pack
   const sharedPack = useMemo(() => {
     const urls = [...cast.embeds.map((e) => e.url ?? ''), ...(cast.text.match(/https?:\/\/\S+/g) ?? [])];
     for (const u of urls) {
@@ -341,7 +354,7 @@ function Embeds({ cast }: { cast: Cast }) {
   if (!cast.embeds.length) return null;
   return (
     <div className="embeds">
-      {viewing !== null && <Lightbox urls={photos} start={viewing} onClose={() => setViewing(null)} />}
+      {viewing !== null && <Lightbox urls={photos} start={viewing} pack={sharedPack} onClose={() => setViewing(null)} />}
       {cast.embeds.map((e, i) => {
         if (e.castId) {
           return (
@@ -389,10 +402,8 @@ function Embeds({ cast }: { cast: Cast }) {
                 ev.stopPropagation();
                 if (ev.metaKey || ev.ctrlKey || ev.shiftKey) return;
                 ev.preventDefault();
-                if (sharedPack) openStickerPack(sharedPack);
-                else setViewing(Math.max(0, photos.indexOf(url)));
+                setViewing(Math.max(0, photos.indexOf(url)));
               }}
-              title={sharedPack ? 'Sticker pack: tap to see and add it' : undefined}
             >
               <img className="embed-img" src={e.url} alt="" loading="lazy" referrerPolicy="no-referrer" />
             </a>
