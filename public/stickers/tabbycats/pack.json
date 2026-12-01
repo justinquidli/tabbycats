@@ -18,7 +18,7 @@
       "mimeType": "image/png",
       "width": 200,
       "height": 200,
-      "sha256": "49bfdc1a2795ab7e302a81a65fbdd9e418fbab09a1976a64b384988a5b89f57d",
+      "sha256": "c19e23751cce23213dc62e6fd42c315975c414b135342d5e07bba05bc5775c80",
       "tags": [
         "hi",
         "hello",
@@ -34,7 +34,7 @@
       "mimeType": "image/png",
       "width": 200,
       "height": 200,
-      "sha256": "9f6eff56af92c294f74417334377a511ae27a45157c2ccaeb9d4be24ebc5c747",
+      "sha256": "dc6e29df41e63204538ec6855d1c3bf81fcb2186b8814b9f18ace675142dd55e",
       "tags": [
         "love",
         "feed",
@@ -50,7 +50,7 @@
       "mimeType": "image/png",
       "width": 200,
       "height": 200,
-      "sha256": "8aaa4aba750eb9ffdcadb2cad07163a2ca4ed4971322125a67ad6d41b1a6da50",
+      "sha256": "7b779a131aac12e816189988ca4326d3e9f575799e34b5719ddd61b408baa26c",
       "tags": [
         "lol",
         "lmao",
@@ -66,7 +66,7 @@
       "mimeType": "image/png",
       "width": 200,
       "height": 200,
-      "sha256": "84d21d977ed3a90b4eeb82bf79b84f8c48aa1e4e4b961b724c9d0df756d33865",
+      "sha256": "0562dc39096d2c8e1e12616ab3f64368fb46b2c0fa7f63816d8f6653e0251de8",
       "tags": [
         "curated",
         "picked",
@@ -82,7 +82,7 @@
       "mimeType": "image/png",
       "width": 200,
       "height": 200,
-      "sha256": "eb8de117a65719dab2f68aa094c6531b9778a39af16ee86f5b455f80a3909120",
+      "sha256": "22b6b6b31ad4214486afadb6b7d3c1612b7b4e043ca1cfd19c41c8b60ca3dcd6",
       "tags": [
         "approved",
         "yes",
@@ -98,12 +98,84 @@
       "mimeType": "image/png",
       "width": 200,
       "height": 200,
-      "sha256": "592495bff15126e95e84f819bbff6e75fedd976bae91c560280bc2a324a7ef59",
+      "sha256": "caecc32450131599e82d89f449df3f6a588469c7c72e08572385e42a8d19904c",
       "tags": [
         "tubby",
         "chonk",
         "proud",
         "tabbycats"
+      ]
+    },
+    {
+      "id": "hiss",
+      "name": "HISS!",
+      "alt": "An angry, pouting cat saying HISS!",
+      "url": "https://tabbycats.party/stickers/tabbycats/hiss.png?v=3",
+      "mimeType": "image/png",
+      "width": 200,
+      "height": 200,
+      "sha256": "7fe7a7b3140d083d647122a4d2aca3dfe31422003f1fbed395966b2206b7cf78",
+      "tags": [
+        "angry",
+        "mad",
+        "hiss",
+        "no",
+        "grr",
+        "rage"
+      ]
+    },
+    {
+      "id": "cat-astrophe",
+      "name": "CAT-ASTROPHE",
+      "alt": "A cat screaming in shock: CAT-ASTROPHE",
+      "url": "https://tabbycats.party/stickers/tabbycats/cat-astrophe.png?v=3",
+      "mimeType": "image/png",
+      "width": 200,
+      "height": 200,
+      "sha256": "3986cfdf39ab60fbd52e54b4110ba6568dd0357fa67498806b8183725269bc00",
+      "tags": [
+        "catastrophe",
+        "disaster",
+        "shock",
+        "omg",
+        "frustrated",
+        "fail"
+      ]
+    },
+    {
+      "id": "ugh",
+      "name": "UGH.",
+      "alt": "A crying cat saying UGH.",
+      "url": "https://tabbycats.party/stickers/tabbycats/ugh.png?v=3",
+      "mimeType": "image/png",
+      "width": 200,
+      "height": 200,
+      "sha256": "f5a985811da96ea921ec1d4b562a2c7139ae2a92362112819e2378267eaafd2c",
+      "tags": [
+        "ugh",
+        "sad",
+        "frustrated",
+        "annoyed",
+        "sigh",
+        "cry"
+      ]
+    },
+    {
+      "id": "bad-luck",
+      "name": "BAD LUCK",
+      "alt": "A black cat: BAD LUCK",
+      "url": "https://tabbycats.party/stickers/tabbycats/bad-luck.png?v=3",
+      "mimeType": "image/png",
+      "width": 200,
+      "height": 200,
+      "sha256": "c0f55fbcd25b69075b12485b29dc9da522cb4732378ab727bfb092deccf72952",
+      "tags": [
+        "bad luck",
+        "unlucky",
+        "black cat",
+        "fail",
+        "oops",
+        "rip"
       ]
     }
   ]
