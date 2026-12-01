@@ -44,7 +44,7 @@ const loadPacks = (): Pack[] => {
 const savePacks = (packs: Pack[]) => localStorage.setItem(STORE, JSON.stringify(packs));
 
 async function getJson<T>(path: string): Promise<T> {
-  const r = await fetch(path);
+  const r = await fetch(path, { cache: 'no-cache' }); // check for a newer copy each time (packs gain stickers)
   const d = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(d.error || 'Something went wrong. Try again.');
   return d as T;
