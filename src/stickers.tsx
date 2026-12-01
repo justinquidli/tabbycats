@@ -92,6 +92,12 @@ export const packShareLink = (manifestUrl: string) => `https://tabbycats.party/?
 export const packFromShareLink = (href: string): string | null => {
   try {
     const u = new URL(href);
+    // Quilcast's own pack links (stickers.quilcast.com/<id>, quilcast.com/stickers/<id>): its pack API
+    const quilcast =
+      u.protocol === 'https:' &&
+      ((/^stickers\.quilcast\.com$/i.test(u.hostname) && u.pathname.match(/^\/([A-Za-z0-9_-]{4,32})\/?$/)) ||
+        (/^(www\.)?quilcast\.com$/i.test(u.hostname) && u.pathname.match(/^\/stickers\/([A-Za-z0-9_-]{4,32})\/?$/)));
+    if (quilcast) return `https://quilcast.com/api/stickers/pack/${quilcast[1]}`;
     if (!/^(www\.)?tabbycats?\.party$/i.test(u.hostname)) return null;
     const pack = u.searchParams.get('stickers');
     return pack && /^https:\/\//.test(pack) ? pack : null;
