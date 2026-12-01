@@ -618,7 +618,9 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
   const [limit, setLimit] = useState(PAGE);
   const [shared, setShared] = useState<'' | 'making' | 'copied'>('');
   const [shareError, setShareError] = useState('');
-  const [shareMode, setShareMode] = useState<'copy' | 'live'>(col.live?.token ? 'live' : 'copy');
+  // How this tab is shared, remembered on the tab as soon as it's picked (not only once a link is made)
+  const shareMode: 'copy' | 'live' = col.shareMode ?? (col.live?.token ? 'live' : 'copy');
+  const setShareMode = (m: 'copy' | 'live') => onChange({ shareMode: m });
   // Shares carry who made the feed: the original creator if it came from someone else, otherwise you
   const myNet: Network = account && account === accounts.farcaster ? 'farcaster' : 'hypersnap';
   const credited: Column = col.by || !account ? col : { ...col, by: { network: myNet, fid: account.fid, username: account.username } };

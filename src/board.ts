@@ -54,6 +54,7 @@ function cleanColumn(c: any): Column | null {
     emoji: str(c.emoji, 8) || '📋',
   };
   if (c.hideReplies === true) col.hideReplies = true;
+  if (c.shareMode === 'copy' || c.shareMode === 'live') col.shareMode = c.shareMode;
   const icon = https(c.icon); // a person's tab: their picture
   if (icon) col.icon = icon;
   if (c.kind === 'following' || c.kind === 'favorites' || c.kind === 'notifications') {
