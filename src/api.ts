@@ -286,14 +286,21 @@ export async function getRecentlyLiked(network: Network, fid: number, pageSize =
   return [...counts].sort((a, b) => b[1] - a[1]).map(([f]) => f);
 }
 
-/** Accounts made on Hypersnap (no @username) whose display name matches, from Hypersnap's user search. */
-export async function searchHypersnapAccounts(q: string): Promise<{ fid: number; display?: string; pfp?: string }[]> {
+/** Accounts matching a name, from Hypersnap's user search (which covers both networks): usernames by
+ *  prefix, best matches and most-followed first. Accounts made on Hypersnap have no @username and
+ *  are matched by display name (a few are kept even when further down the list). */
+export async function searchAccounts(q: string): Promise<{ fid: number; username?: string; display?: string; pfp?: string }[]> {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const d = await get<{ users?: any[]; result?: { users?: any[] } }>('hypersnap', `/v2/farcaster/user/search?q=${encodeURIComponent(q)}&limit=50`);
-  return (d.users ?? d.result?.users ?? [])
-    .map((u) => ({ fid: Number(u?.fid), display: typeof u?.display_name === 'string' ? u.display_name : undefined, pfp: typeof u?.pfp_url === 'string' ? u.pfp_url : undefined }))
-    .filter((u) => Number.isSafeInteger(u.fid) && u.fid >= 2 ** 32)
-    .slice(0, 5);
+  const all = (d.users ?? d.result?.users ?? [])
+    .map((u) => ({
+      fid: Number(u?.fid),
+      username: typeof u?.username === 'string' && !u.username.startsWith('fid:') ? u.username : undefined,
+      display: typeof u?.display_name === 'string' ? u.display_name : undefined,
+      pfp: typeof u?.pfp_url === 'string' ? u.pfp_url : undefined,
+    }))
+    .filter((u) => Number.isSafeInteger(u.fid) && u.fid > 0);
+  return [...all.filter((u) => u.username).slice(0, 8), ...all.filter((u) => !u.username).slice(0, 3)];
 }
 
 export async function resolveHandle(network: Network, handle: string): Promise<number> {

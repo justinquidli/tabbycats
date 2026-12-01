@@ -1,6 +1,6 @@
 import { Fragment, type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { TipButton } from './tips';
-import { type Cast, type Network, getCast, getCastsByChannel, searchCasts, getCastsByFid, getFollowing, getMostLiked, getProfile, resolveHandle, searchHypersnapAccounts } from './api';
+import { type Cast, type Network, getCast, getCastsByChannel, searchCasts, getCastsByFid, getFollowing, getMostLiked, getProfile, resolveHandle, searchAccounts } from './api';
 import { CastBoundary, CastCard, useProfile } from './CastCard';
 import { type Column, LINKCAST_ICON } from './store';
 import { useWrite } from './account';
@@ -345,22 +345,23 @@ export function HandleForm({
   const fidQuery = /^(?:!|fid:)?\d+$/i.test(query) ? query.replace(/^(?:!|fid:)/i, '') : null;
   // Same suggestions as the composer: people you follow, people in your feeds, exact names
   const named = useMentionSuggestions(focused && query && !fidQuery ? query : null, network, me?.fid);
-  // Plus accounts made on Hypersnap, which have no @username: found by display name
-  const [natives, setNatives] = useState<{ fid: number; display?: string; pfp?: string }[]>([]);
+  // Plus a search across both networks (by @username prefix, and display name for accounts made on Hypersnap)
+  const [found, setFound] = useState<{ fid: number; username?: string; display?: string; pfp?: string }[]>([]);
   useEffect(() => {
-    setNatives([]);
+    setFound([]);
     if (!focused || fidQuery || query.length < 2) return;
     let live = true;
-    const t = setTimeout(() => searchHypersnapAccounts(query).then((n) => live && setNatives(n), () => {}), 350);
+    const t = setTimeout(() => searchAccounts(query).then((n) => live && setFound(n), () => {}), 300);
     return () => {
       live = false;
       clearTimeout(t);
     };
   }, [focused, query, fidQuery]);
+  // Your follows and the accounts in your tabs first, then search results, 8 at most
   const suggestions: { username: string; fid: number; display?: string; pfp?: string; native?: boolean }[] = [
     ...named,
-    ...natives.filter((n) => !named.some((s) => s.fid === n.fid)).map((n) => ({ ...n, username: String(n.fid), native: true })),
-  ];
+    ...found.filter((n) => !named.some((s) => s.fid === n.fid)).map((n) => (n.username ? { ...n, username: n.username } : { ...n, username: String(n.fid), native: true })),
+  ].slice(0, 8);
   const showList = focused && suggestions.length > 0; // an exact match just shows up first
   useEffect(() => setPicked(0), [query]);
   const submit = (h: string) => {
