@@ -2100,7 +2100,7 @@ button.link {
 
 /* 🐾 Tips */
 .credit-tip {
-  margin-left: 16px; /* room between the byline and Treat */
+  margin-left: auto; /* Treat sits at the right end of the bar */
   padding: 0;
   border: 0;
   background: none;
@@ -3259,4 +3259,12 @@ main.board > section.column:not(.add-column):nth-of-type(even) .col-move:hover:n
 main.board > section.column:not(.add-column):nth-of-type(even) .credit-name,
 main.board > section.column:not(.add-column):nth-of-type(even) .credit-tip {
   color: #6e2f00;
+}
+
+/* Bars under the header: byline on the left, Treat on the right */
+.col-credit,
+.feed-section {
+  display: flex;
+  align-items: center;
+  gap: 4px;
 }
