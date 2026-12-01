@@ -15,8 +15,12 @@ const WORDS =
   /(^|[^\p{L}\p{N}_])(cats?|kitty|kitties|kittens?|kitteh|meow+s?|meowing|purr+s?|purring|feline|felines|tabby|tabbies|caturday|catto|catnip)(?=$|[^\p{L}\p{N}_])/iu;
 const EMOJI = /🐈|🐱|😺|😸|😹|😻|😼|😽|🙀|😿|😾/u;
 
+// TabbyCats' own stickers are all cats
+const TABBYCATS_STICKER = /^https:\/\/(www\.)?tabbycats?\.party\/stickers\/tabbycats\//i;
+
 export function isCatCast(c: Cast): boolean {
   if (c.parentUrl && CAT_CHANNELS.includes(c.parentUrl)) return true;
+  if (c.embeds.some((e) => e.url && TABBYCATS_STICKER.test(e.url))) return true;
   return !!c.text && (EMOJI.test(c.text) || WORDS.test(c.text));
 }
 
