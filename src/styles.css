@@ -1878,8 +1878,21 @@ button.brand {
   font-size: 13px;
 }
 
-.notif-face:first-child {
+.notif-faces .profile-hover {
+  display: flex;
+  cursor: pointer;
+}
+
+.notif-faces .profile-hover .notif-face {
   margin-left: 0;
+}
+
+.notif-faces .profile-hover + .profile-hover {
+  margin-left: -6px; /* faces overlap a little */
+}
+
+.notif-line .profile-hover {
+  cursor: pointer;
 }
 
 .notif-line {

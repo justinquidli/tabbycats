@@ -92,11 +92,19 @@ async function loadBacklog(networks: Network[], fid: number): Promise<Backlog> {
 // ---- small pieces ----
 function Face({ a }: { a: Actor }) {
   const p = useProfile(a.network, a.fid);
-  return p?.pfp ? <img className="notif-face" src={p.pfp} alt="" loading="lazy" referrerPolicy="no-referrer" /> : <span className="notif-face">🐈</span>;
+  return (
+    <ProfileHover network={a.network} fid={a.fid}>
+      {p?.pfp ? <img className="notif-face" src={p.pfp} alt="" loading="lazy" referrerPolicy="no-referrer" /> : <span className="notif-face">🐈</span>}
+    </ProfileHover>
+  );
 }
 function Name({ a }: { a: Actor }) {
   const p = useProfile(a.network, a.fid);
-  return <b>{p?.display || (p?.username ? `@${p.username}` : `fid ${a.fid}`)}</b>;
+  return (
+    <ProfileHover network={a.network} fid={a.fid}>
+      <b>{p?.display || (p?.username ? `@${p.username}` : `fid ${a.fid}`)}</b>
+    </ProfileHover>
+  );
 }
 function Who({ actors, verb }: { actors: Actor[]; verb: string }) {
   const [a, b] = actors;
