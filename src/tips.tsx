@@ -754,13 +754,9 @@ function Tip({ saved, fid, cast, onClose, who, onSpent, onPay, onManage, onRecon
         </select>
       </div>
       <p className="hint tip-pay-note">
-        {/* "≈ $1 · plus a tiny ETH fee": the dollar estimate, then the network fee in the chain's own coin */}
-        {[
-          asset?.price && tokens ? `≈ ${money(usd)}` : asset && !asset.price ? `No price for ${asset.symbol} right now` : '',
-          balance ? (sponsored ? 'no network fee' : balance.nativeAmount > 0 ? `plus a tiny ${native} fee` : `needs a little ${native} for the fee`) : '',
-        ]
-          .filter(Boolean)
-          .join(' · ')}
+        {/* "≈ $1 + ETH gas": the dollar estimate, and gas in the chain's own coin */}
+        {asset?.price && tokens ? `≈ ${money(usd)}` : asset && !asset.price ? `No price for ${asset.symbol} right now` : ''}
+        {balance && !sponsored && (balance.nativeAmount > 0 ? ` + ${native} gas` : ` · add ${native} for gas`)}
         {chainId === SOLANA && ' The first treat of a token to an account also costs about 0.002 SOL.'}
       </p>
       {balance?.wallet && asset && (needsGas || short) && (
