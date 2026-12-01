@@ -1110,6 +1110,23 @@ button.brand {
   text-align: left;
 }
 
+.about-cols,
+.about-col {
+  width: 100%;
+}
+
+@media (min-width: 900px) {
+  .modal.about {
+    max-width: 880px;
+  }
+  .about-cols {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    column-gap: 28px;
+    align-items: start;
+  }
+}
+
 .about-section {
   width: 100%;
   text-align: left;

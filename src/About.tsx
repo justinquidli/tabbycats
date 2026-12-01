@@ -115,40 +115,48 @@ export function AboutModal({ state, onClose }: { state: AppState; onClose: () =>
         <h2>TabbyCats</h2>
         <p className="about-tagline">Curate multiple feeds on Farcaster &amp; Hypersnap as tabs in a single client, meow! 😺</p>
 
-        <section className="about-section">
-          <h3>Where your feeds come from</h3>
-          <p className="hint">TabbyCats reads straight from these public nodes. No middleman, no algorithm. If a Hypersnap node is down, switch to another.</p>
-          <ul className="node-list">
-            <NodeRow network="farcaster" url={NETWORKS.farcaster.node} />
-            {[NETWORKS.hypersnap.node, ...HYPERSNAP_NODES.filter((u) => u !== NETWORKS.hypersnap.node)].map((u) => (
-              <NodeRow key={u} network="hypersnap" url={u} />
-            ))}
-          </ul>
-        </section>
+        {/* two columns on wide screens, so About fits without scrolling */}
+        <div className="about-cols">
+          <div className="about-col">
+            <section className="about-section">
+              <h3>Where your feeds come from</h3>
+              <p className="hint">TabbyCats reads straight from these public nodes. No middleman, no algorithm. If a Hypersnap node is down, switch to another.</p>
+              <ul className="node-list">
+                <NodeRow network="farcaster" url={NETWORKS.farcaster.node} />
+                {[NETWORKS.hypersnap.node, ...HYPERSNAP_NODES.filter((u) => u !== NETWORKS.hypersnap.node)].map((u) => (
+                  <NodeRow key={u} network="hypersnap" url={u} />
+                ))}
+              </ul>
+            </section>
 
-        <section className="about-section">
-          <h3>Your stuff stays with you</h3>
-          <p className="hint">
-            Your feeds, mutes and posting key live in this browser only. There's no TabbyCats account and nothing about you on our
-            servers. Photos you attach go to free public image hosts, cleaned of location data first.
-          </p>
-        </section>
+          </div>
+          <div className="about-col">
+            <section className="about-section">
+              <h3>Your stuff stays with you</h3>
+              <p className="hint">
+                Your feeds, mutes and posting key live in this browser only. There's no TabbyCats account and nothing about you on our
+                servers. Photos you attach go to free public image hosts, cleaned of location data first.
+              </p>
+            </section>
 
-        <MoveBoard state={state} />
+            <MoveBoard state={state} />
 
-        <section className="about-section">
-          <h3>Follow along</h3>
-          <ul className="about-links">
-            {(Object.keys(ACCOUNTS) as Network[]).map((n) => (
-              <li key={n}>
-                <span className={`net net-${n}`}>{NETWORKS[n].label}</span>
-                <a href={ACCOUNTS[n].href} target="_blank" rel="noreferrer noopener">
-                  {ACCOUNTS[n].label} ↗
-                </a>
-              </li>
-            ))}
-          </ul>
-        </section>
+            <section className="about-section">
+              <h3>Follow along</h3>
+              <ul className="about-links">
+                {(Object.keys(ACCOUNTS) as Network[]).map((n) => (
+                  <li key={n}>
+                    <span className={`net net-${n}`}>{NETWORKS[n].label}</span>
+                    <a href={ACCOUNTS[n].href} target="_blank" rel="noreferrer noopener">
+                      {ACCOUNTS[n].label} ↗
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </section>
+
+          </div>
+        </div>
 
         <p className="about-foot">
           <a href="https://github.com/justinquidli/tabbycats" target="_blank" rel="noreferrer noopener">
