@@ -1,4 +1,4 @@
-import { Component, type ReactNode, memo, useEffect, useMemo, useRef, useState } from 'react';
+import { Component, type ReactNode, type RefObject, createContext, memo, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { SHORTCODE, isStickerUrl, openStickerPack, packFromShareLink, stickerPackOf, useKnownStickers } from './stickers';
 import { ThankButton, TipButton } from './tips';
 import { HASHTAG, openHashtag } from './keywords';
@@ -10,17 +10,52 @@ import { useWrite } from './account';
 import { createPortal } from 'react-dom';
 import { useOrigin } from './sources';
 
+// Casts far down a feed (or in columns scrolled out of view) wait to load profiles, network tags and
+// quoted casts until they come near the screen, so opening a board doesn't fire hundreds of lookups
+// that queue ahead of what you're actually doing (likes, replies, the casts in view).
+const NearScreen = createContext(true); // outside a cast card: load right away
+const nearWatchers = new Map<Element, () => void>();
+let nearObserver: IntersectionObserver | null = null;
+function useNearScreen<T extends Element>(): [RefObject<T>, boolean] {
+  const ref = useRef<T>(null);
+  const [near, setNear] = useState(typeof IntersectionObserver === 'undefined');
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || near) return;
+    nearObserver ??= new IntersectionObserver(
+      (entries) => {
+        for (const e of entries) {
+          if (!e.isIntersecting) continue;
+          nearWatchers.get(e.target)?.();
+          nearWatchers.delete(e.target);
+          nearObserver!.unobserve(e.target);
+        }
+      },
+      { rootMargin: '600px 300px' }, // a bit ahead of the screen, and just past its sides
+    );
+    nearWatchers.set(el, () => setNear(true));
+    nearObserver.observe(el);
+    return () => {
+      nearWatchers.delete(el);
+      nearObserver?.unobserve(el);
+    };
+  }, [near]);
+  return [ref, near];
+}
+
 export function useProfile(network: Network, fid: number): Profile | undefined {
+  const near = useContext(NearScreen);
   const [profile, setProfile] = useState(() => peekProfile(network, fid));
   useEffect(() => {
-    let live = true;
     const cached = peekProfile(network, fid);
-    if (cached) setProfile(cached);
-    else getProfile(network, fid).then((p) => live && setProfile(p));
+    if (cached) return setProfile(cached);
+    if (!near) return;
+    let live = true;
+    getProfile(network, fid).then((p) => live && setProfile(p));
     return () => {
       live = false;
     };
-  }, [network, fid]);
+  }, [network, fid, near]);
   return profile;
 }
 
@@ -322,6 +357,9 @@ const isPhoto = (url: string) => IMG_RE.test(url) || url.includes('imagedelivery
 
 // Which network the cast was written on (from the key that signed it)
 function NetworkTag({ cast }: { cast: Cast }) {
+  return useContext(NearScreen) ? <NetworkTagNow cast={cast} /> : null;
+}
+function NetworkTagNow({ cast }: { cast: Cast }) {
   const origin = useOrigin(cast);
   if (!origin) return null;
   return (
@@ -497,14 +535,16 @@ function ParentCast({ cast, depth = 0 }: { cast: Cast; depth?: number }) {
 // thread). Loaded from the cast's network, or the other one; if it can't be found, the plain link.
 function QuotedCast({ network, id, fallback }: { network: Network; id: { fid: number; hash: string }; fallback: ReactNode }) {
   const [quoted, setQuoted] = useState<Cast | null | undefined>(undefined);
+  const near = useContext(NearScreen);
   useEffect(() => {
+    if (!near) return;
     let live = true;
     const other: Network = network === 'farcaster' ? 'hypersnap' : 'farcaster';
     (async () => (await getCast(network, id).catch(() => null)) ?? (await getCast(other, id).catch(() => null)))().then((c) => live && setQuoted(c));
     return () => {
       live = false;
     };
-  }, [network, id.fid, id.hash]);
+  }, [network, id.fid, id.hash, near]);
   if (quoted === null) return <>{fallback}</>;
   if (!quoted) return <div className="quote-cast quote-loading">💬 Loading the quoted cast…</div>;
   return (
@@ -514,15 +554,23 @@ function QuotedCast({ network, id, fallback }: { network: Network; id: { fid: nu
   );
 }
 
-export const CastCard = memo(function CastCard({
-  cast,
-  onMute,
-  linkcast,
-}: {
+type CastCardProps = {
   cast: Cast;
   onMute: (fid: number, username?: string) => void;
   linkcast?: boolean; // in the Linkcast feed: the cast's home is its Linkcast page
-}) {
+};
+
+// The card watches whether it's near the screen; everything inside it loads once it is
+export const CastCard = memo(function CastCard(props: CastCardProps) {
+  const [ref, near] = useNearScreen<HTMLElement>();
+  return (
+    <NearScreen.Provider value={near}>
+      <CastCardBody {...props} cardRef={ref} />
+    </NearScreen.Provider>
+  );
+});
+
+function CastCardBody({ cast, onMute, linkcast, cardRef }: CastCardProps & { cardRef: RefObject<HTMLElement> }) {
   const linkcastUrl = linkcast ? `https://linkcast.xyz/cast/${cast.hash.replace(/^0x/, '')}` : null;
   const p = useProfile(cast.network, cast.fid);
   const [openMenu, setOpenMenu] = useState(false);
@@ -554,6 +602,7 @@ export const CastCard = memo(function CastCard({
 
   return (
     <article
+      ref={cardRef}
       className={linkcastUrl ? 'cast cast-linkcast' : 'cast'}
       onClick={
         linkcastUrl
@@ -640,7 +689,7 @@ export const CastCard = memo(function CastCard({
       </div>
     </article>
   );
-});
+}
 
 // One malformed cast should never take the whole board down: it just disappears.
 export class CastBoundary extends Component<{ children: ReactNode }, { broken: boolean }> {

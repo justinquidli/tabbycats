@@ -335,11 +335,21 @@ const profileRequests = new Map<string, Promise<Profile>>();
 export const loadedProfiles = (): Profile[] => [...profiles.values()];
 
 export function peekProfile(network: Network, fid: number): Profile | undefined {
-  return profiles.get(`${network}:${fid}`);
+  return profiles.get(`${network}:${fid}`) ?? (fid < 2 ** 32 ? profiles.get(`${network === 'farcaster' ? 'hypersnap' : 'farcaster'}:${fid}`) : undefined);
 }
 
 export function getProfile(network: Network, fid: number): Promise<Profile> {
   const key = `${network}:${fid}`;
+  // Accounts from before the split have the same profile on both networks: one lookup serves both
+  if (fid < 2 ** 32 && !profileRequests.has(key)) {
+    const otherKey = `${network === 'farcaster' ? 'hypersnap' : 'farcaster'}:${fid}`;
+    const other = profileRequests.get(otherKey);
+    if (other) {
+      const shared = other.then((p) => (profiles.set(key, p), p));
+      profileRequests.set(key, shared);
+      return shared;
+    }
+  }
   let req = profileRequests.get(key);
   if (!req) {
     type UserData = { messages: { data: { userDataBody: { type: string; value: string } } }[] };
