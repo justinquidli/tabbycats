@@ -168,7 +168,7 @@ function ReceiveHypersnap({ saved }: { saved: Saved }) {
     setState('working');
     try {
       const signer = await getSigner(hs.signer);
-      if (!signer) throw new Error('Sign in again with your recovery phrase, then try this.');
+      if (!signer) throw new Error('Sign in to Hypersnap again, then try this.');
       const at = new Date().toISOString();
       // Same wording and key fingerprint as the Worker checks (worker/tips.js RECEIVE_MESSAGE)
       const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(saved.key.trim())));
@@ -1219,7 +1219,7 @@ export function ReceiveModal({ onClose }: { onClose: () => void }) {
           <>
             <div className="tip-icon">🐟</div>
             <h2>Receive treats</h2>
-            <p className="hint">Sign in to TabbyCats with your Hypersnap account first (the recovery phrase sign-in), then open this link again.</p>
+            <p className="hint">Sign in to TabbyCats with Hypersnap first, then open this link again.</p>
             <div className="tip-actions tip-share">
               <button className="btn" onClick={() => (onClose(), write.signIn('hypersnap'))}>
                 Sign in with Hypersnap

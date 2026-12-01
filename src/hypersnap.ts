@@ -71,11 +71,27 @@ function encodeValue(type: string, value: unknown): Uint8Array {
 }
 const hashStruct = (name: string, fields: TypedField[], data: Record<string, unknown>) =>
   keccak_256(
-    cat(
-      keccak_256(utf8(`${name}(${fields.map((f) => `${f.type} ${f.name}`).join(',')})`)),
-      ...fields.map((f) => encodeValue(f.type, data[f.name])),
-    ),
+    cat(keccak_256(utf8(`${name}(${fields.map((f) => `${f.type} ${f.name}`).join(',')})`)), ...fields.map((f) => encodeValue(f.type, data[f.name]))),
   );
+const DOMAIN_FIELDS = [
+  { name: 'name', type: 'string' },
+  { name: 'version', type: 'string' },
+  { name: 'chainId', type: 'uint256' },
+];
+
+// Who signs the two key approvals: the phrase's wallet key (here, in the page) or a connected wallet.
+type Custody = {
+  address: string;
+  sign: (
+    domain: { name: string; version: string; chainId: number },
+    primaryType: string,
+    fields: TypedField[],
+    message: Record<string, unknown>,
+  ) => Promise<Uint8Array>;
+  wipe: () => void;
+  via: 'phrase' | 'wallet';
+};
+
 function signTypedData(
   privateKey: Uint8Array,
   domain: { name: string; version: string; chainId: number },
@@ -83,13 +99,8 @@ function signTypedData(
   fields: TypedField[],
   message: Record<string, unknown>,
 ) {
-  const domainFields = [
-    { name: 'name', type: 'string' },
-    { name: 'version', type: 'string' },
-    { name: 'chainId', type: 'uint256' },
-  ];
   const digest = keccak_256(
-    cat(Uint8Array.of(0x19, 0x01), hashStruct('EIP712Domain', domainFields, domain), hashStruct(primaryType, fields, message)),
+    cat(Uint8Array.of(0x19, 0x01), hashStruct('EIP712Domain', DOMAIN_FIELDS, domain), hashStruct(primaryType, fields, message)),
   );
   const sig = secp256k1.sign(digest, privateKey);
   return cat(sig.toCompactRawBytes(), Uint8Array.of(27 + sig.recovery));
@@ -122,7 +133,69 @@ function custodyFromPhrase(phrase: string) {
   seed.fill(0);
   const pub = secp256k1.getPublicKey(key, false).slice(1);
   const address = toHex(keccak_256(pub).slice(12));
-  return { privateKey: key, address };
+  return {
+    address,
+    via: 'phrase',
+    sign: async (domain, primaryType, fields, message) => signTypedData(key, domain, primaryType, fields, message),
+    wipe: () => key.fill(0),
+  } satisfies Custody;
+}
+
+// ---- connected wallet (Rabby, MetaMask, a wallet app's browser…) → custody ----
+type Eip1193 = {
+  request: (a: { method: string; params?: unknown[] }) => Promise<unknown>;
+};
+const injected = () => (window as unknown as { ethereum?: Eip1193 }).ethereum;
+export const hasWallet = () => typeof window !== 'undefined' && !!injected();
+
+async function custodyFromWallet(): Promise<Custody> {
+  const eth = injected();
+  if (!eth) throw new Error("No browser wallet found. Install Rabby or MetaMask, or open TabbyCats in your wallet app's browser.");
+  const accounts = (await eth.request({
+    method: 'eth_requestAccounts',
+  })) as string[];
+  const address = accounts?.[0]?.toLowerCase();
+  if (!address) throw new Error("Your wallet didn't share an address. Try again.");
+  return {
+    address,
+    via: 'wallet',
+    wipe: () => {},
+    sign: async (domain, primaryType, fields, message) => {
+      // Many wallets only sign typed data for the chain they're on, so match the approval's chain first
+      const chainHex = '0x' + domain.chainId.toString(16);
+      try {
+        if ((await eth.request({ method: 'eth_chainId' })) !== chainHex)
+          await eth.request({
+            method: 'wallet_switchEthereumChain',
+            params: [{ chainId: chainHex }],
+          });
+      } catch {
+        /* some wallets sign anyway */
+      }
+      const typed = {
+        types: { EIP712Domain: DOMAIN_FIELDS, [primaryType]: fields },
+        domain,
+        primaryType,
+        // big numbers and byte strings as wallets expect them in JSON
+        message: Object.fromEntries(Object.entries(message).map(([k, v]) => [k, typeof v === 'bigint' ? v.toString() : v])),
+      };
+      let sig: string;
+      try {
+        sig = (await eth.request({
+          method: 'eth_signTypedData_v4',
+          params: [address, JSON.stringify(typed)],
+        })) as string; // params: [account, JSON string]
+      } catch (e) {
+        const err = e as { code?: number; message?: string };
+        if (err?.code === 4001) throw new Error('You declined in your wallet, so no key was added.');
+        throw new Error(`Your wallet couldn't sign: ${String(err?.message ?? e).slice(0, 140)}`);
+      }
+      const b = fromHex(sig);
+      if (b.length !== 65) throw new Error('Your wallet returned an unexpected signature. Try another wallet, or use your recovery phrase.');
+      if (b[64] < 27) b[64] += 27; // some wallets return v as 0/1
+      return b;
+    },
+  };
 }
 
 async function findFid(address: string): Promise<number> {
@@ -156,15 +229,23 @@ async function submit(bytes: Uint8Array) {
 
 // `onPhraseUsed` fires as soon as the phrase has been turned into a key, so the page can
 // forget it right away (before the network round-trips).
-export async function unlockHypersnap(
-  phrase: string,
-  onStep: (msg: string) => void,
-  onPhraseUsed: () => void = () => {},
-): Promise<HypersnapKey> {
+export async function unlockHypersnap(phrase: string, onStep: (msg: string) => void, onPhraseUsed: () => void = () => {}): Promise<HypersnapKey> {
   if (!isValidPhrase(phrase)) throw new Error("That doesn't look like a valid recovery phrase. Check the words and their order.");
   onStep('Finding your account…');
   const custody = custodyFromPhrase(phrase);
   onPhraseUsed();
+  return withCustody(custody, onStep);
+}
+
+/** Sign in with the wallet that owns the account (its custody address): the wallet signs, the phrase never comes up. */
+export async function connectWalletHypersnap(onStep: (msg: string) => void): Promise<HypersnapKey> {
+  onStep('Connecting to your wallet…');
+  const custody = await custodyFromWallet();
+  onStep('Finding your account…');
+  return withCustody(custody, onStep);
+}
+
+async function withCustody(custody: Custody, onStep: (msg: string) => void): Promise<HypersnapKey> {
   try {
     await hypersnapNodeReady(); // if the usual node is down, use the backup it switched to
     return await addKey(custody, onStep);
@@ -175,17 +256,20 @@ export async function unlockHypersnap(
     }
     throw e;
   } finally {
-    custody.privateKey.fill(0); // whatever happens, the wallet key doesn't outlive this call
+    custody.wipe(); // whatever happens, the phrase's wallet key doesn't outlive this call
   }
 }
 
-async function addKey(custody: { privateKey: Uint8Array; address: string }, onStep: (msg: string) => void): Promise<HypersnapKey> {
+async function addKey(custody: Custody, onStep: (msg: string) => void): Promise<HypersnapKey> {
   const fid = await findFid(custody.address);
+  const short = `${custody.address.slice(0, 6)}…${custody.address.slice(-4)}`;
   if (!fid) {
     throw new Error(
-      `No Hypersnap account is owned by this phrase's wallet (${custody.address.slice(0, 6)}…${custody.address.slice(-4)}). ` +
-        "Make sure it's your Farcaster account's recovery phrase (Farcaster app → Settings → Advanced), not a wallet's. " +
-        'Accounts created on Farcaster after Nov 12, 2026 need a separate Hypersnap account.',
+      custody.via === 'wallet'
+        ? `No Hypersnap account is owned by ${short}. Connect the wallet that holds your account (the one its recovery phrase opens), or use the phrase instead.`
+        : `No Hypersnap account is owned by this phrase's wallet (${short}). ` +
+            "Make sure it's your Farcaster account's recovery phrase (Farcaster app → Settings → Advanced), not a wallet's. " +
+            'Accounts created on Farcaster after Nov 12, 2026 need a separate Hypersnap account.',
     );
   }
 
@@ -196,33 +280,47 @@ async function addKey(custody: { privateKey: Uint8Array; address: string }, onSt
   const domain = { name: 'Farcaster KeyAdd', version: '1', chainId: 1 };
   const deadline = farcasterNow() + 3600;
   const nonce = Math.floor(Date.now() / 1000);
-  const requestSig = signTypedData(
-    custody.privateKey,
-    domain,
-    'SignedKeyRequest',
-    [
-      { name: 'requestFid', type: 'uint256' },
-      { name: 'key', type: 'bytes' },
-      { name: 'deadline', type: 'uint256' },
-    ],
-    { requestFid: fid, key: toHex(pub), deadline },
-  );
-  const custodySig = signTypedData(
-    custody.privateKey,
-    domain,
-    'KeyAdd',
-    [
-      { name: 'fid', type: 'uint256' },
-      { name: 'key', type: 'bytes' },
-      { name: 'keyType', type: 'uint32' },
-      { name: 'scopes', type: 'uint32[]' },
-      { name: 'ttl', type: 'uint32' },
-      { name: 'nonce', type: 'uint32' },
-      { name: 'deadline', type: 'uint256' },
-    ],
-    { fid, key: toHex(pub), keyType: 1, scopes: SCOPES, ttl: KEY_TTL, nonce, deadline },
-  );
-  custody.privateKey.fill(0); // done with the wallet key (also wiped by the caller, in case of errors)
+  if (custody.via === 'wallet') onStep('Approve 2 signatures in your wallet…');
+  let requestSig: Uint8Array, custodySig: Uint8Array;
+  try {
+    requestSig = await custody.sign(
+      domain,
+      'SignedKeyRequest',
+      [
+        { name: 'requestFid', type: 'uint256' },
+        { name: 'key', type: 'bytes' },
+        { name: 'deadline', type: 'uint256' },
+      ],
+      { requestFid: fid, key: toHex(pub), deadline },
+    );
+    custodySig = await custody.sign(
+      domain,
+      'KeyAdd',
+      [
+        { name: 'fid', type: 'uint256' },
+        { name: 'key', type: 'bytes' },
+        { name: 'keyType', type: 'uint32' },
+        { name: 'scopes', type: 'uint32[]' },
+        { name: 'ttl', type: 'uint32' },
+        { name: 'nonce', type: 'uint32' },
+        { name: 'deadline', type: 'uint256' },
+      ],
+      {
+        fid,
+        key: toHex(pub),
+        keyType: 1,
+        scopes: SCOPES,
+        ttl: KEY_TTL,
+        nonce,
+        deadline,
+      },
+    );
+  } catch (e) {
+    await deleteKey(signerHex); // never approved: don't keep it
+    throw e;
+  }
+  custody.wipe(); // done with the phrase's wallet key (also wiped by the caller, in case of errors)
+  onStep('Adding your posting key…');
 
   const metadata = cat(word(32), word(fid), word(BigInt(custody.address)), word(128), word(deadline), word(65), requestSig, new Uint8Array(31));
   const body = proto([1, pub], [2, 1], [3, custodySig], [4, deadline], [5, nonce], [6, metadata], [7, 1], [9, SCOPES], [10, KEY_TTL]);
@@ -240,11 +338,13 @@ async function addKey(custody: { privateKey: Uint8Array; address: string }, onSt
     const r = await fetch(`${node()}/v1/signer?fid=${fid}&signer=${toHex(pub)}`);
     if (r.ok) {
       // counts the sign-in (fid and date only); never holds anything up if it fails
-      fetch('/api/hypersnap-signin', { method: 'POST', body: JSON.stringify({ fid, signer: toHex(pub) }) }).catch(() => {});
+      fetch('/api/hypersnap-signin', {
+        method: 'POST',
+        body: JSON.stringify({ fid, signer: toHex(pub) }),
+      }).catch(() => {});
       return { fid, signer: signerHex, expiresAt: Date.now() + KEY_TTL * 1000 };
     }
     await new Promise((res) => setTimeout(res, 2000));
   }
   throw new Error("Your key was sent but hasn't shown up yet. Try again in a minute.");
 }
-

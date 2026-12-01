@@ -111,16 +111,16 @@ export function SignInChooser({ accounts, onPick, onClose }: { accounts: Account
   return (
     <Modal label="Sign in" onClose={onClose} className="chooser">
       <h2>Sign in to post</h2>
-      <p className="hint">Sign in to one network or both. Each gives TabbyCats its own posting key.</p>
+      <p className="hint">Pick where your posts go. Each gives TabbyCats its own posting key.</p>
+      <button className="choice" disabled={!!accounts.hypersnap} onClick={() => onPick('hypersnap')}>
+        <span className="net net-hypersnap">Hypersnap</span>
+        <b>{accounts.hypersnap ? 'Signed in' : 'Connect wallet or use your recovery phrase'}</b>
+        <small>Posts to Hypersnap, and to Farcaster too for accounts made before the Nov 12 split.</small>
+      </button>
       <button className="choice" disabled={!!accounts.farcaster} onClick={() => onPick('farcaster')}>
         <span className="net net-farcaster">Farcaster</span>
         <b>{accounts.farcaster ? 'Signed in' : 'Approve with the Farcaster app'}</b>
-        <small>Scan a QR code and approve on your phone.</small>
-      </button>
-      <button className="choice" disabled={!!accounts.hypersnap} onClick={() => onPick('hypersnap')}>
-        <span className="net net-hypersnap">Hypersnap</span>
-        <b>{accounts.hypersnap ? 'Signed in' : 'Unlock with your recovery phrase'}</b>
-        <small>Used once in this browser to create a posting key, then forgotten.</small>
+        <small>Scan a QR code and approve on your phone. Posts to Farcaster only.</small>
       </button>
     </Modal>
   );
@@ -221,9 +221,33 @@ export function HypersnapSignIn({ note, onClose, onDone }: { note?: string; onCl
   const [phrase, setPhrase] = useState('');
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
+  const [usePhrase, setUsePhrase] = useState(false);
+  const [wallet, setWallet] = useState(false);
+  useEffect(() => {
+    import('./hypersnap').then((m) => setWallet(m.hasWallet()));
+  }, []);
   // Count words the way the unlock reads them: numbers, commas and line breaks don't count
   const words = phrase.toLowerCase().replace(/[^a-z]+/g, ' ').trim().split(' ').filter(Boolean).length;
   const rightLength = [12, 15, 18, 21, 24].includes(words);
+
+  const finish = async (key: { fid: number; signer: string; expiresAt: number }) => {
+    // The key is live now; a slow profile lookup shouldn't undo the sign-in
+    const p = await getProfile('hypersnap', key.fid).catch(() => null);
+    onDone({ ...key, username: p?.username ?? p?.display });
+  };
+
+  const connect = async () => {
+    if (busy) return;
+    setError('');
+    setBusy('Connecting…');
+    try {
+      const { connectWalletHypersnap } = await import('./hypersnap');
+      await finish(await connectWalletHypersnap(setBusy));
+    } catch (e) {
+      setError((e as Error).message);
+      setBusy('');
+    }
+  };
 
   const unlock = async () => {
     if (busy) return;
@@ -235,10 +259,7 @@ export function HypersnapSignIn({ note, onClose, onDone }: { note?: string; onCl
     setBusy('Checking your phrase…');
     try {
       const { unlockHypersnap } = await import('./hypersnap');
-      const key = await unlockHypersnap(phrase, setBusy, () => setPhrase('')); // forgotten as soon as it's been used
-      // The key is live now; a slow profile lookup shouldn't undo the sign-in
-      const p = await getProfile('hypersnap', key.fid).catch(() => null);
-      onDone({ ...key, username: p?.username ?? p?.display });
+      await finish(await unlockHypersnap(phrase, setBusy, () => setPhrase(''))); // forgotten as soon as it's been used
     } catch (e) {
       setError((e as Error).message);
       setBusy('');
@@ -246,34 +267,60 @@ export function HypersnapSignIn({ note, onClose, onDone }: { note?: string; onCl
   };
 
   return (
-    <Modal label="Unlock Hypersnap" onClose={onClose} className="unlock">
-      <h2>Unlock Hypersnap</h2>
+    <Modal label="Sign in to Hypersnap" onClose={onClose} className="unlock">
+      <h2>Sign in to Hypersnap</h2>
       {note && <p className="signin-note">{note}</p>}
-      <p>Enter your account's recovery phrase to let TabbyCats post for you on Hypersnap.</p>
-      <textarea
-        value={phrase}
-        onChange={(e) => setPhrase(e.target.value)}
-        placeholder="12 or 24 words, separated by spaces"
-        rows={3}
-        autoComplete="off"
-        autoCorrect="off"
-        autoCapitalize="off"
-        spellCheck={false}
-        disabled={!!busy}
-        aria-label="Recovery phrase"
-      />
-      <div className="unlock-foot">
-        <span className="hint">{words ? `${words} word${words === 1 ? '' : 's'}${rightLength ? ' ✓' : ''}` : ''}</span>
-        <button className="btn" disabled={!!busy || !words} onClick={unlock}>
-          {busy || 'Unlock'}
-        </button>
-      </div>
+      {!usePhrase ? (
+        <>
+          <p>Connect the wallet that holds your account (Rabby, MetaMask, or your wallet app's browser) and approve 2 signatures. No gas.</p>
+          <div className="unlock-foot">
+            <button className="link" disabled={!!busy} onClick={() => (setUsePhrase(true), setError(''))}>
+              Use your recovery phrase instead
+            </button>
+            <button className="btn" disabled={!!busy} onClick={connect}>
+              {busy || 'Connect wallet'}
+            </button>
+          </div>
+          {!wallet && !busy && <p className="hint">No wallet found in this browser. Install one, open TabbyCats in your wallet app's browser, or use your recovery phrase.</p>}
+        </>
+      ) : (
+        <>
+          <p>Enter your account's recovery phrase to let TabbyCats post for you on Hypersnap.</p>
+          <textarea
+            value={phrase}
+            onChange={(e) => setPhrase(e.target.value)}
+            placeholder="12 or 24 words, separated by spaces"
+            rows={3}
+            autoComplete="off"
+            autoCorrect="off"
+            autoCapitalize="off"
+            spellCheck={false}
+            disabled={!!busy}
+            aria-label="Recovery phrase"
+          />
+          <div className="unlock-foot">
+            <span className="hint">
+              {words ? `${words} word${words === 1 ? '' : 's'}${rightLength ? ' ✓' : ''}` : ''}{' '}
+              <button className="link" disabled={!!busy} onClick={() => (setUsePhrase(false), setPhrase(''), setError(''))}>
+                Connect a wallet instead
+              </button>
+            </span>
+            <button className="btn" disabled={!!busy || !words} onClick={unlock}>
+              {busy || 'Unlock'}
+            </button>
+          </div>
+        </>
+      )}
       {error && <p className="error">{error}</p>}
       <ul className="unlock-promises">
-        <li>🔒 Your phrase stays in this browser. It's used once to create a posting key, then forgotten. It's never saved or sent anywhere.</li>
+        {usePhrase ? (
+          <li>🔒 Your phrase stays in this browser. It's used once to create a posting key, then forgotten. It's never saved or sent anywhere.</li>
+        ) : (
+          <li>🔒 Your wallet only signs approval for a new posting key. TabbyCats never sees your wallet's keys, and nothing is spent.</li>
+        )}
         <li>⏳ The posting key can only cast, reply, like and recast, for 90 days. It can't follow, edit your profile, or move your account or funds.</li>
         <li>📊 To count users, TabbyCats notes your account number and the date you signed in. Nothing else.</li>
-        <li>🐾 TabbyCats is open source, so you can check exactly what it does with your phrase.</li>
+        <li>🐾 TabbyCats is open source, so you can check exactly what it does.</li>
       </ul>
     </Modal>
   );
@@ -679,7 +726,7 @@ export function Composer({
             <span className="composer-reach">
               Hypersnap apps like Quilcast won't see this.{' '}
               <button className="link" onClick={() => signIn('hypersnap')}>
-                Sign in with your recovery phrase
+                Sign in with Hypersnap
               </button>{' '}
               to post on both.
             </span>
