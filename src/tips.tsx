@@ -240,6 +240,21 @@ function TokenAmount({ value, symbol, decimals, onChange, label }: { value: stri
   );
 }
 
+// An optional note that goes with a treat (shown in the recipient's Notifications)
+export const NOTE_MAX = 140;
+function TreatNote({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  return (
+    <input
+      className="treat-note"
+      value={value}
+      maxLength={NOTE_MAX}
+      placeholder="Add a note (optional)"
+      aria-label="Note to send with the treat"
+      onChange={(e) => onChange(e.target.value)}
+    />
+  );
+}
+
 // The exact amount typed, in the token's smallest units (no rounding through floats)
 function unitsOf(amount: string, decimals: number): string {
   const [whole = '0', frac = ''] = amount.split('.');
@@ -589,6 +604,7 @@ function Tip({ saved, fid, cast, onClose, who, onSpent, onPay, onManage, onRecon
   const [pick, setPick] = useState<string | null | undefined>(saved.pay?.chainId === chainId ? saved.pay.contract : undefined);
   const left = Math.round(Math.max(0, saved.limit - saved.spent) * 100) / 100;
   const [amount, setAmount] = useState(''); // in the chosen token
+  const [note, setNote] = useState('');
 
   useEffect(() => {
     let live = true;
@@ -645,7 +661,7 @@ function Tip({ saved, fid, cast, onClose, who, onSpent, onPay, onManage, onRecon
     let accepted = false; // Connect has this payment: from here on it's only ever the same one
     try {
       for (let i = 0; i < 8; i++) {
-        const r = await api<{ hash?: string; pending?: boolean }>('send', saved.key, { fid, usd, id, chainId, token: asset.contract, amount: unitsOf(amount, asset.decimals), symbol: asset.symbol, decimals: asset.decimals, cast: cast?.hash });
+        const r = await api<{ hash?: string; pending?: boolean }>('send', saved.key, { fid, usd, id, chainId, token: asset.contract, amount: unitsOf(amount, asset.decimals), symbol: asset.symbol, decimals: asset.decimals, cast: cast?.hash, note: note.trim() });
         if (r.pending) accepted = true;
         if (!r.pending) {
           attempt.current = null;
@@ -712,7 +728,10 @@ function Tip({ saved, fid, cast, onClose, who, onSpent, onPay, onManage, onRecon
           or send more tomorrow.
         </p>
       ) : (
-        <TokenAmount value={amount} symbol={asset?.symbol ?? ''} decimals={asset?.decimals ?? 18} onChange={setAmount} label={`Treat amount in ${asset?.symbol ?? 'tokens'}`} />
+        <>
+          <TokenAmount value={amount} symbol={asset?.symbol ?? ''} decimals={asset?.decimals ?? 18} onChange={setAmount} label={`Treat amount in ${asset?.symbol ?? 'tokens'}`} />
+          <TreatNote value={note} onChange={setNote} />
+        </>
       )}
 
       <div className="tip-pay">
@@ -895,6 +914,7 @@ function Thank({ saved, cast, onClose, onSpent }: { saved: Saved; cast: Cast; on
   const [canGet, setCanGet] = useState<Set<number>>(new Set());
   const [picked, setPicked] = useState<Set<number>>(new Set());
   const [perText, setPerText] = useState(''); // per account, in the chosen token
+  const [note, setNote] = useState('');
   const [balance, setBalance] = useState<Balance | null>(null);
   const [pick, setPick] = useState<string | null | undefined>(undefined);
   const [state, setState] = useState<'idle' | 'sending' | 'sent'>('idle');
@@ -981,7 +1001,7 @@ function Thank({ saved, cast, onClose, onSpent }: { saved: Saved; cast: Cast; on
           let r: { hash?: string; pending?: boolean } = { pending: true };
           for (let i = 0; i < 8 && r.pending; i++) {
             if (i) await new Promise((res) => setTimeout(res, 2500)); // Connect is setting up wallets for new people
-            r = await api('send', saved.key, { fids: b.fids, usd: b.usd, id: b.id, chainId: 8453, token: b.token, amount: b.amount, symbol: asset.symbol, decimals: asset.decimals, cast: cast.hash });
+            r = await api('send', saved.key, { fids: b.fids, usd: b.usd, id: b.id, chainId: 8453, token: b.token, amount: b.amount, symbol: asset.symbol, decimals: asset.decimals, cast: cast.hash, note: note.trim() });
             if (r.pending) accepted = true;
           }
           if (r.pending) throw new Error('Still working on it. Check your Connect history in a minute; trying again sends the same payments, not new ones.');
@@ -1084,6 +1104,7 @@ function Thank({ saved, cast, onClose, onSpent }: { saved: Saved; cast: Cast; on
             <TokenAmount value={perText} symbol={sym} decimals={asset?.decimals ?? 18} onChange={setPerText} label={`Amount per account in ${sym || 'tokens'}`} />
             <span className="hint">each</span>
           </div>
+          <TreatNote value={note} onChange={setNote} />
           <p className="hint">
             {count} {count === 1 ? 'account' : 'accounts'} × {fmt(perTokens)} {sym} = <b>{fmt(totalTokens)} {sym}</b>
             {asset?.price ? ` (≈ ${money(total)})` : ''} on Base · {money(left)} of your daily limit left
@@ -1196,6 +1217,7 @@ export interface ReceivedTreat {
   chain: string | null;
   hash: string | null;
   cast: string | null;
+  note?: string | null;
   ts: number;
 }
 

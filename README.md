@@ -52,7 +52,7 @@ Treat anyone on your feed with tokens, whether they're on Farcaster or Hypersnap
 - **A daily limit you set.** TabbyCats won't send more than your limit (in dollars, by that estimate) in a day.
 - **Any token, any Connect chain.** USDC on Base by default, or any token you hold on Connect's other chains. Your Connect wallet also needs a little of the chain's own coin for network fees (a few cents of ETH on Base).
 - **Receiving.** Accounts that exist on both networks (everyone from before the Nov 12, 2026 split) receive automatically, wherever they've chosen in Connect. Accounts made on Hypersnap set up receiving once at `tabbycats.party/?treats=receive`. Until they do, senders get a "Let them know" link instead of paying.
-- **Treats you get, in Notifications.** "🐟 @x sent you 1 USDC (on Base) via Quidli Connect", with the transaction and the cast it was for. Only treats sent through TabbyCats show; only you can see yours.
+- **Treats you get, in Notifications.** "🐟 @x sent you 1 USDC (on Base) via Quidli Connect", with the sender's note if they added one (up to 140 characters), the transaction and the cast it was for. Only treats sent through TabbyCats show; only you can see yours.
 
 **Setting it up:** sign in at [connect.quid.li](https://connect.quid.li), turn on Smart Send, copy your API key, and paste it into TabbyCats the first time you press 🐟 Treat. After that, each treat is one tap, with no signing step.
 
@@ -62,7 +62,7 @@ Treat anyone on your feed with tokens, whether they're on Farcaster or Hypersnap
 - **No double payments.** Every payment has an idempotency key, so a retry after an unclear outcome never pays twice.
 - **The key.** Your Connect API key stays in your browser. The Worker only forwards it to Connect, which doesn't accept calls from other sites, and never stores or logs it (see `worker/tips.js`). Connect keys have no spending limits of their own, which is why TabbyCats enforces the daily limit.
 - **Hypersnap-made accounts.** They register their receiving wallet with a signature from their Hypersnap posting key. The signature is tied to their Connect key, and TabbyCats only ever pays them at that wallet.
-- **What the Worker keeps.** Daily totals (sends and dollars), and for each treat, a note for each recipient: the sender's account (checked from the sender's own Connect account), the amount, token, chain, transaction and cast. Kept 30 days. A recipient's list is only given to a request signed with one of that account's posting keys (`receivedTreats` in `worker/tips.js`).
+- **What the Worker keeps.** Daily totals (sends and dollars), and for each treat, a note for each recipient: the sender's account (checked from the sender's own Connect account), their note, the amount, token, chain, transaction and cast. Kept 30 days. A recipient's list is only given to a request signed with one of that account's posting keys (`receivedTreats` in `worker/tips.js`).
 
 ## Develop
 

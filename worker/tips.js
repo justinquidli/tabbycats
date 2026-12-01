@@ -370,8 +370,11 @@ async function recordTreats(env, key, fids, { chainId, units, body, hash }) {
   const from = fc ? { fid: Number(fc.socialId), username: typeof fc.username === 'string' ? fc.username.slice(0, 40) : null } : null;
   const decimals = Number(body?.decimals);
   const castHash = /^0x[0-9a-f]{40}$/i.test(String(body?.cast ?? '')) ? String(body.cast).toLowerCase() : null;
+  // The sender's note: plain text, one line, up to 140 characters
+  const note = typeof body?.note === 'string' ? body.note.replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 140) : '';
   const treat = {
     from,
+    note: note || null,
     units,
     decimals: Number.isInteger(decimals) && decimals >= 0 && decimals <= 36 ? decimals : null,
     symbol: SYMBOL.test(String(body?.symbol ?? '')) ? String(body.symbol) : null,

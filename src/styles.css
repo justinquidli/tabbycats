@@ -3268,3 +3268,22 @@ main.board > section.column:not(.add-column):nth-of-type(even) .credit-tip {
   align-items: center;
   gap: 4px;
 }
+
+/* A note with a treat: written in the treat window, shown in the recipient's Notifications */
+.treat-note {
+  width: 100%;
+  max-width: 320px;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #fff;
+  font: inherit;
+  font-size: 14px;
+  color: var(--ink);
+}
+.treat-note-shown {
+  margin: 4px 0 0;
+  font-size: 14px;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}

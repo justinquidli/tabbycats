@@ -211,6 +211,7 @@ function TreatItem({ treat: t, fid }: { treat: ReceivedTreat; fid: number }) {
           </>
         )}
       </div>
+      {t.note && <p className="treat-note-shown">“{t.note}”</p>}
     </div>
   );
 }
