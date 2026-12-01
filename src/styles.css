@@ -2457,12 +2457,6 @@ button.link {
   object-fit: contain;
 }
 
-/* TabbyCats' own stickers leave room around the art (so they post at a size like other packs);
-   in the picker's small tiles, zoom them back up so their labels stay readable */
-.sticker-grid img[src*='/stickers/tabbycats/'] {
-  transform: scale(1.38);
-}
-
 .sticker-empty {
   text-align: center;
   color: var(--dark-orange);
