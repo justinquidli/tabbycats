@@ -1,6 +1,6 @@
 // Counts Hypersnap sign-ins. They leave no record that names TabbyCats (unlike Farcaster's,
 // which are onchain), so after one succeeds the page tells us the fid. We keep only the fid
-// and dates: no IP, no browser details, nothing about what the person does afterwards.
+// and dates (plus the public posting key, to count what it signs): no IP, no browser details.
 // List them with: wrangler kv key list --binding FEEDS --prefix hs: --remote
 const HYPERSNAP_NODES = ['https://haatz.quilibrium.com', 'https://hypersnap.rainonmeproductions.com'];
 const HEX_KEY = /^0x[0-9a-f]{64}$/;
@@ -34,6 +34,9 @@ export async function noteSignin(request, env) {
   const today = new Date().toISOString().slice(0, 10);
   const key = `hs:${fid}`;
   const prev = JSON.parse((await env.FEEDS.get(key)) ?? 'null');
-  await env.FEEDS.put(key, JSON.stringify({ first: prev?.first ?? today, last: today, times: (prev?.times ?? 0) + 1 }));
+  // keys: the public posting keys TabbyCats made for this account, so activity signed with them can
+  // be counted (like Farcaster's, whose keys name the app onchain). Public, nothing secret.
+  const keys = [...new Set([...(prev?.keys ?? []), signer])].slice(-5);
+  await env.FEEDS.put(key, JSON.stringify({ first: prev?.first ?? today, last: today, times: (prev?.times ?? 0) + 1, keys }));
   return new Response(null, { status: 204 });
 }
