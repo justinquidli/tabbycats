@@ -6,6 +6,7 @@ import { type Column, LINKCAST_ICON } from './store';
 import { useWrite } from './account';
 import { useMentionSuggestions } from './mentions';
 import { pickStrays, today } from './strays';
+import { ProfileHover } from './ProfileCard';
 import { FIRST_NATIVE_FID, SOURCES, type Source, mergeByHash, useCombinedFirehose, useSourceFilter } from './sources';
 import { CAT_CHANNELS, isCatCast, useCatPhotos } from './cats';
 import { MAX_WORDS, cleanWords, describeWords, keywordMatcher } from './keywords';
@@ -545,9 +546,9 @@ function Credit({ by }: { by: NonNullable<Column['by']> }) {
   return (
     <div className="col-credit">
       🐾 Paw-picked by{' '}
-      <a href={by.network === 'hypersnap' ? `https://quilcast.com/u/${by.fid}` : `https://farcaster.xyz/${p?.username ?? `~/profiles/${by.fid}`}`} target="_blank" rel="noreferrer noopener">
-        @{name ?? `fid:${by.fid}`}
-      </a>
+      <ProfileHover network={by.network} fid={by.fid}>
+        <span className="credit-name">@{name ?? `fid:${by.fid}`}</span>
+      </ProfileHover>
       <TipButton className="credit-tip" fid={by.fid} />
     </div>
   );
