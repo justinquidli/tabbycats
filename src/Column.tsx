@@ -5,6 +5,7 @@ import { CastBoundary, CastCard, useProfile } from './CastCard';
 import { type Column, LINKCAST_ICON } from './store';
 import { useWrite } from './account';
 import { useMentionSuggestions } from './mentions';
+import { pickStrays, today } from './strays';
 import { FIRST_NATIVE_FID, SOURCES, type Source, mergeByHash, useCombinedFirehose, useSourceFilter } from './sources';
 import { CAT_CHANNELS, isCatCast, useCatPhotos } from './cats';
 import { MAX_WORDS, cleanWords, describeWords, keywordMatcher } from './keywords';
@@ -35,11 +36,15 @@ export const graphNetwork = (source: Source, fid?: number): Network =>
   source === 'hypersnap' || (fid !== undefined && fid >= FIRST_NATIVE_FID) ? 'hypersnap' : 'farcaster';
 
 function useColumnFids(source: Source, col: Column): FidState {
-  const listKey = (col.members ?? []).map((m) => m.fid).join(',');
+  const listKey = (col.kind === 'strays' ? col.strays?.fids ?? [] : (col.members ?? []).map((m) => m.fid)).join(',');
   const [state, setState] = useState<FidState>({ loading: false });
   useEffect(() => {
     if (col.kind === 'list') {
       setState({ fids: col.members?.map((m) => m.fid) ?? [], loading: false });
+      return;
+    }
+    if (col.kind === 'strays') {
+      setState({ fids: col.strays?.fids ?? [], loading: !col.strays });
       return;
     }
     if ((col.kind !== 'following' && col.kind !== 'favorites') || !col.handle) {
@@ -521,6 +526,8 @@ export function about(col: Column): string {
       return "Casts from accounts you hand-pick. You can share it as a link once it's on your board.";
     case 'channel':
       return `Everything posted in /${col.channel?.id ?? 'this channel'}.`;
+    case 'strays':
+      return "Accounts you don't follow yet, mostly ones the people you follow have liked lately. Never anyone already in your tabs, or the handful of accounts that fill every feed. New faces each day, or tap 🎲 to shuffle.";
     case 'links':
       return "Links people are sharing, from Linkcast: the last 24 hours' top links first, then new ones from Linkcast's trusted sharers as they come in.";
     case 'keywords':
@@ -563,6 +570,24 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
   const history = useHistory(source, col.kind === 'all' || col.kind === 'channel' || col.kind === 'notifications' || col.kind === 'cats' || col.kind === 'keywords' || col.kind === 'links' ? undefined : fids.fids);
   const channelHistory = useChannelHistory(col.kind === 'channel' && col.channel?.url ? [col.channel.url] : col.kind === 'cats' ? CAT_CHANNELS : undefined, col.kind === 'cats' ? 40 : 60);
   const [editing, setEditing] = useState(false);
+  // Strays: pick today's accounts (once the live feed has a moment to show who dominates it)
+  const [shuffling, setShuffling] = useState(false);
+  const shuffleStrays = async () => {
+    if (shuffling) return;
+    setShuffling(true);
+    try {
+      const fids = await pickStrays({ network: graphNetwork(source), me: account?.fid, activeAuthors: fh.casts.map((c) => c.fid) });
+      onChange({ strays: { day: today(), fids } });
+    } finally {
+      setShuffling(false);
+    }
+  };
+  useEffect(() => {
+    if (col.kind !== 'strays' || col.strays?.day === today()) return;
+    const t = setTimeout(shuffleStrays, 2500);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [col.kind, col.strays?.day, account?.fid]);
   // Custom and keyword tabs with something in them can be shared (from settings, or the header button)
   const shareable = (col.kind === 'list' && (col.members ?? []).length > 0) || (col.kind === 'keywords' && (col.words ?? []).length > 0);
   const section = useRef<HTMLElement>(null);
@@ -695,13 +720,21 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
         { network: 'farcaster', casts: fh.casts.filter((c) => set.has(c.fid)) },
       ]);
     }
-    return list.filter(
+    const shown = list.filter(
       (c) =>
         !fh.removed.has(c.hash) &&
         !muted.has(`farcaster:${c.fid}`) &&
         !muted.has(`hypersnap:${c.fid}`) &&
         !(col.hideReplies && c.parent),
     );
+    if (col.kind !== 'strays') return shown;
+    // Strays is a sampler: a few casts from each account, so one busy account can't fill it
+    const per = new Map<number, number>();
+    return shown.filter((c) => {
+      const n = (per.get(c.fid) ?? 0) + 1;
+      per.set(c.fid, n);
+      return n <= 3;
+    });
   }, [col.kind, col.channel?.url, col.hideReplies, catPhotos, matchWords, keywordHistory.casts, links.list, fh.casts, fh.removed, fids.fids, history.casts, channelHistory.casts, muted]);
   // Remember who posts in big follow lists and lists, so the next visit loads them first
   const tracksActivity = (col.kind === 'following' || col.kind === 'list') && (fids.fids?.length ?? 0) > MAX_HISTORY_FIDS;
@@ -804,6 +837,11 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
         {!preview && (
           <>
             <div className="col-tools">
+              {col.kind === 'strays' && (
+                <button title={shuffling ? 'Rounding up strays…' : 'Shuffle: new strays'} aria-label="Shuffle strays" disabled={shuffling} className={shuffling ? 'on' : ''} onClick={shuffleStrays}>
+                  🎲
+                </button>
+              )}
               {shareable && (
                 <button
                   title={shared === 'copied' ? 'Link copied' : 'Copy share link (change how in ⚙)'}

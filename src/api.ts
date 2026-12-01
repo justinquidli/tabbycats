@@ -265,6 +265,19 @@ export async function getCastsByChannel(network: Network, url: string, pageSize:
   return (d.messages ?? []).map((m) => toCast(network, m)).filter((c): c is Cast => !!c);
 }
 
+/** Whose casts someone liked lately (one page of their likes): fids, most-liked first. */
+export async function getRecentlyLiked(network: Network, fid: number, pageSize = 150): Promise<number[]> {
+  const d = await limited(() =>
+    get<{ messages?: { data: { reactionBody?: { targetCastId?: { fid: number } } } }[] }>(network, `/v1/reactionsByFid?fid=${fid}&reaction_type=Like&pageSize=${pageSize}&reverse=true`),
+  );
+  const counts = new Map<number, number>();
+  for (const m of d.messages ?? []) {
+    const target = m.data.reactionBody?.targetCastId?.fid;
+    if (target && target !== fid) counts.set(target, (counts.get(target) ?? 0) + 1);
+  }
+  return [...counts].sort((a, b) => b[1] - a[1]).map(([f]) => f);
+}
+
 /** Accounts made on Hypersnap (no @username) whose display name matches, from Hypersnap's user search. */
 export async function searchHypersnapAccounts(q: string): Promise<{ fid: number; display?: string; pfp?: string }[]> {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any

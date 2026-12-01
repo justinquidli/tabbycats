@@ -93,6 +93,11 @@ function AddColumn({
         <b>Linkcast</b>
         <small>The day's top links, then new ones as they're shared</small>
       </button>
+      <button onClick={() => onAdd('strays')}>
+        <span>🐈‍⬛</span>
+        <b>Strays</b>
+        <small>New faces each day, from people your follows like</small>
+      </button>
 
       <h3 className="add-group">People</h3>
       <button onClick={() => onAdd('following')}>
