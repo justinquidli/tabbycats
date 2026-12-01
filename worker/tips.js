@@ -424,7 +424,18 @@ async function recordTreats(env, key, fids, { chainId, units, body, hash }) {
 const TREATS_MESSAGE = (fid, at) => `TabbyCats: show the treats sent to account ${fid} (${at})`;
 async function keyActive(fid, signer) {
   const checks = [
-    () => fetch(`https://snap.farcaster.xyz:3381/v1/onChainSignersByFid?fid=${fid}&signer=${signer}`, { signal: AbortSignal.timeout(6000) }).then(async (r) => r.ok && !!(await r.json())?.signerEventBody),
+    // The hub returns every onchain key event for the fid (it ignores a signer filter): the key counts
+    // if its latest event is an add (not a later removal)
+    () =>
+      fetch(`https://snap.farcaster.xyz:3381/v1/onChainSignersByFid?fid=${fid}`, { signal: AbortSignal.timeout(6000) }).then(async (r) => {
+        if (!r.ok) return false;
+        let state = null;
+        for (const e of (await r.json())?.events ?? []) {
+          const b = e?.signerEventBody;
+          if (String(b?.key ?? '').toLowerCase() === signer) state = b.eventType;
+        }
+        return state === 'SIGNER_EVENT_TYPE_ADD';
+      }),
     ...HYPERSNAP_NODES.map((n) => () => fetch(`${n}/v1/signer?fid=${fid}&signer=${signer}`, { signal: AbortSignal.timeout(6000) }).then((r) => r.ok)),
   ];
   for (const check of checks) if (await check().catch(() => false)) return true;
