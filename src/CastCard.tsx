@@ -398,9 +398,23 @@ function Embeds({ cast, depth = 0 }: { cast: Cast; depth?: number }) {
       {viewing !== null && <Lightbox urls={photos} start={viewing} pack={sharedPack} onClose={() => setViewing(null)} />}
       {cast.embeds.map((e, i) => {
         if (e.castId) {
+          const castId = e.castId;
           const link = (
-            <a key={i} className="embed-link" href={primaryLink(cast.network, e.castId)} target="_blank" rel="noreferrer noopener">
-              💬 Quoted cast ↗
+            <a
+              key={i}
+              className="embed-link"
+              href={primaryLink(cast.network, castId)}
+              target="_blank"
+              rel="noreferrer noopener"
+              onClick={(ev) => {
+                // Open it here (cmd/ctrl-click still opens the other app); if it can't be found, follow the link
+                ev.stopPropagation();
+                if (ev.metaKey || ev.ctrlKey || ev.shiftKey) return;
+                ev.preventDefault();
+                findCast(castId, cast.network).then((c) => (c ? openThread(c) : window.open(primaryLink(cast.network, castId), '_blank', 'noopener')));
+              }}
+            >
+              💬 Quoted cast
             </a>
           );
           return depth >= 1 ? link : <QuotedCast key={i} network={cast.network} id={e.castId} fallback={link} />;
@@ -521,11 +535,16 @@ function ReplyTo({ cast }: { cast: Cast }) {
   );
 }
 
-function ParentCast({ cast, depth = 0 }: { cast: Cast; depth?: number }) {
+function ParentCast({ cast, depth = 0, onOpen }: { cast: Cast; depth?: number; onOpen?: () => void }) {
   const p = useProfile(cast.network, cast.fid);
   const [full, setFull] = useState(false); // earlier casts start short (5 lines, small pictures); tap to read it all
+  // onOpen (quoted casts): a tap opens the cast itself, like in other apps
   return (
-    <div className={full ? 'thread-cast full' : 'thread-cast'} onClick={() => setFull(true)} title={full ? undefined : 'Tap to read it all'}>
+    <div
+      className={full ? 'thread-cast full' : 'thread-cast'}
+      onClick={onOpen ?? (() => setFull(true))}
+      title={onOpen ? 'Open this cast' : full ? undefined : 'Tap to read it all'}
+    >
       {p?.pfp ? <img className="thread-pfp" src={p.pfp} alt="" loading="lazy" referrerPolicy="no-referrer" /> : <span className="thread-pfp">🐈</span>}
       <div className="thread-body">
         <div className="thread-head">
@@ -564,7 +583,7 @@ function QuotedCast({ network, id, fallback }: { network: Network; id: { fid?: n
   if (!quoted) return <div className="quote-cast quote-loading">💬 Loading the quoted cast…</div>;
   return (
     <div className="quote-cast" onClick={(e) => e.stopPropagation()}>
-      <ParentCast cast={quoted} depth={1} />
+      <ParentCast cast={quoted} depth={1} onOpen={() => openThread(quoted)} />
     </div>
   );
 }
