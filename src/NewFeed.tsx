@@ -115,9 +115,9 @@ export function NewFeed({ initial, muted, onMute, onCreate, onCancel }: Props) {
                           )}
                         </>
                       ) : signedIn ? (
-                        'Yours, since you’re signed in. Pick anyone else to see theirs.'
+                        'Yours, since you’re signed in. Pick any other account to see theirs.'
                       ) : (
-                        'Sign in to use your own, or pick anyone.'
+                        'Sign in to use your own, or pick any account.'
                       )}
                     </p>
                   </div>

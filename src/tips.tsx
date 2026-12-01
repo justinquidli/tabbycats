@@ -697,7 +697,7 @@ function Tip({ saved, fid, cast, onClose, who, onSpent, onPay, onManage, onRecon
       <p className="hint tip-pay-note">
         {tokens && asset ? <>≈ {fmt(tokens)} {asset.symbol}. </> : null}
         {balance && (sponsored ? `Network fees on ${balance.chain.name} are covered.` : `You pay the network fee on ${balance.chain.name} in ${native}${balance.nativeAmount > 0 ? '' : ', and you have none there yet'}.`)}
-        {chainId === SOLANA && ' The first treat of a token to someone also costs about 0.002 SOL.'}
+        {chainId === SOLANA && ' The first treat of a token to an account also costs about 0.002 SOL.'}
       </p>
       {balance?.wallet && asset && (needsGas || short) && (
         <Deposit apiKey={saved.key} wallet={balance.wallet} chain={balance.chain.name} what={needsGas && short && asset.contract ? `${asset.symbol} and some ${native} for fees` : needsGas ? native : asset.symbol} />
@@ -785,7 +785,7 @@ export function ThankButton({ cast }: { cast: Cast }) {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <button title="Treat the people who replied, quoted, recast or liked" onClick={() => setOpen(true)}>
+      <button title="Treat the accounts that replied, quoted, recast or liked" onClick={() => setOpen(true)}>
         🐾 Treat
       </button>
       {open && createPortal(<ThankModal cast={cast} onClose={() => setOpen(false)} />, document.body)}
@@ -823,7 +823,7 @@ function ThankModal({ cast, onClose }: { cast: Cast; onClose: () => void }) {
   }, []);
   return (
     <div className="modal-backdrop" onClick={onClose}>
-      <div className="modal tip-modal thank-modal" role="dialog" aria-modal="true" aria-label="Treat everyone who engaged" onClick={(e) => e.stopPropagation()}>
+      <div className="modal tip-modal thank-modal" role="dialog" aria-modal="true" aria-label="Treat every account that engaged" onClick={(e) => e.stopPropagation()}>
         <button className="modal-close" aria-label="Close" onClick={onClose}>
           ×
         </button>
@@ -906,11 +906,11 @@ function Thank({ saved, cast, onClose, onSpent }: { saved: Saved; cast: Cast; on
 
   const send = async () => {
     setError('');
-    if (!count) return setError('Tick at least one person.');
-    if (total > left) return setError(`That's ${money(total)}, over your daily limit (${money(left)} left). Pick a smaller amount or fewer people.`);
+    if (!count) return setError('Tick at least one account.');
+    if (total > left) return setError(`That's ${money(total)}, over your daily limit (${money(left)} left). Pick a smaller amount or fewer accounts.`);
     if (!asset?.price) return setError('Pick a token to pay with.');
     if (balance && balance.nativeAmount <= 0) return setError("You need a little ETH on Base for the network fee (a few cents' worth is plenty). Send some to your Connect wallet, then try again.");
-    if (per / asset.price * count > asset.amount) return setError(`You have ${fmt(asset.amount)} ${asset.symbol} on Base. Add more, or pick fewer people.`);
+    if (per / asset.price * count > asset.amount) return setError(`You have ${fmt(asset.amount)} ${asset.symbol} on Base. Add more, or pick fewer accounts.`);
     setState('sending');
     const done = [...sent.fids];
     const hashes = [...sent.hashes];
@@ -961,7 +961,7 @@ function Thank({ saved, cast, onClose, onSpent }: { saved: Saved; cast: Cast; on
       <>
         <div className="tip-icon">🐾</div>
         <h2>
-          Sent {money(per)} each to {sent.fids.length} {sent.fids.length === 1 ? 'person' : 'people'}
+          Sent {money(per)} each to {sent.fids.length} {sent.fids.length === 1 ? 'account' : 'accounts'}
         </h2>
         <p className="hint">
           {money(Math.round(per * sent.fids.length * 100) / 100)} in {asset?.symbol} on Base, from your Connect wallet.
@@ -978,7 +978,7 @@ function Thank({ saved, cast, onClose, onSpent }: { saved: Saved; cast: Cast; on
   return (
     <>
       <div className="tip-icon">🐾</div>
-      <h2>Treat everyone who engaged</h2>
+      <h2>Treat every account that engaged</h2>
       {!repliers && <p className="hint">Finding who replied, quoted, recast and liked…</p>}
       {repliers && !repliers.length && <p className="hint">No one else has engaged with this cast yet.</p>}
       {repliers && repliers.length > 0 && (
@@ -1030,13 +1030,13 @@ function Thank({ saved, cast, onClose, onSpent }: { saved: Saved; cast: Cast; on
               );
             })}
           </div>
-          {thanked.length > 0 && <p className="hint">People you've already treated for this cast start unticked.</p>}
+          {thanked.length > 0 && <p className="hint">Accounts you've already treated for this cast start unticked.</p>}
           <div className="thank-per">
-            <Dollars value={perText} max={maxPer} onChange={setPerText} label={`Amount per person in dollars, up to ${money(maxPer)}`} />
+            <Dollars value={perText} max={maxPer} onChange={setPerText} label={`Amount per account in dollars, up to ${money(maxPer)}`} />
             <span className="hint">each</span>
           </div>
           <p className="hint">
-            {count} {count === 1 ? 'person' : 'people'} × {money(per)} = <b>{money(total)}</b>
+            {count} {count === 1 ? 'account' : 'accounts'} × {money(per)} = <b>{money(total)}</b>
             {asset && ` in ${asset.symbol} on Base`} · {money(left)} of your daily limit left
           </p>
           {assets.length > 1 && (

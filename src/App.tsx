@@ -100,11 +100,11 @@ function AddColumn({
         <small>New faces each day, from accounts your follows like</small>
       </button>
 
-      <h3 className="add-group">People</h3>
+      <h3 className="add-group">Accounts</h3>
       <button onClick={() => onAdd('following')}>
         <span>👥</span>
         <b>Following</b>
-        <small>Casts from the people you follow, or anyone else's follows</small>
+        <small>Casts from the accounts you follow, or any other account's follows</small>
       </button>
       <button onClick={() => onAdd('favorites')}>
         <span>💛</span>

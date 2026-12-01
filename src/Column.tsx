@@ -515,7 +515,7 @@ export function about(col: Column): string {
     case 'all':
       return 'Every new cast, live, as it lands. Starts with the last 30 minutes.';
     case 'following':
-      return "Casts from the people you follow, or from anyone else's follows.";
+      return "Casts from the accounts you follow, or from any other account's follows.";
     case 'notifications':
       return 'Replies, likes, recasts, quotes, mentions and new followers on your casts.';
     case 'favorites':
@@ -529,7 +529,7 @@ export function about(col: Column): string {
     case 'strays':
       return "Accounts you don't follow yet, mostly ones the accounts you follow have liked lately. Never one already in your tabs, or the handful of accounts that fill every feed. New faces each day, or tap 🎲 to shuffle.";
     case 'links':
-      return "Links people are sharing, from Linkcast: the last 24 hours' top links first, then new ones from Linkcast's trusted sharers as they come in.";
+      return "Links being shared, from Linkcast: the last 24 hours' top links first, then new ones from Linkcast's trusted sharers as they come in.";
     case 'keywords':
       return col.words?.length
         ? `Casts that mention ${describeWords(col.words)}. New ones show up as they're posted.`
@@ -942,7 +942,7 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
             <div className="field">
               <label>Share this feed</label>
               {!following && (
-                <div className="switch small share-mode" role="radiogroup" aria-label="What people get">
+                <div className="switch small share-mode" role="radiogroup" aria-label="What they get">
                   <button role="radio" aria-checked={shareMode === 'copy'} className={shareMode === 'copy' ? 'on' : ''} onClick={() => setShareMode('copy')}>
                     Their own copy
                   </button>
@@ -961,10 +961,10 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
                 {shareError && <span className="error">{shareError}</span>}
                 <span className="hint">
                   {following
-                    ? 'Anyone with the link gets this feed, synced with the curator.'
+                    ? 'Any account with the link gets this feed, synced with the curator.'
                     : shareMode === 'live'
-                      ? "People who add it get your changes as you make them, and can't edit the accounts."
-                      : 'People who add it get their own copy to tailor. Your later changes stay with you.'}
+                      ? "Accounts that add it get your changes as you make them, and can't edit the list."
+                      : 'Accounts that add it get their own copy to tailor. Your later changes stay with you.'}
                 </span>
               </div>
             </div>
@@ -987,7 +987,7 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
 
       {col.kind === 'following' && fids.fids && fids.fids.length > MAX_HISTORY_FIDS && (
         <div className="note">
-          Older casts are from {MAX_HISTORY_FIDS} of your {fids.fids.length.toLocaleString()} follows, favoring people who've posted lately. New casts from all of them show up as they're posted.
+          Older casts are from {MAX_HISTORY_FIDS} of your {fids.fids.length.toLocaleString()} follows, favoring accounts that have posted lately. New casts from all of them show up as they're posted.
         </div>
       )}
 
