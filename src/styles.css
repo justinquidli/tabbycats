@@ -3335,3 +3335,18 @@ main.board > section.column:not(.add-column):nth-of-type(even) .credit-tip {
 .tip-modal .powered-by {
   margin-top: auto;
 }
+
+/* The cast you're replying to or quoting, in the composer: mentions and links as in the feed, a few lines at most */
+.quote .cast-text {
+  margin: 2px 0 0;
+  font-size: inherit;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.quote .cast-text a,
+.quote .cast-text .mention {
+  pointer-events: none;
+}

@@ -124,7 +124,7 @@ function Mention({ network, fid }: { network: Network; fid: number }) {
   );
 }
 
-function CastText({ cast }: { cast: Cast }) {
+export function CastText({ cast }: { cast: Cast }) {
   // Mentions are stored as UTF-8 byte offsets into the text.
   const segments = useMemo(() => {
     if (!cast.mentions.length) return [{ text: cast.text }];

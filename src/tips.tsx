@@ -1264,7 +1264,7 @@ export function useReceivedTreats(fid?: number): ReceivedTreat[] {
     setTreats([]);
     if (!fid || !account) return;
     let live = true;
-    (async () => {
+    const load = async () => {
       const signer = await getSigner(account.signer);
       if (!signer) return;
       const at = new Date().toISOString();
@@ -1273,9 +1273,16 @@ export function useReceivedTreats(fid?: number): ReceivedTreat[] {
       const r = await fetch('/api/tip/received', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ fid, signer: hex(signer.pub), at, signature: hex(sig) }) });
       const d = await r.json().catch(() => ({}));
       if (live && Array.isArray(d.treats)) setTreats(d.treats);
-    })().catch(() => {});
+    };
+    load().catch(() => {});
+    // New treats arrive while the tab is open: look again every 2 minutes, and when you come back to the page
+    const timer = setInterval(() => document.visibilityState === 'visible' && load().catch(() => {}), 2 * 60 * 1000);
+    const onShow = () => document.visibilityState === 'visible' && load().catch(() => {});
+    document.addEventListener('visibilitychange', onShow);
     return () => {
       live = false;
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', onShow);
     };
   }, [fid, account?.signer]);
   return treats;

@@ -2,7 +2,7 @@ import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import QR from 'qrcode';
 import { type Cast, NETWORKS, type Network, getCast, getProfile } from './api';
 import { CAST_LIMIT, castEmbeds, postCast, targetsFor, writerFor } from './write';
-import { LinkCard } from './CastCard';
+import { CastText, LinkCard } from './CastCard';
 import { MAX_PHOTOS, uploadPhoto } from './upload';
 import { type Gif, GifPicker } from './gifs';
 import { type Pack, type Sticker, StickerPicker, stickerEmbed } from './stickers';
@@ -458,7 +458,11 @@ export function Composer({
   return (
     <Modal label={parent ? 'Reply' : quote ? 'Quote cast' : 'New cast'} onClose={onClose} className="composer">
       <h2>{parent ? `Reply to @${parentName ?? parent.fid}` : quote ? `Quote ${quoteName ? `@${quoteName}` : 'cast'}` : 'New cast'}</h2>
-      {parent && <blockquote className="quote">{parent.text.slice(0, 200)}</blockquote>}
+      {parent && (
+        <blockquote className="quote">
+          <CastText cast={parent} />
+        </blockquote>
+      )}
       <div className="composer-box">
         <textarea
           ref={box}
@@ -534,7 +538,8 @@ export function Composer({
       )}
       {quote && (
         <blockquote className="quote quote-attached">
-          <b>{quoteName ? `@${quoteName}` : 'Quoted cast'}</b> {quote.text.slice(0, 200)}
+          <b>{quoteName ? `@${quoteName}` : 'Quoted cast'}</b>
+          <CastText cast={quote} />
         </blockquote>
       )}
       {linkCards.length > 0 && (
