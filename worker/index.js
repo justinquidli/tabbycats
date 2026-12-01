@@ -3,6 +3,7 @@
 import { privateKeyToAccount } from 'viem/accounts';
 import { searchGifs } from './gifs.js';
 import { noteFarcasterSignin, noteSignin, signinRace } from './signins.js';
+import { spendWrites } from './budget.js';
 import { catPics } from './catpics.js';
 import { knownStickers, stickerDirectory, stickerPack } from './stickers.js';
 import { latestLinks, topLinks } from './links.js';
@@ -147,6 +148,7 @@ async function createFeed(request, env) {
   const body = await request.json().catch(() => null);
   const feed = cleanFeed(body);
   if (!feed) return json({ error: 'Invalid feed' }, 400);
+  if (!(await spendWrites(request))) return json({ error: "TabbyCats has hit today's limit for this. Try again tomorrow." }, 429);
   const id = newFeedId();
   if (body.live === true) {
     const token = newToken();
@@ -166,6 +168,7 @@ async function updateFeed(request, env, id) {
   if (!stored.live || !stored.key || !token || (await sha256hex(token)) !== stored.key) return json({ error: 'Forbidden' }, 403);
   const feed = cleanFeed(await request.json().catch(() => null));
   if (!feed) return json({ error: 'Invalid feed' }, 400);
+  if (!(await spendWrites(request))) return json({ error: "TabbyCats has hit today's limit for this. Try again tomorrow." }, 429);
   await env.FEEDS.put(id, JSON.stringify({ ...feed, live: true, key: stored.key }));
   return json({ ok: true });
 }
@@ -231,6 +234,7 @@ async function createBoard(request, env) {
     return json({ error: 'Invalid board' }, 400);
   }
   if (!Array.isArray(board?.columns) || board.columns.length > 100 || (board.muted && !Array.isArray(board.muted))) return json({ error: 'Invalid board' }, 400);
+  if (!(await spendWrites(request))) return json({ error: "TabbyCats has hit today's limit for this. Try again tomorrow." }, 429);
   const id = newBoardId();
   // The app checks every field again when the board is opened
   await env.FEEDS.put(`board:${id}`, JSON.stringify({ columns: board.columns, muted: board.muted ?? [] }), { expirationTtl: 3600 });
@@ -414,6 +418,7 @@ export default {
     const feedLink = url.pathname.match(/^\/f\/([A-Za-z0-9]{8})$/);
     if (request.method === 'GET' && feedLink && FEED_ID.test(feedLink[1])) return feedPage(request, env, feedLink[1]);
     if (request.method === 'POST' && url.pathname === '/api/submit') {
+      if (request.headers.get('origin') !== `https://${CANONICAL}`) return json({ error: 'Forbidden' }, 403); // for TabbyCats' pages, not an open relay
       const ip = request.headers.get('cf-connecting-ip') ?? 'unknown';
       if (env.SUBMIT_LIMIT && !(await env.SUBMIT_LIMIT.limit({ key: ip })).success) return json({ error: 'Slow down a little' }, 429);
       return submit(request);

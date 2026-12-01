@@ -200,7 +200,7 @@ function TreatItem({ treat: t, fid }: { treat: ReceivedTreat; fid: number }) {
         ) : (
           'Someone'
         )}{' '}
-        sent you {treatAmount(t)} {t.symbol ?? 'tokens'}
+        sent you {t.decimals === null ? 'a treat' : `${treatAmount(t)} ${t.symbol ?? 'tokens'}`}
         {t.chain ? ` (on ${t.chain})` : ''} via Quidli Connect
         {t.cast && (
           <>

@@ -149,7 +149,7 @@ export function toCast(network: Network, msg: any): Cast | null {
     mentionsPositions.every((p, i) => Number.isSafeInteger(p) && p >= 0 && p <= textBytes && (i === 0 || p >= mentionsPositions[i - 1]));
   if (!positionsOk) mentions = mentionsPositions = []; // malformed mentions: show the plain text
   const embeds = (Array.isArray(body.embeds) ? body.embeds : [])
-    .map((e: any) => (e?.castId ? (castId(e.castId) ? { castId: castId(e.castId) } : null) : typeof e?.url === 'string' ? { url: e.url } : null))
+    .map((e: any) => (e?.castId ? (castId(e.castId) ? { castId: castId(e.castId) } : null) : typeof e?.url === 'string' && /^https?:\/\//i.test(e.url) ? { url: e.url } : null)) // links only: no javascript: or data: URLs
     .filter(Boolean) as Cast['embeds'];
   return {
     network,

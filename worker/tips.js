@@ -3,6 +3,7 @@
 // from other websites, so the page sends the key here with each request and this forwards it.
 // The key is never stored or logged. Only daily totals are kept, to see whether tipping gets used.
 import { ed25519 } from '@noble/curves/ed25519.js';
+import { spendWrites } from './budget.js';
 
 const CONNECT = 'https://api.connect.quid.li';
 const BASE = 8453;
@@ -126,7 +127,8 @@ const errorText = async (res) => {
 
 // Daily totals, one KV write per tip sent. (KV's free plan allows 1,000 writes a day across the
 // whole site, so pop-up opens aren't stored: they're only logged.)
-async function noteSend(env, usd) {
+async function noteSend(env, usd, request) {
+  if (!(await spendWrites(request))) return; // stats only: skip when today's writes are tight
   const key = `tipstats:${new Date().toISOString().slice(0, 10)}`;
   const s = JSON.parse((await env.FEEDS.get(key)) ?? '{}');
   s.sends = (s.sends ?? 0) + 1;
@@ -282,6 +284,7 @@ export async function receiveTips(request, env) {
   if (!me.ok) return reply({ error: "Your Connect key didn't work. Copy it again from connect.quid.li." }, 401);
   const wallet = (await me.json())?.profile?.defaultEthWalletAddress;
   if (!EVM_ADDRESS.test(String(wallet ?? ''))) return reply({ error: "Your Connect account has no wallet yet. Open connect.quid.li once, then try again." }, 400);
+  if (!(await spendWrites(request))) return reply({ error: "TabbyCats has hit today's limit for this. Try again tomorrow." }, 429);
   await env.FEEDS.put(`tipto:${fid}`, JSON.stringify({ wallet, at: new Date().toISOString() }));
   return reply({ wallet });
 }
@@ -367,8 +370,8 @@ export async function sendTip(request, env, ctx) {
   if (res.status === 202 || res.status >= 500) return reply({ pending: true }); // still resolving the recipient: the page retries with the same id
   if (res.ok) {
     const d = await res.json();
-    ctx.waitUntil(noteSend(env, usd * fids.length).catch(() => {}));
-    ctx.waitUntil(recordTreats(env, key, fids, { chainId, units, body, hash: d.transferHash ?? null }).catch((e) => console.log('treat record failed', String(e))));
+    ctx.waitUntil(noteSend(env, usd * fids.length, request).catch(() => {}));
+    ctx.waitUntil(recordTreats(env, key, fids, { chainId, units, token, hash: d.transferHash ?? null, body, request }).catch((e) => console.log('treat record failed', String(e))));
     return reply({ hash: d.transferHash ?? null });
   }
   const why = await errorText(res);
@@ -388,11 +391,28 @@ export async function sendTip(request, env, ctx) {
 // receivedTreats). Treats sent from elsewhere (Connect's site, other apps) aren't included.
 const TREATS_TTL = 30 * 86400;
 const SYMBOL = /^[A-Za-z0-9$._-]{1,16}$/;
-async function recordTreats(env, key, fids, { chainId, units, body, hash }) {
-  const me = await connect('/account/me', key).then((r) => (r.ok ? r.json() : null), () => null);
+// What was sent, as Connect sees it in the sender's own wallet (never what the page claims, so a junk
+// token can't show up as "100 USDC"). Only real tokens get a name: the chain's own coin, official
+// USDC, or a token with enough trading (the same rule as the treat picker); others show as "tokens".
+async function sentToken(key, chainId, token) {
+  try {
+    const { assets, unpriced = [] } = await chainAssets(key, chainId);
+    const same = (a) => (token ? String(a.contract ?? '').toLowerCase() === String(token).toLowerCase() : a.contract === null);
+    const real = assets.find(same);
+    if (real) return { symbol: real.symbol, decimals: real.decimals };
+    const other = unpriced.find(same); // DexScreener was down: amount is right, but don't vouch for the name
+    if (other) return { symbol: null, decimals: other.decimals };
+  } catch {
+    /* Connect unreachable: record the treat without amount details */
+  }
+  return { symbol: null, decimals: null };
+}
+
+async function recordTreats(env, key, fids, { chainId, units, token, hash, body, request }) {
+  if (!(await spendWrites(request, fids.length))) return; // today's writes are tight: the treat went out, it just isn't noted
+  const [me, sent] = await Promise.all([connect('/account/me', key).then((r) => (r.ok ? r.json() : null), () => null), sentToken(key, chainId, token)]);
   const fc = (me?.accounts ?? []).find((a) => a.platform === 'farcaster');
   const from = fc ? { fid: Number(fc.socialId), username: typeof fc.username === 'string' ? fc.username.slice(0, 40) : null } : null;
-  const decimals = Number(body?.decimals);
   const castHash = /^0x[0-9a-f]{40}$/i.test(String(body?.cast ?? '')) ? String(body.cast).toLowerCase() : null;
   // The sender's note: plain text, one line, up to 140 characters
   const note = typeof body?.note === 'string' ? body.note.replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 140) : '';
@@ -400,8 +420,9 @@ async function recordTreats(env, key, fids, { chainId, units, body, hash }) {
     from,
     note: note || null,
     units,
-    decimals: Number.isInteger(decimals) && decimals >= 0 && decimals <= 36 ? decimals : null,
-    symbol: SYMBOL.test(String(body?.symbol ?? '')) ? String(body.symbol) : null,
+    decimals: Number.isInteger(sent.decimals) && sent.decimals >= 0 && sent.decimals <= 36 ? sent.decimals : null,
+    symbol: SYMBOL.test(String(sent.symbol ?? '')) ? String(sent.symbol) : null,
+    token: token ? String(token) : null,
     chainId,
     chain: CHAINS[chainId]?.name ?? null,
     hash: typeof hash === 'string' ? hash : null,

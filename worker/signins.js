@@ -1,3 +1,4 @@
+import { spendWrites } from './budget.js';
 // Counts Hypersnap sign-ins. They leave no record that names TabbyCats (unlike Farcaster's,
 // which are onchain), so after one succeeds the page tells us the fid. We keep only the fid
 // and dates (plus the public posting key, to count what it signs): no IP, no browser details.
@@ -5,12 +6,18 @@
 const HYPERSNAP_NODES = ['https://haatz.quilibrium.com', 'https://hypersnap.rainonmeproductions.com'];
 const HEX_KEY = /^0x[0-9a-f]{64}$/;
 
-// Only count it if the node really has that posting key for that fid, so the tally can't be padded.
+// Only count it if the node really has that posting key for that fid AND it looks like one TabbyCats
+// made (added through Hypersnap by the account itself, casts and reactions only, 90 days), so other
+// apps' public keys can't pad the tally.
+const TABBY_SCOPES = 'MESSAGE_TYPE_CAST_ADD,MESSAGE_TYPE_CAST_REMOVE,MESSAGE_TYPE_REACTION_ADD,MESSAGE_TYPE_REACTION_REMOVE';
 async function keyExists(fid, signer) {
   for (const node of HYPERSNAP_NODES) {
     try {
       const r = await fetch(`${node}/v1/signer?fid=${fid}&signer=${signer}`);
-      if (r.ok) return true;
+      if (r.ok) {
+        const k = (await r.json())?.signer;
+        return k?.source === 'SIGNER_SOURCE_OFFCHAIN' && Number(k.requestFid) === fid && Number(k.ttl) === 7776000 && (k.scopes ?? []).join(',') === TABBY_SCOPES;
+      }
       if (r.status < 500) return false;
     } catch {
       /* try the other node */
@@ -29,11 +36,13 @@ export async function noteSignin(request, env) {
   const fid = Number(body?.fid);
   const signer = String(body?.signer ?? '').toLowerCase();
   if (!Number.isSafeInteger(fid) || fid <= 0 || !HEX_KEY.test(signer)) return new Response(null, { status: 400 });
-  if (!(await keyExists(fid, signer))) return new Response(null, { status: 404 });
-
-  const today = new Date().toISOString().slice(0, 10);
   const key = `hs:${fid}`;
   const prev = JSON.parse((await env.FEEDS.get(key)) ?? 'null');
+  if (prev?.keys?.includes(signer)) return new Response(null, { status: 204 }); // already counted: no write
+  if (!(await keyExists(fid, signer))) return new Response(null, { status: 404 });
+  if (!(await spendWrites(request))) return new Response(null, { status: 429 });
+
+  const today = new Date().toISOString().slice(0, 10);
   // keys: the public posting keys TabbyCats made for this account, so activity signed with them can
   // be counted (like Farcaster's, whose keys name the app onchain). Public, nothing secret.
   const keys = [...new Set([...(prev?.keys ?? []), signer])].slice(-5);
@@ -75,6 +84,7 @@ export async function noteFarcasterSignin(request, env) {
   if (!Number.isSafeInteger(fid) || fid <= 0 || fid === APP_FID || !HEX_KEY.test(signer)) return new Response(null, { status: 400 });
   if (await env.FEEDS.get(`fc:${fid}`)) return new Response(null, { status: 204 }); // already counted: no write
   if (!(await tabbycatsKey(fid, signer))) return new Response(null, { status: 404 });
+  if (!(await spendWrites(request))) return new Response(null, { status: 429 });
   await env.FEEDS.put(`fc:${fid}`, JSON.stringify({ first: new Date().toISOString().slice(0, 10) }));
   return new Response(null, { status: 204 });
 }
