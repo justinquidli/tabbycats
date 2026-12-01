@@ -3237,10 +3237,10 @@ button.link {
 
 /* Tabby stripes: every other tab a deeper orange */
 main.board > section.column:not(.add-column):nth-of-type(even) {
-  background: #fbae55;
+  background: #f5933c;
 }
 main.board > section.column:not(.add-column):nth-of-type(even) .col-tools button:hover,
 main.board > section.column:not(.add-column):nth-of-type(even) .col-tools button.on,
 main.board > section.column:not(.add-column):nth-of-type(even) .col-move:hover:not(:disabled) {
-  background: #f39a33;
+  background: #e27d22;
 }
