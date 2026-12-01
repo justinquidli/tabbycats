@@ -3028,3 +3028,20 @@ button.link {
 .lightbox .lightbox-pack:hover {
   background: var(--dark-orange);
 }
+
+/* A quoted cast inside the cast that quotes it */
+.quote-cast {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 8px 10px;
+  background: var(--card);
+}
+.quote-cast .thread-cast {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.quote-loading {
+  font-size: 13px;
+  color: var(--dark-orange);
+}

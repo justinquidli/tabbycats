@@ -331,7 +331,7 @@ function NetworkTag({ cast }: { cast: Cast }) {
   );
 }
 
-function Embeds({ cast }: { cast: Cast }) {
+function Embeds({ cast, depth = 0 }: { cast: Cast; depth?: number }) {
   const known = useKnownStickers();
   const [viewing, setViewing] = useState<number | null>(null);
   // A cast sharing a sticker pack link (in an embed or its text) is usually showing that pack off:
@@ -357,11 +357,12 @@ function Embeds({ cast }: { cast: Cast }) {
       {viewing !== null && <Lightbox urls={photos} start={viewing} pack={sharedPack} onClose={() => setViewing(null)} />}
       {cast.embeds.map((e, i) => {
         if (e.castId) {
-          return (
+          const link = (
             <a key={i} className="embed-link" href={primaryLink(cast.network, e.castId)} target="_blank" rel="noreferrer noopener">
               💬 Quoted cast ↗
             </a>
           );
+          return depth >= 1 ? link : <QuotedCast key={i} network={cast.network} id={e.castId} fallback={link} />;
         }
         // Embeds are written by whoever posted the cast: only ever link to web pages,
         // never javascript: or other schemes that could run code on this page.
@@ -472,7 +473,7 @@ function ReplyTo({ cast }: { cast: Cast }) {
   );
 }
 
-function ParentCast({ cast }: { cast: Cast }) {
+function ParentCast({ cast, depth = 0 }: { cast: Cast; depth?: number }) {
   const p = useProfile(cast.network, cast.fid);
   const [full, setFull] = useState(false); // earlier casts start short (5 lines, small pictures); tap to read it all
   return (
@@ -486,8 +487,29 @@ function ParentCast({ cast }: { cast: Cast }) {
           <time title={new Date(cast.ts).toLocaleString()}>{timeAgo(cast.ts)}</time>
         </div>
         <CastText cast={cast} />
-        <Embeds cast={cast} />
+        <Embeds cast={cast} depth={depth} />
       </div>
+    </div>
+  );
+}
+
+// A quoted cast, shown inside the cast that quotes it (short until tapped, like earlier casts in a
+// thread). Loaded from the cast's network, or the other one; if it can't be found, the plain link.
+function QuotedCast({ network, id, fallback }: { network: Network; id: { fid: number; hash: string }; fallback: ReactNode }) {
+  const [quoted, setQuoted] = useState<Cast | null | undefined>(undefined);
+  useEffect(() => {
+    let live = true;
+    const other: Network = network === 'farcaster' ? 'hypersnap' : 'farcaster';
+    (async () => (await getCast(network, id).catch(() => null)) ?? (await getCast(other, id).catch(() => null)))().then((c) => live && setQuoted(c));
+    return () => {
+      live = false;
+    };
+  }, [network, id.fid, id.hash]);
+  if (quoted === null) return <>{fallback}</>;
+  if (!quoted) return <div className="quote-cast quote-loading">💬 Loading the quoted cast…</div>;
+  return (
+    <div className="quote-cast" onClick={(e) => e.stopPropagation()}>
+      <ParentCast cast={quoted} depth={1} />
     </div>
   );
 }
