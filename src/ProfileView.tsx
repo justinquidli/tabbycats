@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { type Network, type ProfileCard as Card, getProfileCard } from './api';
 import { useProfile } from './CastCard';
 import { ColumnView } from './Column';
+import { TipButton } from './tips';
 import { type Column, newId } from './store';
 
 export const openProfile = (network: Network, fid: number) => window.dispatchEvent(new CustomEvent('tabbycats:profile', { detail: { network, fid } }));
@@ -87,6 +88,7 @@ export function ProfileView({
               Casts & replies
             </button>
           </div>
+          <TipButton className="btn-quiet small" fid={fid} />
           <a className="btn-quiet small" href={link} target="_blank" rel="noreferrer noopener">
             Open in another app ↗
           </a>
