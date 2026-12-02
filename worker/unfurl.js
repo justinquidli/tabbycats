@@ -127,6 +127,47 @@ async function youtube(url) {
 }
 const isYouTube = (h) => /(^|\.)youtube\.com$/.test(h) || h === 'youtu.be';
 
+// X (Twitter) doesn't give its pages to bots either. FxTwitter's public API returns a post's text and
+// media, so the card can show the post and play its video in TabbyCats. Only X's own media hosts.
+const X_STATUS = /^\/(?:[A-Za-z0-9_]{1,15}|i(?:\/web)?)\/status(?:es)?\/(\d{5,25})/;
+const isX = (h) => /^(www\.|mobile\.)?(x|twitter)\.com$/.test(h);
+const xMedia = (u, host) => {
+  try {
+    const url = new URL(u);
+    return url.protocol === 'https:' && url.hostname === host && u.length <= 1000 ? url.href : '';
+  } catch {
+    return '';
+  }
+};
+async function xPost(url) {
+  const id = url.pathname.match(X_STATUS)?.[1];
+  if (!id) return {};
+  const res = await fetch(`https://api.fxtwitter.com/status/${id}`, { headers: { 'user-agent': UA }, signal: AbortSignal.timeout(5000) });
+  if (!res.ok) return {};
+  const t = (await res.json())?.tweet;
+  if (!t?.author) return {};
+  const media = t.media?.all ?? [];
+  const vid = media.find((m) => m.type === 'video' || m.type === 'gif');
+  const photo = media.find((m) => m.type === 'photo');
+  let video = '';
+  let ratio = 0;
+  if (vid) {
+    // A plain mp4 around 720p: sharp enough in a column, light enough on a phone
+    const mp4s = (vid.formats ?? vid.variants ?? []).filter((f) => f.container === 'mp4' || /\.mp4(\?|$)/.test(f.url ?? ''));
+    mp4s.sort((a, b) => (a.bitrate ?? 0) - (b.bitrate ?? 0));
+    const pick = mp4s.filter((f) => (f.bitrate ?? 0) <= 2_500_000).pop() ?? mp4s[0] ?? { url: vid.url };
+    video = xMedia(pick.url ?? '', 'video.twimg.com');
+    if (vid.width && vid.height) ratio = Math.round((vid.width / vid.height) * 1000) / 1000;
+  }
+  return {
+    title: clean(`${t.author.name ?? ''} (@${t.author.screen_name ?? ''})`, 200),
+    description: clean(t.text, 300),
+    site: 'X',
+    image: xMedia(vid?.thumbnail_url ?? photo?.url ?? '', 'pbs.twimg.com'),
+    ...(video ? { video, ratio: ratio > 0.2 && ratio < 5 ? ratio : 16 / 9 } : {}),
+  };
+}
+
 // TabbyCats' own links (shared feeds especially) are read straight from storage
 async function ownLink(url, env) {
   const base = { site: 'TabbyCats', image: 'https://tabbycats.party/og-5.png' };
@@ -163,7 +204,8 @@ export async function unfurl(request, env, ctx) {
   if (cached) return cached;
   let data = {};
   try {
-    data = isYouTube(target.hostname.toLowerCase()) ? await youtube(target) : await lookup(target);
+    const h = target.hostname.toLowerCase();
+    data = isYouTube(h) ? await youtube(target) : isX(h) ? await xPost(target) : await lookup(target);
   } catch {
     data = {};
   }

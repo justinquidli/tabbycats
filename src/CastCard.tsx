@@ -159,6 +159,40 @@ interface Preview {
   description?: string;
   site?: string;
   image?: string;
+  video?: string; // X posts: their video, played here
+  ratio?: number;
+}
+
+// X only serves its videos to pages that don't say where they're from, and TabbyCats' pages do (as
+// they should, for everything else). So the player sits in a tiny frame of its own that sends no
+// referrer. Nothing loads from X until you press play.
+const attr = (v: string) => v.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+function XVideo({ video, poster, ratio }: { video: string; poster?: string; ratio?: number }) {
+  const [playing, setPlaying] = useState(false);
+  const ok = /^https:\/\/video\.twimg\.com\//.test(video);
+  const style = { aspectRatio: String(ratio && ratio > 0.2 && ratio < 5 ? ratio : 16 / 9) };
+  if (!ok) return null;
+  if (!playing) {
+    return (
+      <button
+        className="x-video x-video-start"
+        style={style}
+        aria-label="Play video"
+        onClick={(e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          setPlaying(true);
+        }}
+      >
+        {poster && <img src={poster} alt="" loading="lazy" referrerPolicy="no-referrer" />}
+        <span aria-hidden="true">▶</span>
+      </button>
+    );
+  }
+  const doc =
+    '<!doctype html><meta name="referrer" content="no-referrer"><style>html,body{margin:0;height:100%;background:#000}video{width:100%;height:100%;display:block}</style>' +
+    `<video src="${attr(video)}"${poster ? ` poster="${attr(poster)}"` : ''} controls autoplay playsinline></video>`;
+  return <iframe className="x-video" style={style} srcDoc={doc} title="Video" allow="autoplay; fullscreen; picture-in-picture" allowFullScreen referrerPolicy="no-referrer" />;
 }
 const previews = new Map<string, Promise<Preview>>();
 const getPreview = (url: string) => {
@@ -202,6 +236,18 @@ export function LinkCard({ url, host }: { url: string; host: string }) {
       <a ref={ref} className="embed-link" href={url} target="_blank" rel="noreferrer noopener">
         🔗 {host}
       </a>
+    );
+  }
+  if (preview.video) {
+    return (
+      <div className="link-card link-card-video">
+        <XVideo video={preview.video} poster={image} ratio={preview.ratio} />
+        <a ref={ref} className="link-card-text" href={url} target="_blank" rel="noreferrer noopener">
+          <span className="link-card-site">{preview.site || host}</span>
+          <b>{preview.title}</b>
+          {preview.description && <span className="link-card-desc">{preview.description}</span>}
+        </a>
+      </div>
     );
   }
   return (
