@@ -557,7 +557,8 @@ export function Composer({
       const sent = await postCast(targets, text, parent ? { fid: parent.fid, hash: parent.hash } : undefined, quote ? [...attached, { fid: quote.fid, hash: quote.hash }] : attached, channel?.url);
       const missed = targets.filter((t) => !sent.posted.includes(t.network)).map((t) => NETWORKS[t.network].label);
       // An old cheat code, cast from TabbyCats, unlocks NINE LIVES for one session 😼
-      if (text.trim().toLowerCase() === 'iddqd') window.dispatchEvent(new Event('tabbycats:iddqd'));
+      // the word anywhere in the cast, any case ("iddqd 😼", "trying IDDQD"), but not inside other words or links
+      if (/(^|[^\p{L}\p{N}_/.])iddqd(?![\p{L}\p{N}_])/iu.test(text)) window.dispatchEvent(new Event('tabbycats:iddqd'));
       onSent(missed.length ? `Sent, but not to ${missed.join(' or ')} this time` : undefined);
       onClose();
     } catch (e) {
