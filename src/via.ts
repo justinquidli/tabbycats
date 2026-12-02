@@ -35,6 +35,31 @@ function ask(key: string) {
 
 const keyOf = (c: Cast) => (c.signer ? `${c.fid}:${c.signer.toLowerCase()}` : '');
 
+/** What's known so far: the app, null (own key or unknown), or undefined (not looked up yet) */
+export const viaOf = (c: Cast): ViaApp | null | undefined => {
+  const k = keyOf(c);
+  if (!k) return null;
+  return known.has(k) ? known.get(k)! : undefined;
+};
+
+/** Look up every cast's app (for a tab that hides some apps, or its settings listing them). Redraws as
+ *  answers come in; returns a counter to use as a dependency. */
+export function useViaFor(casts: Cast[], on: boolean): number {
+  const [version, setVersion] = useState(0);
+  const keys = on ? [...new Set(casts.slice(0, 300).map(keyOf).filter(Boolean))].filter((k) => !known.has(k)) : [];
+  const sig = keys.join(',');
+  useEffect(() => {
+    if (!sig) return;
+    const w = () => setVersion((v) => v + 1);
+    waiting.add(w);
+    sig.split(',').forEach(ask);
+    return () => {
+      waiting.delete(w);
+    };
+  }, [sig]);
+  return version;
+}
+
 /** The app this cast was posted with, or null (the account's own key, or not known) */
 export function useVia(cast: Cast, on: boolean): ViaApp | null {
   const key = keyOf(cast);

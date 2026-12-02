@@ -10,6 +10,7 @@ import { ProfileHover } from './ProfileCard';
 import { FIRST_NATIVE_FID, SOURCES, type Source, mergeByHash, useCombinedFirehose, useSourceFilter } from './sources';
 import { CAT_CHANNELS, isCatCast, useCatPhotos } from './cats';
 import { channelLink } from './channels';
+import { useViaFor, viaOf } from './via';
 import { MAX_WORDS, cleanWords, describeWords, keywordMatcher } from './keywords';
 import { notePosts, pickAccounts } from './activity';
 import { Notifications } from './Notifications';
@@ -763,7 +764,30 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
   useEffect(() => {
     if (tracksActivity) notePosts(merged);
   }, [tracksActivity, merged]);
-  const { shown: live, checking } = useSourceFilter(merged, source);
+  const { shown: sourced, checking } = useSourceFilter(merged, source);
+  // Apps this tab hides ("via …"): a cast waits until its app is known, so hidden ones never flash in
+  const hideVia = col.hideVia ?? [];
+  const viaVersion = useViaFor(sourced, hideVia.length > 0 || editing);
+  const live = useMemo(() => {
+    if (!hideVia.length) return sourced;
+    const hidden = new Set(hideVia.map((a) => a.fid));
+    return sourced.filter((c) => {
+      const app = viaOf(c);
+      return app !== undefined && !(app && hidden.has(app.fid));
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sourced, col.hideVia, viaVersion]);
+  // The apps seen in this tab (for settings), plus any already hidden
+  const appsSeen = useMemo(() => {
+    if (!editing) return [];
+    const m = new Map<number, string>(hideVia.map((a) => [a.fid, a.name]));
+    for (const c of sourced) {
+      const app = viaOf(c);
+      if (app?.name && !m.has(app.fid)) m.set(app.fid, app.name);
+    }
+    return [...m].map(([fid, name]) => ({ fid, name }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editing, sourced, viaVersion, col.hideVia]);
 
   const settled = live.filter((c) => c.ts <= cutoff);
   const shown = settled.length ? settled : live; // nothing to hold back yet: just show what's there
@@ -950,6 +974,27 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
             <input type="checkbox" checked={!!col.hideReplies} onChange={(e) => onChange({ hideReplies: e.target.checked })} />
             Hide replies
           </label>
+          {appsSeen.length > 0 && (
+            <div className="field via-field">
+              <label>Hide casts via</label>
+              <div className="via-chips">
+                {appsSeen.map((a) => {
+                  const off = hideVia.some((h) => h.fid === a.fid);
+                  return (
+                    <button
+                      key={a.fid}
+                      className={`chip via-chip${off ? ' off' : ''}`}
+                      aria-pressed={off}
+                      title={off ? `Show casts via ${a.name} again` : `Hide casts via ${a.name} in this tab`}
+                      onClick={() => onChange({ hideVia: off ? hideVia.filter((h) => h.fid !== a.fid) : [...hideVia, a] })}
+                    >
+                      {a.name}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
           <div className="field">
             <label>Show</label>
             <div className="switch small source-switch" role="radiogroup" aria-label="Which casts">

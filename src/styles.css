@@ -4108,3 +4108,22 @@ header .via:hover {
   text-decoration: underline;
   text-underline-offset: 2px;
 }
+
+/* Tab settings: "Hide casts via" — one line of app chips; a hidden app is struck through */
+.via-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.via-chip {
+  padding: 3px 10px;
+  border: 1px solid var(--line);
+  background: var(--card);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.via-chip.off {
+  text-decoration: line-through;
+  opacity: 0.55;
+}

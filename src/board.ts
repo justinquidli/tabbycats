@@ -67,6 +67,11 @@ function cleanColumn(c: any): Column | null {
     emoji: str(c.emoji, 8) || '📋',
   };
   if (c.hideReplies === true) col.hideReplies = true;
+  if (Array.isArray(c.hideVia))
+    col.hideVia = c.hideVia
+      .filter((a: { fid: unknown; name: unknown }) => isFid(a?.fid) && typeof a?.name === 'string')
+      .slice(0, 30)
+      .map((a: { fid: number; name: string }) => ({ fid: a.fid, name: a.name.slice(0, 40) }));
   if (c.shareMode === 'copy' || c.shareMode === 'live') col.shareMode = c.shareMode;
   const icon = https(c.icon); // a person's tab: their picture
   if (icon) col.icon = icon;
