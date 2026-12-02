@@ -21,6 +21,9 @@ export function ProfileView({
   onMute,
   onAddTab,
   hasTab,
+  onBack,
+  backLabel,
+  behind,
   onClose,
 }: {
   network: Network;
@@ -29,6 +32,9 @@ export function ProfileView({
   onMute: (fid: number, username?: string) => void;
   onAddTab: (col: Column) => void;
   hasTab: boolean; // already on your board
+  onBack?: () => void; // back to the thread or profile you came from
+  backLabel?: string;
+  behind?: boolean; // another window is showing over it: stay loaded, out of sight
   onClose: () => void;
 }) {
   const layer = useLayer();
@@ -37,14 +43,17 @@ export function ProfileView({
   const [replies, setReplies] = useState(false);
   useEffect(() => {
     getProfileCard(fid).then(setCard);
+  }, [fid]);
+  useEffect(() => {
+    // Escape steps back when there's somewhere to go back to, otherwise closes
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape' || !layer.isTop()) return;
       e.stopImmediatePropagation();
-      onClose();
+      (onBack ?? onClose)();
     };
     window.addEventListener('keydown', onKey, true);
     return () => window.removeEventListener('keydown', onKey, true);
-  }, [fid, onClose]);
+  }, [layer, onBack, onClose]);
 
   const name = p?.display || (p?.username ? `@${p.username}` : `fid ${fid}`);
   // Their feed is a custom feed with just them in it, so casts behave exactly as in any tab
@@ -64,11 +73,16 @@ export function ProfileView({
   const link = p?.username ? `https://farcaster.xyz/${p.username}` : `https://quilcast.com/u/${fid}`; // same as the profile card
 
   return (
-    <div className="modal-backdrop" style={{ zIndex: layer.z }} onClick={onClose}>
+    <div className="modal-backdrop" style={{ zIndex: layer.z, display: behind ? 'none' : undefined }} onClick={onClose}>
       <div className="modal profile-view" role="dialog" aria-modal="true" aria-label={`${name}'s profile`} onClick={(e) => e.stopPropagation()}>
         <button className="modal-close" aria-label="Close" onClick={onClose}>
           ×
         </button>
+        {onBack && (
+          <button className="pv-back" onClick={onBack}>
+            ‹ {backLabel ?? 'Back'}
+          </button>
+        )}
         <header className="pv-head">
           {p?.pfp ? <img className="pv-pfp" src={p.pfp} alt="" referrerPolicy="no-referrer" /> : <span className="pv-pfp">🐈</span>}
           <div className="pv-who">

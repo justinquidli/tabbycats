@@ -16,12 +16,16 @@ export function ThreadView({
   muted,
   onMute,
   onBack,
+  backLabel,
+  behind,
   onClose,
 }: {
   cast: Cast;
   muted: Set<string>;
   onMute: (fid: number, username?: string) => void;
-  onBack?: () => void; // when you came here from another thread
+  onBack?: () => void; // when you came here from another thread or a profile
+  backLabel?: string;
+  behind?: boolean; // another window is showing over it: stay loaded, out of sight
   onClose: () => void;
 }) {
   const layer = useLayer();
@@ -82,22 +86,22 @@ export function ThreadView({
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape' || !layer.isTop()) return;
       e.stopImmediatePropagation();
-      onClose();
+      (onBack ?? onClose)(); // step back when there's somewhere to go back to
     };
     window.addEventListener('keydown', onKey, true);
     return () => window.removeEventListener('keydown', onKey, true);
-  }, [onClose]);
+  }, [layer, onBack, onClose]);
 
   const hidden = (c: Cast) => muted.has(`farcaster:${c.fid}`) || muted.has(`hypersnap:${c.fid}`);
   const shownReplies = (replies ?? []).filter((c) => !hidden(c));
 
   return (
-    <div className="modal-backdrop" style={{ zIndex: layer.z }} onClick={onClose}>
+    <div className="modal-backdrop" style={{ zIndex: layer.z, display: behind ? 'none' : undefined }} onClick={onClose}>
       <div className="modal thread-view" role="dialog" aria-modal="true" aria-label="Thread" onClick={(e) => e.stopPropagation()}>
         <header className="tv-head">
           {onBack ? (
-            <button className="tv-back" onClick={onBack} aria-label="Back">
-              ‹ Back
+            <button className="tv-back" onClick={onBack} aria-label={`Back to ${backLabel ?? 'the last window'}`}>
+              ‹ {backLabel ?? 'Back'}
             </button>
           ) : (
             <span />

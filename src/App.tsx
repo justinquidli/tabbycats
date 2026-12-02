@@ -1,7 +1,7 @@
 import { ProfileView } from './ProfileView';
 import { ThreadView, openThread } from './ThreadView';
 import { findCast } from './CastCard';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ReceiveModal, TipHost } from './tips';
 import { LINKCAST_ICON } from './store';
 import { StickerPackModal, packFromShareLink } from './stickers';
@@ -176,18 +176,36 @@ export default function App() {
     setSignInNote(note);
     setSigningInRaw(n);
   };
-  const [threads, setThreads] = useState<Cast[]>([]); // the thread view; the last one is showing
+  // Threads and profiles open in one window with a history, like a browser tab: the newest shows,
+  // Back (or Escape) returns to the one before, × closes them all. Earlier ones stay loaded but hidden,
+  // so going back is instant and keeps your place.
+  type Peek = { kind: 'thread'; cast: Cast; id: number } | { kind: 'profile'; network: Network; fid: number; id: number };
+  const [peeks, setPeeks] = useState<Peek[]>([]);
+  const peekId = useRef(0);
   useEffect(() => {
-    const on = (e: Event) => setThreads((t) => [...t, (e as CustomEvent<Cast>).detail].slice(-20));
-    window.addEventListener('tabbycats:thread', on);
-    return () => window.removeEventListener('tabbycats:thread', on);
+    type NewPeek = { kind: 'thread'; cast: Cast } | { kind: 'profile'; network: Network; fid: number };
+    const same = (a: Peek | undefined, b: NewPeek) =>
+      !!a && (a.kind === 'thread' && b.kind === 'thread' ? a.cast.hash === b.cast.hash : a.kind === 'profile' && b.kind === 'profile' && a.fid === b.fid);
+    const push = (p: NewPeek) =>
+      // The same thing again (e.g. Thread on the cast that's already showing): nothing to add
+      setPeeks((all) => (same(all[all.length - 1], p) ? all : [...all, { ...p, id: ++peekId.current }].slice(-20)));
+    const onThread = (e: Event) => push({ kind: 'thread', cast: (e as CustomEvent<Cast>).detail });
+    const onProfile = (e: Event) => push({ kind: 'profile', ...(e as CustomEvent<{ network: Network; fid: number }>).detail });
+    window.addEventListener('tabbycats:thread', onThread);
+    window.addEventListener('tabbycats:profile', onProfile);
+    return () => {
+      window.removeEventListener('tabbycats:thread', onThread);
+      window.removeEventListener('tabbycats:profile', onProfile);
+    };
   }, []);
-  const [profileOpen, setProfileOpen] = useState<{ network: Network; fid: number } | null>(null);
-  useEffect(() => {
-    const on = (e: Event) => setProfileOpen((e as CustomEvent<{ network: Network; fid: number }>).detail);
-    window.addEventListener('tabbycats:profile', on);
-    return () => window.removeEventListener('tabbycats:profile', on);
-  }, []);
+  const peekBack = useCallback(() => setPeeks((all) => all.slice(0, -1)), []);
+  const closePeeks = useCallback(() => setPeeks([]), []);
+  const backLabel = (p?: Peek) => {
+    if (!p) return undefined;
+    if (p.kind === 'thread') return 'Thread';
+    const u = peekProfile(p.network, p.fid)?.username;
+    return u ? `@${u}` : 'Profile';
+  };
   const [composing, setComposing] = useState<{ parent?: Cast; network?: Network; text?: string; quote?: Cast } | null>(null);
   const hasAccount = Object.keys(accounts).length > 0;
   // A cast link (tabbycats.party/c/<hash>): open that cast's thread
@@ -470,16 +488,42 @@ export default function App() {
         />
       );
 
-  const threadModal = threads.length > 0 && (
-    <ThreadView
-      key={threads[threads.length - 1].hash}
-      cast={threads[threads.length - 1]}
-      muted={mutedSet}
-      onMute={(fid, username) => mute('farcaster', fid, username)}
-      onBack={threads.length > 1 ? () => setThreads((t) => t.slice(0, -1)) : undefined}
-      onClose={() => setThreads([])}
-    />
-  );
+  const peekModals = peeks.map((pk, i) => {
+    const top = i === peeks.length - 1;
+    const back = i > 0 && top ? peekBack : undefined;
+    const label = backLabel(peeks[i - 1]);
+    return pk.kind === 'thread' ? (
+      <ThreadView
+        key={pk.id}
+        behind={!top}
+        cast={pk.cast}
+        muted={mutedSet}
+        onMute={(fid, username) => mute('farcaster', fid, username)}
+        onBack={back}
+        backLabel={label}
+        onClose={closePeeks}
+      />
+    ) : (
+      <ProfileView
+        key={pk.id}
+        behind={!top}
+        network={pk.network}
+        fid={pk.fid}
+        muted={mutedSet}
+        onMute={(fid, username) => mute(pk.network, fid, username)}
+        hasTab={state.columns.some((c) => c.kind === 'list' && c.members?.length === 1 && c.members[0].fid === pk.fid)}
+        onAddTab={(col) => {
+          closePeeks();
+          create(col);
+          flash(`Added ${col.name} as a tab 🐾`);
+        }}
+        onBack={back}
+        backLabel={label}
+        onClose={closePeeks}
+      />
+    );
+  });
+  const threadModal = peekModals;
 
   if (!state.onboarded) {
     return (
@@ -626,22 +670,6 @@ export default function App() {
       {receiving && <ReceiveModal onClose={() => setReceiving(false)} />}
       <TipHost />
       {threadModal}
-      {profileOpen && (
-        <ProfileView
-          key={`${profileOpen.network}:${profileOpen.fid}`}
-          network={profileOpen.network}
-          fid={profileOpen.fid}
-          muted={mutedSet}
-          onMute={(fid, username) => mute(profileOpen.network, fid, username)}
-          hasTab={state.columns.some((c) => c.kind === 'list' && c.members?.length === 1 && c.members[0].fid === profileOpen.fid)}
-          onAddTab={(col) => {
-            setProfileOpen(null);
-            create(col);
-            flash(`Added ${col.name} as a tab 🐾`);
-          }}
-          onClose={() => setProfileOpen(null)}
-        />
-      )}
       {draft && <NewFeed key={draft.id} initial={draft} muted={mutedSet} onMute={(fid, username) => mute(draft.source === 'hypersnap' ? 'hypersnap' : 'farcaster', fid, username)} onCreate={create} onCancel={() => setDraft(null)} />}
 
       {signingIn === 'choose' && (

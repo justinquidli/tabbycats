@@ -3885,3 +3885,23 @@ main.board > section.column:not(.add-column):nth-of-type(even) .credit-tip {
   font-size: 12px;
   color: var(--dark-orange);
 }
+
+/* Back to the thread or profile you came from */
+.pv-back {
+  align-self: flex-start;
+  margin: -6px 0 4px 0;
+  border: 0;
+  background: transparent;
+  color: var(--burnt-orange);
+  font-weight: 700;
+  font-size: 15px;
+  padding: 4px 6px;
+  cursor: pointer;
+}
+.tv-back {
+  cursor: pointer;
+  max-width: 160px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
