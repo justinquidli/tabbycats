@@ -123,7 +123,7 @@ async function quilcastPack(apiUrl) {
     id: `quilcast-${id}`,
     name: text(d.title, 60) || 'Quilcast stickers',
     description: '',
-    author: fid ? { name: name ? `@${name}` : `fid ${fid}`, url: name ? `https://farcaster.xyz/${name}` : null } : null,
+    author: fid ? { name: name ? `@${name}` : `fid ${fid}`, url: name ? `https://farcaster.xyz/${name}` : null, fid } : null,
     stickers,
   };
 }

@@ -4299,3 +4299,6 @@ html.black-cat article {
   border-color: var(--burnt-orange);
   background: var(--card);
 }
+
+.pack-author { cursor: pointer; font-weight: 600; }
+.pack-author:hover, .pack-author:focus-visible { text-decoration: underline; }

@@ -6,6 +6,8 @@
 // Code pack's) are grouped under their own NSFNS heading: not safe for Network School.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Window } from './Window';
+import { ProfileHover } from './ProfileCard';
+import { resolveHandle } from './api';
 
 const STORE = 'tabbycats:stickers';
 // Our own pack: the one pack that comes installed (removable like any other). Served from this
@@ -25,7 +27,7 @@ export interface Pack {
   id: string;
   name: string;
   description: string;
-  author: { name: string; url: string | null } | null;
+  author: { name: string; url: string | null; fid?: number } | null;
   stickers: Sticker[];
 }
 interface DirectoryPack {
@@ -134,7 +136,12 @@ export function StickerPackModal({ manifestUrl, onClose }: { manifestUrl: string
             <h2>{pack.name}</h2>
             <p className="hint">
               {pack.stickers.length} {pack.stickers.length === 1 ? 'sticker' : 'stickers'}
-              {pack.author?.name ? ` by ${pack.author.name}` : ''}
+              {pack.author?.name && (
+                <>
+                  {' by '}
+                  <PackAuthor author={pack.author} />
+                </>
+              )}
             </p>
             {pack.description && <p className="shared-description">{pack.description}</p>}
             <div className="sticker-grid pack-preview">
@@ -381,3 +388,25 @@ export function useKnownStickers(): Known | null {
 
 // The draft's optional shortcodes, e.g. ":banny:wow:" next to the sticker's image
 export const SHORTCODE = /:([A-Za-z0-9][A-Za-z0-9_-]{0,79}):([A-Za-z0-9][A-Za-z0-9_-]{0,79}):/g;
+
+// The pack's maker: an @handle (or a Quilcast fid) opens their profile like any other name
+function PackAuthor({ author }: { author: { name: string; fid?: number } }) {
+  const handle = /^@[a-z0-9][a-z0-9.-]{0,40}$/i.test(author.name) ? author.name : null;
+  const [fid, setFid] = useState<number | null>(author.fid ?? null);
+  useEffect(() => {
+    if (author.fid || !handle) return;
+    let live = true;
+    resolveHandle('farcaster', handle).then((f) => live && setFid(f), () => {});
+    return () => {
+      live = false;
+    };
+  }, [author.fid, handle]);
+  if (!fid) return <>{author.name}</>;
+  return (
+    <ProfileHover network="farcaster" fid={fid}>
+      <span className="pack-author" role="link" tabIndex={0}>
+        {author.name}
+      </span>
+    </ProfileHover>
+  );
+}
