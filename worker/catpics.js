@@ -9,7 +9,7 @@ const MAX_URLS = 6;
 const DAY = 86400;
 // ImageNet's house cats (not lynx, lions or tigers)
 const CAT = /tabby|tiger cat|persian cat|siamese|egyptian cat/i;
-const THRESHOLD = 0.25;
+const THRESHOLD = 0.1; // generous on purpose: a stray non-cat in the Cats feed is fine, a missed cat isn't
 // Second opinion: the classifier sometimes sees fur and calls it a fur coat (three cats from behind:
 // "fur coat" 64%, "tiger cat" 6%), or misses a small cat in a busy photo. Any photo it doesn't clearly
 // call a cat goes to a small vision model: "is there a cat?". About 5 of Workers AI's 10,000 free daily
@@ -102,11 +102,7 @@ export async function classify(env, raw) {
   const labels = await env.AI.run(MODEL, { image: [...bytes] });
   const score = labels.filter((l) => CAT.test(l.label)).reduce((s, l) => s + l.score, 0);
   if (score >= THRESHOLD) return { cat: true, score, top: labels[0]?.label };
-  // A close call: ask the vision model (a failure there just means no). Only close calls: the vision
-  // model costs far more of the daily AI allowance than the classifier, and asking it about every
-  // photo used the whole day's allowance in hours (Dec 3).
-  const second = score >= CLOSE_CALL && (await looksLikeCat(env, bytes).catch(() => false));
-  return { cat: second, score, top: labels[0]?.label, second: score >= CLOSE_CALL };
+  return { cat: false, score, top: labels[0]?.label };
 }
 
 // Answers live in Cloudflare's cache (free and unlimited), not KV: thousands of images a day
