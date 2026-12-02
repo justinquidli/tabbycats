@@ -2,8 +2,9 @@
 // or wallet step → done), and what made them open it (like, reply, the top bar…). Only the step and
 // the reason are sent: no account, no address, no device details. Counted in Cloudflare's Analytics
 // Engine (free; no storage writes). Lets us see where sign-ins stall instead of guessing.
-export type Why = 'topbar' | 'like' | 'recast' | 'reply' | 'quote' | 'follow' | 'treat' | 'personal' | 'nudge' | 'other';
-export type Step = 'chooser' | 'open_farcaster' | 'open_hypersnap' | 'fc_qr' | 'farcaster_done' | 'hypersnap_done' | 'nudge_shown' | 'nudge_dismissed';
+// Also counts shared tabs: links made (counted by the Worker) and tabs added from one ('new' = a first visit).
+export type Why = 'topbar' | 'like' | 'recast' | 'reply' | 'quote' | 'follow' | 'treat' | 'personal' | 'nudge' | 'other' | 'new';
+export type Step = 'chooser' | 'open_farcaster' | 'open_hypersnap' | 'fc_qr' | 'farcaster_done' | 'hypersnap_done' | 'nudge_shown' | 'nudge_dismissed' | 'share_added';
 
 export function track(step: Step, why: Why | '' = '') {
   try {

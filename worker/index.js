@@ -377,7 +377,10 @@ export default {
       if (request.headers.get('origin') !== `https://${CANONICAL}`) return json({ error: 'Forbidden' }, 403);
       const ip = request.headers.get('cf-connecting-ip') ?? 'unknown';
       if (env.SHARE_LIMIT && !(await env.SHARE_LIMIT.limit({ key: ip })).success) return json({ error: 'Too many shares. Try again in a minute.' }, 429);
-      return createFeed(request, env);
+      const made = await createFeed(request, env);
+      // Anonymous count of share links made (no list, no account): see scripts/funnel.sh
+      if (made.ok) env.FUNNEL?.writeDataPoint({ blobs: ['share_created', ''], indexes: ['share_created'] });
+      return made;
     }
     if (request.method === 'POST' && url.pathname === '/api/boards') {
       if (request.headers.get('origin') !== `https://${CANONICAL}`) return json({ error: 'Forbidden' }, 403);
@@ -429,8 +432,8 @@ export default {
       // Anonymous sign-in step counters (see src/funnel.ts): only known steps and reasons, from TabbyCats' pages
       if (request.headers.get('sec-fetch-site') !== 'same-origin') return new Response(null, { status: 403 });
       const d = await request.json().catch(() => null);
-      const steps = ['chooser', 'open_farcaster', 'open_hypersnap', 'fc_qr', 'farcaster_done', 'hypersnap_done', 'nudge_shown', 'nudge_dismissed'];
-      const whys = ['', 'topbar', 'like', 'recast', 'reply', 'quote', 'follow', 'treat', 'personal', 'nudge', 'other'];
+      const steps = ['chooser', 'open_farcaster', 'open_hypersnap', 'fc_qr', 'farcaster_done', 'hypersnap_done', 'nudge_shown', 'nudge_dismissed', 'share_added'];
+      const whys = ['', 'topbar', 'like', 'recast', 'reply', 'quote', 'follow', 'treat', 'personal', 'nudge', 'other', 'new'];
       if (d && steps.includes(d.step) && whys.includes(d.why ?? '')) env.FUNNEL?.writeDataPoint({ blobs: [d.step, d.why ?? ''], indexes: [d.step] });
       return new Response(null, { status: 204 });
     }

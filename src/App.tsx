@@ -549,6 +549,7 @@ export default function App() {
               ...(incoming.live ? { live: { id: incoming.live } } : {}),
             };
             setJustAdded(col.id);
+            track('share_added', state.onboarded ? '' : 'new');
             // First visit straight from a share link: start them with the basics plus this feed
             setState((s) =>
               s.onboarded
