@@ -25,6 +25,7 @@ import { FIRST_NATIVE_FID, type Source, mergeByHash, useCombinedFirehose } from 
 
 const OWN_CASTS = 25; // how many of your latest casts to check for likes and replies
 const PAGE = 40;
+const FOLLOWUP_CHECKS = 40; // direct replies to look under for the replier's own follow-ups
 
 interface Actor {
   fid: number;
@@ -35,7 +36,7 @@ interface Reaction extends Actor {
   kind: 'like' | 'recast';
   target: CastId;
 }
-type Why = 'reply' | 'quote' | 'mention';
+type Why = 'reply' | 'followup' | 'quote' | 'mention';
 
 type Item =
   | { type: 'reactions'; key: string; ts: number; target: CastId; cast?: Cast; likes: Actor[]; recasts: Actor[] }
@@ -53,9 +54,12 @@ interface Backlog {
 const networksFor = (source: Source, fid: number): Network[] =>
   source === 'combined' ? (fid >= FIRST_NATIVE_FID ? ['hypersnap'] : ['farcaster', 'hypersnap']) : [source];
 
-function whyFor(c: Cast, fid: number): Why | null {
+// `replies`: hashes of casts that replied to you (or followed up). Someone adding to their own reply
+// to you ("here's what I meant") is a follow-up; anyone else's reply under it isn't news to you.
+function whyFor(c: Cast, fid: number, replies?: Set<string>): Why | null {
   if (c.fid === fid) return null; // your own casts aren't news to you
   if (c.parent?.fid === fid) return 'reply';
+  if (c.parent && c.parent.fid === c.fid && replies?.has(c.parent.hash)) return 'followup';
   if (c.embeds.some((e) => e.castId?.fid === fid)) return 'quote';
   if (c.mentions.includes(fid)) return 'mention';
   return null;
@@ -69,13 +73,21 @@ async function loadBacklog(networks: Network[], fid: number): Promise<Backlog> {
   const reactions: Reaction[] = [];
   const casts: { cast: Cast; why: Why }[] = [];
   const follows: Actor[] = [];
+  let checks = 0;
+  // Follow-ups: the replier's own replies under their reply to you (one level, a few at most)
+  const followUps = async (n: Network, reply: Cast) => {
+    if (checks++ >= FOLLOWUP_CHECKS) return;
+    for (const r of await quiet(getReplies(n, { fid: reply.fid, hash: reply.hash }), [])) if (r.fid === reply.fid) casts.push({ cast: r, why: 'followup' });
+  };
   await Promise.all([
     ...own.flatMap((c) =>
       networks.map(async (n) => {
         const target = { fid: c.fid, hash: c.hash };
         const [rs, replies] = await Promise.all([quiet(getReactions(n, target), []), quiet(getReplies(n, target), [])]);
         for (const r of rs) if (r.fid !== fid) reactions.push({ ...r, network: n, target });
-        for (const r of replies) if (r.fid !== fid) casts.push({ cast: r, why: 'reply' });
+        const direct = replies.filter((r) => r.fid !== fid);
+        for (const r of direct) casts.push({ cast: r, why: 'reply' });
+        await Promise.all(direct.map((r) => followUps(n, r)));
       }),
     ),
     ...networks.map(async (n) => {
@@ -224,7 +236,7 @@ function TreatItem({ treat: t, fid }: { treat: ReceivedTreat; fid: number }) {
   );
 }
 
-const WHY_LABEL: Record<Why, string> = { reply: '💬 Replied to you', quote: '🗨️ Quoted you', mention: '@ Mentioned you' };
+const WHY_LABEL: Record<Why, string> = { reply: '💬 Replied to you', followup: '💬 Followed up', quote: '🗨️ Quoted you', mention: '@ Mentioned you' };
 
 export function Notifications({
   source,
@@ -319,8 +331,11 @@ export function Notifications({
 
     // Replies, quotes and mentions
     const castItems = new Map<string, Item>();
+    // Replies to you so far (older and live), so a follow-up under one of them is recognized
+    const replies = new Set(backlog.casts.filter((x) => x.why === 'reply' || x.why === 'followup').map((x) => x.cast.hash));
+    for (const c of fh.casts) if (whyFor(c, fid) === 'reply') replies.add(c.hash);
     const liveCasts = fh.casts.flatMap((c) => {
-      const why = whyFor(c, fid);
+      const why = whyFor(c, fid, replies);
       return why ? [{ cast: c, why }] : [];
     });
     // The same cast often arrives from both networks: keep one, but remember every network it's
