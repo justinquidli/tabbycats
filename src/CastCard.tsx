@@ -200,7 +200,7 @@ const getPreview = (url: string) => {
   if (!p) {
     // TabbyCats' own links change as we change them: always ask fresh (other sites' cards may be reused)
     const own = /^https:\/\/(www\.)?tabbycats?\.party\//i.test(url);
-    p = fetch(`/api/unfurl?url=${encodeURIComponent(url)}`, own ? { cache: 'no-cache' } : undefined)
+    p = fetch(`/api/unfurl?v=2&url=${encodeURIComponent(url)}`, own ? { cache: 'no-cache' } : undefined)
       .then((r) => (r.ok ? r.json() : {}))
       .catch(() => ({}));
     previews.set(url, p);
