@@ -4164,3 +4164,91 @@ html.black-cat article {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+
+/* NINE LIVES: the game takes over the screen while it's open */
+.nl-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  background: #050505;
+  display: grid;
+  place-items: center;
+  padding: 12px;
+}
+.nl-frame {
+  position: relative;
+  width: min(100%, calc((100dvh - 80px) * 1.6));
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.nl-canvas {
+  width: 100%;
+  aspect-ratio: 320 / 200;
+  image-rendering: pixelated;
+  border-radius: 8px;
+  touch-action: none;
+  cursor: crosshair;
+}
+.nl-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: #9fa3a8;
+  font: 12px ui-monospace, monospace;
+}
+.nl-title {
+  color: #e03a24;
+  font-weight: 800;
+  letter-spacing: 1px;
+}
+.nl-help {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.nl-bar button {
+  border: 0;
+  background: #26282b;
+  color: #ddd;
+  border-radius: 6px;
+  padding: 4px 8px;
+  cursor: pointer;
+}
+.nl-left {
+  white-space: nowrap;
+}
+.nl-end {
+  position: absolute;
+  inset: 0 0 32px;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 8px;
+  background: rgba(0, 0, 0, 0.72);
+  border-radius: 8px;
+  color: #f2f2f2;
+  text-align: center;
+}
+.nl-end h2 {
+  margin: 0;
+  color: #ffe27a;
+  font-family: ui-monospace, monospace;
+}
+.nl-end p {
+  margin: 0;
+}
+.nl-actions {
+  display: flex;
+  gap: 8px;
+}
+.nl-end .btn-quiet {
+  color: #ddd;
+}
+@media (max-width: 640px) {
+  .nl-help {
+    display: none;
+  }
+}

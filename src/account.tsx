@@ -556,6 +556,8 @@ export function Composer({
       const attached = castEmbeds(text, ready, removedLinks).slice(0, slots);
       const sent = await postCast(targets, text, parent ? { fid: parent.fid, hash: parent.hash } : undefined, quote ? [...attached, { fid: quote.fid, hash: quote.hash }] : attached, channel?.url);
       const missed = targets.filter((t) => !sent.posted.includes(t.network)).map((t) => NETWORKS[t.network].label);
+      // An old cheat code, cast from TabbyCats, unlocks NINE LIVES for one session 😼
+      if (text.trim().toLowerCase() === 'iddqd') window.dispatchEvent(new Event('tabbycats:iddqd'));
       onSent(missed.length ? `Sent, but not to ${missed.join(' or ')} this time` : undefined);
       onClose();
     } catch (e) {

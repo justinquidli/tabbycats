@@ -1,7 +1,7 @@
 import { ProfileView } from './ProfileView';
 import { ThreadView, openThread } from './ThreadView';
 import { findCast } from './CastCard';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ReceiveModal, TipHost } from './tips';
 import { LINKCAST_ICON } from './store';
 import { StickerPackModal, packFromShareLink } from './stickers';
@@ -23,6 +23,8 @@ import { useRace } from './race';
 import { type Why, track } from './funnel';
 import { Logo } from './logo';
 import { useColumnDrag } from './drag';
+// NINE LIVES: only downloaded when unlocked (cast iddqd)
+const NineLives = lazy(() => import('./NineLives'));
 import { Window } from './Window';
 
 const ALL_NETWORKS = Object.keys(NETWORKS) as Network[];
@@ -257,6 +259,13 @@ export default function App() {
     const u = peekProfile(p.network, p.fid)?.username;
     return u ? `@${u}` : 'Profile';
   };
+  // Casting "iddqd" from TabbyCats opens NINE LIVES for one session (see NineLives.tsx)
+  const [playing, setPlaying] = useState(false);
+  useEffect(() => {
+    const on = () => setPlaying(true);
+    window.addEventListener('tabbycats:iddqd', on);
+    return () => window.removeEventListener('tabbycats:iddqd', on);
+  }, []);
   const [composing, setComposing] = useState<{ parent?: Cast; network?: Network; text?: string; quote?: Cast } | null>(null);
   const hasAccount = Object.keys(accounts).length > 0;
   // A cast link (tabbycats.party/c/<hash>): open that cast's thread
@@ -838,6 +847,17 @@ export default function App() {
             flash('Casting to Farcaster and Hypersnap');
           }}
         />
+      )}
+      {playing && (
+        <Suspense fallback={null}>
+          <NineLives
+            onClose={() => setPlaying(false)}
+            onShare={(text) => {
+              setPlaying(false);
+              setComposing({ text: `${text} on tabbycats.party 🐾` });
+            }}
+          />
+        </Suspense>
       )}
       {toast && <div className="toast">{toast}</div>}
     </div>
