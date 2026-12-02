@@ -14,8 +14,8 @@
   // shared feeds for short links (tabbycats.party/f/<id>)
   // image classifier for the Cats feed's photo check
   "ai": { "binding": "AI" },
-  // anonymous sign-in step counters (src/funnel.ts)
-  "analytics_engine_datasets": [{ "binding": "FUNNEL", "dataset": "tabbycats_funnel" }],
+  // anonymous sign-in step counters (src/funnel.ts): turn back on once Analytics Engine is enabled for the account
+  // "analytics_engine_datasets": [{ "binding": "FUNNEL", "dataset": "tabbycats_funnel" }],
   "kv_namespaces": [{ "binding": "FEEDS", "id": "33c29da7d418463f8794c9bed96f6b98" }],
   "ratelimits": [
     { "name": "SIGNIN_LIMIT", "namespace_id": "1001", "simple": { "limit": 10, "period": 60 } },
