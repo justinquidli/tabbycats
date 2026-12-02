@@ -517,7 +517,7 @@ export function about(col: Column): string {
     case 'all':
       return 'Every new cast, live, as it lands. Starts with the last 30 minutes.';
     case 'following':
-      return "Casts from the accounts you follow, or from any other account's follows.";
+      return "Casts from your follows, or another account's.";
     case 'notifications':
       return 'Replies, likes, recasts, quotes, mentions and new followers on your casts.';
     case 'favorites':
