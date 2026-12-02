@@ -479,6 +479,27 @@ export async function receivedTreats(request, env) {
 }
 
 // Someone opened the tip window (to see whether tipping is wanted at all)
+// Your last treat to one account (last 30 days, sent through TabbyCats), for a quiet line in the Treat
+// dialog. Read from the recipient's records; your Connect key says which sender is you. Nothing written.
+export async function lastTreat(request, env) {
+  const key = keyFrom(request);
+  if (!key) return reply({ error: 'Paste your Connect API key.' }, 400);
+  const body = await request.json().catch(() => null);
+  const to = Number(body?.fid);
+  if (!Number.isSafeInteger(to) || to <= 0) return reply({ error: 'Bad request' }, 400);
+  const [me, raw] = await Promise.all([connect('/account/me', key).then((r) => (r.ok ? r.json() : null), () => null), env.FEEDS.get(`treats:${to}`)]);
+  const fc = (me?.accounts ?? []).find((a) => a.platform === 'farcaster');
+  const mine = fc ? Number(fc.socialId) : null;
+  const cutoff = Date.now() - TREATS_TTL * 1000;
+  const last = mine
+    ? JSON.parse(raw ?? '[]')
+        .filter((t) => t.ts > cutoff && t.from?.fid === mine)
+        .sort((a, b) => b.ts - a.ts)[0] ?? null
+    : null;
+  const out = last && { ts: last.ts, units: last.units, decimals: last.decimals, symbol: last.symbol, chain: last.chain, chainId: last.chainId, hash: last.hash };
+  return new Response(JSON.stringify({ last: out }), { headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
+}
+
 export async function noteTipOpen() {
   console.log('tip window opened'); // shows in the Worker's logs; not stored (see noteSend)
   return new Response(null, { status: 204 });

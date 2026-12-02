@@ -244,6 +244,28 @@ function TokenAmount({ value, symbol, decimals, onChange, label }: { value: stri
 
 // An optional note that goes with a treat (shown in the recipient's Notifications)
 export const NOTE_MAX = 140;
+// "Last treat · 1 USDC · today, 13:35": a quiet reminder when you've treated them in the last 30 days
+// (through TabbyCats). Nothing shows otherwise.
+function LastTreat({ saved, fid }: { saved: Saved; fid: number }) {
+  const [last, setLast] = useState<Pick<ReceivedTreat, 'units' | 'decimals' | 'symbol' | 'chain'> & { ts: number } | null>(null);
+  useEffect(() => {
+    let live = true;
+    api<{ last: typeof last }>('last', saved.key, { fid })
+      .then((d) => live && setLast(d.last))
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [saved.key, fid]);
+  if (!last) return null;
+  const at = new Date(last.ts);
+  const days = Math.round((new Date().setHours(0, 0, 0, 0) - new Date(last.ts).setHours(0, 0, 0, 0)) / 86400000);
+  const time = at.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  const when = days === 0 ? `today, ${time}` : days === 1 ? `yesterday, ${time}` : at.toLocaleDateString([], { month: 'short', day: 'numeric' });
+  const amount = last.decimals === null ? '' : `${treatAmount({ ...last, decimals: last.decimals } as ReceivedTreat)} ${last.symbol ?? 'tokens'}`;
+  return <p className="tip-last">Last treat{amount && ` · ${amount}`} · {when}</p>;
+}
+
 function TreatNote({ value, onChange }: { value: string; onChange: (v: string) => void }) {
   return (
     <input
@@ -754,6 +776,7 @@ function Tip({ saved, fid, cast, onClose, who, onSpent, onPay, onManage, onRecon
     <>
       <div className="tip-icon">🐟</div>
       <h2>{who.startsWith('fid ') ? 'Send a treat' : `Treat ${who}`}</h2>
+      <LastTreat saved={saved} fid={fid} />
       {left <= 0 ? (
         <p className="tip-limit-hit">
           You've hit today's {money(saved.limit)} limit.{' '}

@@ -4038,3 +4038,17 @@ html.black-cat article {
 .thread-cast .embeds.photo-pair {
   display: flex;
 }
+
+/* "Last treat · 1 USDC · today, 13:35" under the Treat title: quiet, and only there when it applies */
+.tip-last {
+  margin: -6px 0 10px;
+  font-size: 12px;
+  color: var(--dark-orange);
+  opacity: 0.85;
+  animation: tip-last-in 0.3s ease-out;
+}
+@keyframes tip-last-in {
+  from {
+    opacity: 0;
+  }
+}

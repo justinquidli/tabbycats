@@ -8,7 +8,7 @@ import { catPics } from './catpics.js';
 import { knownStickers, stickerDirectory, stickerPack } from './stickers.js';
 import { latestLinks, topLinks } from './links.js';
 import { castPreview } from './casts.js';
-import { noteTipOpen, receiveTips, receivedTreats, sendTip, tipBalance, tipDestination, tipPortfolio, tipRecipients, tipStatus } from './tips.js';
+import { lastTreat, noteTipOpen, receiveTips, receivedTreats, sendTip, tipBalance, tipDestination, tipPortfolio, tipRecipients, tipStatus } from './tips.js';
 import { unfurl } from './unfurl.js';
 
 const CANONICAL = 'tabbycats.party';
@@ -418,6 +418,7 @@ export default {
         if (url.pathname === '/api/tip/destination') return await tipDestination(request);
         if (url.pathname === '/api/tip/open') return await noteTipOpen();
         if (url.pathname === '/api/tip/received') return await receivedTreats(request, env);
+        if (url.pathname === '/api/tip/last') return await lastTreat(request, env);
       } catch (e) {
         console.log('tip route failed', url.pathname, String(e));
         return json({ error: "Couldn't reach Quidli Connect. Try again in a moment." }, 502);
