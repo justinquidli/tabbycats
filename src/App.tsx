@@ -76,7 +76,7 @@ function AddColumn({
       <button onClick={() => onAdd('favorites')}>
         <span>💛</span>
         <b>Favorites</b>
-        <small>The 42 accounts you've liked most lately</small>
+        <small>The 37 accounts you've liked most lately</small>
       </button>
       <button onClick={() => onAdd('list')}>
         <span>📋</span>

@@ -369,7 +369,7 @@ export async function getFollowing(network: Network, fid: number): Promise<numbe
 }
 
 /** The accounts someone liked most over the past few weeks, most-liked first. */
-export async function getMostLiked(network: Network, fid: number, n = 42, days = 28): Promise<{ fid: number; likes: number }[]> {
+export async function getMostLiked(network: Network, fid: number, n = 37, days = 28): Promise<{ fid: number; likes: number }[]> {
   const since = Date.now() - days * 86400 * 1000;
   const counts = new Map<number, number>();
   let token = '';

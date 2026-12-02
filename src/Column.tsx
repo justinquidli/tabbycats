@@ -521,7 +521,7 @@ export function about(col: Column): string {
     case 'notifications':
       return 'Replies, likes, recasts, quotes, mentions and new followers on your casts.';
     case 'favorites':
-      return "Casts from the 42 accounts you've liked most in the past 4 weeks. It keeps up as your likes change.";
+      return "Casts from the 37 accounts you've liked most in the past 4 weeks. It keeps up as your likes change.";
     case 'cats':
       return 'Casts that mention cats in words or emoji, or have a cat in a photo, plus everything in /cats and /catwalk. New ones show up live.';
     case 'list':
@@ -790,7 +790,7 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
   } else if (col.kind === 'favorites' && !effective.handle) {
     notice = (
       <div className="empty">
-        <p>Whose likes should this feed learn from? It shows the 42 accounts they've liked most in the past 4 weeks.</p>
+        <p>Whose likes should this feed learn from? It shows the 37 accounts they've liked most in the past 4 weeks.</p>
         <HandleForm label="Show" onSubmit={(h) => onChange({ handle: h })} network={graphNetwork(source)} />
       </div>
     );
@@ -916,7 +916,7 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
             <div className="field">
               <label>Most liked by</label>
               <HandleForm initial={col.handle} label="Update" onSubmit={(h) => onChange({ handle: h })} network={graphNetwork(source)} />
-              <p className="hint">The 42 accounts they've liked most in the past 4 weeks, refreshed every visit. Leave empty to use your own likes.</p>
+              <p className="hint">The 37 accounts they've liked most in the past 4 weeks, refreshed every visit. Leave empty to use your own likes.</p>
             </div>
           )}
           {(col.kind === 'list' || col.kind === 'keywords') && !following && (
