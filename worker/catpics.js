@@ -9,13 +9,12 @@ const DAY = 86400;
 // ImageNet's house cats (not lynx, lions or tigers)
 const CAT = /tabby|tiger cat|persian cat|siamese|egyptian cat/i;
 const THRESHOLD = 0.25;
-// Second opinion for close calls: the classifier sometimes sees fur and calls it a fur coat (three cats
-// from behind: "fur coat" 64%, "tiger cat" 6%). When a cat label shows up in its top guesses but under the
-// bar, a small vision model is asked "is there a cat?". About 5 of Workers AI's 10,000 free daily units a
-// photo, capped per day so a flood of photos can't spend them all.
+// Second opinion: the classifier sometimes sees fur and calls it a fur coat (three cats from behind:
+// "fur coat" 64%, "tiger cat" 6%), or misses a small cat in a busy photo. Any photo it doesn't clearly
+// call a cat goes to a small vision model: "is there a cat?". About 5 of Workers AI's 10,000 free daily
+// units a photo, capped per day so a flood of photos can't spend them all.
 const VISION = '@cf/mistralai/mistral-small-3.1-24b-instruct';
-const CLOSE_CALL = 0.02;
-const SECOND_OPINIONS_A_DAY = 500;
+const SECOND_OPINIONS_A_DAY = 1500;
 
 // The image's type, from its first bytes (the vision model is sent it as a data: URL)
 function imageType(b) {
@@ -54,7 +53,9 @@ async function looksLikeCat(env, bytes) {
     ],
     max_tokens: 5,
   });
-  return /^\s*yes/i.test(r?.response ?? '');
+  // Workers AI answers in either shape, depending on the model version
+  const text = r?.response ?? r?.choices?.[0]?.message?.content ?? '';
+  return /^\s*yes/i.test(String(text));
 }
 
 async function fetchImage(start) {
@@ -99,14 +100,16 @@ export async function classify(env, raw) {
   const labels = await env.AI.run(MODEL, { image: [...bytes] });
   const score = labels.filter((l) => CAT.test(l.label)).reduce((s, l) => s + l.score, 0);
   if (score >= THRESHOLD) return { cat: true, score, top: labels[0]?.label };
-  // A close call: ask the vision model (a failure there just means no)
-  const close = score >= CLOSE_CALL && (await looksLikeCat(env, bytes).catch(() => false));
-  return { cat: close, score, top: labels[0]?.label, second: score >= CLOSE_CALL };
+  // Not a clear cat: ask the vision model, which sees small cats in busy photos the classifier
+  // misses (a girl holding a cat on a cobbled street: "tricycle" 75%, no cat label at all).
+  // A failure there just means no.
+  const second = await looksLikeCat(env, bytes).catch(() => false);
+  return { cat: second, score, top: labels[0]?.label, second: true };
 }
 
 // Answers live in Cloudflare's cache (free and unlimited), not KV: thousands of images a day
 // would blow through KV's 1,000 free writes. Each data center keeps its own copy, which is fine.
-const cacheKey = (key) => new Request(`https://catpics.tabbycats.party/v2/${key}`); // v2: answers since the second opinion
+const cacheKey = (key) => new Request(`https://catpics.tabbycats.party/v3/${key}`); // v3: the second opinion's answers are read right, and asked for every photo
 
 async function sha(s) {
   const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s));
