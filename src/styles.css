@@ -1408,6 +1408,19 @@ button.brand {
 
 .add-column .source-switch {
   margin-bottom: 4px;
+  align-self: stretch;
+  flex-wrap: nowrap;
+}
+/* the column's big card buttons shouldn't style the switch: one compact row, three equal parts */
+.add-column .source-switch button {
+  flex: 1 1 0;
+  min-width: 0;
+  display: block;
+  padding: 5px 6px;
+  font-size: 13px;
+  font-weight: 700;
+  text-align: center;
+  white-space: nowrap;
 }
 
 /* Move arrows in feed headers */
