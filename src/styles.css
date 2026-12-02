@@ -4052,3 +4052,35 @@ html.black-cat article {
     opacity: 0;
   }
 }
+
+/* One row of buttons per cast: the less-used actions live behind ··· at the end */
+.more-wrap {
+  position: relative;
+  margin-left: auto;
+  align-self: center;
+}
+.cast-write .more-wrap > button {
+  font-size: 14px;
+  letter-spacing: 1px;
+  line-height: 1;
+}
+.cast-write button.open {
+  background: var(--peach);
+}
+.more-menu {
+  left: auto;
+  right: 0;
+  min-width: 150px;
+}
+.more-menu .mute {
+  color: var(--dark-orange);
+  opacity: 0.85;
+}
+/* the time opens the thread */
+.time-link {
+  cursor: pointer;
+}
+.time-link:hover {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}

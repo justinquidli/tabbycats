@@ -741,6 +741,14 @@ function CastCardBody({ cast, onMute, linkcast, inThread, cardRef }: CastCardPro
     document.addEventListener('click', close);
     return () => document.removeEventListener('click', close);
   }, [recastMenu]);
+  // ··· : the less-used actions (Thread, Copy link, Open in…, Mute), so each cast keeps one row of buttons
+  const [moreMenu, setMoreMenu] = useState(false);
+  useEffect(() => {
+    if (!moreMenu) return;
+    const close = (e: MouseEvent) => !(e.target as Element).closest?.('.more-wrap') && setMoreMenu(false);
+    document.addEventListener('click', close);
+    return () => document.removeEventListener('click', close);
+  }, [moreMenu]);
   const [failed, setFailed] = useState('');
   const doReact = async (kind: 'like' | 'recast') => {
     if (done[kind]) return;
@@ -794,7 +802,13 @@ function CastCardBody({ cast, onMute, linkcast, inThread, cardRef }: CastCardPro
             {p?.username && <span className="handle"> @{p.username}</span>}
           </ProfileHover>
           <span className="dot">·</span>
-          <time dateTime={new Date(cast.ts).toISOString()} title={new Date(cast.ts).toLocaleString()}>
+          {/* the time opens the conversation, as in most apps */}
+          <time
+            dateTime={new Date(cast.ts).toISOString()}
+            title={`${new Date(cast.ts).toLocaleString()} · open the thread`}
+            className={inThread ? undefined : 'time-link'}
+            onClick={inThread ? undefined : (e) => (e.stopPropagation(), openThread(cast))}
+          >
             {timeAgo(cast.ts)}
           </time>
           <NetworkTag cast={cast} />
@@ -838,30 +852,41 @@ function CastCardBody({ cast, onMute, linkcast, inThread, cardRef }: CastCardPro
               {done.like ? '❤️ Liked' : '🤍 Like'}
             </button>
             {Object.values(write.accounts).some((a) => a?.fid === cast.fid) ? <ThankButton cast={cast} /> : <TipButton fid={cast.fid} cast={cast} />}
+            <span className="more-wrap">
+              <button className={moreMenu || openMenu ? 'open' : ''} onClick={() => setMoreMenu(!moreMenu)} title="More" aria-label="More" aria-expanded={moreMenu}>
+                ···
+              </button>
+              {moreMenu && (
+                <span className="recast-menu more-menu" role="menu">
+                  {!inThread && (
+                    <button role="menuitem" onClick={() => (setMoreMenu(false), openThread(cast))}>
+                      🧵 Thread
+                    </button>
+                  )}
+                  <button role="menuitem" onClick={copy}>
+                    🔗 {copied ? 'Copied ✓' : 'Copy link'}
+                  </button>
+                  <button role="menuitem" onClick={() => (setMoreMenu(false), setOpenMenu(!openMenu))}>
+                    ↗ Open in…
+                  </button>
+                  <button
+                    role="menuitem"
+                    className="mute"
+                    title="Hide this account's casts everywhere on this device"
+                    onClick={() => {
+                      setMoreMenu(false);
+                      const who = p?.username ? `@${p.username}` : `fid ${cast.fid}`;
+                      if (confirm(`Mute ${who}? Their casts will be hidden in every feed.`)) onMute(cast.fid, p?.username);
+                    }}
+                  >
+                    🔇 Mute
+                  </button>
+                </span>
+              )}
+            </span>
           </div>
         )}
         {failed && <div className="error">{failed}</div>}
-        <footer className="cast-actions">
-          <button className="open-toggle" aria-expanded={openMenu} onClick={() => setOpenMenu(!openMenu)}>
-            Open in… {openMenu ? '▴' : '▾'}
-          </button>
-          <button className="quiet" onClick={copy}>
-            {copied ? 'Copied' : 'Copy link'}
-          </button>
-          <button className="quiet" onClick={() => openThread(cast)} title="The whole conversation: where it started, and the replies">
-            Thread
-          </button>
-          <button
-            className="quiet mute"
-            title="Hide this account's casts everywhere on this device"
-            onClick={() => {
-              const who = p?.username ? `@${p.username}` : `fid ${cast.fid}`;
-              if (confirm(`Mute ${who}? Their casts will be hidden in every feed.`)) onMute(cast.fid, p?.username);
-            }}
-          >
-            Mute
-          </button>
-        </footer>
         {openMenu && (
           <nav className="open-menu" aria-label="Open this cast in">
             {[...(linkcastUrl ? [{ label: 'Linkcast', href: linkcastUrl }] : []), ...openLinks(cast.network, cast, p?.username)].map((l) => (
