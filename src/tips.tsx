@@ -9,6 +9,7 @@ import { type Cast, getProfile, getQuoters, getReactions, getReplies } from './a
 import { createPortal } from 'react-dom';
 import { useWrite } from './account';
 import { getSigner } from './vault';
+import { noteAction } from './stripes';
 
 const STORE = 'tabbycats:tips';
 const CONNECT = 'https://connect.quid.li';
@@ -61,6 +62,7 @@ async function api<T>(path: string, key: string, body?: unknown): Promise<T> {
   const r = await fetch(`/api/tip/${path}`, { method: 'POST', headers: { 'x-connect-key': key, 'content-type': 'application/json' }, body: JSON.stringify(body ?? {}) });
   const d = await r.json().catch(() => ({}));
   if (!r.ok) throw Object.assign(new Error(d.error || 'Something went wrong. Try again.'), { status: r.status, clear: !!d.error });
+  if (path === 'send') noteAction();
   return d as T;
 }
 

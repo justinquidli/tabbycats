@@ -16,6 +16,7 @@ import { type Account, type Accounts, Composer, FarcasterSignIn, HypersnapSignIn
 import { ColumnView } from './Column';
 import { type Channel, type Column, type ColumnKind, presetColumn, starterColumns, useAppState } from './store';
 import { ALL_SOURCES, SOURCES, type Source } from './sources';
+import { Stripes, stripeMessage, useNewStripe } from './stripes';
 
 const ALL_NETWORKS = Object.keys(NETWORKS) as Network[];
 
@@ -290,6 +291,7 @@ export default function App() {
     setToast(msg);
     setTimeout(() => setToast(''), 2500);
   };
+  useNewStripe((count) => flash(stripeMessage(count)));
   // Most casts live on both networks; act on the first one you're signed in to (Farcaster first).
   const writableNetwork = (cast: Cast): Network | undefined =>
     (['farcaster', 'hypersnap'] as Network[]).find((n) => (cast.on ?? [cast.network]).includes(n) && writerFor(accounts, n));
@@ -515,6 +517,7 @@ export default function App() {
           <span className="wordmark">TabbyCats</span>
         </button>
         <div className="prefs">
+          {hasAccount && <Stripes />}
           {hasAccount && (
             <button className="btn small" onClick={() => setComposing({})}>
               ＋ Cast

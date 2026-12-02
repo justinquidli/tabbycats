@@ -3500,3 +3500,98 @@ main.board > section.column:not(.add-column):nth-of-type(even) .credit-tip {
 .mention-list {
   overscroll-behavior: contain;
 }
+
+/* Earn your stripes: one tabby stripe for each day of the week you did something */
+.stripes-wrap {
+  position: relative;
+  display: inline-flex;
+}
+.stripes {
+  display: inline-flex;
+  align-items: stretch;
+  gap: 2px;
+  height: 26px;
+  padding: 5px 7px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--light-orange);
+  cursor: pointer;
+}
+.stripes i {
+  width: 3px;
+  border-radius: 2px;
+  background: rgba(139, 64, 0, 0.14);
+  transform: skewX(-12deg);
+}
+.stripes i.on {
+  background: var(--dark-orange);
+}
+.stripes i.today {
+  background: rgba(139, 64, 0, 0.32);
+  animation: stripe-wait 2.4s ease-in-out infinite;
+}
+.stripes.full {
+  background: var(--peach);
+  border-color: var(--burnt-orange);
+}
+.stripes.full i.on {
+  background: var(--burnt-orange);
+}
+@keyframes stripe-wait {
+  50% {
+    opacity: 0.35;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .stripes i.today {
+    animation: none;
+  }
+}
+.stripes-pop {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 50;
+  width: 260px;
+  padding: 12px 14px;
+  border-radius: var(--radius);
+  background: var(--card);
+  border: 1px solid var(--line);
+  box-shadow: 0 8px 24px rgba(43, 23, 0, 0.18);
+  font-size: 13px;
+  color: var(--ink);
+  text-align: left;
+}
+.stripes-pop p {
+  margin: 8px 0 4px;
+}
+.stripes-pop small {
+  color: var(--dark-orange);
+}
+.stripes-days {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  margin-top: 8px;
+  text-align: center;
+  font-size: 10px;
+  color: var(--dark-orange);
+}
+.stripes-days b {
+  display: block;
+  font-size: 15px;
+  line-height: 22px;
+}
+.stripes-days .is-today {
+  font-weight: 800;
+  color: var(--ink);
+}
+@media (max-width: 640px) {
+  /* The top bar scrolls sideways on phones, which would clip a dropdown: pin it to the screen */
+  .stripes-pop {
+    position: fixed;
+    top: 52px;
+    left: 12px;
+    right: 12px;
+    width: auto;
+  }
+}

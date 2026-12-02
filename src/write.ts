@@ -4,6 +4,7 @@ import { NETWORKS } from './api';
 import type { CastId, Network } from './api';
 import { MessageType, ReactionType, buildMessage, castAddBody, reactionBody } from './message';
 import { getSigner } from './vault';
+import { noteAction } from './stripes';
 
 export interface WriteAccount {
   fid: number;
@@ -149,6 +150,7 @@ async function sendEverywhere(
   const failed: Sent['failed'] = [];
   results.forEach((r, i) => (r.status === 'fulfilled' ? posted.push(same[i].t.network) : failed.push({ network: same[i].t.network, error: (r.reason as Error).message })));
   if (!posted.length) throw new Error(failed[0].error);
+  noteAction();
   return { hash, posted, failed };
 }
 
