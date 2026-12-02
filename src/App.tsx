@@ -696,19 +696,19 @@ export default function App() {
               {hasAccount ? '+ Sign in' : 'Sign in'}
             </button>
           )}
-          <button className="btn-quiet small" onClick={() => setShowMuted(!showMuted)} aria-expanded={showMuted}>
-            Muted ({state.muted.length})
-          </button>
+          {/* only once you've muted someone: an empty "Muted (0)" is just clutter */}
+          {state.muted.length > 0 && (
+            <button className="btn-quiet small" onClick={() => setShowMuted(!showMuted)} aria-expanded={showMuted}>
+              Muted ({state.muted.length})
+            </button>
+          )}
           <button className="follow-link" onClick={() => setShowAbout(true)}>
             About
           </button>
-          <span className="badge" title="Your board is saved in this browser only">
-            Saved on this device
-          </span>
         </div>
       </header>
 
-      {showMuted && (
+      {showMuted && state.muted.length > 0 && (
         <div className="muted-panel">
           {state.muted.length === 0 ? (
             <span className="hint">No muted accounts. Use "Mute" on any cast to hide that account everywhere.</span>
