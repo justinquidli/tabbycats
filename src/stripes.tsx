@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { type Network, signedSince } from './api';
 
 // Earn your stripes: every day you cast, reply, like, recast or send a treat, your week's tabby gets
 // a stripe. Seven days, seven stripes, a full tabby. Days off are cat naps, not failures (cats sleep
@@ -24,19 +25,43 @@ function load(): string[] {
   }
 }
 
-/** Call after any cast, reply, like, recast or treat goes through. */
-export function noteAction() {
-  const today = iso(new Date());
+const SYNC = 'tabbycats:stripes-sync';
+
+/** Add these days; returns how many of this week's days are now in, or 0 if nothing was new */
+function addDays(add: string[]): number {
   const days = load();
-  if (days.includes(today)) return;
+  const fresh = add.filter((d) => !days.includes(d));
+  if (!fresh.length) return 0;
   const keep = new Set(thisWeek());
-  const next = [...days.filter((d) => keep.has(d)), today]; // only this week matters, so old weeks fall off
+  const next = [...new Set([...days, ...fresh])].filter((d) => keep.has(d)); // only this week matters, so old weeks fall off
   try {
     localStorage.setItem(KEY, JSON.stringify(next));
   } catch {
     /* storage blocked: no stripe, nothing else breaks */
   }
-  window.dispatchEvent(new CustomEvent(EVENT, { detail: next.length }));
+  return next.length;
+}
+
+/** Call after any cast, reply, like, recast or treat goes through. */
+export function noteAction() {
+  const count = addDays([iso(new Date())]);
+  if (count) window.dispatchEvent(new CustomEvent(EVENT, { detail: count }));
+}
+
+/** Fill in the days this week this device's TabbyCats keys cast, liked or recast, read back from the
+ *  network: covers what happened before stripes existed, or before this tab was opened. Quietly, once a
+ *  load. (Treats aren't on the network this way, so they only count from this device as they happen.) */
+async function backfill(accounts: { network: Network; fid: number; signer: string }[]) {
+  const monday = new Date(thisWeek()[0] + 'T00:00:00').getTime();
+  const days = new Set<string>();
+  await Promise.all(
+    accounts.map(async (a) => {
+      const key = a.signer.toLowerCase();
+      for (const m of await signedSince(a.network, a.fid, monday).catch(() => []))
+        if (m.signer === key && m.ts >= monday) days.add(iso(new Date(m.ts)));
+    }),
+  );
+  if (addDays([...days])) window.dispatchEvent(new Event(SYNC));
 }
 
 /** Today's first action: what to say about the new stripe */
@@ -56,11 +81,19 @@ export function useNewStripe(onStripe: (count: number) => void) {
   }, []);
 }
 
-export function Stripes() {
+export function Stripes({ accounts }: { accounts: { network: Network; fid: number; signer: string }[] }) {
   const [, redraw] = useState(0);
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLSpanElement>(null);
   useNewStripe(() => redraw((n) => n + 1));
+  const who = accounts.map((a) => `${a.network}:${a.fid}:${a.signer}`).join(',');
+  useEffect(() => {
+    const on = () => redraw((n) => n + 1);
+    window.addEventListener(SYNC, on);
+    backfill(accounts);
+    return () => window.removeEventListener(SYNC, on);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [who]);
   useEffect(() => {
     if (!open) return;
     const close = (e: MouseEvent) => !ref.current?.contains(e.target as Node) && setOpen(false);

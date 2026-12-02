@@ -173,6 +173,33 @@ export async function getCastsByFid(network: Network, fid: number, pageSize: num
   return (d.messages ?? []).map((m) => toCast(network, m)).filter((c): c is Cast => !!c);
 }
 
+/** When an account cast, liked or recast since `since` (ms), and with which key: newest pages first,
+ *  a few pages at most. Used to tell which days a TabbyCats key was used. */
+export async function signedSince(network: Network, fid: number, since: number): Promise<{ signer: string; ts: number }[]> {
+  const out: { signer: string; ts: number }[] = [];
+  const paths = [`/v1/castsByFid?fid=${fid}`, `/v1/reactionsByFid?fid=${fid}&reaction_type=Like`, `/v1/reactionsByFid?fid=${fid}&reaction_type=Recast`];
+  await Promise.all(
+    paths.map(async (path) => {
+      let token = '';
+      for (let page = 0; page < 5; page++) {
+        const d = await limited(() =>
+          get<{ messages?: { signer?: string; data?: { timestamp?: number } }[]; nextPageToken?: string }>(
+            network,
+            `${path}&pageSize=100&reverse=true${token ? `&pageToken=${encodeURIComponent(token)}` : ''}`,
+          ),
+        );
+        const msgs = (d.messages ?? []).flatMap((m) =>
+          m.signer && typeof m.data?.timestamp === 'number' ? [{ signer: m.signer.toLowerCase(), ts: (m.data.timestamp + FC_EPOCH) * 1000 }] : [],
+        );
+        out.push(...msgs);
+        token = d.nextPageToken ?? '';
+        if (!token || !msgs.length || msgs[msgs.length - 1].ts < since) break;
+      }
+    }),
+  );
+  return out;
+}
+
 /** Replies to a cast, newest first. */
 export async function getReplies(network: Network, c: CastId, pageSize = 50): Promise<Cast[]> {
   const d = await limited(() =>

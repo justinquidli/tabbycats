@@ -517,7 +517,9 @@ export default function App() {
           <span className="wordmark">TabbyCats</span>
         </button>
         <div className="prefs">
-          {hasAccount && <Stripes />}
+          {hasAccount && (
+            <Stripes accounts={ALL_NETWORKS.flatMap((n) => (accounts[n]?.signer ? [{ network: n, fid: accounts[n]!.fid, signer: accounts[n]!.signer }] : []))} />
+          )}
           {hasAccount && (
             <button className="btn small" onClick={() => setComposing({})}>
               ＋ Cast
