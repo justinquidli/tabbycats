@@ -26,7 +26,7 @@ export function ProfileHover({ network, fid, onMute, children }: { network: Netw
     clearTimeout(timer.current);
     timer.current = setTimeout(() => {
       const r = anchor.current?.getBoundingClientRect();
-      if (r) setAt({ top: r.bottom + 6, left: Math.max(8, Math.min(r.left, window.innerWidth - 296)) });
+      if (r) setAt({ top: r.bottom + 6, left: Math.max(8, Math.min(r.left, window.innerWidth - 316)) });
     }, 450); // a beat, so passing the mouse over doesn't flash cards
   };
   const leave = () => {

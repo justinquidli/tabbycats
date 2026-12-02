@@ -2871,7 +2871,7 @@ button.link {
 }
 
 .profile-card {
-  width: 280px;
+  width: 300px;
   padding: 14px;
   border-radius: 14px;
   background: var(--card);
@@ -2928,11 +2928,15 @@ button.link {
   flex: 1;
   min-width: 0;
 }
-/* The card has room: names and handles show in full, wrapping to a second line if they must */
-.profile-card-who b,
-.profile-card-who .handle {
+/* Names may wrap between words; a handle is one word and never splits */
+.profile-card-who b {
   white-space: normal;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
+}
+.profile-card-who .handle {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .follows-you-quiet {
   font-size: 11px;
