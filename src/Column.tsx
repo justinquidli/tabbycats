@@ -976,7 +976,7 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
           </label>
           {appsSeen.length > 0 && (
             <div className="field via-field">
-              <label>Show casts via</label>
+              <label>Show casts from</label>
               <div className="via-chips">
                 {appsSeen.map((a) => {
                   const off = hideVia.some((h) => h.fid === a.fid);
@@ -985,7 +985,7 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
                       key={a.fid}
                       className={`chip via-chip${off ? ' off' : ''}`}
                       aria-pressed={!off}
-                      title={off ? `Show casts via ${a.name} again` : `Hide casts via ${a.name} in this tab`}
+                      title={off ? `Show casts from ${a.name} again` : `Hide casts from ${a.name} in this tab`}
                       onClick={() => onChange({ hideVia: off ? hideVia.filter((h) => h.fid !== a.fid) : [...hideVia, a] })}
                     >
                       {off ? a.name : `✓ ${a.name}`}

@@ -447,7 +447,7 @@ function OriginNow({ cast }: { cast: Cast }) {
   if (!origin && !app?.name) return null;
   const where = origin ? `Posted on ${NETWORKS[origin].label}` : 'Posted';
   return (
-    <span className="origin" title={app?.name ? `${where} via ${app.name}` : where}>
+    <span className="origin" title={app?.name ? `${where} from ${app.name}` : where}>
       {origin && (
         <span className="origin-net" role="img" aria-label={NETWORKS[origin].label}>
           {NET_ICON[origin]}
