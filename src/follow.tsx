@@ -45,10 +45,10 @@ export function useFollow(target: number) {
 }
 
 /** "Follows you" or "You follow each other", when either is true */
-export function FollowsYou({ fid }: { fid: number }) {
+export function FollowsYou({ fid, quiet }: { fid: number; quiet?: boolean }) {
   const { rel, self } = useFollow(fid);
   if (self || !rel?.followsMe) return null;
-  return <span className="follows-you">{rel.iFollow ? 'You follow each other' : 'Follows you'}</span>;
+  return <span className={quiet ? 'follows-you-quiet' : 'follows-you'}>{rel.iFollow ? 'You follow each other' : 'Follows you'}</span>;
 }
 
 export function FollowButton({ fid, className = 'btn-quiet small' }: { fid: number; className?: string }) {
@@ -57,6 +57,8 @@ export function FollowButton({ fid, className = 'btn-quiet small' }: { fid: numb
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState('');
   const [hover, setHover] = useState(false);
+  const [pop, setPop] = useState(false); // a little bounce when you follow
+  const [fresh, setFresh] = useState(false); // just tapped: no "Unfollow" until the pointer leaves
   if (!me || self || !rel) return null;
   const toggle = async () => {
     if (busy) return;
@@ -70,6 +72,8 @@ export function FollowButton({ fid, className = 'btn-quiet small' }: { fid: numb
     const on = !rel.iFollow;
     const before = rel;
     set({ ...rel, iFollow: on });
+    setFresh(true);
+    if (on) (setPop(true), setTimeout(() => setPop(false), 600));
     setBusy(true);
     setNote('');
     try {
@@ -84,13 +88,13 @@ export function FollowButton({ fid, className = 'btn-quiet small' }: { fid: numb
   return (
     <>
       <button
-        className={`${className} follow-btn${rel.iFollow ? ' on' : ''}`}
+        className={`${className} follow-btn${rel.iFollow ? ' on' : ''}${pop ? ' pop' : ''}`}
         onClick={toggle}
         onMouseEnter={() => setHover(true)}
-        onMouseLeave={() => setHover(false)}
+        onMouseLeave={() => (setHover(false), setFresh(false))}
         aria-pressed={rel.iFollow}
       >
-        {rel.iFollow ? (hover ? 'Unfollow' : 'Following ✓') : rel.followsMe ? 'Follow back' : 'Follow'}
+        {rel.iFollow ? (hover && !fresh ? 'Unfollow' : 'Following') : rel.followsMe ? 'Follow back' : 'Follow'}
       </button>
       {note && <span className="follow-note">{note}</span>}
     </>

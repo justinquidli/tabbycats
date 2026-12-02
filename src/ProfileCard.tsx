@@ -96,23 +96,22 @@ function ProfileCard({ network, fid, onMute }: { network: Network; fid: number; 
     <div className="profile-card" role="dialog" aria-label="Profile" onClick={(e) => e.stopPropagation()}>
       <div className="profile-card-top">
         {p?.pfp ? <img src={p.pfp} alt="" referrerPolicy="no-referrer" /> : <span className="profile-card-pfp">🐈</span>}
-        <div>
+        <div className="profile-card-who">
           <b>{p?.display || p?.username || `fid ${fid}`}</b>
           {p?.username && <span className="handle">@{p.username}</span>}
+          <FollowsYou fid={fid} quiet />
         </div>
+        <FollowButton fid={fid} className="btn small" />
       </div>
       {card === undefined && <p className="hint">…</p>}
       {card?.bio && <p className="profile-card-bio">{card.bio}</p>}
       {card && (
         <p className="profile-card-counts">
           <b>{count(card.following)}</b> following · <b>{count(card.followers)}</b> followers
-          <FollowsYou fid={fid} />
         </p>
       )}
-      <div className="profile-card-actions">
-        <FollowButton fid={fid} />
+      <div className="profile-card-links">
         <a
-          className="btn-quiet small"
           href={link}
           target="_blank"
           rel="noreferrer noopener"
@@ -124,14 +123,10 @@ function ProfileCard({ network, fid, onMute }: { network: Network; fid: number; 
         >
           Profile
         </a>
-        {!me && (
-          <button className="btn-quiet small" onClick={() => openTip(fid)}>
-            🐟 Treat
-          </button>
-        )}
+        {!me && <button onClick={() => openTip(fid)}>🐟 Treat</button>}
         {!me && (
           <button
-            className="btn-quiet small"
+            className="mute-link"
             onClick={() => {
               const who = p?.username ? `@${p.username}` : `fid ${fid}`;
               if (confirm(`Mute ${who}? Their casts will be hidden in every feed.`)) (onMute ? onMute() : muteAccount(network, fid, p?.username));

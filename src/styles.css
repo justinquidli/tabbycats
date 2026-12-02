@@ -2910,14 +2910,57 @@ button.link {
   color: var(--ink);
 }
 
-.profile-card-actions {
-  display: flex;
-  gap: 6px;
+/* One clear action (Follow, top right); the rest are quiet links */
+.profile-card-top .profile-card-who {
+  flex: 1;
+  min-width: 0;
 }
-
-.profile-card-actions .btn-quiet {
-  background: var(--peach);
+.profile-card-who b,
+.profile-card-who .handle {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.follows-you-quiet {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--burnt-orange);
+}
+.profile-card-top {
+  flex-wrap: wrap;
+}
+.profile-card-top .follow-btn {
+  flex: none;
+  align-self: flex-start;
+}
+.profile-card-links {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+  font-size: 13px;
+  font-weight: 600;
+}
+.profile-card-links a,
+.profile-card-links button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--burnt-orange);
+  font: inherit;
   text-decoration: none;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.profile-card-links a:hover,
+.profile-card-links button:hover {
+  text-decoration: underline;
+}
+.profile-card-links .mute-link {
+  margin-left: auto;
+  color: var(--dark-orange);
+  opacity: 0.75;
 }
 
 .thread-cast:not(.full) {
@@ -3808,9 +3851,29 @@ main.board > section.column:not(.add-column):nth-of-type(even) .credit-tip {
   font-weight: 700;
   vertical-align: 1px;
 }
+.follow-btn {
+  white-space: nowrap;
+  min-width: 92px;
+}
 .follow-btn.on:hover {
   border-color: #b3261e;
   color: #b3261e;
+}
+.follow-btn.pop {
+  animation: follow-pop 0.5s ease-out;
+}
+@keyframes follow-pop {
+  30% {
+    transform: scale(1.12);
+  }
+  60% {
+    transform: scale(0.96);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .follow-btn.pop {
+    animation: none;
+  }
 }
 .btn.follow-btn.on {
   background: var(--card);
