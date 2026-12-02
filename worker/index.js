@@ -10,6 +10,7 @@ import { latestLinks, topLinks } from './links.js';
 import { castPreview } from './casts.js';
 import { lastTreat, noteTipOpen, receiveTips, receivedTreats, sendTip, tipBalance, tipDestination, tipPortfolio, tipRecipients, tipStatus } from './tips.js';
 import { unfurl } from './unfurl.js';
+import { viaApps } from './via.js';
 
 const CANONICAL = 'tabbycats.party';
 const APP_FID = 3359500; // @tabbycats
@@ -458,6 +459,13 @@ export default {
       return searchGifs(request, ctx);
     }
     if (request.method === 'GET' && url.pathname === '/api/channels') return searchChannels(url, env, ctx);
+    if (request.method === 'GET' && url.pathname === '/api/via') {
+      // which app each cast came from (see via.js): TabbyCats' pages only, a generous per-visitor limit
+      if (request.headers.get('sec-fetch-site') !== 'same-origin') return json({ error: 'Forbidden' }, 403);
+      const ip = request.headers.get('cf-connecting-ip') ?? 'unknown';
+      if (env.UNFURL_LIMIT && !(await env.UNFURL_LIMIT.limit({ key: ip })).success) return json({}, 429);
+      return viaApps(url);
+    }
     const feedApi = url.pathname.match(/^\/api\/feeds\/([A-Za-z0-9]{8})$/);
     if (request.method === 'GET' && feedApi) {
       const raw = await env.FEEDS.get(feedApi[1]);

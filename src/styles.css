@@ -4084,3 +4084,27 @@ html.black-cat article {
   text-decoration: underline;
   text-underline-offset: 2px;
 }
+
+/* "via Terminus" after the time: quiet, and the first thing to shrink when the header is tight */
+.cast-head .via,
+header .via {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 120px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 12px;
+  color: var(--dark-orange);
+  opacity: 0.75;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+header .via:hover {
+  opacity: 1;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}

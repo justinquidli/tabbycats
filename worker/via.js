@@ -1,0 +1,62 @@
+// "via Terminus": which app a cast was posted from. Every cast is signed by a key, and every key was added
+// by an app (its "request fid"): Farcaster's onchain keys carry it in their metadata, Hypersnap's
+// offchain keys say it directly. Looked up once per key and kept in Cloudflare's cache for everyone
+// (free; no KV writes): a key never changes app.
+const FARCASTER = 'https://snap.farcaster.xyz:3381';
+const HYPERSNAP = ['https://haatz.quilibrium.com', 'https://hypersnap.imgnai.com'];
+const WEEK = 7 * 86400;
+const KEY = /^(\d{1,20}):(0x[0-9a-f]{64})$/;
+
+const cacheReq = (path) => new Request(`https://via.tabbycats.party/v1/${path}`);
+async function cached(path, maxAge, make) {
+  const hit = await caches.default.match(cacheReq(path));
+  if (hit) return hit.json();
+  const value = await make();
+  if (value !== undefined) await caches.default.put(cacheReq(path), new Response(JSON.stringify(value ?? null), { headers: { 'cache-control': `max-age=${value === null ? 86400 : maxAge}` } }));
+  return value ?? null;
+}
+
+const getJson = (url) => fetch(url, { signal: AbortSignal.timeout(5000) }).then((r) => (r.ok ? r.json() : null), () => null);
+
+// The app (fid) that added this key, or null if no node knows the key
+async function requestFid(fid, signer) {
+  const nodes = BigInt(fid) >= 4294967296n ? HYPERSNAP : [FARCASTER, ...HYPERSNAP];
+  for (const node of nodes) {
+    const s = (await getJson(`${node}/v1/signer?fid=${fid}&signer=${signer}`))?.signer;
+    if (!s) continue;
+    if (s.requestFid !== undefined && s.requestFid !== null) return Number(s.requestFid); // offchain keys
+    const meta = s.onChainEvent?.signerEventBody?.metadata; // onchain: SignedKeyRequest metadata (ABI)
+    if (meta) {
+      const bytes = Uint8Array.from(atob(meta), (c) => c.charCodeAt(0));
+      if (bytes.length >= 64) return Number(bytes.slice(32, 64).reduce((n, b) => n * 256n + BigInt(b), 0n));
+    }
+    return null;
+  }
+  return undefined; // nobody knows it (yet): try again tomorrow
+}
+
+// An app's name: its display name, else its username
+async function appName(fid) {
+  return cached(`name/${fid}`, WEEK, async () => {
+    const node = fid >= 4294967296 ? HYPERSNAP[0] : FARCASTER;
+    const d = await getJson(`${node}/v1/userDataByFid?fid=${fid}`);
+    const get = (t) => d?.messages?.find((m) => m.data?.userDataBody?.type === t)?.data.userDataBody.value;
+    const name = get('USER_DATA_TYPE_DISPLAY') || get('USER_DATA_TYPE_USERNAME');
+    return typeof name === 'string' ? name.slice(0, 40) : null;
+  });
+}
+
+/** GET /api/via?k=fid:signer,fid:signer… → { "fid:signer": { fid, name } | null } (null: posted by the
+ *  account's own key, or unknown) */
+export async function viaApps(url) {
+  const keys = [...new Set((url.searchParams.get('k') ?? '').toLowerCase().split(','))].filter((k) => KEY.test(k)).slice(0, 40);
+  const out = {};
+  await Promise.all(
+    keys.map(async (k) => {
+      const [, fid, signer] = k.match(KEY);
+      const app = await cached(`key/${fid}/${signer}`, WEEK, () => requestFid(fid, signer));
+      out[k] = app && app !== Number(fid) ? { fid: app, name: await appName(app) } : null;
+    }),
+  );
+  return new Response(JSON.stringify(out), { headers: { 'content-type': 'application/json', 'cache-control': 'public, max-age=3600' } });
+}

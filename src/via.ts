@@ -1,0 +1,52 @@
+import { useEffect, useState } from 'react';
+import type { Cast } from './api';
+
+// "via Terminus": the app each cast was posted with (see worker/via.js). Asked in small batches as
+// casts come into view, and remembered for this visit.
+export interface ViaApp {
+  fid: number;
+  name: string | null;
+}
+const known = new Map<string, ViaApp | null>();
+const asking = new Set<string>();
+const waiting = new Set<() => void>();
+let batch: ReturnType<typeof setTimeout> | undefined;
+
+function ask(key: string) {
+  if (known.has(key) || asking.has(key)) return;
+  asking.add(key);
+  if (batch) return;
+  batch = setTimeout(async () => {
+    batch = undefined;
+    const now = [...asking].slice(0, 40);
+    now.forEach((k) => asking.delete(k));
+    const res: Record<string, ViaApp | null> = await fetch(`/api/via?k=${now.join(',')}`)
+      .then((r) => (r.ok ? r.json() : {}))
+      .catch(() => ({}));
+    now.forEach((k) => known.set(k, res[k] ?? null));
+    waiting.forEach((w) => w());
+    if (asking.size) {
+      const next = [...asking][0];
+      asking.delete(next);
+      ask(next);
+    }
+  }, 200);
+}
+
+const keyOf = (c: Cast) => (c.signer ? `${c.fid}:${c.signer.toLowerCase()}` : '');
+
+/** The app this cast was posted with, or null (the account's own key, or not known) */
+export function useVia(cast: Cast, on: boolean): ViaApp | null {
+  const key = keyOf(cast);
+  const [, redraw] = useState(0);
+  useEffect(() => {
+    if (!on || !key || known.has(key)) return;
+    const w = () => known.has(key) && redraw((n) => n + 1);
+    waiting.add(w);
+    ask(key);
+    return () => {
+      waiting.delete(w);
+    };
+  }, [on, key]);
+  return (key && known.get(key)) || null;
+}

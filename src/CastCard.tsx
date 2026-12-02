@@ -3,6 +3,7 @@ import { SHORTCODE, isStickerUrl, openStickerPack, packFromShareLink, stickerPac
 import { ThankButton, TipButton } from './tips';
 import { HASHTAG, openHashtag } from './keywords';
 import { openChannel, useRealChannels } from './channels';
+import { useVia } from './via';
 import { type Cast, NETWORKS, type Network, type Profile, castAuthor, getCast, getProfile, peekProfile } from './api';
 import { ProfileHover } from './ProfileCard';
 import { openLinks, primaryLink } from './clients';
@@ -433,6 +434,26 @@ function Lightbox({ urls, start, pack, onClose }: { urls: string[]; start: numbe
 
 const isPhoto = (url: string) => IMG_RE.test(url) || url.includes('imagedelivery.net');
 
+// "via Terminus": the app it was posted with (from the key that signed it). Nothing when it's the account's
+// own key. Tap for the app's profile.
+function Via({ cast }: { cast: Cast }) {
+  const near = useContext(NearScreen);
+  const app = useVia(cast, near);
+  if (!app?.name) return null;
+  return (
+    <button
+      className="via"
+      title={`Posted with ${app.name}`}
+      onClick={(e) => {
+        e.stopPropagation();
+        window.dispatchEvent(new CustomEvent('tabbycats:profile', { detail: { network: app.fid >= 2 ** 32 ? 'hypersnap' : 'farcaster', fid: app.fid } }));
+      }}
+    >
+      via {app.name}
+    </button>
+  );
+}
+
 // Which network the cast was written on (from the key that signed it)
 function NetworkTag({ cast }: { cast: Cast }) {
   return useContext(NearScreen) ? <NetworkTagNow cast={cast} /> : null;
@@ -811,6 +832,7 @@ function CastCardBody({ cast, onMute, linkcast, inThread, cardRef }: CastCardPro
           >
             {timeAgo(cast.ts)}
           </time>
+          <Via cast={cast} />
           <NetworkTag cast={cast} />
         </header>
         {cast.parent && !inThread && <ReplyTo cast={cast} />}
