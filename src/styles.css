@@ -4047,9 +4047,20 @@ html.black-cat article {
   max-height: 320px;
   object-fit: cover;
 }
-/* casts inside casts keep their small thumbnail row */
+/* casts inside casts keep their small thumbnail row, even with several photos (the side-by-side
+   layout above is for top-level casts only) */
 .thread-cast .embeds.photo-pair {
   display: flex;
+}
+.thread-cast .embeds.photo-pair > .embed-img-link {
+  align-self: flex-start;
+}
+.thread-cast .embeds.photo-pair .embed-img {
+  width: auto;
+  height: 72px;
+  max-height: 72px;
+  max-width: 140px;
+  aspect-ratio: auto;
 }
 
 /* "Last treat · 1 USDC · today, 13:35" under the Treat title: quiet, and only there when it applies */
