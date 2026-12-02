@@ -65,12 +65,21 @@ class Writer {
 
 const castId = (c: CastIdBytes) => new Writer().uint(1, c.fid).bytesField(2, c.hash);
 
-export function castAddBody(b: { text: string; mentions: number[]; mentionsPositions: number[]; parentCastId?: CastIdBytes; embeds?: (string | CastIdBytes)[]; type?: number }) {
+export function castAddBody(b: {
+  text: string;
+  mentions: number[];
+  mentionsPositions: number[];
+  parentCastId?: CastIdBytes;
+  parentUrl?: string; // a channel: casts in it carry the channel's URL as their parent
+  embeds?: (string | CastIdBytes)[];
+  type?: number;
+}) {
   const w = new Writer().packed(2, b.mentions);
   if (b.parentCastId) w.message(3, castId(b.parentCastId));
   w.string(4, b.text).packed(5, b.mentionsPositions);
   // Embed { url = 1, cast_id = 2 }: a link or picture, or a quoted cast
   for (const e of b.embeds ?? []) w.message(6, typeof e === 'string' ? new Writer().string(1, e) : new Writer().message(2, castId(e)));
+  if (b.parentUrl && !b.parentCastId) w.string(7, b.parentUrl);
   if (b.type) w.uint(8, b.type); // CastType: 1 = long cast (up to 1,024 bytes), 2 = 10K cast
   return w;
 }

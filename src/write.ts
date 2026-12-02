@@ -154,7 +154,7 @@ async function sendEverywhere(
   return { hash, posted, failed };
 }
 
-export async function postCast(targets: Target[], rawText: string, parent?: CastId, embeds: (string | CastId)[] = []): Promise<Sent> {
+export async function postCast(targets: Target[], rawText: string, parent?: CastId, embeds: (string | CastId)[] = [], channelUrl?: string): Promise<Sent> {
   const text = rawText.trim();
   if (!text && !embeds.length) throw new Error('Write something first');
   if (castBytes(text) > CAST_LIMIT) throw new Error('Too long');
@@ -166,6 +166,7 @@ export async function postCast(targets: Target[], rawText: string, parent?: Cast
       type: castType(castBytes(m.text)),
       embeds: embeds.map((e) => (typeof e === 'string' ? e : { fid: e.fid, hash: hexToBytes(e.hash) })), // links, or a quoted cast
       parentCastId: parent ? { fid: parent.fid, hash: hexToBytes(parent.hash) } : undefined,
+      parentUrl: parent ? undefined : channelUrl,
     });
   });
 }

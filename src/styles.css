@@ -1653,7 +1653,8 @@ button.brand {
   overflow-y: auto;
 }
 
-.add-column .channel-picker button {
+.add-column .channel-picker button,
+.composer-channels .channel-picker button {
   width: 100%;
   display: flex;
   align-items: center;
@@ -1664,7 +1665,8 @@ button.brand {
   text-align: left;
 }
 
-.add-column .channel-picker button:hover {
+.add-column .channel-picker button:hover,
+.composer-channels .channel-picker button:hover {
   background: var(--peach);
 }
 
@@ -3622,4 +3624,44 @@ main.board > section.column:not(.add-column):nth-of-type(even) .credit-tip {
 }
 .also-farcaster .btn {
   min-width: 52px;
+}
+
+/* Composer: cast into a channel */
+.composer-channels {
+  margin-top: 8px;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--card);
+}
+.composer-channels .channel-picker ul {
+  max-height: 200px;
+}
+.composer-channels .channel-picker button {
+  border: 0;
+}
+.composer-channel {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+  font-size: 14px;
+}
+.composer-channel img {
+  width: 20px;
+  height: 20px;
+  border-radius: 5px;
+  object-fit: cover;
+}
+.composer-channel button {
+  border: 0;
+  padding: 0 4px;
+  background: transparent;
+  color: var(--dark-orange);
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+}
+.composer-foot {
+  flex-wrap: wrap;
 }

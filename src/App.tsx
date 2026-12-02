@@ -17,6 +17,7 @@ import { ColumnView } from './Column';
 import { type Channel, type Column, type ColumnKind, presetColumn, starterColumns, useAppState } from './store';
 import { ALL_SOURCES, SOURCES, type Source } from './sources';
 import { Stripes, stripeMessage, useNewStripe } from './stripes';
+import { ChannelPicker } from './channels';
 
 const ALL_NETWORKS = Object.keys(NETWORKS) as Network[];
 
@@ -28,42 +29,6 @@ function SourcePicker({ value, onChange }: { value: Source; onChange: (s: Source
           {SOURCES[s].label}
         </button>
       ))}
-    </div>
-  );
-}
-
-// Search Farcaster channels (via TabbyCats' Worker) and pick one
-function ChannelPicker({ onPick }: { onPick: (c: Channel) => void }) {
-  const [q, setQ] = useState('');
-  const [results, setResults] = useState<Channel[]>([]);
-  useEffect(() => {
-    let live = true;
-    const t = setTimeout(() => {
-      fetch(`/api/channels?q=${encodeURIComponent(q)}`)
-        .then((r) => (r.ok ? r.json() : []))
-        .then((list: Channel[]) => live && setResults(list))
-        .catch(() => {});
-    }, 200);
-    return () => {
-      live = false;
-      clearTimeout(t);
-    };
-  }, [q]);
-  return (
-    <div className="channel-picker">
-      <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search channels, e.g. memes" aria-label="Search channels" autoCapitalize="off" autoCorrect="off" spellCheck={false} />
-      <ul>
-        {results.map((c) => (
-          <li key={c.id}>
-            <button onClick={() => onPick(c)}>
-              {c.image ? <img src={c.image} alt="" referrerPolicy="no-referrer" /> : <span className="mention-dot">📺</span>}
-              <b>/{c.id}</b>
-              {c.name && c.name.toLowerCase() !== c.id && <span>{c.name}</span>}
-            </button>
-          </li>
-        ))}
-        {!results.length && <li className="hint">No channels found.</li>}
-      </ul>
     </div>
   );
 }

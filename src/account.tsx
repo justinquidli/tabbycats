@@ -9,6 +9,8 @@ import { type Gif, GifPicker } from './gifs';
 import { type Pack, type Sticker, StickerPicker, stickerEmbed } from './stickers';
 import { createKey, deleteKey, importKey } from './vault';
 import { mentionAt, useMentionSuggestions } from './mentions';
+import { ChannelPicker } from './channels';
+import type { Channel } from './store';
 
 export interface Account {
   fid: number;
@@ -453,6 +455,8 @@ export function Composer({
   const [emojiOpen, setEmojiOpen] = useState(false);
   const [gifOpen, setGifOpen] = useState(false);
   const [stickerOpen, setStickerOpen] = useState(false);
+  const [channel, setChannel] = useState<Channel>(); // new casts only: replies stay in their thread
+  const [channelOpen, setChannelOpen] = useState(false);
 
   // Photos upload as soon as they're attached, so Cast is quick
   type Photo = { id: number; preview: string; url?: string; host?: string; error?: string };
@@ -539,7 +543,7 @@ export function Composer({
     setError('');
     try {
       const attached = castEmbeds(text, ready, removedLinks).slice(0, slots);
-      const sent = await postCast(targets, text, parent ? { fid: parent.fid, hash: parent.hash } : undefined, quote ? [...attached, { fid: quote.fid, hash: quote.hash }] : attached);
+      const sent = await postCast(targets, text, parent ? { fid: parent.fid, hash: parent.hash } : undefined, quote ? [...attached, { fid: quote.fid, hash: quote.hash }] : attached, channel?.url);
       const missed = targets.filter((t) => !sent.posted.includes(t.network)).map((t) => NETWORKS[t.network].label);
       onSent(missed.length ? `Sent, but not to ${missed.join(' or ')} this time` : undefined);
       onClose();
@@ -656,6 +660,26 @@ export function Composer({
           })}
         </div>
       )}
+      {channelOpen && (
+        <div className="composer-channels">
+          <ChannelPicker
+            onPick={(c) => {
+              setChannel(c);
+              setChannelOpen(false);
+            }}
+          />
+        </div>
+      )}
+      {channel && !parent && (
+        <div className="composer-channel">
+          <span className="hint">In</span>
+          {channel.image ? <img src={channel.image} alt="" referrerPolicy="no-referrer" /> : <span>📺</span>}
+          <b>/{channel.id}</b>
+          <button aria-label={`Don't cast in /${channel.id}`} title="Remove channel" onClick={() => setChannel(undefined)}>
+            ×
+          </button>
+        </div>
+      )}
       {gifOpen && <GifPicker onPick={addGif} onClose={() => setGifOpen(false)} />}
       {stickerOpen && <StickerPicker onPick={addSticker} onClose={() => setStickerOpen(false)} />}
       {emojiOpen && (
@@ -708,6 +732,7 @@ export function Composer({
           onClick={() => {
             setGifOpen(!gifOpen);
             setEmojiOpen(false);
+            setChannelOpen(false);
             setStickerOpen(false);
           }}
         >
@@ -723,10 +748,27 @@ export function Composer({
             setStickerOpen(!stickerOpen);
             setGifOpen(false);
             setEmojiOpen(false);
+            setChannelOpen(false);
           }}
         >
           Sticker
         </button>
+        {!parent && !channel && (
+          <button
+            className={`emoji-toggle gif-toggle ${channelOpen ? 'on' : ''}`}
+            title="Cast in a channel"
+            aria-label="Cast in a channel"
+            aria-expanded={channelOpen}
+            onClick={() => {
+              setChannelOpen(!channelOpen);
+              setGifOpen(false);
+              setStickerOpen(false);
+              setEmojiOpen(false);
+            }}
+          >
+            Channel
+          </button>
+        )}
         <input
           ref={picker}
           type="file"
