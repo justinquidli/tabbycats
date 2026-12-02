@@ -4131,13 +4131,16 @@ html.black-cat article {
 }
 .via-chip {
   padding: 3px 10px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--burnt-orange);
   background: var(--card);
+  color: var(--ink);
   font-size: 12px;
   font-weight: 600;
   cursor: pointer;
 }
 .via-chip.off {
+  border-color: var(--line);
+  background: transparent;
   text-decoration: line-through;
   opacity: 0.55;
 }

@@ -976,7 +976,7 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
           </label>
           {appsSeen.length > 0 && (
             <div className="field via-field">
-              <label>Hide casts via</label>
+              <label>Show casts via</label>
               <div className="via-chips">
                 {appsSeen.map((a) => {
                   const off = hideVia.some((h) => h.fid === a.fid);
@@ -984,15 +984,16 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
                     <button
                       key={a.fid}
                       className={`chip via-chip${off ? ' off' : ''}`}
-                      aria-pressed={off}
+                      aria-pressed={!off}
                       title={off ? `Show casts via ${a.name} again` : `Hide casts via ${a.name} in this tab`}
                       onClick={() => onChange({ hideVia: off ? hideVia.filter((h) => h.fid !== a.fid) : [...hideVia, a] })}
                     >
-                      {a.name}
+                      {off ? a.name : `✓ ${a.name}`}
                     </button>
                   );
                 })}
               </div>
+              <p className="hint">Tap an app to {hideVia.length ? 'hide or bring back' : 'hide'} its casts in this tab.</p>
             </div>
           )}
           <div className="field">
