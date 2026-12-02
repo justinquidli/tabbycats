@@ -97,8 +97,8 @@ export function AlsoFarcaster({ accounts, onAdd }: { accounts: Accounts; onAdd: 
       <button className="btn small" onClick={() => onAdd({ ...hs })}>
         Yes
       </button>
-      <button className="link" onClick={no}>
-        No thanks
+      <button className="btn small" onClick={no}>
+        No
       </button>
     </div>
   );

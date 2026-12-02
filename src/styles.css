@@ -3620,6 +3620,6 @@ main.board > section.column:not(.add-column):nth-of-type(even) .credit-tip {
 .also-farcaster span {
   flex: 1;
 }
-.also-farcaster .link {
-  white-space: nowrap;
+.also-farcaster .btn {
+  min-width: 52px;
 }
