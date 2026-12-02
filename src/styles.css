@@ -2915,11 +2915,11 @@ button.link {
   flex: 1;
   min-width: 0;
 }
+/* The card has room: names and handles show in full, wrapping to a second line if they must */
 .profile-card-who b,
 .profile-card-who .handle {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 .follows-you-quiet {
   font-size: 11px;
@@ -4143,4 +4143,24 @@ html.black-cat article {
   background: transparent;
   text-decoration: line-through;
   opacity: 0.55;
+}
+
+/* In a cast's header the name wins: the @handle gives way first (down to nothing), and only then
+   does the name shorten */
+.cast-head .profile-hover {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+}
+.cast-head .profile-hover .display {
+  flex: none; /* the name keeps its full width… */
+  max-width: 100%; /* …unless it alone is wider than the space, then it shortens */
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cast-head .profile-hover .handle {
+  flex: 1 1 0; /* the handle gets whatever is left, down to nothing */
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
