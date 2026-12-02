@@ -270,9 +270,9 @@ class Sounds {
   }
 }
 
-type Thing = { kind: 'cucumber' | 'dog' | 'fish' | 'laser'; x: number; y: number; vx?: number; vy?: number; alive: boolean; phase?: number; stunnedUntil?: number };
+type Thing = { kind: 'cucumber' | 'dog' | 'fish' | 'key'; x: number; y: number; vx?: number; vy?: number; alive: boolean; phase?: number; stunnedUntil?: number };
 type Hairball = { x: number; y: number; dx: number; dy: number; life: number };
-const EMOJI = { cucumber: '🥒', dog: '🐕', fish: '🐟', laser: '' } as const;
+const EMOJI = { cucumber: '🥒', dog: '🐕', fish: '🐟', key: '🔑' } as const;
 
 export default function NineLives({ onClose, onShare }: { onClose: () => void; onShare: (text: string) => void }) {
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -327,7 +327,7 @@ export default function NineLives({ onClose, onShare }: { onClose: () => void; o
       { kind: 'fish', x: 6.5, y: 6.5, alive: true },
       { kind: 'fish', x: 3.0, y: 2.5, alive: true },
       { kind: 'fish', x: 11.0, y: 2.5, alive: true },
-      { kind: 'laser', x: 7.0, y: 3.0, alive: true, phase: 0 },
+      { kind: 'key', x: 10.9, y: 2.4, alive: true }, // at the back of the room, near the dog
     ];
 
     // controls: keyboard, plus dragging on touch screens (left/right turns, up/down walks)
@@ -422,10 +422,6 @@ export default function NineLives({ onClose, onShare }: { onClose: () => void; o
             const vy = (dy / d) * 0.75 * dt;
             if (!solid(t.x + vx, t.y)) t.x += vx;
             if (!solid(t.x, t.y + vy)) t.y += vy;
-          } else if (t.kind === 'laser') {
-            t.phase = (t.phase ?? 0) + dt;
-            t.x = 6.8 + Math.sin(t.phase * 0.9) * 3.8;
-            t.y = 3.2 + Math.sin(t.phase * 1.7) * 1.1;
           }
           const close = Math.hypot(t.x - me.x, t.y - me.y) < 0.45;
           if (!close) continue;
@@ -434,7 +430,7 @@ export default function NineLives({ onClose, onShare }: { onClose: () => void; o
             treats += 10;
             hairballs += 3;
             s.chirp();
-          } else if (t.kind === 'laser') {
+          } else if (t.kind === 'key') {
             t.alive = false;
             treats += 25;
             doorOpen = true;
@@ -473,7 +469,7 @@ export default function NineLives({ onClose, onShare }: { onClose: () => void; o
           }
         }
         for (let i = shots.length - 1; i >= 0; i--) if (shots[i].life <= 0) shots.splice(i, 1);
-        // the exit (left wall of the room) opens once you've caught the laser dot
+        // the exit (left wall of the room) opens once you have the key
         if (doorOpen && me.x < 2.5 && Math.abs(me.y - 3.5) < 0.7) finish(true);
       }
       flash = Math.max(0, flash - dt * 2);
@@ -571,20 +567,9 @@ export default function NineLives({ onClose, onShare }: { onClose: () => void; o
         const col = Math.round(Math.max(0, Math.min(W - 1, cx)));
         if (zbuf[col] < d) continue;
         const bottom = VIEW_H / 2 + VIEW_H / d / 2;
-        if (t.kind === 'laser') {
-          const cy = bottom - 3;
-          const rad = Math.max(3, 14 / d);
-          const grd = g.createRadialGradient(cx, cy, 0, cx, cy, rad);
-          grd.addColorStop(0, 'rgba(255,40,40,1)');
-          grd.addColorStop(0.3, 'rgba(255,40,40,0.6)');
-          grd.addColorStop(1, 'rgba(255,40,40,0)');
-          g.fillStyle = grd;
-          g.fillRect(cx - rad, cy - rad, rad * 2, rad * 2);
-          continue;
-        }
-        const scale = t.kind === 'dog' ? 0.55 : t.kind === 'fish' ? 0.32 : 0.5;
+        const scale = t.kind === 'dog' ? 0.55 : t.kind === 'fish' || t.kind === 'key' ? 0.32 : 0.5;
         const size = (VIEW_H / d) * scale;
-        const bob = t.kind === 'fish' ? Math.sin(now / 250 + t.x) * 2 : 0;
+        const bob = t.kind === 'fish' || t.kind === 'key' ? Math.sin(now / 250 + t.x) * 2 : 0;
         g.save();
         g.globalAlpha = Math.max(0.5, Math.min(1, 1.8 / d));
         g.font = `${Math.round(size)}px serif`;
@@ -666,6 +651,12 @@ export default function NineLives({ onClose, onShare }: { onClose: () => void; o
       g.textBaseline = 'middle';
       g.fillText(now < hurtUntil ? '🙀' : lives <= 3 ? '😿' : doorOpen ? '😸' : '😼', 160, VIEW_H + 21);
       g.restore();
+      // the key slot, beside the face: dim until you have it
+      g.save();
+      g.globalAlpha = doorOpen ? 1 : 0.22;
+      g.font = '12px serif';
+      g.fillText('🔑', 189, VIEW_H + 26);
+      g.restore();
       if (!doorOpen && !over && now - startedAt < 5000) {
         const fade = Math.min(1, (5000 - (now - startedAt)) / 800);
         g.fillStyle = `rgba(0,0,0,${0.6 * fade})`;
@@ -673,14 +664,14 @@ export default function NineLives({ onClose, onShare }: { onClose: () => void; o
         g.font = 'bold 9px monospace';
         g.fillStyle = `rgba(255,226,122,${fade})`;
         g.textAlign = 'center';
-        g.fillText('CATCH THE 🔴 LASER TO OPEN THE DOOR', 160, 68);
-        g.fillText('THEN ESCAPE! ⬅', 160, 80);
+        g.fillText('FIND THE 🔑', 160, 68);
+        g.fillText('ESCAPE THROUGH THE DOOR ⬅', 160, 80);
         g.textAlign = 'left';
       }
       if (doorOpen && !over) {
         g.font = 'bold 8px monospace';
         g.fillStyle = '#ffe27a';
-        g.fillText('THE DOOR IS OPEN! GO LEFT ⬅', 70, 14);
+        g.fillText('YOU HAVE THE 🔑! THE DOOR IS OPEN ⬅', 62, 14);
       }
       raf = requestAnimationFrame(frame);
     };
@@ -704,7 +695,7 @@ export default function NineLives({ onClose, onShare }: { onClose: () => void; o
         <canvas ref={canvas} width={W} height={H} className="nl-canvas" />
         <div className="nl-bar">
           <span className="nl-title">NINE LIVES</span>
-          <span className="nl-help">WASD or arrows to move · Space or click: hairball · catch the laser, then find the door · phones: drag to move, tap to fire</span>
+          <span className="nl-help">WASD or arrows to move · Space or click: hairball · find the key, escape through the door · phones: drag to move, tap to fire</span>
           <button onClick={toggleMute} aria-label={muted ? 'Sound on' : 'Mute'} title="Mute (M)">
             {muted ? '🔇' : '🔊'}
           </button>
