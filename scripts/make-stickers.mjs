@@ -10,7 +10,8 @@ const b = await puppeteer.launch({ executablePath: '/Applications/Google Chrome.
 const p = await b.newPage();
 await p.setViewport({ width: 512, height: 512, deviceScaleFactor: 1 });
 for (const { out, svg, text, tone } of jobs) {
-  const art = fs.readFileSync(svg, 'utf8').replace(/<\?xml[^>]*>/, '');
+  // Drop the XML header and any DOCTYPE (with its [ ... ] part), which would otherwise show as stray text
+  const art = fs.readFileSync(svg, 'utf8').replace(/<\?xml[^>]*>/, '').replace(/<!DOCTYPE[^[>]*(\[[\s\S]*?\])?\s*>/i, '');
   // anger: a warmer, redder badge; default: the original cream
   const bg = tone === 'anger' ? 'radial-gradient(circle at 50% 38%, #fff0e6 0%, #ffd6c2 48%, #ff9f7a 100%)' : 'radial-gradient(circle at 50% 38%, #fff4e1 0%, #ffe7ba 48%, #ffc95e 100%)';
   const size = text.length > 12 ? 40 : text.length > 9 ? 46 : text.length > 6 ? 52 : 60;

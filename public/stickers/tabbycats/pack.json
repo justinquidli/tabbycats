@@ -177,6 +177,24 @@
         "oops",
         "rip"
       ]
+    },
+    {
+      "id": "nsfc",
+      "name": "NSFC",
+      "alt": "A kissing cat behind a censor bar: NSFC, not safe for cats",
+      "url": "https://tabbycats.party/stickers/tabbycats/nsfc.png?v=3",
+      "mimeType": "image/png",
+      "width": 200,
+      "height": 200,
+      "sha256": "6032cc74b9b902b7dcf44cc25e319f7332822ba54cc181ef332fffbc81abecbe",
+      "tags": [
+        "nsfc",
+        "not safe for cats",
+        "nsfw",
+        "spicy",
+        "cheeky",
+        "warning"
+      ]
     }
   ]
 }
