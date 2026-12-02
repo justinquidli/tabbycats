@@ -326,15 +326,15 @@ export function HypersnapSignIn({ note, onClose, onDone }: { note?: string; onCl
       {!usePhrase ? (
         <>
           <p>Connect the wallet that owns your account. No gas.</p>
-          <div className="unlock-foot">
-            <button className="link" disabled={!!busy} onClick={() => (setUsePhrase(true), setError(''))}>
-              Use your recovery phrase instead
-            </button>
+          <div className="unlock-foot wallet-first">
             <button className="btn" disabled={!!busy} onClick={connect}>
               {busy || 'Connect wallet'}
             </button>
+            <button className="link quiet" disabled={!!busy} onClick={() => (setUsePhrase(true), setError(''))}>
+              or use your recovery phrase
+            </button>
           </div>
-          {!wallet && !busy && <p className="hint">No wallet found. Open TabbyCats in your wallet app, or use your recovery phrase.</p>}
+          {!wallet && !busy && <p className="hint">No wallet found in this browser. Open TabbyCats in your wallet app's browser.</p>}
         </>
       ) : (
         <>

@@ -4308,3 +4308,7 @@ html.black-cat article {
 
 .pack-author { cursor: pointer; font-weight: 600; }
 .pack-author:hover, .pack-author:focus-visible { text-decoration: underline; }
+
+/* Hypersnap sign-in: the wallet is the way in; the phrase is a quiet fallback beside it */
+.unlock-foot.wallet-first { justify-content: flex-start; gap: 14px; flex-wrap: wrap; }
+.unlock-foot.wallet-first .link.quiet { font-size: 13px; font-weight: 500; color: var(--dark-orange); }
