@@ -234,10 +234,15 @@ async function createBoard(request, env) {
     return json({ error: 'Invalid board' }, 400);
   }
   if (!Array.isArray(board?.columns) || board.columns.length > 100 || (board.muted && !Array.isArray(board.muted))) return json({ error: 'Invalid board' }, 400);
+  if (board.signedIn && (!Array.isArray(board.signedIn) || board.signedIn.length > 2)) return json({ error: 'Invalid board' }, 400);
   if (!(await spendWrites(request))) return json({ error: "TabbyCats has hit today's limit for this. Try again tomorrow." }, 429);
   const id = newBoardId();
   // The app checks every field again when the board is opened
-  await env.FEEDS.put(`board:${id}`, JSON.stringify({ columns: board.columns, muted: board.muted ?? [] }), { expirationTtl: 3600 });
+  // Which accounts were signed in (network, account number, username): public, never a key
+  const signedIn = (board.signedIn ?? [])
+    .filter((a) => (a?.network === 'farcaster' || a?.network === 'hypersnap') && Number.isSafeInteger(a?.fid) && a.fid > 0)
+    .map((a) => ({ network: a.network, fid: a.fid, ...(typeof a.username === 'string' ? { username: a.username.slice(0, 64) } : {}) }));
+  await env.FEEDS.put(`board:${id}`, JSON.stringify({ columns: board.columns, muted: board.muted ?? [], signedIn }), { expirationTtl: 3600 });
   return json({ url: `https://${CANONICAL}/b/${id}` });
 }
 

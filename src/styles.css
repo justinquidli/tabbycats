@@ -3624,8 +3624,12 @@ main.board > section.column:not(.add-column):nth-of-type(even) .credit-tip {
   font-weight: 600;
   color: var(--ink);
 }
+.also-farcaster {
+  flex-wrap: wrap;
+  bottom: 64px; /* clear of the toast */
+}
 .also-farcaster span {
-  flex: 1;
+  flex: 1 1 220px;
 }
 .also-farcaster .btn {
   min-width: 52px;
@@ -3784,4 +3788,10 @@ main.board > section.column:not(.add-column):nth-of-type(even) .credit-tip {
 }
 .board.reordering > .column.dragging > .col-head {
   cursor: grabbing;
+}
+@media (max-width: 640px) {
+  /* Phones: the question on its own line, the answers together under it */
+  .also-farcaster span {
+    flex-basis: 100%;
+  }
 }

@@ -9,7 +9,7 @@ import { NewFeed } from './NewFeed';
 import { type Cast, NETWORKS, type Network, castAuthor, getCast, peekProfile } from './api';
 import { react, targetsFor, writerFor } from './write';
 import { AboutModal } from './About';
-import { type Board, boardIdFromUrl, takeBoard } from './board';
+import { type Board, type SignedIn, boardIdFromUrl, takeBoard } from './board';
 import { type SharedFeed, SharedFeedModal, clearSharedFeedFromUrl, fetchSharedFeed, fetchSharedFeedById, readSharedFeed, sharedFeedId } from './share';
 import { useProfile } from './CastCard';
 import { type Account, type Accounts, AlsoFarcaster, Composer, FarcasterSignIn, HypersnapSignIn, SignInChooser, WriteContext, forgetKey, loadAccounts, migrateKeys, saveAccount } from './account';
@@ -381,6 +381,9 @@ export default function App() {
     takeBoard(id).then(setBoard, (e) => setBoard({ error: (e as Error).message }));
     history.replaceState(null, '', '/');
   }, []);
+  // After moving a board in: the accounts the other device was signed in with, to sign in here too
+  const [signInHere, setSignInHere] = useState<SignedIn[]>([]);
+  const stillToSignIn = signInHere.filter((a) => accounts[a.network]?.fid !== a.fid);
   const boardModal = board && (
     <div className="modal-backdrop" onClick={() => setBoard(null)}>
       <div className="modal shared-feed" role="dialog" aria-modal="true" aria-label="Board from another device" onClick={(e) => e.stopPropagation()}>
@@ -417,6 +420,7 @@ export default function App() {
                 className="btn"
                 onClick={() => {
                   setState((s) => ({ ...s, onboarded: true, columns: board.columns, muted: board.muted }));
+                  setSignInHere(board.signedIn);
                   setBoard(null);
                   flash('Board moved in 🐾');
                 }}
@@ -424,7 +428,10 @@ export default function App() {
                 {state.onboarded && state.columns.length > 0 ? 'Replace my tabs' : 'Use this board'}
               </button>
             </div>
-            <p className="hint">Sign in again on this device to cast. Your sign-in stays on the other one.</p>
+            <p className="hint">
+              Sign-ins don't move with the board: each device gets its own posting key.
+              {board.signedIn.length > 0 && " You'll be asked to sign in here next."}
+            </p>
           </>
         )}
       </div>
@@ -678,13 +685,31 @@ export default function App() {
       {showAbout && <AboutModal state={state} onClose={() => setShowAbout(false)} />}
       {sharedModal}
       {boardModal}
-      <AlsoFarcaster
-        accounts={accounts}
-        onAdd={(a) => {
-          setAccount('farcaster', a);
-          flash('Casting to Farcaster and Hypersnap');
-        }}
-      />
+      {stillToSignIn.length > 0 && !signingIn && (
+        <div className="also-farcaster" role="dialog" aria-label="Sign in on this device">
+          <span>
+            On your other device you cast to {stillToSignIn.map((a) => NETWORKS[a.network].label).join(' and ')}
+            {stillToSignIn[0].username ? ` as @${stillToSignIn[0].username}` : ''}. Sign in here too?
+          </span>
+          {stillToSignIn.map((a) => (
+            <button key={a.network} className="btn small" onClick={() => setSigningIn(a.network)}>
+              {NETWORKS[a.network].label}
+            </button>
+          ))}
+          <button className="btn small" onClick={() => setSignInHere([])}>
+            Later
+          </button>
+        </div>
+      )}
+      {!stillToSignIn.length && (
+        <AlsoFarcaster
+          accounts={accounts}
+          onAdd={(a) => {
+            setAccount('farcaster', a);
+            flash('Casting to Farcaster and Hypersnap');
+          }}
+        />
+      )}
       {toast && <div className="toast">{toast}</div>}
     </div>
     </WriteContext.Provider>

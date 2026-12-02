@@ -1,20 +1,33 @@
 // Move your whole board (feeds, their order, mutes) to another device with a one-time link.
-// Sign-ins stay behind: each device makes its own posting key.
+// Sign-ins stay behind: each device makes its own posting key. The link only says which accounts
+// you were signed in with (public: network, account number, username), so the new device can offer
+// to sign in to the same ones. No key ever goes in it.
 import type { Network } from './api';
+import { loadAccounts } from './account';
 import { cleanWords } from './keywords';
 import type { AppState, Column, ColumnKind, Member, MutedAccount } from './store';
 import type { Source } from './sources';
 
+export interface SignedIn {
+  network: Network;
+  fid: number;
+  username?: string;
+}
 export interface Board {
   columns: Column[];
   muted: MutedAccount[];
+  signedIn: SignedIn[];
 }
 
 export async function makeBoardLink(state: AppState): Promise<string> {
   const res = await fetch('/api/boards', {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ columns: state.columns, muted: state.muted }),
+    body: JSON.stringify({
+      columns: state.columns,
+      muted: state.muted,
+      signedIn: Object.entries(loadAccounts()).map(([network, a]) => ({ network, fid: a!.fid, username: a!.username })),
+    }),
   }).catch(() => null);
   if (!res?.ok) throw new Error((await res?.json().catch(() => null))?.error ?? "Couldn't make a link right now");
   return (await res.json()).url;
@@ -98,5 +111,9 @@ function cleanBoard(d: any): Board | null {
     .filter((m: MutedAccount) => NETS.includes(m?.network) && isFid(m?.fid))
     .slice(0, 5000)
     .map((m: MutedAccount) => ({ network: m.network, fid: m.fid, username: username(m.username) }));
-  return columns.length ? { columns, muted } : null;
+  const signedIn = (Array.isArray(d.signedIn) ? d.signedIn : [])
+    .filter((a: SignedIn) => NETS.includes(a?.network) && isFid(a?.fid))
+    .slice(0, 2)
+    .map((a: SignedIn) => ({ network: a.network, fid: a.fid, username: username(a.username) }));
+  return columns.length ? { columns, muted, signedIn } : null;
 }
