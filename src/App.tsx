@@ -12,7 +12,7 @@ import { AboutModal } from './About';
 import { type Board, boardIdFromUrl, takeBoard } from './board';
 import { type SharedFeed, SharedFeedModal, clearSharedFeedFromUrl, fetchSharedFeed, fetchSharedFeedById, readSharedFeed, sharedFeedId } from './share';
 import { useProfile } from './CastCard';
-import { type Account, type Accounts, Composer, FarcasterSignIn, HypersnapSignIn, SignInChooser, WriteContext, forgetKey, loadAccounts, migrateKeys, saveAccount } from './account';
+import { type Account, type Accounts, AlsoFarcaster, Composer, FarcasterSignIn, HypersnapSignIn, SignInChooser, WriteContext, forgetKey, loadAccounts, migrateKeys, saveAccount } from './account';
 import { ColumnView } from './Column';
 import { type Channel, type Column, type ColumnKind, presetColumn, starterColumns, useAppState } from './store';
 import { ALL_SOURCES, SOURCES, type Source } from './sources';
@@ -236,7 +236,7 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const setAccount = (network: Network, a: Account | null) => {
-    if (!a) forgetKey(accounts[network]); // signing out deletes the key from this browser
+    if (!a) forgetKey(accounts[network], ALL_NETWORKS.filter((n) => n !== network).map((n) => accounts[n])); // signing out deletes the key from this browser
     saveAccount(network, a);
     setAccounts((all) => {
       const next = { ...all };
@@ -678,6 +678,13 @@ export default function App() {
       {showAbout && <AboutModal state={state} onClose={() => setShowAbout(false)} />}
       {sharedModal}
       {boardModal}
+      <AlsoFarcaster
+        accounts={accounts}
+        onAdd={(a) => {
+          setAccount('farcaster', a);
+          flash('Casting to Farcaster and Hypersnap');
+        }}
+      />
       {toast && <div className="toast">{toast}</div>}
     </div>
     </WriteContext.Provider>

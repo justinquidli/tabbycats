@@ -3595,3 +3595,31 @@ main.board > section.column:not(.add-column):nth-of-type(even) .credit-tip {
     width: auto;
   }
 }
+
+/* Signed in with Hypersnap on an older account: offer Farcaster too */
+.also-farcaster {
+  position: fixed;
+  bottom: 20px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 19;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: max-content;
+  max-width: calc(100vw - 24px);
+  padding: 10px 12px 10px 16px;
+  border-radius: var(--radius);
+  background: var(--card);
+  border: 1px solid var(--line);
+  box-shadow: 0 8px 24px rgba(43, 23, 0, 0.18);
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink);
+}
+.also-farcaster span {
+  flex: 1;
+}
+.also-farcaster .link {
+  white-space: nowrap;
+}

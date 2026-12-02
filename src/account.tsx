@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import QR from 'qrcode';
-import { type Cast, NETWORKS, type Network, getCast, getProfile } from './api';
+import { type Cast, NETWORKS, type Network, getCast, getProfile, keyActive } from './api';
+import { FIRST_NATIVE_FID } from './sources';
 import { CAST_LIMIT, castEmbeds, postCast, targetsFor, writerFor } from './write';
 import { CastText, LinkCard } from './CastCard';
 import { MAX_PHOTOS, uploadPhoto } from './upload';
@@ -57,8 +58,50 @@ export async function migrateKeys(accounts: Accounts): Promise<Accounts | null> 
   return changed ? next : null;
 }
 
-export function forgetKey(a: Account | undefined) {
-  if (a?.signer) deleteKey(a.signer);
+/** Delete a signed-out account's key from this browser, unless another network still casts with it */
+export function forgetKey(a: Account | undefined, others: (Account | undefined)[] = []) {
+  if (a?.signer && !others.some((o) => o?.signer === a.signer)) deleteKey(a.signer);
+}
+
+// Signed in with Hypersnap (wallet or recovery phrase), and the account is older than the split: the
+// same key is a Farcaster posting key too (Farcaster takes these keys as well). Offer it once, so
+// casts can go to both. Nothing new to approve: it's the key they already added.
+const ALSO_NO = (fid: number) => `tabbycats:also-farcaster-no:${fid}`;
+
+export function AlsoFarcaster({ accounts, onAdd }: { accounts: Accounts; onAdd: (a: Account) => void }) {
+  const hs = accounts.hypersnap;
+  const [offer, setOffer] = useState(false);
+  const eligible = !!hs && !accounts.farcaster && hs.fid < FIRST_NATIVE_FID && !localStorage.getItem(ALSO_NO(hs.fid));
+  useEffect(() => {
+    setOffer(false);
+    if (!eligible || !hs) return;
+    let live = true;
+    keyActive('farcaster', hs.fid, hs.signer).then((ok) => live && setOffer(ok));
+    return () => {
+      live = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [eligible, hs?.fid, hs?.signer]);
+  if (!offer || !eligible || !hs) return null;
+  const no = () => {
+    try {
+      localStorage.setItem(ALSO_NO(hs.fid), '1');
+    } catch {
+      /* asks again next visit */
+    }
+    setOffer(false);
+  };
+  return (
+    <div className="also-farcaster" role="dialog" aria-label="Cast to Farcaster as well">
+      <span>Your account is on Farcaster too. Cast there as well?</span>
+      <button className="btn small" onClick={() => onAdd({ ...hs })}>
+        Yes
+      </button>
+      <button className="link" onClick={no}>
+        No thanks
+      </button>
+    </div>
+  );
 }
 
 export function saveAccount(network: Network, a: Account | null) {
