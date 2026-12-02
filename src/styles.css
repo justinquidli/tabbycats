@@ -997,7 +997,7 @@ time {
   border-radius: 999px;
   font-weight: 600;
   font-size: 14px;
-  z-index: 20;
+  z-index: 60;
 }
 
 .follow-link {
@@ -3492,8 +3492,13 @@ main.board > section.column:not(.add-column):nth-of-type(even) .credit-tip {
 .board {
   overscroll-behavior-x: contain;
 }
+/* Inside the board, tabs only hold on to up-down scrolling: a sideways swipe that starts over a
+   tab still moves the board (holding both directions froze sideways swipes over the casts) */
 .col-body,
-.col-settings,
+.col-settings {
+  overscroll-behavior-x: auto;
+  overscroll-behavior-y: contain;
+}
 .modal,
 .tv-scroll,
 .nf-body,
@@ -3708,4 +3713,52 @@ main.board > section.column:not(.add-column):nth-of-type(even) .credit-tip {
 }
 .x-video-start:hover span {
   background: var(--burnt-orange);
+}
+
+/* Welcome: pick the first tabs (three are picked already, so Start is still one tap) */
+.welcome-picks {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 6px;
+  margin: 4px 0 14px;
+}
+.welcome-picks .hint {
+  width: 100%;
+  text-align: center;
+}
+.welcome-picks .pick {
+  border: 1px solid var(--line);
+  background: transparent;
+  font-weight: 600;
+  cursor: pointer;
+  opacity: 0.6;
+}
+.welcome-picks .pick.on {
+  background: var(--peach);
+  border-color: var(--burnt-orange);
+  opacity: 1;
+}
+
+/* ＋ Tab: jumps to "Create a new tab" and makes it glow for a moment */
+.add-tab-btn {
+  white-space: nowrap;
+}
+.add-column.nudge {
+  animation: nudge 1.2s ease-out;
+}
+@keyframes nudge {
+  0%,
+  40% {
+    box-shadow: 0 0 0 3px var(--burnt-orange);
+  }
+  100% {
+    box-shadow: 0 0 0 0 transparent;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .add-column.nudge {
+    animation: none;
+  }
 }

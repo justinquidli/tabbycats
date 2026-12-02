@@ -7,6 +7,7 @@ import { useProfile } from './CastCard';
 import { ColumnView } from './Column';
 import { TipButton } from './tips';
 import { type Column, newId } from './store';
+import { useLayer } from './layers';
 
 export const openProfile = (network: Network, fid: number) => window.dispatchEvent(new CustomEvent('tabbycats:profile', { detail: { network, fid } }));
 
@@ -29,13 +30,14 @@ export function ProfileView({
   hasTab: boolean; // already on your board
   onClose: () => void;
 }) {
+  const layer = useLayer();
   const p = useProfile(network, fid);
   const [card, setCard] = useState<Card | null | undefined>(undefined);
   const [replies, setReplies] = useState(false);
   useEffect(() => {
     getProfileCard(fid).then(setCard);
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape') return;
+      if (e.key !== 'Escape' || !layer.isTop()) return;
       e.stopImmediatePropagation();
       onClose();
     };
@@ -61,7 +63,7 @@ export function ProfileView({
   const link = p?.username ? `https://farcaster.xyz/${p.username}` : `https://quilcast.com/u/${fid}`; // same as the profile card
 
   return (
-    <div className="modal-backdrop" onClick={onClose}>
+    <div className="modal-backdrop" style={{ zIndex: layer.z }} onClick={onClose}>
       <div className="modal profile-view" role="dialog" aria-modal="true" aria-label={`${name}'s profile`} onClick={(e) => e.stopPropagation()}>
         <button className="modal-close" aria-label="Close" onClick={onClose}>
           ×

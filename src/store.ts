@@ -82,13 +82,19 @@ export function presetColumn(source: Source, kind: ColumnKind): Column {
   return { id: newId(), source, kind, name: 'Custom feed', emoji: '📋', members: [] };
 }
 
-export const starterColumns = (): Column[] => [
-  presetColumn('combined', 'all'),
-  presetColumn('farcaster', 'all'),
-  presetColumn('hypersnap', 'all'),
-  presetColumn('combined', 'cats'),
-  presetColumn('combined', 'links'),
-];
+// What a new board can start with (picked on the welcome screen). Three different tabs by default:
+// everything as it lands, the cats, and the day's links. The rest are one tap away.
+export const STARTERS = [
+  { key: 'tap', label: '🌊 Straight from Tap', col: () => presetColumn('combined', 'all'), on: true },
+  { key: 'cats', label: '🐈 Cats', col: () => presetColumn('combined', 'cats'), on: true },
+  { key: 'links', label: '🔗 Linkcast', col: () => presetColumn('combined', 'links'), on: true },
+  { key: 'farcaster', label: '⛩️ Farcaster', col: () => presetColumn('farcaster', 'all'), on: false },
+  { key: 'hypersnap', label: '🫰 Hypersnap', col: () => presetColumn('hypersnap', 'all'), on: false },
+  { key: 'strays', label: '🐈‍⬛ Strays', col: () => presetColumn('combined', 'strays'), on: false },
+] as const;
+export type StarterKey = (typeof STARTERS)[number]['key'];
+export const starterColumns = (picks: StarterKey[] = STARTERS.filter((s) => s.on).map((s) => s.key)): Column[] =>
+  STARTERS.filter((s) => picks.includes(s.key)).map((s) => s.col());
 
 function initial(): AppState {
   const fallback: AppState = { columns: [], muted: [], onboarded: false, lastSource: 'combined' };

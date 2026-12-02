@@ -14,7 +14,7 @@ import { type SharedFeed, SharedFeedModal, clearSharedFeedFromUrl, fetchSharedFe
 import { useProfile } from './CastCard';
 import { type Account, type Accounts, AlsoFarcaster, Composer, FarcasterSignIn, HypersnapSignIn, SignInChooser, WriteContext, forgetKey, loadAccounts, migrateKeys, saveAccount } from './account';
 import { ColumnView } from './Column';
-import { type Channel, type Column, type ColumnKind, presetColumn, starterColumns, useAppState } from './store';
+import { type Channel, type Column, type ColumnKind, STARTERS, type StarterKey, presetColumn, starterColumns, useAppState } from './store';
 import { ALL_SOURCES, SOURCES, type Source } from './sources';
 import { Stripes, stripeMessage, useNewStripe } from './stripes';
 import { ChannelPicker } from './channels';
@@ -117,15 +117,25 @@ function AddColumn({
   );
 }
 
-function Welcome({ onStart }: { onStart: () => void }) {
+function Welcome({ onStart }: { onStart: (picks: StarterKey[]) => void }) {
+  const [picks, setPicks] = useState<StarterKey[]>(() => STARTERS.filter((s) => s.on).map((s) => s.key));
+  const toggle = (k: StarterKey) => setPicks((p) => (p.includes(k) ? p.filter((x) => x !== k) : [...p, k]));
   return (
     <div className="welcome">
       <div className="welcome-card">
         <img className="welcome-logo" src="/pfp-2.png" alt="TabbyCats" />
         <h1>Welcome to TabbyCats</h1>
         <p className="welcome-lead">Curate multiple feeds on Farcaster &amp; Hypersnap as tabs in a single client, meow!</p>
+        <div className="welcome-picks" role="group" aria-label="Start with these tabs">
+          <span className="hint">Start with</span>
+          {STARTERS.map((s) => (
+            <button key={s.key} className={`chip pick${picks.includes(s.key) ? ' on' : ''}`} aria-pressed={picks.includes(s.key)} onClick={() => toggle(s.key)}>
+              {s.label}
+            </button>
+          ))}
+        </div>
         <div className="welcome-actions">
-          <button className="btn" onClick={onStart}>
+          <button className="btn" disabled={!picks.length} onClick={() => onStart(picks)}>
             Start prowling
           </button>
         </div>
@@ -457,7 +467,7 @@ export default function App() {
     return (
       <div className="app">
         <Welcome
-          onStart={() => setState((s) => ({ ...s, onboarded: true, columns: starterColumns() }))
+          onStart={(picks) => setState((s) => ({ ...s, onboarded: true, columns: starterColumns(picks) }))
           }
         />
         {sharedModal}
@@ -482,6 +492,20 @@ export default function App() {
           <span className="wordmark">TabbyCats</span>
         </button>
         <div className="prefs">
+          <button
+            className="btn-quiet small add-tab-btn"
+            title="Create a new tab"
+            onClick={() => {
+              const add = document.querySelector<HTMLElement>('.add-column');
+              if (!add) return;
+              add.scrollIntoView({ behavior: 'smooth', inline: 'end', block: 'nearest' });
+              add.classList.remove('nudge');
+              void add.offsetWidth; // restart the glow if pressed again
+              add.classList.add('nudge');
+            }}
+          >
+            ＋ Tab
+          </button>
           {hasAccount && (
             <Stripes accounts={ALL_NETWORKS.flatMap((n) => (accounts[n]?.signer ? [{ network: n, fid: accounts[n]!.fid, signer: accounts[n]!.signer }] : []))} />
           )}

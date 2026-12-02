@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import { type Cast, type Network, getReplies } from './api';
 import { CastCard, findCast } from './CastCard';
 import { mergeByHash } from './sources';
+import { useLayer } from './layers';
 
 export const openThread = (cast: Cast) => window.dispatchEvent(new CustomEvent('tabbycats:thread', { detail: cast }));
 
@@ -23,6 +24,7 @@ export function ThreadView({
   onBack?: () => void; // when you came here from another thread
   onClose: () => void;
 }) {
+  const layer = useLayer();
   const [above, setAbove] = useState<Cast[]>([]); // oldest first
   const [climbing, setClimbing] = useState(!!cast.parent);
   const [missing, setMissing] = useState(false); // an earlier cast was deleted or can't be found
@@ -78,7 +80,7 @@ export function ThreadView({
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape') return;
+      if (e.key !== 'Escape' || !layer.isTop()) return;
       e.stopImmediatePropagation();
       onClose();
     };
@@ -90,7 +92,7 @@ export function ThreadView({
   const shownReplies = (replies ?? []).filter((c) => !hidden(c));
 
   return (
-    <div className="modal-backdrop" onClick={onClose}>
+    <div className="modal-backdrop" style={{ zIndex: layer.z }} onClick={onClose}>
       <div className="modal thread-view" role="dialog" aria-modal="true" aria-label="Thread" onClick={(e) => e.stopPropagation()}>
         <header className="tv-head">
           {onBack ? (
