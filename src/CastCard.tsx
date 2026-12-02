@@ -362,7 +362,10 @@ function Lightbox({ urls, start, pack, onClose }: { urls: string[]; start: numbe
       role="dialog"
       aria-modal="true"
       aria-label="Photo"
-      onClick={onClose}
+      onClick={(e) => {
+        e.stopPropagation(); // drawn elsewhere, but clicks still reach the cast holding it: keep them here
+        onClose();
+      }}
       onTouchStart={(e) => (touch.current = e.touches[0].clientX)}
       onTouchEnd={(e) => {
         const from = touch.current;
@@ -581,20 +584,30 @@ function ReplyTo({ cast }: { cast: Cast }) {
   );
 }
 
-function ParentCast({ cast, depth = 0, onOpen }: { cast: Cast; depth?: number; onOpen?: () => void }) {
+// A cast shown inside another (the one it replies to, or one it quotes): a real cast, not a picture of
+// one. Its picture and name open the profile (hover for the card), tapping it opens it in the thread
+// window (Back returns here), and its photos open in the viewer. Starts short (5 lines).
+function ParentCast({ cast, depth = 0 }: { cast: Cast; depth?: number }) {
   const p = useProfile(cast.network, cast.fid);
-  const [full, setFull] = useState(false); // earlier casts start short (5 lines, small pictures); tap to read it all
-  // onOpen (quoted casts): a tap opens the cast itself, like in other apps
   return (
     <div
-      className={full ? 'thread-cast full' : 'thread-cast'}
-      onClick={onOpen ?? (() => setFull(true))}
-      title={onOpen ? 'Open this cast' : full ? undefined : 'Tap to read it all'}
+      className="thread-cast"
+      title="Open this cast"
+      onClick={(e) => {
+        // Links, buttons, players and pictures inside do their own thing; selecting text isn't a tap
+        if ((e.target as HTMLElement).closest('a, button, video, iframe, input, .profile-hover')) return;
+        if (window.getSelection()?.toString()) return;
+        openThread(cast);
+      }}
     >
-      {p?.pfp ? <img className="thread-pfp" src={p.pfp} alt="" loading="lazy" referrerPolicy="no-referrer" /> : <span className="thread-pfp">🐈</span>}
+      <ProfileHover network={cast.network} fid={cast.fid}>
+        {p?.pfp ? <img className="thread-pfp" src={p.pfp} alt="" loading="lazy" referrerPolicy="no-referrer" /> : <span className="thread-pfp">🐈</span>}
+      </ProfileHover>
       <div className="thread-body">
         <div className="thread-head">
-          <b>{p?.display || p?.username || `fid ${cast.fid}`}</b>
+          <ProfileHover network={cast.network} fid={cast.fid}>
+            <b>{p?.display || p?.username || `fid ${cast.fid}`}</b>
+          </ProfileHover>
           {p?.username && <span className="handle">@{p.username}</span>}
           <span className="dot">·</span>
           <time title={new Date(cast.ts).toLocaleString()}>{timeAgo(cast.ts)}</time>
@@ -629,7 +642,7 @@ function QuotedCast({ network, id, fallback }: { network: Network; id: { fid?: n
   if (!quoted) return <div className="quote-cast quote-loading">💬 Loading the quoted cast…</div>;
   return (
     <div className="quote-cast" onClick={(e) => e.stopPropagation()}>
-      <ParentCast cast={quoted} depth={1} onOpen={() => openThread(quoted)} />
+      <ParentCast cast={quoted} depth={1} />
     </div>
   );
 }

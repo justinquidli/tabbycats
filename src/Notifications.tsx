@@ -131,9 +131,12 @@ function Who({ actors, verb }: { actors: Actor[]; verb: string }) {
   );
 }
 function Faces({ actors }: { actors: Actor[] }) {
+  // Someone who liked and recast is one face, not two
+  const seen = new Set<number>();
+  const once = actors.filter((a) => !seen.has(a.fid) && seen.add(a.fid));
   return (
     <span className="notif-faces">
-      {actors.slice(0, 4).map((a) => (
+      {once.slice(0, 4).map((a) => (
         <Face key={`${a.network}:${a.fid}`} a={a} />
       ))}
     </span>
