@@ -1,5 +1,6 @@
 // Serves the built app, redirects the other domains to tabbycats.party, and runs two
 // small endpoints that need the app account's key or can't be called from a browser.
+import { catsHistory, scanCatPhotos } from './cats.js';
 import { privateKeyToAccount } from 'viem/accounts';
 import { searchGifs } from './gifs.js';
 import { noteFarcasterSignin, noteSignin, signinRace } from './signins.js';
@@ -345,6 +346,10 @@ async function channelPage(request, env, ctx, id) {
 }
 
 export default {
+  // Every 5 minutes: look at new photos for cats (see cats.js)
+  async scheduled(event, env, ctx) {
+    ctx.waitUntil(scanCatPhotos(env, true));
+  },
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
     // Always encrypted, always on the main domain (a tampered plain-HTTP page could capture a recovery phrase)
@@ -374,6 +379,14 @@ export default {
       return noteFarcasterSignin(request, env);
     }
     if (request.method === 'GET' && url.pathname === '/api/race') return signinRace(request, env, ctx);
+    if (request.method === 'GET' && url.pathname === '/api/cats') return catsHistory(env, ctx);
+    if (request.method === 'POST' && url.pathname === '/api/cats/scan') {
+      // A visitor's Cats tab asks for a look at new photos (at most every 5 minutes, in its own call so
+      // it has the request budget to itself)
+      if (request.headers.get('sec-fetch-site') !== 'same-origin') return new Response(null, { status: 403 });
+      ctx.waitUntil(scanCatPhotos(env).catch((e) => console.log('cat scan failed', String(e))));
+      return new Response(null, { status: 204 });
+    }
     if (request.method === 'POST' && url.pathname === '/api/feeds') {
       if (request.headers.get('origin') !== `https://${CANONICAL}`) return json({ error: 'Forbidden' }, 403);
       const ip = request.headers.get('cf-connecting-ip') ?? 'unknown';

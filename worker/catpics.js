@@ -4,7 +4,8 @@ import { publicUrl } from './unfurl.js';
 
 const MODEL = '@cf/microsoft/resnet-50';
 const MAX_BYTES = 4_000_000;
-const MAX_URLS = 20;
+// Each photo costs up to ~7 outside requests (cache, image, two AI calls) and a Worker call may make 50
+const MAX_URLS = 6;
 const DAY = 86400;
 // ImageNet's house cats (not lynx, lions or tigers)
 const CAT = /tabby|tiger cat|persian cat|siamese|egyptian cat/i;
@@ -116,6 +117,21 @@ async function sha(s) {
   return [...new Uint8Array(d)].slice(0, 16).map((b) => b.toString(16).padStart(2, '0')).join('');
 }
 
+/** Is there a cat in this picture? Asked once per image, the answer kept for everyone for 30 days. */
+export async function isCatPhoto(env, u) {
+  const key = `cp:${await sha(u)}`;
+  const hit = await caches.default.match(cacheKey(key));
+  if (hit) return (await hit.text()) === '1';
+  try {
+    const { cat } = await classify(env, u);
+    await caches.default.put(cacheKey(key), new Response(cat ? '1' : '0', { headers: { 'cache-control': `max-age=${30 * DAY}` } }));
+    return cat;
+  } catch (e) {
+    console.log('catpics failed', u, String(e));
+    return false; // not remembered, so it's tried again later
+  }
+}
+
 export async function catPics(request, env) {
   let urls;
   try {
@@ -125,21 +141,7 @@ export async function catPics(request, env) {
   }
   if (!Array.isArray(urls)) return new Response(null, { status: 400 });
   urls = [...new Set(urls.filter((u) => typeof u === 'string' && u.length < 1000))].slice(0, MAX_URLS);
-  const results = await Promise.all(
-    urls.map(async (u) => {
-      const key = `cp:${await sha(u)}`;
-      const hit = await caches.default.match(cacheKey(key));
-      if (hit) return [u, (await hit.text()) === '1'];
-      try {
-        const { cat } = await classify(env, u);
-        await caches.default.put(cacheKey(key), new Response(cat ? '1' : '0', { headers: { 'cache-control': `max-age=${30 * DAY}` } }));
-        return [u, cat];
-      } catch (e) {
-        console.log('catpics failed', u, String(e));
-        return [u, false]; // not remembered, so it's tried again later
-      }
-    }),
-  );
+  const results = await Promise.all(urls.map(async (u) => [u, await isCatPhoto(env, u)]));
   return new Response(JSON.stringify({ cats: results.filter(([, c]) => c).map(([u]) => u) }), {
     headers: { 'content-type': 'application/json' },
   });

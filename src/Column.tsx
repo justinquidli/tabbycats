@@ -228,7 +228,38 @@ function useLinks(on: boolean) {
 }
 
 // What the Cats feed searches for older casts (each result is still checked by isCatCast)
-const CAT_SEARCH = ['cat', 'cats', 'kitten', 'meow']; // search matches whole words only ("cat" won't find "cats"). Four searches: Cats is a starter feed, so every new visitor runs these
+// The Cats feed's history: cat photos from the last day and cat words in many languages, gathered by
+// our server for everyone (worker/cats.js), so opening the tab is one request, not a search per word
+function useCatHistory(on: boolean) {
+  const [casts, setCasts] = useState<Cast[]>([]);
+  const [photos, setPhotos] = useState<Set<string>>(new Set()); // casts our server saw a cat in
+  const [loading, setLoading] = useState(false);
+  useEffect(() => {
+    if (!on) return;
+    let live = true;
+    setLoading(true);
+    fetch('/api/cats')
+      .then((r) => (r.ok ? r.json() : { casts: [] }))
+      .then(async (d: { casts?: { fid: number; hash: string; photo?: boolean }[] }) => {
+        const ids = (d.casts ?? []).slice(0, 80);
+        if (live) setPhotos(new Set(ids.filter((c) => c.photo).map((c) => c.hash)));
+        const got = await Promise.all(ids.map(async (id) => (await getCast('farcaster', id).catch(() => null)) ?? (await getCast('hypersnap', id).catch(() => null))));
+        if (live) setCasts(got.filter((c): c is Cast => !!c));
+      })
+      .catch(() => {})
+      .finally(() => live && setLoading(false));
+    // Ask the server to look at new photos now and every 5 minutes while the tab is open (it does
+    // this at most every 5 minutes, however many people ask)
+    const scan = () => fetch('/api/cats/scan', { method: 'POST' }).catch(() => {});
+    scan();
+    const timer = setInterval(scan, 5 * 60_000);
+    return () => {
+      live = false;
+      clearInterval(timer);
+    };
+  }, [on]);
+  return { casts, photos, loading };
+}
 
 // Past casts for a keyword feed, from Hypersnap's search (emoji can't be searched). Each word is
 // searched on its own (hashtags without the #), then everything is re-checked with the feed's own
@@ -728,7 +759,8 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
 
   const catPhotos = useCatPhotos(fh.casts, col.kind === 'cats');
   const links = useLinks(col.kind === 'links');
-  const keywordHistory = useKeywordHistory(col.kind === 'keywords' ? col.words : col.kind === 'cats' ? CAT_SEARCH : undefined);
+  const keywordHistory = useKeywordHistory(col.kind === 'keywords' ? col.words : undefined);
+  const catHistory = useCatHistory(col.kind === 'cats');
   const wordsKey = (col.words ?? []).join('\n');
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const matchWords = useMemo(() => keywordMatcher(col.kind === 'keywords' ? col.words ?? [] : []), [col.kind, wordsKey]);
@@ -744,7 +776,7 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
     else if (col.kind === 'cats')
       list = mergeByHash([
         { network: 'farcaster', casts: channelHistory.casts },
-        { network: 'hypersnap', casts: keywordHistory.casts.filter(isCatCast) },
+        { network: 'farcaster', casts: catHistory.casts.filter((c) => isCatCast(c) || catHistory.photos.has(c.hash)) },
         { network: 'farcaster', casts: fh.casts.filter((c) => isCatCast(c) || catPhotos.has(c.hash)) },
       ]);
     else if (col.kind === 'channel') {
@@ -776,7 +808,7 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
       per.set(c.fid, n);
       return n <= 3;
     });
-  }, [col.kind, col.channel?.url, col.hideReplies, catPhotos, matchWords, keywordHistory.casts, links.list, fh.casts, fh.removed, fids.fids, history.casts, channelHistory.casts, muted]);
+  }, [col.kind, col.channel?.url, col.hideReplies, catPhotos, matchWords, keywordHistory.casts, catHistory, links.list, fh.casts, fh.removed, fids.fids, history.casts, channelHistory.casts, muted]);
   // Remember who posts in big follow lists and lists, so the next visit loads them first
   const tracksActivity = (col.kind === 'following' || col.kind === 'list') && (fids.fids?.length ?? 0) > MAX_HISTORY_FIDS;
   useEffect(() => {
@@ -814,7 +846,7 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
     setCutoff(Math.max(Date.now(), live[0]?.ts ?? 0));
     body.current?.scrollTo({ top: 0, behavior: 'smooth' });
   };
-  const loading = fids.loading || history.loading || channelHistory.loading || keywordHistory.loading || links.loading || ((col.kind === 'all' || col.kind === 'cats' || col.kind === 'keywords') && fh.status === 'loading');
+  const loading = fids.loading || history.loading || channelHistory.loading || keywordHistory.loading || catHistory.loading || links.loading || ((col.kind === 'all' || col.kind === 'cats' || col.kind === 'keywords') && fh.status === 'loading');
 
   const whose = col.kind === 'following' || col.kind === 'favorites' || col.kind === 'notifications';
   let notice: ReactNode = null;

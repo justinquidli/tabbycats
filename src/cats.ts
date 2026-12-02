@@ -62,7 +62,7 @@ let timer: ReturnType<typeof setTimeout> | undefined;
 async function flush() {
   if (flushing || !queued.size) return;
   flushing = true;
-  const batch = [...queued].slice(0, 20);
+  const batch = [...queued].slice(0, 6); // the server checks up to 6 photos per call
   batch.forEach((u) => queued.delete(u));
   try {
     const r = await fetch('/api/catpics', { method: 'POST', body: JSON.stringify({ urls: batch }) });
