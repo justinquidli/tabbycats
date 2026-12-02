@@ -434,36 +434,36 @@ function Lightbox({ urls, start, pack, onClose }: { urls: string[]; start: numbe
 
 const isPhoto = (url: string) => IMG_RE.test(url) || url.includes('imagedelivery.net');
 
-// "via Terminus": the app it was posted with (from the key that signed it). Nothing when it's the account's
-// own key. Tap for the app's profile.
-function Via({ cast }: { cast: Cast }) {
-  const near = useContext(NearScreen);
-  const app = useVia(cast, near);
-  if (!app?.name) return null;
-  return (
-    <button
-      className="via"
-      title={`Posted with ${app.name}`}
-      onClick={(e) => {
-        e.stopPropagation();
-        window.dispatchEvent(new CustomEvent('tabbycats:profile', { detail: { network: app.fid >= 2 ** 32 ? 'hypersnap' : 'farcaster', fid: app.fid } }));
-      }}
-    >
-      via {app.name}
-    </button>
-  );
+// Where a cast came from, at the right end of its header: the network's icon (⛩️ Farcaster, 🫰 Hypersnap)
+// and the app it was posted with, if it was an app ("🫰 Terminus"). The name gets the room; this is the
+// first thing to shorten. Hover for the full sentence; tap the app for its profile.
+const NET_ICON = { farcaster: '⛩️', hypersnap: '🫰' } as const;
+function Origin({ cast }: { cast: Cast }) {
+  return useContext(NearScreen) ? <OriginNow cast={cast} /> : null;
 }
-
-// Which network the cast was written on (from the key that signed it)
-function NetworkTag({ cast }: { cast: Cast }) {
-  return useContext(NearScreen) ? <NetworkTagNow cast={cast} /> : null;
-}
-function NetworkTagNow({ cast }: { cast: Cast }) {
+function OriginNow({ cast }: { cast: Cast }) {
   const origin = useOrigin(cast);
-  if (!origin) return null;
+  const app = useVia(cast, true);
+  if (!origin && !app?.name) return null;
+  const where = origin ? `Posted on ${NETWORKS[origin].label}` : 'Posted';
   return (
-    <span className={`net net-mini net-${origin}`} title={`Posted from ${NETWORKS[origin].label}`}>
-      {NETWORKS[origin].label}
+    <span className="origin" title={app?.name ? `${where} via ${app.name}` : where}>
+      {origin && (
+        <span className="origin-net" role="img" aria-label={NETWORKS[origin].label}>
+          {NET_ICON[origin]}
+        </span>
+      )}
+      {app?.name && (
+        <button
+          className="via"
+          onClick={(e) => {
+            e.stopPropagation();
+            window.dispatchEvent(new CustomEvent('tabbycats:profile', { detail: { network: app.fid >= 2 ** 32 ? 'hypersnap' : 'farcaster', fid: app.fid } }));
+          }}
+        >
+          {app.name}
+        </button>
+      )}
     </span>
   );
 }
@@ -832,8 +832,7 @@ function CastCardBody({ cast, onMute, linkcast, inThread, cardRef }: CastCardPro
           >
             {timeAgo(cast.ts)}
           </time>
-          <Via cast={cast} />
-          <NetworkTag cast={cast} />
+          <Origin cast={cast} />
         </header>
         {cast.parent && !inThread && <ReplyTo cast={cast} />}
         <CastText cast={cast} clamp={clamp} />
