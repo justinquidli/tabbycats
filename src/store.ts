@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import type { Network } from './api';
 import type { Source } from './sources';
 
-export type ColumnKind = 'all' | 'following' | 'favorites' | 'notifications' | 'list' | 'channel' | 'cats' | 'keywords' | 'links' | 'strays';
+export type ColumnKind = 'all' | 'following' | 'favorites' | 'notifications' | 'list' | 'channel' | 'cats' | 'keywords' | 'links' | 'strays' | 'lively';
 
 export interface Channel {
   id: string;
@@ -77,6 +77,7 @@ export function presetColumn(source: Source, kind: ColumnKind): Column {
   if (kind === 'favorites') return { id: newId(), source, kind, name: 'Favorites', emoji: '💛' };
   if (kind === 'cats') return { id: newId(), source, kind, name: 'Cats', emoji: '🐈' };
   if (kind === 'links') return { id: newId(), source, kind, name: 'Linkcast', emoji: '🔗' };
+  if (kind === 'lively') return { id: newId(), source, kind, name: 'Lively now', emoji: '🔥' };
   if (kind === 'strays') return { id: newId(), source, kind, name: 'Strays', emoji: '🐈‍⬛', hideReplies: true }; // their own casts, not reply streams
   if (kind === 'keywords') return { id: newId(), source, kind, name: 'Keywords', emoji: '🔎', words: [] };
   if (kind === 'channel') return { id: newId(), source, kind, name: 'Channel', emoji: '📺' };

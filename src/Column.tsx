@@ -1,4 +1,5 @@
 import { Fragment, type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
+import { buzzLine, useLively } from './lively';
 import { TipButton } from './tips';
 import { type Cast, type Network, getCast, getCastsByChannel, searchCasts, getCastsByFid, getFollowing, getMostLiked, getProfile, resolveHandle, searchAccounts } from './api';
 import { CastBoundary, CastCard, useProfile } from './CastCard';
@@ -532,6 +533,8 @@ export function about(col: Column): string {
       return `Everything posted in /${col.channel?.id ?? 'this channel'}.`;
     case 'strays':
       return "Accounts you don't follow yet, mostly ones the accounts you follow have liked lately. Never one already in your tabs, or the handful of accounts that fill every feed. New faces each day, or tap 🧶 to shuffle.";
+    case 'lively':
+      return 'Casts people are talking about right now: the most replies, quotes and likes in the last hour, newest counting most. Reshuffles every minute or so.';
     case 'links':
       return "Links being shared, from Linkcast: the last 24 hours' top links first, then new ones from Linkcast's trusted sharers as they come in.";
     case 'keywords':
@@ -585,7 +588,7 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
     [col, autoFollow, account?.fid],
   );
   const fids = useColumnFids(source, effective);
-  const history = useHistory(source, col.kind === 'all' || col.kind === 'channel' || col.kind === 'notifications' || col.kind === 'cats' || col.kind === 'keywords' || col.kind === 'links' ? undefined : fids.fids);
+  const history = useHistory(source, col.kind === 'all' || col.kind === 'channel' || col.kind === 'notifications' || col.kind === 'cats' || col.kind === 'keywords' || col.kind === 'links' || col.kind === 'lively' ? undefined : fids.fids);
   const channelHistory = useChannelHistory(col.kind === 'channel' && col.channel?.url ? [col.channel.url] : col.kind === 'cats' ? CAT_CHANNELS : undefined, col.kind === 'cats' ? 40 : 60);
   const [editing, setEditing] = useState(false);
   // Strays: pick today's accounts (once the live feed has a moment to show who dominates it)
@@ -710,6 +713,7 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
 
   const catPhotos = useCatPhotos(fh.casts, col.kind === 'cats');
   const links = useLinks(col.kind === 'links');
+  const lively = useLively(col.kind === 'lively', fh.casts, fh.removed);
   const keywordHistory = useKeywordHistory(col.kind === 'keywords' ? col.words : col.kind === 'cats' ? CAT_SEARCH : undefined);
   const wordsKey = (col.words ?? []).join('\n');
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -718,6 +722,7 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
     let list: Cast[];
     if (col.kind === 'all') list = fh.casts;
     else if (col.kind === 'links') list = links.list; // already in order: new links, then the day's top
+    else if (col.kind === 'lively') list = lively.list; // already ranked
     else if (col.kind === 'keywords')
       list = mergeByHash([
         { network: 'hypersnap', casts: keywordHistory.casts },
@@ -758,7 +763,7 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
       per.set(c.fid, n);
       return n <= 3;
     });
-  }, [col.kind, col.channel?.url, col.hideReplies, catPhotos, matchWords, keywordHistory.casts, links.list, fh.casts, fh.removed, fids.fids, history.casts, channelHistory.casts, muted]);
+  }, [col.kind, col.channel?.url, col.hideReplies, catPhotos, matchWords, keywordHistory.casts, links.list, lively.list, fh.casts, fh.removed, fids.fids, history.casts, channelHistory.casts, muted]);
   // Remember who posts in big follow lists and lists, so the next visit loads them first
   const tracksActivity = (col.kind === 'following' || col.kind === 'list') && (fids.fids?.length ?? 0) > MAX_HISTORY_FIDS;
   useEffect(() => {
@@ -796,7 +801,7 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
     setCutoff(Math.max(Date.now(), live[0]?.ts ?? 0));
     body.current?.scrollTo({ top: 0, behavior: 'smooth' });
   };
-  const loading = fids.loading || history.loading || channelHistory.loading || keywordHistory.loading || links.loading || ((col.kind === 'all' || col.kind === 'cats' || col.kind === 'keywords') && fh.status === 'loading');
+  const loading = fids.loading || history.loading || channelHistory.loading || keywordHistory.loading || links.loading || (col.kind === 'lively' && (lively.loading || fh.status === 'loading')) || ((col.kind === 'all' || col.kind === 'cats' || col.kind === 'keywords') && fh.status === 'loading');
 
   const whose = col.kind === 'following' || col.kind === 'favorites' || col.kind === 'notifications';
   let notice: ReactNode = null;
@@ -1094,6 +1099,7 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
                 </div>
               )}
               <CastBoundary>
+                {col.kind === 'lively' && lively.buzz.get(c.hash) && <div className="buzz-line">{buzzLine(lively.buzz.get(c.hash)!)}</div>}
                 <CastCard cast={c} onMute={onMute} linkcast={col.kind === 'links'} />
               </CastBoundary>
             </Fragment>

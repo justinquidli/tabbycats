@@ -28,6 +28,25 @@ export function watchAccount(fid: number) {
   };
 }
 const MAX_ACTIONS = 2000;
+
+// Likes and recasts on any cast in the last couple of hours, counted only (for Lively now).
+// Kept outside the snapshot so counting them never re-renders a feed.
+export interface Heat { network: Network; fid: number; n: number; last: number }
+const heat = new Map<string, Heat>();
+const HEAT_MAX = 40000;
+export const reactionHeat = () => heat;
+function warm(network: Network, fid: number, hash: string, ts: number) {
+  const h = heat.get(hash);
+  if (h) {
+    h.n++;
+    h.last = Math.max(h.last, ts);
+  } else heat.set(hash, { network, fid, n: 1, last: ts });
+  if (heat.size > HEAT_MAX) {
+    const old = Date.now() - 2 * 3600_000;
+    for (const [k, v] of heat) if (v.last < old) heat.delete(k);
+    if (heat.size > HEAT_MAX) [...heat.keys()].slice(0, heat.size - HEAT_MAX * 0.8).forEach((k) => heat.delete(k));
+  }
+}
 const isId = (n: unknown): n is number => Number.isSafeInteger(n) && (n as number) > 0;
 const isHash = (h: unknown): h is string => typeof h === 'string' && /^0x[0-9a-f]{40}$/i.test(h);
 
@@ -116,10 +135,11 @@ class Firehose {
           this.seen.add(cast.hash);
           fresh.push(cast);
         }
-      } else if (type === 'MESSAGE_TYPE_REACTION_ADD' && watched.size) {
+      } else if (type === 'MESSAGE_TYPE_REACTION_ADD') {
         const r = msg.data.reactionBody;
         const t = r?.targetCastId;
         const kind = r?.type === 'REACTION_TYPE_LIKE' ? 'like' : r?.type === 'REACTION_TYPE_RECAST' ? 'recast' : null;
+        if (kind && t && isId(t.fid) && isHash(t.hash) && Number.isSafeInteger(msg.data.timestamp)) warm(this.network, t.fid, t.hash, (1609459200 + msg.data.timestamp) * 1000);
         if (kind && t && watched.has(t.fid) && isHash(t.hash) && isId(msg.data.fid) && Number.isSafeInteger(msg.data.timestamp)) {
           acts.push({ kind, fid: msg.data.fid, network: this.network, ts: (1609459200 + msg.data.timestamp) * 1000, target: { fid: t.fid, hash: t.hash }, targetFid: t.fid });
         }

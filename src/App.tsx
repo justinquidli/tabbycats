@@ -62,6 +62,11 @@ function AddColumn({
         <b>Straight from Tap</b>
         <small>Every new cast from {what}, as it lands</small>
       </button>
+      <button onClick={() => onAdd('lively')}>
+        <span>🔥</span>
+        <b>Lively now</b>
+        <small>Casts people are talking about right now</small>
+      </button>
       <button onClick={() => onAdd('links')}>
         <span>
           <img className="add-icon" src={LINKCAST_ICON} alt="" referrerPolicy="no-referrer" />
