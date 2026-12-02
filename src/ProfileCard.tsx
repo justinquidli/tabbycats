@@ -7,6 +7,7 @@ import { type Network, type ProfileCard as Card, getProfileCard } from './api';
 import { useProfile } from './CastCard';
 import { openTip } from './tips';
 import { useWrite } from './account';
+import { FollowButton, FollowsYou } from './follow';
 
 const canHover = typeof matchMedia === 'function' && matchMedia('(hover: hover) and (pointer: fine)').matches;
 const count = (n: number | null) => (n === null ? '–' : n >= 10000 ? `${Math.round(n / 1000)}k` : n >= 1000 ? `${(n / 1000).toFixed(1)}k` : String(n));
@@ -105,9 +106,11 @@ function ProfileCard({ network, fid, onMute }: { network: Network; fid: number; 
       {card && (
         <p className="profile-card-counts">
           <b>{count(card.following)}</b> following · <b>{count(card.followers)}</b> followers
+          <FollowsYou fid={fid} />
         </p>
       )}
       <div className="profile-card-actions">
+        <FollowButton fid={fid} />
         <a
           className="btn-quiet small"
           href={link}

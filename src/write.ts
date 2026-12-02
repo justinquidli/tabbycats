@@ -2,7 +2,7 @@ import { findLinks } from './links';
 // Posting to Farcaster and Hypersnap. Both use the same message format.
 import { NETWORKS } from './api';
 import type { CastId, Network } from './api';
-import { MessageType, ReactionType, buildMessage, castAddBody, reactionBody } from './message';
+import { MessageType, ReactionType, buildMessage, castAddBody, linkBody, reactionBody } from './message';
 import { getSigner } from './vault';
 import { noteAction } from './stripes';
 
@@ -128,7 +128,7 @@ export interface Sent {
 async function sendEverywhere(
   targets: Target[],
   type: number,
-  bodyField: 5 | 7,
+  bodyField: 5 | 7 | 14,
   body: (network: Network) => Promise<ReturnType<typeof castAddBody>> | ReturnType<typeof castAddBody>,
 ): Promise<Sent> {
   const timestamp = Math.floor(Date.now() / 1000) - 1609459200; // shared, so every copy has the same ID
@@ -176,4 +176,10 @@ export async function react(targets: Target[], kind: 'like' | 'recast', target: 
   return sendEverywhere(targets, MessageType.REACTION_ADD, 7, () =>
     reactionBody(kind === 'like' ? ReactionType.LIKE : ReactionType.RECAST, { fid: target.fid, hash: hexToBytes(target.hash) }),
   );
+}
+
+/** Follow (or unfollow) an account, from each network you're signed in to as that account */
+export async function follow(targets: Target[], targetFid: number, on: boolean): Promise<Sent> {
+  if (!targets.length) throw new Error('Sign in first');
+  return sendEverywhere(targets, on ? MessageType.LINK_ADD : MessageType.LINK_REMOVE, 14, () => linkBody(targetFid));
 }

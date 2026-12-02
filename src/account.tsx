@@ -10,6 +10,7 @@ import { type Pack, type Sticker, StickerPicker, stickerEmbed } from './stickers
 import { createKey, deleteKey, importKey } from './vault';
 import { mentionAt, useMentionSuggestions } from './mentions';
 import { ChannelPicker } from './channels';
+import { useLayer } from './layers';
 import type { Channel } from './store';
 
 export interface Account {
@@ -17,6 +18,7 @@ export interface Account {
   signer: string; // public key of the posting key; the key itself is non-exportable, in the browser's vault
   username?: string;
   expiresAt?: number; // Hypersnap keys expire (ms)
+  follow?: true; // a Hypersnap key made with follow permission (keys from before it can't follow)
 }
 
 export type Accounts = Partial<Record<Network, Account>>;
@@ -134,13 +136,16 @@ export const WriteContext = createContext<WriteApi>({
 export const useWrite = () => useContext(WriteContext);
 
 function Modal({ label, onClose, className = '', children }: { label: string; onClose: () => void; className?: string; children: React.ReactNode }) {
+  // Stacks with the thread and profile windows: opened from one of them, it sits on top, and Escape closes it first
+  const layer = useLayer();
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    // Bubbling, not capturing: Escape inside the composer (closing the @mention list) stays there
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && layer.isTop() && onClose();
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
+  }, [onClose, layer]);
   return (
-    <div className="modal-backdrop" onClick={onClose}>
+    <div className="modal-backdrop" style={{ zIndex: layer.z }} onClick={onClose}>
       <div className={`modal ${className}`} role="dialog" aria-modal="true" aria-label={label} onClick={(e) => e.stopPropagation()}>
         <button className="modal-close" aria-label="Close" onClick={onClose}>
           ×
@@ -279,7 +284,7 @@ export function HypersnapSignIn({ note, onClose, onDone }: { note?: string; onCl
   const words = phrase.toLowerCase().replace(/[^a-z]+/g, ' ').trim().split(' ').filter(Boolean).length;
   const rightLength = [12, 15, 18, 21, 24].includes(words);
 
-  const finish = async (key: { fid: number; signer: string; expiresAt: number }) => {
+  const finish = async (key: { fid: number; signer: string; expiresAt: number; follow?: true }) => {
     // The key is live now; a slow profile lookup shouldn't undo the sign-in
     const p = await getProfile('hypersnap', key.fid).catch(() => null);
     onDone({ ...key, username: p?.username ?? p?.display });
@@ -367,7 +372,7 @@ export function HypersnapSignIn({ note, onClose, onDone }: { note?: string; onCl
         ) : (
           <li>🔒 Your wallet only approves a posting key. TabbyCats never sees its keys.</li>
         )}
-        <li>⏳ The key can cast, reply, like and recast for 90 days. Nothing else.</li>
+        <li>⏳ The key can cast, reply, like, recast and follow for 90 days. Nothing else.</li>
         <li>📊 We only note your account number and sign-in date.</li>
         <li>🐾 Open source.</li>
       </ul>

@@ -13,12 +13,13 @@ import { createKey, deleteKey, getSigner } from './vault';
 const node = () => NETWORKS.hypersnap.node; // read each time: it can switch to a backup node
 const FARCASTER_EPOCH = 1609459200;
 const KEY_TTL = 7776000; // 90 days, same as Quilcast
-const SCOPES = [1, 2, 3, 4]; // only what TabbyCats does: casts and reactions (add/remove)
+const SCOPES = [1, 2, 3, 4, 5, 6]; // only what TabbyCats does: casts, reactions and follows (add/remove)
 
 export interface HypersnapKey {
   fid: number;
   signer: string; // public key; the private half stays in this browser's vault
   expiresAt: number; // ms
+  follow?: true; // made with follow permission
 }
 
 // ---- small helpers ----
@@ -342,7 +343,7 @@ async function addKey(custody: Custody, onStep: (msg: string) => void): Promise<
         method: 'POST',
         body: JSON.stringify({ fid, signer: toHex(pub) }),
       }).catch(() => {});
-      return { fid, signer: signerHex, expiresAt: Date.now() + KEY_TTL * 1000 };
+      return { fid, signer: signerHex, expiresAt: Date.now() + KEY_TTL * 1000, follow: true as const };
     }
     await new Promise((res) => setTimeout(res, 2000));
   }

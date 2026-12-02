@@ -7,7 +7,7 @@ import type { Signer } from './vault';
 
 const FARCASTER_EPOCH = 1609459200;
 const MAINNET = 1;
-export const MessageType = { CAST_ADD: 1, REACTION_ADD: 3 } as const;
+export const MessageType = { CAST_ADD: 1, REACTION_ADD: 3, LINK_ADD: 5, LINK_REMOVE: 6 } as const;
 export const ReactionType = { LIKE: 1, RECAST: 2 } as const;
 
 export interface CastIdBytes {
@@ -84,12 +84,17 @@ export function castAddBody(b: {
   return w;
 }
 
+// LinkBody { type = 1 ("follow"), target_fid = 3 }
+export function linkBody(targetFid: number) {
+  return new Writer().string(1, 'follow').uint(3, targetFid);
+}
+
 export function reactionBody(type: number, target: CastIdBytes) {
   return new Writer().uint(1, type).message(2, castId(target));
 }
 
-// MessageData body field numbers: cast_add_body = 5, reaction_body = 7
-export async function buildMessage(type: number, fid: number, bodyField: 5 | 7, body: Writer, key: Signer, timestamp?: number) {
+// MessageData body field numbers: cast_add_body = 5, reaction_body = 7, link_body = 14
+export async function buildMessage(type: number, fid: number, bodyField: 5 | 7 | 14, body: Writer, key: Signer, timestamp?: number) {
   const ts = timestamp ?? Math.floor(Date.now() / 1000) - FARCASTER_EPOCH;
   const data = new Writer().uint(1, type).uint(2, fid).uint(3, ts).uint(4, MAINNET).message(bodyField, body).finish();
   const hash = blake3(data, { dkLen: 20 });

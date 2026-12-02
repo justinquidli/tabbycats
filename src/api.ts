@@ -210,6 +210,16 @@ export async function keyActive(network: Network, fid: number, signer: string): 
   }
 }
 
+/** Does `fid` follow `target` on this network? */
+export async function follows(network: Network, fid: number, target: number): Promise<boolean> {
+  try {
+    const d = await get<{ data?: { type?: string } }>(network, `/v1/linkById?fid=${fid}&target_fid=${target}&link_type=follow`);
+    return d.data?.type === 'MESSAGE_TYPE_LINK_ADD';
+  } catch {
+    return false; // not found
+  }
+}
+
 /** Replies to a cast, newest first. */
 export async function getReplies(network: Network, c: CastId, pageSize = 50): Promise<Cast[]> {
   const d = await limited(() =>

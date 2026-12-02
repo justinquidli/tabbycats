@@ -9,14 +9,18 @@ const HEX_KEY = /^0x[0-9a-f]{64}$/;
 // Only count it if the node really has that posting key for that fid AND it looks like one TabbyCats
 // made (added through Hypersnap by the account itself, casts and reactions only, 90 days), so other
 // apps' public keys can't pad the tally.
-const TABBY_SCOPES = 'MESSAGE_TYPE_CAST_ADD,MESSAGE_TYPE_CAST_REMOVE,MESSAGE_TYPE_REACTION_ADD,MESSAGE_TYPE_REACTION_REMOVE';
+// TabbyCats keys: casts and reactions, and (since Dec 2026) follows too
+const TABBY_SCOPES = [
+  'MESSAGE_TYPE_CAST_ADD,MESSAGE_TYPE_CAST_REMOVE,MESSAGE_TYPE_REACTION_ADD,MESSAGE_TYPE_REACTION_REMOVE',
+  'MESSAGE_TYPE_CAST_ADD,MESSAGE_TYPE_CAST_REMOVE,MESSAGE_TYPE_REACTION_ADD,MESSAGE_TYPE_REACTION_REMOVE,MESSAGE_TYPE_LINK_ADD,MESSAGE_TYPE_LINK_REMOVE',
+];
 async function keyExists(fid, signer) {
   for (const node of HYPERSNAP_NODES) {
     try {
       const r = await fetch(`${node}/v1/signer?fid=${fid}&signer=${signer}`);
       if (r.ok) {
         const k = (await r.json())?.signer;
-        return k?.source === 'SIGNER_SOURCE_OFFCHAIN' && Number(k.requestFid) === fid && Number(k.ttl) === 7776000 && (k.scopes ?? []).join(',') === TABBY_SCOPES;
+        return k?.source === 'SIGNER_SOURCE_OFFCHAIN' && Number(k.requestFid) === fid && Number(k.ttl) === 7776000 && TABBY_SCOPES.includes((k.scopes ?? []).join(','));
       }
       if (r.status < 500) return false;
     } catch {
