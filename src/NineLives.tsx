@@ -9,19 +9,103 @@ const VIEW_H = 160;
 const SESSION_MS = 15 * 60 * 1000;
 const MUTE_KEY = 'tabbycats:ninelives-muted';
 
-// The level: a concrete corridor into a rusted room. 1 concrete, 2 rusted panel, 3 pipes, 4 exit door, 5 vent
-const MAP = [
-  '11111111111111',
-  '12222333322221',
-  '12..........21',
-  '14..........51',
-  '12..........21',
-  '12222....22221',
-  '11111....11111',
-  '11111....11111',
-  '11111....11111',
-  '11111111111111',
+// Three levels, each harder: find the 🔑, escape through the door (4). Walls: 1 concrete, 2 rusted panel,
+// 3 pipes, 5 vent. Lives, treats and hairballs carry over. Every key, fish and door is reachable (checked).
+type Spawn = { kind: 'cucumber' | 'dog' | 'fish' | 'key'; x: number; y: number; vx?: number; vy?: number };
+type Level = { name: string; map: string[]; start: { x: number; y: number; a: number }; things: Spawn[] };
+const LEVELS: Level[] = [
+  {
+    name: 'THE BASEMENT',
+    map: [
+      '11111111111111',
+      '12222333322221',
+      '12..........21',
+      '14..........51',
+      '12..........21',
+      '12222....22221',
+      '11111....11111',
+      '11111....11111',
+      '11111....11111',
+      '11111111111111',
+    ],
+    start: { x: 6.6, y: 8.2, a: -Math.PI / 2 },
+    things: [
+      { kind: 'cucumber', x: 4.0, y: 3.5, vx: 0.9 },
+      { kind: 'cucumber', x: 9.5, y: 2.6, vy: 0.7 },
+      { kind: 'dog', x: 10.5, y: 4.2 },
+      { kind: 'fish', x: 6.5, y: 6.5 },
+      { kind: 'fish', x: 3.0, y: 2.5 },
+      { kind: 'fish', x: 11.0, y: 2.5 },
+      { kind: 'key', x: 10.9, y: 2.4 },
+    ],
+  },
+  {
+    name: 'THE LAUNDRY TUNNELS',
+    map: [
+      '1111111111111111111',
+      '1.....2.......2...1',
+      '1.222.2.22222.2.2.1',
+      '1.2...2.....2...2.1',
+      '1.2.33333.2.22222.1',
+      '1.2.....3.2.......1',
+      '1.22222.3.2222222.1',
+      '1.....2.3.......2.1',
+      '22222.2.3333333.2.1',
+      '1.....2.......3.2.1',
+      '1.222222222.3.3.2.1',
+      '4...........3.....1',
+      '1111111111111111111',
+    ],
+    start: { x: 17.5, y: 11.5, a: -Math.PI / 2 },
+    things: [
+      { kind: 'cucumber', x: 9.5, y: 11.5, vx: 1.1 },
+      { kind: 'cucumber', x: 13.5, y: 5.5, vx: 1.0 },
+      { kind: 'cucumber', x: 7.5, y: 3.5, vy: 0.8 },
+      { kind: 'dog', x: 3.5, y: 7.5 },
+      { kind: 'dog', x: 15.5, y: 1.5 },
+      { kind: 'fish', x: 17.5, y: 5.5 },
+      { kind: 'fish', x: 9.5, y: 9.5 },
+      { kind: 'fish', x: 1.5, y: 1.5 },
+      { kind: 'fish', x: 11.5, y: 3.5 },
+      { kind: 'key', x: 3.5, y: 3.5 },
+    ],
+  },
+  {
+    name: 'THE BOILER ROOM',
+    map: [
+      '11111111111111111111',
+      '1........5.........1',
+      '1..33....3....33...1',
+      '1..33.........33...1',
+      '1........22........1',
+      '1...3....22....3...1',
+      '1..................1',
+      '1..33....3....33...1',
+      '1..33.........33...1',
+      '1........22........1',
+      '1...3....22....3...1',
+      '1..................1',
+      '11111111114111111111',
+    ],
+    start: { x: 8.5, y: 1.5, a: Math.PI / 2 },
+    things: [
+      { kind: 'cucumber', x: 6.5, y: 6.5, vx: 1.3 },
+      { kind: 'cucumber', x: 13.5, y: 11.0, vx: 1.2 },
+      { kind: 'cucumber', x: 6.5, y: 2.5, vy: 1.0 },
+      { kind: 'cucumber', x: 17.5, y: 6.5, vy: 1.1 },
+      { kind: 'dog', x: 2.0, y: 10.5 },
+      { kind: 'dog', x: 17.5, y: 2.0 },
+      { kind: 'dog', x: 12.5, y: 8.5 },
+      { kind: 'fish', x: 1.5, y: 1.5 },
+      { kind: 'fish', x: 18.5, y: 1.5 },
+      { kind: 'fish', x: 1.5, y: 11.5 },
+      { kind: 'fish', x: 18.5, y: 11.5 },
+      { kind: 'fish', x: 9.5, y: 6.5 },
+      { kind: 'key', x: 18.5, y: 9.5 },
+    ],
+  },
 ];
+let MAP: string[] = LEVELS[0].map;
 const solid = (x: number, y: number) => {
   const k = (MAP[Math.floor(y)] || '1')[Math.floor(x)];
   return !k || k !== '.';
@@ -95,36 +179,70 @@ const dither = (v: number, x: number, y: number) => {
 class Sounds {
   ctx: AudioContext | null = null;
   muted = localStorage.getItem(MUTE_KEY) === '1';
+  greeted = false; // the start meow, played once audio is allowed
+  // Browsers only allow sound after a click or key press: call this from those
+  unlock() {
+    if (this.muted) return;
+    this.ctx ??= new AudioContext();
+    const greet = () => !this.greeted && this.ctx?.state === 'running' && this.hello();
+    if (this.ctx.state === 'suspended') this.ctx.resume().then(greet, () => {});
+    else greet();
+  }
+  hello() {
+    this.greeted = true;
+    this.meow(1, 0.6);
+  }
   private ac() {
     if (this.muted) return null;
     this.ctx ??= new AudioContext();
     if (this.ctx.state === 'suspended') this.ctx.resume();
     return this.ctx;
   }
-  // a meow: a voiced glide up and down, through a mouth-like filter
-  meow(pitch = 1, len = 0.5) {
+  // a meow: "mi-AOW". A buzzy voice with a little vibrato, its pitch rising then falling, shaped by two
+  // mouth-like resonances that open on the "AO" and close again
+  meow(pitch = 1, len = 0.55, angry = false) {
     const a = this.ac();
     if (!a) return;
     const t = a.currentTime;
     const o = a.createOscillator();
-    const f = a.createBiquadFilter();
-    const gn = a.createGain();
     o.type = 'sawtooth';
-    o.frequency.setValueAtTime(420 * pitch, t);
-    o.frequency.linearRampToValueAtTime(820 * pitch, t + len * 0.35);
-    o.frequency.linearRampToValueAtTime(520 * pitch, t + len);
-    f.type = 'bandpass';
-    f.Q.value = 3;
-    f.frequency.setValueAtTime(900, t);
-    f.frequency.linearRampToValueAtTime(1800, t + len * 0.4);
-    f.frequency.linearRampToValueAtTime(700, t + len);
-    gn.gain.setValueAtTime(0, t);
-    gn.gain.linearRampToValueAtTime(0.35, t + 0.05);
-    gn.gain.linearRampToValueAtTime(0.25, t + len * 0.7);
-    gn.gain.linearRampToValueAtTime(0, t + len);
-    o.connect(f).connect(gn).connect(a.destination);
+    const f0 = 380 * pitch;
+    o.frequency.setValueAtTime(f0, t);
+    o.frequency.linearRampToValueAtTime(f0 * 1.7, t + len * 0.3);
+    o.frequency.linearRampToValueAtTime(f0 * (angry ? 0.8 : 1.1), t + len);
+    const vib = a.createOscillator();
+    const vibAmt = a.createGain();
+    vib.frequency.value = angry ? 9 : 6;
+    vibAmt.gain.value = f0 * (angry ? 0.06 : 0.03);
+    vib.connect(vibAmt).connect(o.frequency);
+    const out = a.createGain();
+    out.gain.setValueAtTime(0, t);
+    out.gain.linearRampToValueAtTime(angry ? 0.5 : 0.42, t + 0.04);
+    out.gain.setValueAtTime(angry ? 0.5 : 0.42, t + len * 0.7);
+    out.gain.linearRampToValueAtTime(0, t + len);
+    // two formants: "i" (closed) → "ao" (open) → "w" (closing)
+    [
+      [700, 1300, 800, 6],
+      [1900, 2700, 1500, 8],
+    ].forEach(([lo, hi, end, q]) => {
+      const f = a.createBiquadFilter();
+      f.type = 'bandpass';
+      f.Q.value = q;
+      f.frequency.setValueAtTime(lo, t);
+      f.frequency.linearRampToValueAtTime(hi, t + len * 0.35);
+      f.frequency.linearRampToValueAtTime(end, t + len);
+      o.connect(f).connect(out);
+    });
+    out.connect(a.destination);
     o.start(t);
+    vib.start(t);
     o.stop(t + len + 0.05);
+    vib.stop(t + len + 0.05);
+  }
+  // hurt: a long, angry yowl with a hiss on top
+  yowl() {
+    this.meow(0.75, 0.9, true);
+    this.hiss(0.35);
   }
   private noise(len: number) {
     const a = this.ac()!;
@@ -136,7 +254,7 @@ class Sounds {
     return s;
   }
   // a hiss: filtered noise, sharp attack
-  hiss() {
+  hiss(vol = 0.3) {
     const a = this.ac();
     if (!a) return;
     const t = a.currentTime;
@@ -146,54 +264,95 @@ class Sounds {
     f.type = 'highpass';
     f.frequency.value = 2500;
     gn.gain.setValueAtTime(0.0, t);
-    gn.gain.linearRampToValueAtTime(0.3, t + 0.03);
+    gn.gain.linearRampToValueAtTime(vol, t + 0.03);
     gn.gain.exponentialRampToValueAtTime(0.001, t + 0.5);
     s.connect(f).connect(gn).connect(a.destination);
     s.start(t);
   }
-  // a purr: a low rumble that pulses about 25 times a second
-  purr(len = 0.8) {
+  // a purr: breathy rumble fluttering about 25 times a second
+  purr(len = 0.9) {
     const a = this.ac();
     if (!a) return;
     const t = a.currentTime;
-    const o = a.createOscillator();
+    const n = this.noise(len);
+    const f = a.createBiquadFilter();
+    const g = a.createGain();
     const lfo = a.createOscillator();
     const lg = a.createGain();
-    const f = a.createBiquadFilter();
-    const gn = a.createGain();
-    o.type = 'square';
-    o.frequency.value = 55;
-    lfo.frequency.value = 24;
-    lg.gain.value = 0.25;
     f.type = 'lowpass';
-    f.frequency.value = 400;
-    gn.gain.setValueAtTime(0, t);
-    gn.gain.linearRampToValueAtTime(0.3, t + 0.1);
-    gn.gain.linearRampToValueAtTime(0, t + len);
-    lfo.connect(lg).connect(gn.gain);
-    o.connect(f).connect(gn).connect(a.destination);
-    o.start(t);
+    f.frequency.value = 260;
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(0.5, t + 0.1);
+    g.gain.linearRampToValueAtTime(0, t + len);
+    lfo.frequency.value = 25;
+    lg.gain.value = 0.45;
+    lfo.connect(lg).connect(g.gain);
+    n.connect(f).connect(g).connect(a.destination);
+    n.start(t);
     lfo.start(t);
-    o.stop(t + len);
     lfo.stop(t + len);
   }
-  // a hairball cough: two short, throaty bursts
+  // a hairball: the unmistakable heave, "hk… hk… hk…", a wet gurgle, then "ptoo" as it flies
   cough() {
     const a = this.ac();
     if (!a) return;
-    [0, 0.11].forEach((d, i) => {
+    const heave = (d: number, vol: number) => {
       const t = a.currentTime + d;
-      const s = this.noise(0.12);
+      const n = this.noise(0.09);
       const f = a.createBiquadFilter();
-      const gn = a.createGain();
+      const g = a.createGain();
       f.type = 'bandpass';
-      f.frequency.value = i ? 520 : 700;
-      f.Q.value = 2;
-      gn.gain.setValueAtTime(0.5, t);
-      gn.gain.exponentialRampToValueAtTime(0.001, t + 0.1);
-      s.connect(f).connect(gn).connect(a.destination);
-      s.start(t);
-    });
+      f.frequency.value = 900;
+      f.Q.value = 1.2;
+      g.gain.setValueAtTime(0, t);
+      g.gain.linearRampToValueAtTime(vol, t + 0.012);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.085);
+      n.connect(f).connect(g).connect(a.destination);
+      n.start(t);
+      // a little throaty grunt under each heave
+      const o = a.createOscillator();
+      const og = a.createGain();
+      o.type = 'square';
+      o.frequency.setValueAtTime(140, t);
+      o.frequency.exponentialRampToValueAtTime(90, t + 0.07);
+      og.gain.setValueAtTime(0.12, t);
+      og.gain.exponentialRampToValueAtTime(0.001, t + 0.07);
+      o.connect(og).connect(a.destination);
+      o.start(t);
+      o.stop(t + 0.08);
+    };
+    heave(0, 0.35);
+    heave(0.11, 0.45);
+    heave(0.22, 0.55);
+    // the gurgle: a wobbly low tone
+    const t = a.currentTime + 0.32;
+    const o = a.createOscillator();
+    const lfo = a.createOscillator();
+    const lg = a.createGain();
+    const og = a.createGain();
+    o.type = 'triangle';
+    o.frequency.value = 180;
+    lfo.frequency.value = 30;
+    lg.gain.value = 60;
+    lfo.connect(lg).connect(o.frequency);
+    og.gain.setValueAtTime(0.25, t);
+    og.gain.exponentialRampToValueAtTime(0.001, t + 0.14);
+    o.connect(og).connect(a.destination);
+    o.start(t);
+    lfo.start(t);
+    o.stop(t + 0.15);
+    lfo.stop(t + 0.15);
+    // "ptoo"
+    const p = this.noise(0.08);
+    const pf = a.createBiquadFilter();
+    const pg = a.createGain();
+    const pt = a.currentTime + 0.46;
+    pf.type = 'highpass';
+    pf.frequency.value = 1800;
+    pg.gain.setValueAtTime(0.4, pt);
+    pg.gain.exponentialRampToValueAtTime(0.001, pt + 0.07);
+    p.connect(pf).connect(pg).connect(a.destination);
+    p.start(pt);
   }
   // a hairball landing on something soft
   splat() {
@@ -278,7 +437,7 @@ export default function NineLives({ onClose, onShare }: { onClose: () => void; o
   const canvas = useRef<HTMLCanvasElement>(null);
   const sounds = useRef(new Sounds());
   const [muted, setMuted] = useState(sounds.current.muted);
-  const [ended, setEnded] = useState<null | { won: boolean; treats: number; lives: number }>(null);
+  const [ended, setEnded] = useState<null | { won: boolean; treats: number; lives: number; level: string }>(null);
   const [left, setLeft] = useState(SESSION_MS);
   const [round, setRound] = useState(0);
   const started = useRef(Date.now());
@@ -307,32 +466,39 @@ export default function NineLives({ onClose, onShare }: { onClose: () => void; o
     const s = sounds.current;
 
     // game state
-    const me = { x: 6.6, y: 8.2, a: -Math.PI / 2 };
+    let level = 0;
+    const me = { x: 0, y: 0, a: 0 };
     let lives = 9;
     let treats = 0;
     let hairballs = 12; // ammo: each 🐟 coughs up 3 more
     let cooldownUntil = 0;
     let nextBark = 0;
-    const startedAt = performance.now(); // for the objective shown at the start
+    let levelAt = performance.now(); // when this level began (for its title card)
+    let clearedAt = 0; // a level just cleared: a short pause before the next
     let flickUntil = 0; // the paw jerks up when you fire
     const shots: Hairball[] = [];
     let hurtUntil = 0;
     let doorOpen = false;
     let over = false;
     let flash = 0;
-    const things: Thing[] = [
-      { kind: 'cucumber', x: 4.0, y: 3.5, vx: 0.9, alive: true },
-      { kind: 'cucumber', x: 9.5, y: 2.6, vy: 0.7, alive: true },
-      { kind: 'dog', x: 10.5, y: 4.2, alive: true },
-      { kind: 'fish', x: 6.5, y: 6.5, alive: true },
-      { kind: 'fish', x: 3.0, y: 2.5, alive: true },
-      { kind: 'fish', x: 11.0, y: 2.5, alive: true },
-      { kind: 'key', x: 10.9, y: 2.4, alive: true }, // at the back of the room, near the dog
-    ];
+    let things: Thing[] = [];
+    const load = (n: number) => {
+      level = n;
+      const L = LEVELS[n];
+      MAP = L.map;
+      Object.assign(me, L.start);
+      things = L.things.map((t) => ({ ...t, alive: true }));
+      shots.length = 0;
+      doorOpen = false;
+      clearedAt = 0;
+      levelAt = performance.now();
+    };
+    load(0);
 
     // controls: keyboard, plus dragging on touch screens (left/right turns, up/down walks)
     const keys = new Set<string>();
     const kd = (e: KeyboardEvent) => {
+      s.unlock();
       if (e.key === 'Escape') return onClose();
       if (e.key === 'm' || e.key === 'M') return toggleMute();
       if (e.key === ' ' && !e.repeat) fire(performance.now()); // a tap fires at once; holding keeps firing
@@ -345,6 +511,7 @@ export default function NineLives({ onClose, onShare }: { onClose: () => void; o
     // mouse: click to fire. touch: drag to move (up/down walks, left/right turns), tap to fire
     let drag: { x: number; y: number; dx: number; dy: number; at: number } | null = null;
     const pd = (e: PointerEvent) => {
+      s.unlock();
       if (e.pointerType === 'mouse') return fire(performance.now());
       drag = { x: e.clientX, y: e.clientY, dx: 0, dy: 0, at: performance.now() };
     };
@@ -366,13 +533,14 @@ export default function NineLives({ onClose, onShare }: { onClose: () => void; o
       s.cough();
     };
 
-    s.meow(1, 0.55); // here we go
+    // here we go: a meow now if the browser allows sound, otherwise on the first click or key
+    s.unlock();
 
     const finish = (won: boolean) => {
       over = true;
       if (won) [0, 0.35, 0.7].forEach((d, i) => setTimeout(() => s.meow(1 + i * 0.18, 0.3), d * 1000));
       else s.meow(0.6, 0.9);
-      setEnded({ won, treats, lives });
+      setEnded({ won, treats, lives, level: LEVELS[level].name });
     };
 
     let last = performance.now();
@@ -382,6 +550,7 @@ export default function NineLives({ onClose, onShare }: { onClose: () => void; o
       last = now;
       if (!over) {
         // move
+        if (clearedAt) keys.clear(); // between levels: nothing moves
         if (keys.has(' ')) fire(now);
         const speed = 2.3 * dt;
         let fwd = (keys.has('w') || keys.has('arrowup') ? 1 : 0) - (keys.has('s') || keys.has('arrowdown') ? 1 : 0);
@@ -405,7 +574,7 @@ export default function NineLives({ onClose, onShare }: { onClose: () => void; o
             const ny2 = t.y + (t.vy ?? 0) * dt;
             if (solid(nx2, t.y)) t.vx = -(t.vx ?? 0);
             else t.x = nx2;
-            if (solid(t.x, ny2) || ny2 > 4.6) t.vy = -(t.vy ?? 0);
+            if (solid(t.x, ny2)) t.vy = -(t.vy ?? 0);
             else t.y = ny2;
           } else if (t.kind === 'dog' && now < (t.stunnedUntil ?? 0)) {
             // hit by a hairball: sits there, dizzy
@@ -430,6 +599,7 @@ export default function NineLives({ onClose, onShare }: { onClose: () => void; o
             treats += 10;
             hairballs += 3;
             s.chirp();
+            s.meow(1.35, 0.3); // a happy little mrrp
           } else if (t.kind === 'key') {
             t.alive = false;
             treats += 25;
@@ -440,7 +610,7 @@ export default function NineLives({ onClose, onShare }: { onClose: () => void; o
             lives -= 1;
             hurtUntil = now + 1200;
             flash = 1;
-            s.hiss();
+            s.yowl();
             if (lives <= 0) finish(false);
           }
         }
@@ -469,8 +639,17 @@ export default function NineLives({ onClose, onShare }: { onClose: () => void; o
           }
         }
         for (let i = shots.length - 1; i >= 0; i--) if (shots[i].life <= 0) shots.splice(i, 1);
-        // the exit (left wall of the room) opens once you have the key
-        if (doorOpen && me.x < 2.5 && Math.abs(me.y - 3.5) < 0.7) finish(true);
+        // the exit opens once you have the key: walk up to it to clear the level
+        if (doorOpen && !clearedAt) {
+          const atDoor = MAP.some((row, y) => [...row].some((c, x) => c === '4' && Math.hypot(x + 0.5 - me.x, y + 0.5 - me.y) < 1.15));
+          if (atDoor) {
+            clearedAt = now;
+            treats += 50;
+            if (level === LEVELS.length - 1) finish(true);
+            else [0, 0.25].forEach((d, i) => setTimeout(() => s.meow(1.1 + i * 0.2, 0.25), d * 1000));
+          }
+        }
+        if (clearedAt && !over && now - clearedAt > 2200) load(level + 1);
       }
       flash = Math.max(0, flash - dt * 2);
 
@@ -657,22 +836,34 @@ export default function NineLives({ onClose, onShare }: { onClose: () => void; o
       g.font = '12px serif';
       g.fillText('🔑', 189, VIEW_H + 26);
       g.restore();
-      if (!doorOpen && !over && now - startedAt < 5000) {
-        const fade = Math.min(1, (5000 - (now - startedAt)) / 800);
+      g.textAlign = 'center';
+      if (!doorOpen && !over && now - levelAt < 5000) {
+        const fade = Math.min(1, (5000 - (now - levelAt)) / 800);
         g.fillStyle = `rgba(0,0,0,${0.6 * fade})`;
-        g.fillRect(40, 54, 240, 34);
+        g.fillRect(40, 48, 240, 46);
+        g.font = 'bold 10px monospace';
+        g.fillStyle = `rgba(224,58,36,${fade})`;
+        g.fillText(`LEVEL ${level + 1}: ${LEVELS[level].name}`, 160, 62);
         g.font = 'bold 9px monospace';
         g.fillStyle = `rgba(255,226,122,${fade})`;
-        g.textAlign = 'center';
-        g.fillText('FIND THE 🔑', 160, 68);
-        g.fillText('ESCAPE THROUGH THE DOOR ⬅', 160, 80);
-        g.textAlign = 'left';
+        g.fillText('FIND THE 🔑', 160, 76);
+        g.fillText('ESCAPE THROUGH THE DOOR', 160, 88);
       }
-      if (doorOpen && !over) {
+      if (doorOpen && !clearedAt && !over) {
         g.font = 'bold 8px monospace';
         g.fillStyle = '#ffe27a';
-        g.fillText('YOU HAVE THE 🔑! THE DOOR IS OPEN ⬅', 62, 14);
+        g.fillText('YOU HAVE THE 🔑! FIND THE OPEN DOOR', 160, 14);
       }
+      if (clearedAt && !over) {
+        g.fillStyle = 'rgba(0,0,0,0.65)';
+        g.fillRect(40, 56, 240, 34);
+        g.font = 'bold 12px monospace';
+        g.fillStyle = '#ffe27a';
+        g.fillText('LEVEL CLEAR! +50 😸', 160, 72);
+        g.font = 'bold 8px monospace';
+        g.fillText(`NEXT: ${LEVELS[level + 1]?.name ?? ''}`, 160, 84);
+      }
+      g.textAlign = 'left';
       raf = requestAnimationFrame(frame);
     };
     raf = requestAnimationFrame(frame);
@@ -695,7 +886,7 @@ export default function NineLives({ onClose, onShare }: { onClose: () => void; o
         <canvas ref={canvas} width={W} height={H} className="nl-canvas" />
         <div className="nl-bar">
           <span className="nl-title">NINE LIVES</span>
-          <span className="nl-help">WASD or arrows to move · Space or click: hairball · find the key, escape through the door · phones: drag to move, tap to fire</span>
+          <span className="nl-help">WASD or arrows to move · Space or click: hairball · 3 levels: find the key, escape through the door · phones: drag to move, tap to fire</span>
           <button onClick={toggleMute} aria-label={muted ? 'Sound on' : 'Mute'} title="Mute (M)">
             {muted ? '🔇' : '🔊'}
           </button>
@@ -716,7 +907,8 @@ export default function NineLives({ onClose, onShare }: { onClose: () => void; o
               </>
             ) : (
               <>
-                <h2>{ended!.won ? 'You escaped! 😸' : 'All nine lives used 😿'}</h2>
+                <h2>{ended!.won ? 'You escaped all three levels! 😸' : 'All nine lives used 😿'}</h2>
+                {!ended!.won && <p>You made it to {ended!.level}.</p>}
                 <p>
                   {ended!.treats} treats · {ended!.lives} {ended!.lives === 1 ? 'life' : 'lives'} left
                 </p>
@@ -726,8 +918,8 @@ export default function NineLives({ onClose, onShare }: { onClose: () => void; o
                     onClick={() =>
                       onShare(
                         ended!.won
-                          ? `😼 escaped NINE LIVES with ${ended!.treats} treats and ${ended!.lives} lives left`
-                          : `😿 used all nine lives in NINE LIVES (${ended!.treats} treats)`,
+                          ? `😼 escaped all three levels of NINE LIVES with ${ended!.treats} treats and ${ended!.lives} lives left`
+                          : `😿 used all nine lives in NINE LIVES, made it to ${ended!.level.toLowerCase()} (${ended!.treats} treats)`,
                       )
                     }
                   >
