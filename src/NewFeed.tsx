@@ -35,7 +35,7 @@ export function NewFeed({ initial, muted, onMute, onCreate, onCancel }: Props) {
   const [named, setNamed] = useState(initial.kind !== 'keywords' || !!initial.words?.length); // keep auto-naming keyword feeds until you type a name
   const [problem, setProblem] = useState('');
   const what = useRef<HTMLDivElement>(null);
-  const { accounts } = useWrite();
+  const { accounts, signIn } = useWrite();
   const signedIn = !!(accounts.farcaster ?? accounts.hypersnap);
   const whose = col.kind === 'following' || col.kind === 'favorites' || col.kind === 'notifications';
 
@@ -117,7 +117,12 @@ export function NewFeed({ initial, muted, onMute, onCreate, onCancel }: Props) {
                       ) : signedIn ? (
                         'Yours, since you’re signed in. Pick any other account to see theirs.'
                       ) : (
-                        'Sign in to use your own, or pick any account.'
+                        <>
+                          <button className="link" onClick={() => signIn(undefined, 'personal')}>
+                            Sign in
+                          </button>{' '}
+                          to use your own, or pick any account.
+                        </>
                       )}
                     </p>
                   </div>

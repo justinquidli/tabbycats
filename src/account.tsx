@@ -11,6 +11,7 @@ import { createKey, deleteKey, importKey } from './vault';
 import { mentionAt, useMentionSuggestions } from './mentions';
 import { ChannelPicker } from './channels';
 import { useLayer } from './layers';
+import { type Why, track } from './funnel';
 import type { Channel } from './store';
 
 export interface Account {
@@ -119,7 +120,7 @@ export function saveAccount(network: Network, a: Account | null) {
 
 export interface WriteApi {
   accounts: Accounts;
-  signIn: (network?: Network) => void;
+  signIn: (network?: Network, why?: Why) => void; // why: what it's for (titles the chooser, counted anonymously)
   compose: (parent?: Cast, text?: string) => void; // text: start the composer with this (e.g. a tip note)
   quote: (cast: Cast) => void; // a new cast with this one attached
   react: (kind: 'like' | 'recast', cast: Cast) => Promise<void>;
@@ -157,10 +158,20 @@ function Modal({ label, onClose, className = '', children }: { label: string; on
 }
 
 // Pick a network to sign in to.
-export function SignInChooser({ accounts, onPick, onClose }: { accounts: Accounts; onPick: (n: Network) => void; onClose: () => void }) {
+// What the chooser says it's for, so a sign-in that pops up after tapping Like doesn't feel like an error
+const CHOOSER_TITLE: Partial<Record<Why, string>> = {
+  like: 'Sign in to like this cast',
+  recast: 'Sign in to recast this',
+  reply: 'Sign in to reply',
+  quote: 'Sign in to quote this cast',
+  follow: 'Sign in to follow',
+  personal: 'Sign in to use your own',
+};
+
+export function SignInChooser({ accounts, why = '', onPick, onClose }: { accounts: Accounts; why?: Why | ''; onPick: (n: Network) => void; onClose: () => void }) {
   return (
     <Modal label="Sign in" onClose={onClose} className="chooser">
-      <h2>Sign in to cast</h2>
+      <h2>{(why && CHOOSER_TITLE[why]) || 'Sign in to cast'}</h2>
       <p className="hint">Pick where your casts go. Each gives TabbyCats its own posting key.</p>
       <div className="choices">
         <button className="choice" disabled={!!accounts.farcaster} onClick={() => onPick('farcaster')}>
@@ -206,6 +217,7 @@ export function FarcasterSignIn({ note, onClose, onDone }: { note?: string; onCl
         const qr = await QR.toDataURL(deeplinkUrl, { margin: 1, width: 240, color: { dark: '#2b1700', light: '#fff8ea' } });
         if (!live) return;
         setStep({ kind: 'waiting', qr, link: deeplinkUrl });
+        track('fc_qr');
         const started = Date.now();
         const poll = async () => {
           if (!live) return;

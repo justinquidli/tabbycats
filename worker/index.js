@@ -378,6 +378,15 @@ export default {
         return json({ error: "Couldn't reach Quidli Connect. Try again in a moment." }, 502);
       }
     }
+    if (request.method === 'POST' && url.pathname === '/api/funnel') {
+      // Anonymous sign-in step counters (see src/funnel.ts): only known steps and reasons, from TabbyCats' pages
+      if (request.headers.get('sec-fetch-site') !== 'same-origin') return new Response(null, { status: 403 });
+      const d = await request.json().catch(() => null);
+      const steps = ['chooser', 'open_farcaster', 'open_hypersnap', 'fc_qr', 'farcaster_done', 'hypersnap_done', 'nudge_shown', 'nudge_dismissed'];
+      const whys = ['', 'topbar', 'like', 'recast', 'reply', 'quote', 'follow', 'treat', 'personal', 'nudge', 'other'];
+      if (d && steps.includes(d.step) && whys.includes(d.why ?? '')) env.FUNNEL?.writeDataPoint({ blobs: [d.step, d.why ?? ''], indexes: [d.step] });
+      return new Response(null, { status: 204 });
+    }
     if (request.method === 'POST' && url.pathname === '/api/catpics') {
       if (request.headers.get('origin') !== `https://${CANONICAL}`) return json({ error: 'Forbidden' }, 403);
       const ip = request.headers.get('cf-connecting-ip') ?? 'unknown';

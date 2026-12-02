@@ -19,6 +19,7 @@ import { ALL_SOURCES, SOURCES, type Source } from './sources';
 import { Stripes, stripeMessage, useNewStripe } from './stripes';
 import { ChannelPicker } from './channels';
 import { useRace } from './race';
+import { type Why, track } from './funnel';
 import { Logo } from './logo';
 import { useColumnDrag } from './drag';
 
@@ -165,6 +166,28 @@ function AccountPfp({ network, fid }: { network: Network; fid: number }) {
   return p?.pfp ? <img className="account-pfp" src={p.pfp} alt="" referrerPolicy="no-referrer" /> : null;
 }
 
+// How many tabs this device has made while signed out, and whether the sign-in nudge was shown
+const TABS_MADE = 'tabbycats:tabs-made';
+const NUDGED = 'tabbycats:signin-nudged';
+const readTabsMade = () => Number(localStorage.getItem(TABS_MADE)) || 0;
+const bumpTabsMade = () => {
+  const n = readTabsMade() + 1;
+  try {
+    localStorage.setItem(TABS_MADE, String(n));
+  } catch {
+    /* fine */
+  }
+  return n;
+};
+const nudgeSeen = () => !!localStorage.getItem(NUDGED);
+const markNudgeSeen = () => {
+  try {
+    localStorage.setItem(NUDGED, '1');
+  } catch {
+    /* fine */
+  }
+};
+
 export default function App() {
   const [state, setState] = useAppState();
   const [justAdded, setJustAdded] = useState<string | null>(null);
@@ -174,7 +197,13 @@ export default function App() {
   const [signingIn, setSigningInRaw] = useState<Network | 'choose' | null>(null);
   // Why the sign-in opened, when it isn't obvious (e.g. you're signed in, but to the other network)
   const [signInNote, setSignInNote] = useState('');
-  const setSigningIn = (n: Network | 'choose' | null, note = '') => {
+  // Why it opened (a like, a reply, the top bar…): titles the chooser, and is counted anonymously (funnel.ts)
+  const signInWhy = useRef<Why | ''>('');
+  const [chooserWhy, setChooserWhy] = useState<Why | ''>(''); // the same, as state, so the chooser's title redraws
+  const setSigningIn = (n: Network | 'choose' | null, note = '', why?: Why) => {
+    if (why !== undefined) (signInWhy.current = why), setChooserWhy(why);
+    if (n === 'choose') track('chooser', signInWhy.current);
+    else if (n) track(n === 'farcaster' ? 'open_farcaster' : 'open_hypersnap', signInWhy.current);
     setSignInNote(note);
     setSigningInRaw(n);
   };
@@ -302,14 +331,16 @@ export default function App() {
   const writableNetwork = (cast: Cast): Network | undefined =>
     (['farcaster', 'hypersnap'] as Network[]).find((n) => (cast.on ?? [cast.network]).includes(n) && writerFor(accounts, n));
   // Signed in, but only to the other network: say so, instead of a sign-in that looks like a glitch
-  const needOtherNetwork = (cast: Cast, action: string) => {
+  const needOtherNetwork = (cast: Cast, action: string, why: Why) => {
     const signedInTo = (Object.keys(accounts) as Network[])[0];
     const label = NETWORKS[cast.network].label;
+    if (!signedInTo) return setSigningIn('choose', '', why); // signed out: the chooser says what it's for
     setSigningIn(
       cast.network,
       signedInTo
         ? `This cast is only on ${label}. You're signed in to ${NETWORKS[signedInTo].label}, so to ${action} it you'll need to sign in to ${label} too.`
         : '',
+      why,
     );
   };
   // Feeds don't always know every network a cast is on (older casts are loaded from one), so before
@@ -325,21 +356,21 @@ export default function App() {
   const writeApi = useMemo(
     () => ({
       accounts,
-      signIn: (network?: Network) => setSigningIn(network ?? 'choose'),
+      signIn: (network?: Network, why: Why = 'other') => setSigningIn(network ?? 'choose', '', why),
       compose: async (original?: Cast, text?: string) => {
-        if (!original) return hasAccount ? setComposing({ text }) : setSigningIn('choose');
+        if (!original) return hasAccount ? setComposing({ text }) : setSigningIn('choose', '', 'other');
         const parent = await withAllNetworks(original);
         // Reply on whichever network the cast is on that you're signed in to
         const network = writableNetwork(parent);
         if (network) setComposing({ parent, network, text });
-        else needOtherNetwork(parent, 'reply to');
+        else needOtherNetwork(parent, 'reply to', 'reply');
       },
-      quote: (cast: Cast) => (hasAccount ? setComposing({ quote: cast }) : setSigningIn('choose')),
+      quote: (cast: Cast) => (hasAccount ? setComposing({ quote: cast }) : setSigningIn('choose', '', 'quote')),
       react: async (kind: 'like' | 'recast', original: Cast) => {
         const cast = await withAllNetworks(original);
         const network = writableNetwork(cast);
         if (!network) {
-          needOtherNetwork(cast, kind === 'like' ? 'like' : 'recast');
+          needOtherNetwork(cast, kind === 'like' ? 'like' : 'recast', kind);
           throw new Error('signed out');
         }
         // Same account on both networks: the like lands everywhere the cast lives
@@ -377,6 +408,7 @@ export default function App() {
     setDraft(null);
     setJustAdded(col.id); // scroll to it
     setColumns((cols) => [...cols, col]);
+    if (!hasAccount) setTabsMade(bumpTabsMade());
   };
 
   // A tapped hashtag: show its feed if there is one, otherwise preview a new one
@@ -401,6 +433,16 @@ export default function App() {
     takeBoard(id).then(setBoard, (e) => setBoard({ error: (e as Error).message }));
     history.replaceState(null, '', '/');
   }, []);
+  // Signed out, after making a couple of tabs of your own: one gentle line about signing in, shown once
+  const [tabsMade, setTabsMade] = useState(readTabsMade);
+  const [nudge, setNudge] = useState(false);
+  useEffect(() => {
+    if (hasAccount || tabsMade < 2 || nudgeSeen()) return;
+    markNudgeSeen();
+    setNudge(true);
+    track('nudge_shown', 'nudge');
+  }, [hasAccount, tabsMade]);
+
   // After moving a board in: the accounts the other device was signed in with, to sign in here too
   const [signInHere, setSignInHere] = useState<SignedIn[]>([]);
   const stillToSignIn = signInHere.filter((a) => accounts[a.network]?.fid !== a.fid);
@@ -602,7 +644,7 @@ export default function App() {
             </span>
           ))}
           {ALL_NETWORKS.some((n) => !accounts[n]) && (
-            <button className={hasAccount ? 'btn-quiet small' : 'btn small'} onClick={() => setSigningIn('choose')}>
+            <button className={hasAccount ? 'btn-quiet small' : 'btn small'} onClick={() => setSigningIn('choose', '', 'topbar')}>
               {hasAccount ? '+ Sign in' : 'Sign in'}
             </button>
           )}
@@ -675,7 +717,7 @@ export default function App() {
       {draft && <NewFeed key={draft.id} initial={draft} muted={mutedSet} onMute={(fid, username) => mute(draft.source === 'hypersnap' ? 'hypersnap' : 'farcaster', fid, username)} onCreate={create} onCancel={() => setDraft(null)} />}
 
       {signingIn === 'choose' && (
-        <SignInChooser accounts={accounts} onPick={(n) => setSigningIn(n)} onClose={() => setSigningIn(null)} />
+        <SignInChooser accounts={accounts} why={chooserWhy} onPick={(n) => setSigningIn(n)} onClose={() => setSigningIn(null)} />
       )}
       {signingIn === 'farcaster' && (
         <FarcasterSignIn
@@ -683,6 +725,7 @@ export default function App() {
           onClose={() => setSigningIn(null)}
           onDone={(a) => {
             setAccount('farcaster', a);
+            track('farcaster_done', signInWhy.current);
             setSigningIn(null);
             flash(`Welcome in, @${a.username ?? a.fid} 🐾`);
           }}
@@ -694,6 +737,7 @@ export default function App() {
           onClose={() => setSigningIn(null)}
           onDone={(a) => {
             setAccount('hypersnap', a);
+            track('hypersnap_done', signInWhy.current);
             setSigningIn(null);
             flash(`Hypersnap unlocked, @${a.username ?? a.fid} 🐾`);
           }}
@@ -715,6 +759,17 @@ export default function App() {
       {showAbout && <AboutModal state={state} onClose={() => setShowAbout(false)} />}
       {sharedModal}
       {boardModal}
+      {nudge && !hasAccount && !signingIn && !stillToSignIn.length && (
+        <div className="also-farcaster" role="dialog" aria-label="Sign in">
+          <span>Sign in to cast, like and treat right from your tabs.</span>
+          <button className="btn small" onClick={() => (setNudge(false), setSigningIn('choose', '', 'nudge'))}>
+            Sign in
+          </button>
+          <button className="btn small" onClick={() => (setNudge(false), track('nudge_dismissed', 'nudge'))}>
+            Not now
+          </button>
+        </div>
+      )}
       {stillToSignIn.length > 0 && !signingIn && (
         <div className="also-farcaster" role="dialog" aria-label="Sign in on this device">
           <span>
