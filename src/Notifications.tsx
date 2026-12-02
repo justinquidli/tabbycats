@@ -36,7 +36,7 @@ interface Reaction extends Actor {
   kind: 'like' | 'recast';
   target: CastId;
 }
-type Why = 'reply' | 'followup' | 'quote' | 'mention';
+type Why = 'reply' | 'followup' | 'thread' | 'quote' | 'mention';
 
 type Item =
   | { type: 'reactions'; key: string; ts: number; target: CastId; cast?: Cast; likes: Actor[]; recasts: Actor[] }
@@ -56,16 +56,19 @@ const networksFor = (source: Source, fid: number): Network[] =>
 
 // `replies`: hashes of casts that replied to you (or followed up). Someone adding to their own reply
 // to you ("here's what I meant") is a follow-up; anyone else's reply under it isn't news to you.
-function whyFor(c: Cast, fid: number, replies?: Set<string>): Why | null {
+// `thread`: hashes of casts in threads you started (your casts and the replies under them), when
+// the tab is set to include replies anywhere in those threads.
+function whyFor(c: Cast, fid: number, replies?: Set<string>, thread?: Set<string>): Why | null {
   if (c.fid === fid) return null; // your own casts aren't news to you
   if (c.parent?.fid === fid) return 'reply';
   if (c.parent && c.parent.fid === c.fid && replies?.has(c.parent.hash)) return 'followup';
+  if (c.parent && thread?.has(c.parent.hash)) return 'thread';
   if (c.embeds.some((e) => e.castId?.fid === fid)) return 'quote';
   if (c.mentions.includes(fid)) return 'mention';
   return null;
 }
 
-async function loadBacklog(networks: Network[], fid: number): Promise<Backlog> {
+async function loadBacklog(networks: Network[], fid: number, threads: boolean): Promise<Backlog> {
   const quiet = <T,>(p: Promise<T>, fallback: T) => p.catch(() => fallback);
   const own = mergeByHash(
     await Promise.all(networks.map(async (n) => ({ network: n, casts: await quiet(getCastsByFid(n, fid, OWN_CASTS), []) }))),
@@ -77,7 +80,9 @@ async function loadBacklog(networks: Network[], fid: number): Promise<Backlog> {
   // Follow-ups: the replier's own replies under their reply to you (one level, a few at most)
   const followUps = async (n: Network, reply: Cast) => {
     if (checks++ >= FOLLOWUP_CHECKS) return;
-    for (const r of await quiet(getReplies(n, { fid: reply.fid, hash: reply.hash }), [])) if (r.fid === reply.fid) casts.push({ cast: r, why: 'followup' });
+    for (const r of await quiet(getReplies(n, { fid: reply.fid, hash: reply.hash }), []))
+      if (r.fid === reply.fid) casts.push({ cast: r, why: 'followup' });
+      else if (threads && r.fid !== fid) casts.push({ cast: r, why: 'thread' }); // someone else answering them, in your thread
   };
   await Promise.all([
     ...own.flatMap((c) =>
@@ -239,18 +244,20 @@ function TreatItem({ treat: t, fid }: { treat: ReceivedTreat; fid: number }) {
   );
 }
 
-const WHY_LABEL: Record<Why, string> = { reply: '💬 Replied to you', followup: '💬 Followed up', quote: '🗨️ Quoted you', mention: '@ Mentioned you' };
+const WHY_LABEL: Record<Why, string> = { reply: '💬 Replied to you', followup: '💬 Followed up', thread: '🧵 Replied in your thread', quote: '🗨️ Quoted you', mention: '@ Mentioned you' };
 
 export function Notifications({
   source,
   handle,
   muted,
   onMute,
+  threads = false,
 }: {
   source: Source;
   handle: string;
   muted: Set<string>;
   onMute: (fid: number, username?: string) => void;
+  threads?: boolean;
 }) {
   const fh = useCombinedFirehose();
   const [fid, setFid] = useState<number>();
@@ -277,7 +284,8 @@ export function Notifications({
     if (!fid) return;
     const unwatch = watchAccount(fid); // ask the live stream to keep likes and follows aimed at you
     let live = true;
-    loadBacklog(networksFor(source, fid), fid).then(
+    setBacklog(null);
+    loadBacklog(networksFor(source, fid), fid, threads).then(
       (b) => live && setBacklog(b),
       () => live && setError("Couldn't load notifications right now."),
     );
@@ -285,7 +293,7 @@ export function Notifications({
       live = false;
       unwatch();
     };
-  }, [source, fid]);
+  }, [source, fid, threads]);
 
   const nets = useMemo(() => (fid ? networksFor(source, fid) : []), [source, fid]);
   const liveActions = useMemo(
@@ -337,10 +345,15 @@ export function Notifications({
     // Replies to you so far (older and live), so a follow-up under one of them is recognized
     const replies = new Set(backlog.casts.filter((x) => x.why === 'reply' || x.why === 'followup').map((x) => x.cast.hash));
     for (const c of fh.casts) if (whyFor(c, fid) === 'reply') replies.add(c.hash);
-    const liveCasts = fh.casts.flatMap((c) => {
-      const why = whyFor(c, fid, replies);
+    // Threads you started: your casts and everything found under them, growing as replies arrive
+    // (oldest first, so a reply to a reply to a reply is still recognised)
+    const thread = threads ? new Set([...backlog.own.map((c) => c.hash), ...backlog.casts.filter((x) => x.why !== 'quote' && x.why !== 'mention').map((x) => x.cast.hash)]) : undefined;
+    const liveCasts = [...fh.casts].reverse().flatMap((c) => {
+      if (thread && c.fid === fid) thread.add(c.hash); // your new casts and replies start or join threads
+      const why = whyFor(c, fid, replies, thread);
+      if (why && why !== 'quote' && why !== 'mention') thread?.add(c.hash);
       return why ? [{ cast: c, why }] : [];
-    });
+    }).reverse();
     // The same cast often arrives from both networks: keep one, but remember every network it's
     // on, so replying to it reaches the same networks (a Hypersnap-only reply wouldn't show on Farcaster)
     const merged = new Map<string, { cast: Cast; why: Why }>();
@@ -369,7 +382,7 @@ export function Notifications({
 
     const treatItems: Item[] = treats.filter((t) => !t.from || !isMuted(t.from.fid)).map((t) => ({ type: 'treat', key: `t:${t.hash ?? t.ts}`, ts: t.ts, treat: t }));
     return [...groups.values(), ...castItems.values(), ...days.values(), ...treatItems].sort((a, b) => b.ts - a.ts);
-  }, [fid, backlog, liveActions, fh.casts, fh.removed, muted, source, ownByHash, extra, treats]);
+  }, [fid, backlog, liveActions, fh.casts, fh.removed, muted, source, ownByHash, extra, treats, threads]);
 
   if (error) return <div className="empty error">{error}</div>;
   if (!backlog) return <div className="empty">Sniffing out who's been talking to you…</div>;

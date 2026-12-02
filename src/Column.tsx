@@ -832,7 +832,7 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
       </div>
     );
   } else if (col.kind === 'notifications') {
-    notice = <Notifications source={source} handle={effective.handle!} muted={muted} onMute={onMute} />;
+    notice = <Notifications source={source} handle={effective.handle!} muted={muted} onMute={onMute} threads={!!col.threadReplies} />;
   } else if (col.kind === 'favorites' && !effective.handle) {
     notice = (
       <div className="empty">
@@ -988,6 +988,12 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
             ) : (
               <WordsEditor words={col.words ?? []} onChange={(words) => onChange({ words })} />
             ))}
+          {col.kind === 'notifications' && (
+            <label className="check">
+              <input type="checkbox" checked={!!col.threadReplies} onChange={(e) => onChange({ threadReplies: e.target.checked })} />
+              Replies anywhere in threads you started
+            </label>
+          )}
           <label className="check">
             <input type="checkbox" checked={!!col.hideReplies} onChange={(e) => onChange({ hideReplies: e.target.checked })} />
             Hide replies
