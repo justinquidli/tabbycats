@@ -221,6 +221,65 @@ function XVideo({ video, poster, ratio }: { video: string; poster?: string; rati
     `<video src="${attr(video)}"${poster ? ` poster="${attr(poster)}"` : ''} controls autoplay playsinline></video>`;
   return <iframe className="x-video" style={style} srcDoc={doc} title="Video" allow="autoplay; fullscreen; picture-in-picture" allowFullScreen referrerPolicy="no-referrer" />;
 }
+// YouTube: play inside the cast with YouTube's no-cookie player. Nothing loads from YouTube until
+// you press play (the thumbnail comes from its image host, like any link preview).
+export function youtubeId(url: string): { id: string; start: number; tall: boolean } | null {
+  try {
+    const u = new URL(url);
+    const h = u.hostname.replace(/^(www|m|music)\./, '');
+    let id: string | null = null;
+    let tall = false;
+    if (h === 'youtu.be') id = u.pathname.slice(1).split('/')[0];
+    else if (h === 'youtube.com' || h === 'youtube-nocookie.com') {
+      const m = u.pathname.match(/^\/(shorts|live|embed|v)\/([^/?#]+)/);
+      if (m) {
+        id = m[2];
+        tall = m[1] === 'shorts';
+      } else if (u.pathname === '/watch') id = u.searchParams.get('v');
+    }
+    if (!id || !/^[A-Za-z0-9_-]{11}$/.test(id)) return null;
+    const t = u.searchParams.get('t') ?? u.searchParams.get('start') ?? '';
+    const p = t.match(/^(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s?)?$/);
+    const start = p ? Number(p[1] ?? 0) * 3600 + Number(p[2] ?? 0) * 60 + Number(p[3] ?? 0) : 0;
+    return { id, start, tall };
+  } catch {
+    return null;
+  }
+}
+function YouTubePlayer({ id, start, tall }: { id: string; start: number; tall: boolean }) {
+  const [playing, setPlaying] = useState(false);
+  const style = { aspectRatio: tall ? '9 / 16' : '16 / 9', maxHeight: tall ? 560 : undefined };
+  if (!playing) {
+    return (
+      <button
+        className="x-video x-video-start"
+        style={style}
+        aria-label="Play video"
+        onClick={(e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          setPlaying(true);
+        }}
+      >
+        <img src={`https://i.ytimg.com/vi/${id}/hqdefault.jpg`} alt="" loading="lazy" referrerPolicy="no-referrer" />
+        <span aria-hidden="true">▶</span>
+      </button>
+    );
+  }
+  return (
+    <iframe
+      className="x-video"
+      style={style}
+      src={`https://www.youtube-nocookie.com/embed/${id}?autoplay=1&playsinline=1&rel=0${start ? `&start=${start}` : ''}`}
+      title="YouTube video"
+      allow="autoplay; encrypted-media; fullscreen; picture-in-picture"
+      allowFullScreen
+      referrerPolicy="strict-origin-when-cross-origin"
+      onClick={(e) => e.stopPropagation()}
+    />
+  );
+}
+
 const previews = new Map<string, Promise<Preview>>();
 const getPreview = (url: string) => {
   let p = previews.get(url);
@@ -258,6 +317,19 @@ export function LinkCard({ url, host }: { url: string; host: string }) {
     };
   }, [url]);
   const image = preview?.image && /^https:\/\//i.test(preview.image) ? preview.image : undefined;
+  const yt = youtubeId(url);
+  if (yt) {
+    return (
+      <div className="link-card link-card-video" onClick={(e) => e.stopPropagation()}>
+        <YouTubePlayer {...yt} />
+        <a ref={ref} className="link-card-text" href={url} target="_blank" rel="noreferrer noopener">
+          <span className="link-card-site">YouTube</span>
+          <b>{preview?.title || 'Watch on YouTube'}</b>
+          {preview?.description && <span className="link-card-desc">{preview.description}</span>}
+        </a>
+      </div>
+    );
+  }
   if (!preview?.title) {
     return (
       <a ref={ref} className="embed-link" href={url} target="_blank" rel="noreferrer noopener">
@@ -488,7 +560,12 @@ function Embeds({ cast, depth = 0 }: { cast: Cast; depth?: number }) {
         .filter((u): u is string => !!u && /^https?:\/\//i.test(u) && !VIDEO_RE.test(u) && isPhoto(u) && !((isStickerUrl(u) || known?.images[u.split('#')[0]]) && IMG_RE.test(u))),
     [cast.embeds, known],
   );
-  if (!cast.embeds.length) return null;
+  // A YouTube link typed in the text (not attached): show it as a player too
+  const textYouTube = useMemo(() => {
+    if (cast.embeds.some((e) => e.url && youtubeId(e.url))) return null;
+    return (cast.text.match(/https?:\/\/\S+/g) ?? []).find((u) => youtubeId(u)) ?? null;
+  }, [cast.embeds, cast.text]);
+  if (!cast.embeds.length && !textYouTube) return null;
   // Two or more photos sit side by side (most casts carry at most two), not stacked
   return (
     <div className={photos.length >= 2 ? 'embeds photo-pair' : 'embeds'}>
@@ -573,6 +650,7 @@ function Embeds({ cast, depth = 0 }: { cast: Cast; depth?: number }) {
         }
         return <LinkCard key={i} url={e.url} host={host} />;
       })}
+      {textYouTube && <LinkCard url={textYouTube} host="youtube.com" />}
     </div>
   );
 }

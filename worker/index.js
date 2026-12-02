@@ -85,6 +85,7 @@ const CSP = [
   "img-src 'self' https: data: blob:",
   "media-src 'self' https: blob:",
   "connect-src 'self' https://api.dexscreener.com https://snap.farcaster.xyz:3381 https://haatz.quilibrium.com https://hypersnap.rainonmeproductions.com https://hypersnap.imgnai.com https://blossom.primal.net https://nostr.download https://blossom.band https://stream.farcaster.xyz https://stream.warpcast.com https://*.cloudflarestream.com https://api.farcaster.xyz",
+  "frame-src 'self' https://www.youtube-nocookie.com",
   "font-src 'self'",
   "object-src 'none'",
   "base-uri 'none'",
