@@ -4007,3 +4007,9 @@ html.black-cat .column,
 html.black-cat article {
   transition: background-color 0.8s ease, color 0.8s ease;
 }
+
+/* Channel window: the channel's picture is a rounded square, not a circle like a person's */
+.channel-view .channel-pfp {
+  border-radius: 14px;
+  object-fit: cover;
+}

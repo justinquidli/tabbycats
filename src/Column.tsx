@@ -9,6 +9,7 @@ import { pickStrays, today } from './strays';
 import { ProfileHover } from './ProfileCard';
 import { FIRST_NATIVE_FID, SOURCES, type Source, mergeByHash, useCombinedFirehose, useSourceFilter } from './sources';
 import { CAT_CHANNELS, isCatCast, useCatPhotos } from './cats';
+import { channelLink } from './channels';
 import { MAX_WORDS, cleanWords, describeWords, keywordMatcher } from './keywords';
 import { notePosts, pickAccounts } from './activity';
 import { Notifications } from './Notifications';
@@ -605,7 +606,9 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [col.kind, col.strays?.day, account?.fid]);
   // Custom and keyword tabs with something in them can be shared (from settings, or the header button)
-  const shareable = (col.kind === 'list' && (col.members ?? []).length > 0) || (col.kind === 'keywords' && (col.words ?? []).length > 0);
+  // Channel tabs share as tabbycats.party/ch/<id>: the channel itself, no saved copy needed
+  const channelShare = col.kind === 'channel' && !!col.channel?.id && /^[a-z0-9][a-z0-9-]{0,31}$/.test(col.channel.id);
+  const shareable = (col.kind === 'list' && (col.members ?? []).length > 0) || (col.kind === 'keywords' && (col.words ?? []).length > 0) || channelShare;
   const section = useRef<HTMLElement>(null);
   useEffect(() => {
     // New feeds land at the end of the board, often off-screen (always on phones)
@@ -634,7 +637,8 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
     setShareError('');
     let url: string;
     try {
-      if (following || shareMode === 'live') {
+      if (channelShare) url = channelLink(col.channel!.id);
+      else if (following || shareMode === 'live') {
         const r = await liveShareLink(credited);
         if (!col.live) onChange({ live: r.live });
         url = r.url;
@@ -959,7 +963,7 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
           {shareable && (
             <div className="field">
               <label>Share this feed</label>
-              {!following && (
+              {!following && !channelShare && (
                 <div className="switch small share-mode" role="radiogroup" aria-label="What they get">
                   <button role="radio" aria-checked={shareMode === 'copy'} className={shareMode === 'copy' ? 'on' : ''} onClick={() => setShareMode('copy')}>
                     Their own copy

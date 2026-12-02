@@ -17,7 +17,8 @@ import { ColumnView } from './Column';
 import { type Channel, type Column, type ColumnKind, STARTERS, type StarterKey, presetColumn, starterColumns, useAppState } from './store';
 import { ALL_SOURCES, SOURCES, type Source } from './sources';
 import { Stripes, stripeMessage, useNewStripe } from './stripes';
-import { ChannelPicker } from './channels';
+import { ChannelPicker, openChannel } from './channels';
+import { ChannelView } from './ChannelView';
 import { useRace } from './race';
 import { type Why, track } from './funnel';
 import { Logo } from './logo';
@@ -210,23 +211,40 @@ export default function App() {
   // Threads and profiles open in one window with a history, like a browser tab: the newest shows,
   // Back (or Escape) returns to the one before, × closes them all. Earlier ones stay loaded but hidden,
   // so going back is instant and keeps your place.
-  type Peek = { kind: 'thread'; cast: Cast; id: number } | { kind: 'profile'; network: Network; fid: number; id: number };
+  type Peek =
+    | { kind: 'thread'; cast: Cast; id: number }
+    | { kind: 'profile'; network: Network; fid: number; id: number }
+    | { kind: 'channel'; channel: string; id: number };
   const [peeks, setPeeks] = useState<Peek[]>([]);
   const peekId = useRef(0);
   useEffect(() => {
-    type NewPeek = { kind: 'thread'; cast: Cast } | { kind: 'profile'; network: Network; fid: number };
+    type NewPeek = { kind: 'thread'; cast: Cast } | { kind: 'profile'; network: Network; fid: number } | { kind: 'channel'; channel: string };
     const same = (a: Peek | undefined, b: NewPeek) =>
-      !!a && (a.kind === 'thread' && b.kind === 'thread' ? a.cast.hash === b.cast.hash : a.kind === 'profile' && b.kind === 'profile' && a.fid === b.fid);
+      !!a &&
+      (a.kind === 'thread' && b.kind === 'thread'
+        ? a.cast.hash === b.cast.hash
+        : a.kind === 'profile' && b.kind === 'profile'
+          ? a.fid === b.fid
+          : a.kind === 'channel' && b.kind === 'channel' && a.channel === b.channel);
     const push = (p: NewPeek) =>
       // The same thing again (e.g. Thread on the cast that's already showing): nothing to add
       setPeeks((all) => (same(all[all.length - 1], p) ? all : [...all, { ...p, id: ++peekId.current }].slice(-20)));
     const onThread = (e: Event) => push({ kind: 'thread', cast: (e as CustomEvent<Cast>).detail });
     const onProfile = (e: Event) => push({ kind: 'profile', ...(e as CustomEvent<{ network: Network; fid: number }>).detail });
+    const onChannel = (e: Event) => push({ kind: 'channel', channel: (e as CustomEvent<string>).detail });
     window.addEventListener('tabbycats:thread', onThread);
     window.addEventListener('tabbycats:profile', onProfile);
+    window.addEventListener('tabbycats:channel', onChannel);
+    // tabbycats.party/ch/costco: open that channel's window
+    const ch = location.pathname.match(/^\/ch\/([a-z0-9][a-z0-9-]{0,31})$/i)?.[1];
+    if (ch) {
+      history.replaceState(null, '', '/');
+      push({ kind: 'channel', channel: ch.toLowerCase() });
+    }
     return () => {
       window.removeEventListener('tabbycats:thread', onThread);
       window.removeEventListener('tabbycats:profile', onProfile);
+      window.removeEventListener('tabbycats:channel', onChannel);
     };
   }, []);
   const peekBack = useCallback(() => setPeeks((all) => all.slice(0, -1)), []);
@@ -234,6 +252,7 @@ export default function App() {
   const backLabel = (p?: Peek) => {
     if (!p) return undefined;
     if (p.kind === 'thread') return 'Thread';
+    if (p.kind === 'channel') return `/${p.channel}`;
     const u = peekProfile(p.network, p.fid)?.username;
     return u ? `@${u}` : 'Profile';
   };
@@ -302,6 +321,12 @@ export default function App() {
       if (pack) {
         e.preventDefault();
         return setStickerPack(pack);
+      }
+      // tabbycats.party/ch/costco links in casts open the channel's window here
+      const ch = a?.href.match(/^https:\/\/(www\.)?tabbycats?\.party\/ch\/([a-z0-9][a-z0-9-]{0,31})$/i)?.[2];
+      if (ch) {
+        e.preventDefault();
+        return openChannel(ch);
       }
       const id = a && sharedFeedId(a.href);
       if (!id) return;
@@ -536,6 +561,29 @@ export default function App() {
     const top = i === peeks.length - 1;
     const back = i > 0 && top ? peekBack : undefined;
     const label = backLabel(peeks[i - 1]);
+    if (pk.kind === 'channel')
+      return (
+        <ChannelView
+          key={pk.id}
+          behind={!top}
+          id={pk.channel}
+          muted={mutedSet}
+          onMute={(fid, username) => mute('farcaster', fid, username)}
+          hasTab={(url) => state.columns.some((c) => c.kind === 'channel' && c.channel?.url === url)}
+          onAddTab={(col) => {
+            closePeeks();
+            // First visit straight from a /ch/ link: start them with the basics plus this channel
+            if (!state.onboarded) {
+              setJustAdded(col.id);
+              setState((st) => ({ ...st, onboarded: true, columns: [...starterColumns(), col] }));
+            } else create(col);
+            flash(`Added ${col.name} as a tab 🐾`);
+          }}
+          onBack={back}
+          backLabel={label}
+          onClose={closePeeks}
+        />
+      );
     return pk.kind === 'thread' ? (
       <ThreadView
         key={pk.id}

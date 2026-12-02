@@ -2,6 +2,7 @@ import { Component, type ReactNode, type RefObject, createContext, memo, useCont
 import { SHORTCODE, isStickerUrl, openStickerPack, packFromShareLink, stickerPackOf, useKnownStickers } from './stickers';
 import { ThankButton, TipButton } from './tips';
 import { HASHTAG, openHashtag } from './keywords';
+import { openChannel, useRealChannels } from './channels';
 import { type Cast, NETWORKS, type Network, type Profile, castAuthor, getCast, getProfile, peekProfile } from './api';
 import { ProfileHover } from './ProfileCard';
 import { openLinks, primaryLink } from './clients';
@@ -70,27 +71,52 @@ export function timeAgo(ts: number) {
 }
 
 // Hashtags become buttons that open a keyword feed for them (only in TabbyCats: the cast is unchanged)
+// "/costco" starting a word: a channel mention (only once it's confirmed to be a real channel)
+const CHANNEL_MENTION = /(?<![\p{L}\p{N}_/:.])\/([a-z0-9][a-z0-9-]{1,31})(?![\p{L}\p{N}_/-])/giu;
+
 function Tagged({ text }: { text: string }) {
+  const channels = [...text.matchAll(CHANNEL_MENTION)].map((m) => m[1].toLowerCase());
+  const real = useRealChannels(channels);
+  // Hashtags and real channel mentions, in the order they appear
+  const hits = [
+    ...[...text.matchAll(HASHTAG)].map((m) => ({ at: m.index!, len: m[0].length, tag: m[0] })),
+    ...[...text.matchAll(CHANNEL_MENTION)].filter((m) => real.has(m[1].toLowerCase())).map((m) => ({ at: m.index!, len: m[0].length, channel: m[1].toLowerCase() })),
+  ].sort((a, b) => a.at - b.at);
+  if (!hits.length) return <>{text}</>;
   const parts: ReactNode[] = [];
   let at = 0;
-  for (const m of text.matchAll(HASHTAG)) {
-    parts.push(text.slice(at, m.index));
+  for (const h of hits) {
+    if (h.at < at) continue;
+    parts.push(text.slice(at, h.at));
     parts.push(
-      <button
-        key={m.index}
-        className="hashtag"
-        title={`Open a feed for ${m[0]}`}
-        onClick={(e) => {
-          e.stopPropagation();
-          openHashtag(m[0]);
-        }}
-      >
-        {m[0]}
-      </button>,
+      'channel' in h ? (
+        <button
+          key={h.at}
+          className="hashtag channel-mention"
+          title={`Open /${h.channel}`}
+          onClick={(e) => {
+            e.stopPropagation();
+            openChannel(h.channel!);
+          }}
+        >
+          {text.slice(h.at, h.at + h.len)}
+        </button>
+      ) : (
+        <button
+          key={h.at}
+          className="hashtag"
+          title={`Open a feed for ${h.tag}`}
+          onClick={(e) => {
+            e.stopPropagation();
+            openHashtag(h.tag!);
+          }}
+        >
+          {h.tag}
+        </button>
+      ),
     );
-    at = m.index! + m[0].length;
+    at = h.at + h.len;
   }
-  if (!parts.length) return <>{text}</>;
   parts.push(text.slice(at));
   return <>{parts}</>;
 }

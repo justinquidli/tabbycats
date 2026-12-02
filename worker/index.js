@@ -282,7 +282,33 @@ async function channelList(env, ctx) {
   return channelCache.list;
 }
 
+let channelIndex; // id → channel, built once per list
+async function channelById(env, ctx) {
+  const list = await channelList(env, ctx);
+  if (!channelIndex || channelIndex.list !== list) channelIndex = { list, byId: new Map(list.map((c) => [c.id, c])) };
+  return channelIndex.byId;
+}
+const CHANNEL_ID = /^[a-z0-9][a-z0-9-]{0,31}$/;
+const channelOut = ({ id, n, u, i, f }) => ({ id, name: n, url: u, image: i, followers: f });
+const cachedJson = (data, maxAge) =>
+  new Response(JSON.stringify(data), {
+    headers: { 'content-type': 'application/json', 'cache-control': `public, max-age=${maxAge}`, 'strict-transport-security': HSTS },
+  });
+
 async function searchChannels(url, env, ctx) {
+  // ?id=costco: that channel exactly (for the channel window and /ch/ links)
+  const one = url.searchParams.get('id');
+  if (one !== null) {
+    const c = CHANNEL_ID.test(one) ? (await channelById(env, ctx)).get(one) : null;
+    return c ? cachedJson(channelOut(c), 3600) : json({ error: 'No such channel' }, 404);
+  }
+  // ?ids=a,b,c: which of these are real channels (so "/costco" in a cast only links when it is one)
+  const many = url.searchParams.get('ids');
+  if (many !== null) {
+    const byId = await channelById(env, ctx);
+    const ids = [...new Set(many.toLowerCase().split(',').filter((x) => CHANNEL_ID.test(x)))].slice(0, 40);
+    return cachedJson(ids.filter((x) => byId.has(x)), 86400);
+  }
   const q = (url.searchParams.get('q') ?? '').trim().toLowerCase().replace(/^\//, '').slice(0, 40);
   const list = await channelList(env, ctx);
   const out = !q
@@ -292,9 +318,28 @@ async function searchChannels(url, env, ctx) {
         ...list.filter((c) => c.id !== q && c.id.startsWith(q)),
         ...list.filter((c) => !c.id.startsWith(q) && c.n.toLowerCase().includes(q)),
       ].slice(0, 8);
-  return new Response(JSON.stringify(out.map(({ id, n, u, i }) => ({ id, name: n, url: u, image: i }))), {
-    headers: { 'content-type': 'application/json', 'cache-control': 'public, max-age=3600', 'strict-transport-security': HSTS },
-  });
+  return cachedJson(out.map(channelOut), 3600);
+}
+
+// ---- Channel links: tabbycats.party/ch/<id> opens the channel's window in TabbyCats ----
+// The page is the app; the link preview shows the channel's name, picture and followers.
+async function channelPage(request, env, ctx, id) {
+  const page = await env.ASSETS.fetch(new Request(new URL('/', request.url)));
+  const c = (await channelById(env, ctx)).get(id);
+  if (!c) return withSecurityHeaders(page);
+  const title = `/${c.id}${c.n && c.n.toLowerCase() !== c.id ? ` (${c.n})` : ''} on TabbyCats`;
+  const desc = `Casts from /${c.id}${c.f ? `, ${c.f.toLocaleString('en-US')} followers` : ''}. Add it as a tab in one click, meow!`;
+  const set = (attr) => ({ element: (el) => el.setAttribute('content', attr) });
+  let rewriter = new HTMLRewriter()
+    .on('title', { element: (el) => el.setInnerContent(title) })
+    .on('meta[property="og:title"]', set(title))
+    .on('meta[name="twitter:title"]', set(title))
+    .on('meta[property="og:description"]', set(desc))
+    .on('meta[name="twitter:description"]', set(desc))
+    .on('meta[name="description"]', set(desc))
+    .on('meta[property="og:url"]', set(`https://${CANONICAL}/ch/${c.id}`));
+  if (/^https:\/\//.test(c.i ?? '')) rewriter = rewriter.on('meta[property="og:image"]', set(c.i)).on('meta[name="twitter:image"]', set(c.i)).on('meta[property="og:image:width"]', { element: (el) => el.remove() }).on('meta[property="og:image:height"]', { element: (el) => el.remove() });
+  return withSecurityHeaders(rewriter.transform(page));
 }
 
 export default {
@@ -429,6 +474,8 @@ export default {
     }
     const castLink = url.pathname.match(/^\/c\/((?:0x)?[0-9a-fA-F]{40})$/);
     if (request.method === 'GET' && castLink) return castPage(request, env, castLink[1].replace(/^0x/i, '').toLowerCase());
+    const channelLink = url.pathname.match(/^\/ch\/([a-z0-9][a-z0-9-]{0,31})$/i);
+    if (request.method === 'GET' && channelLink) return channelPage(request, env, ctx, channelLink[1].toLowerCase());
     const feedLink = url.pathname.match(/^\/f\/([A-Za-z0-9]{8})$/);
     if (request.method === 'GET' && feedLink && FEED_ID.test(feedLink[1])) return feedPage(request, env, feedLink[1]);
     if (request.method === 'POST' && url.pathname === '/api/submit') {

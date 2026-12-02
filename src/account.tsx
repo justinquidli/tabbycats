@@ -9,7 +9,7 @@ import { type Gif, GifPicker } from './gifs';
 import { type Pack, type Sticker, StickerPicker, stickerEmbed } from './stickers';
 import { createKey, deleteKey, importKey } from './vault';
 import { mentionAt, useMentionSuggestions } from './mentions';
-import { ChannelPicker } from './channels';
+import { ChannelPicker, channelAt, useChannelSuggestions } from './channels';
 import { useLayer } from './layers';
 import { type Why, track } from './funnel';
 import type { Channel } from './store';
@@ -464,9 +464,16 @@ export function Composer({
   const [caret, setCaret] = useState(0);
   const [picked, setPicked] = useState(0);
   const [dismissed, setDismissed] = useState<number | null>(null);
+  // @ suggests accounts, / suggests channels (both start a word; "and/or" and links don't count)
   const at = mentionAt(text, caret);
-  const open = at && dismissed !== at.start ? at : null;
-  const suggestions = useMentionSuggestions(open ? open.query : null, network, account.fid);
+  const slash = at ? null : channelAt(text, caret);
+  const open = at ? (dismissed !== at.start ? at : null) : slash && dismissed !== slash.start ? slash : null;
+  const people = useMentionSuggestions(at && open ? open.query : null, network, account.fid);
+  const channelSuggestions = useChannelSuggestions(slash && open ? open.query : null);
+  type Suggest = { key: string; insert: string; label: string; sub?: string; img?: string; dot: string };
+  const suggestions: Suggest[] = at
+    ? people.map((x) => ({ key: x.username, insert: `@${x.username}`, label: `@${x.username}`, sub: x.display, img: x.pfp, dot: '🐈' }))
+    : channelSuggestions.map((c) => ({ key: c.id, insert: `/${c.id}`, label: `/${c.id}`, sub: c.name && c.name.toLowerCase() !== c.id ? c.name : undefined, img: c.image || undefined, dot: '📺' }));
   const showList = !!open && suggestions.length > 0;
   useEffect(() => setPicked(0), [open?.query]);
   const [emojiOpen, setEmojiOpen] = useState(false);
@@ -541,10 +548,10 @@ export function Composer({
       box.current?.setSelectionRange(pos, pos);
     });
   };
-  const choose = (username: string) => {
+  const choose = (insert: string) => {
     if (!open) return;
-    const next = text.slice(0, open.start) + '@' + username + ' ' + text.slice(caret);
-    const pos = open.start + username.length + 2;
+    const next = text.slice(0, open.start) + insert + ' ' + text.slice(caret);
+    const pos = open.start + insert.length + 1;
     setText(next);
     setCaret(pos);
     requestAnimationFrame(() => {
@@ -607,7 +614,7 @@ export function Composer({
             if (showList) {
               if (e.key === 'ArrowDown') return e.preventDefault(), setPicked((picked + 1) % suggestions.length);
               if (e.key === 'ArrowUp') return e.preventDefault(), setPicked((picked - 1 + suggestions.length) % suggestions.length);
-              if (e.key === 'Enter' || e.key === 'Tab') return e.preventDefault(), choose(suggestions[picked].username);
+              if (e.key === 'Enter' || e.key === 'Tab') return e.preventDefault(), choose(suggestions[picked].insert);
               if (e.key === 'Escape') return e.stopPropagation(), setDismissed(open!.start);
             }
             if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) send();
@@ -617,21 +624,21 @@ export function Composer({
           aria-autocomplete="list"
         />
         {showList && (
-          <ul className="mention-list" role="listbox" aria-label="Mention suggestions">
+          <ul className="mention-list" role="listbox" aria-label={at ? 'Mention suggestions' : 'Channel suggestions'}>
             {suggestions.map((s, i) => (
-              <li key={s.username}>
+              <li key={s.key}>
                 <button
                   role="option"
                   aria-selected={i === picked}
                   className={i === picked ? 'on' : ''}
                   onMouseDown={(e) => {
                     e.preventDefault(); // keep the cursor in the box
-                    choose(s.username);
+                    choose(s.insert);
                   }}
                 >
-                  {s.pfp ? <img src={s.pfp} alt="" referrerPolicy="no-referrer" /> : <span className="mention-dot">🐈</span>}
-                  <b>@{s.username}</b>
-                  {s.display && <span>{s.display}</span>}
+                  {s.img ? <img src={s.img} alt="" referrerPolicy="no-referrer" /> : <span className="mention-dot">{s.dot}</span>}
+                  <b>{s.label}</b>
+                  {s.sub && <span>{s.sub}</span>}
                 </button>
               </li>
             ))}
