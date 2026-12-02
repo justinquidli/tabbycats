@@ -10,9 +10,30 @@ export const CAT_CHANNELS = [
   'https://warpcast.com/~/channel/catwalk',
 ];
 
-// Whole words only, so "catch", "category" and "concat" stay out.
-const WORDS =
-  /(^|[^\p{L}\p{N}_])(cats?|kitty|kitties|kittens?|kitteh|meow+s?|meowing|purr+s?|purring|feline|felines|tabby|tabbies|caturday|catto|catnip)(?=$|[^\p{L}\p{N}_])/iu;
+// Whole words only, so "catch", "category" and "concat" stay out. English, then the big languages on the
+// networks: Spanish/Portuguese, Italian, French (not "chat": that's English too), German, Dutch, Polish,
+// Russian, Turkish, Indonesian, Vietnamese.
+const WORDS = new RegExp(
+  '(^|[^\\p{L}\\p{N}_])(' +
+    [
+      'cats?|kitty|kitties|kittens?|kitteh|meow+s?|meowing|purr+s?|purring|feline|felines|tabby|tabbies|caturday|catto|catnip',
+      'gat[oa]s?|gatit[oa]s?|gatinh[oa]s?|miau+', // Spanish, Portuguese
+      'gatt[oi]|gattin[oi]|gattina|gattine|micio|miao+', // Italian
+      'chaton|chatons|minou|miaou', // French (not "chatte": slang)
+      'katzen?|kätzchen|mieze', // German (not "Kater": also a hangover)
+      'poes|poezen|katten', // Dutch
+      'kot|koty|kotek|kotki|kici', // Polish
+      'кот|коты|котик|котики|кошка|кошки|котёнок|котенок|мяу', // Russian
+      'kedi|kediler|kedicik|miyav', // Turkish
+      'kucing', // Indonesian
+      'mèo', // Vietnamese
+    ].join('|') +
+    ')(?=$|[^\\p{L}\\p{N}_])',
+  'iu',
+);
+// Scripts written without spaces between words: the cat words themselves (Japanese, Chinese, Korean,
+// Thai, Hindi, Arabic)
+const SCRIPTS = /猫|貓|喵|ねこ|ネコ|にゃん|ニャン|にゃー|ニャー|고양이|야옹|냥이|แมว|बिल्ली|قطة|قطط/u;
 const EMOJI = /🐈|🐱|😺|😸|😹|😻|😼|😽|🙀|😿|😾/u;
 
 // TabbyCats' own stickers are all cats
@@ -21,7 +42,7 @@ const TABBYCATS_STICKER = /^https:\/\/(www\.)?tabbycats?\.party\/stickers\/tabby
 export function isCatCast(c: Cast): boolean {
   if (c.parentUrl && CAT_CHANNELS.includes(c.parentUrl)) return true;
   if (c.embeds.some((e) => e.url && TABBYCATS_STICKER.test(e.url))) return true;
-  return !!c.text && (EMOJI.test(c.text) || WORDS.test(c.text));
+  return !!c.text && (EMOJI.test(c.text) || WORDS.test(c.text) || SCRIPTS.test(c.text));
 }
 
 // ── Photos ──────────────────────────────────────────────────────────────────────────
