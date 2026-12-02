@@ -3905,3 +3905,59 @@ main.board > section.column:not(.add-column):nth-of-type(even) .credit-tip {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+/* Casts inside casts stay compact: photos as a row of small thumbnails (tap for the viewer), and a
+   cast they quote as one line */
+.thread-cast .embeds {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: flex-start;
+}
+.thread-cast .embeds > :not(.embed-img-link):not(.embed-sticker) {
+  flex-basis: 100%;
+}
+.thread-cast .embed-img-link,
+.thread-cast .embed-sticker {
+  flex: none;
+  margin-top: 0;
+}
+.thread-cast .embed-sticker img {
+  width: 72px;
+  height: 72px;
+}
+.thread-cast .embed-img,
+.thread-cast:not(.full) .embed-img {
+  height: 72px;
+  max-height: 72px;
+  width: auto;
+  max-width: 140px;
+  object-fit: cover;
+  border-radius: 8px;
+}
+.quote-chip {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  width: 100%;
+  min-width: 0;
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--card);
+  color: var(--ink);
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+.quote-chip b {
+  flex: none;
+  color: var(--dark-orange);
+}
+.quote-chip span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.quote-chip:hover {
+  border-color: var(--burnt-orange);
+}

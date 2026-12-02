@@ -9,6 +9,53 @@ const DAY = 86400;
 // ImageNet's house cats (not lynx, lions or tigers)
 const CAT = /tabby|tiger cat|persian cat|siamese|egyptian cat/i;
 const THRESHOLD = 0.25;
+// Second opinion for close calls: the classifier sometimes sees fur and calls it a fur coat (three cats
+// from behind: "fur coat" 64%, "tiger cat" 6%). When a cat label shows up in its top guesses but under the
+// bar, a small vision model is asked "is there a cat?". About 5 of Workers AI's 10,000 free daily units a
+// photo, capped per day so a flood of photos can't spend them all.
+const VISION = '@cf/mistralai/mistral-small-3.1-24b-instruct';
+const CLOSE_CALL = 0.02;
+const SECOND_OPINIONS_A_DAY = 500;
+
+// The image's type, from its first bytes (the vision model is sent it as a data: URL)
+function imageType(b) {
+  if (b[0] === 0xff && b[1] === 0xd8) return 'image/jpeg';
+  if (b[0] === 0x89 && b[1] === 0x50) return 'image/png';
+  if (b[0] === 0x47 && b[1] === 0x49) return 'image/gif';
+  if (b[8] === 0x57 && b[9] === 0x45) return 'image/webp';
+  return null;
+}
+function base64(bytes) {
+  let s = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(s);
+}
+// A rough per-location daily count in the Cache API (free; no KV writes)
+async function spendSecondOpinion() {
+  const key = new Request(`https://catpics.tabbycats.party/__vision/${new Date().toISOString().slice(0, 10)}`);
+  const hit = await caches.default.match(key);
+  const used = hit ? Number(await hit.text()) || 0 : 0;
+  if (used >= SECOND_OPINIONS_A_DAY) return false;
+  await caches.default.put(key, new Response(String(used + 1), { headers: { 'cache-control': 'max-age=90000' } }));
+  return true;
+}
+async function looksLikeCat(env, bytes) {
+  const type = imageType(bytes);
+  if (!type || !(await spendSecondOpinion())) return false;
+  const r = await env.AI.run(VISION, {
+    messages: [
+      {
+        role: 'user',
+        content: [
+          { type: 'text', text: 'Is there a cat (a real or drawn cat animal) in this picture? Answer only yes or no.' },
+          { type: 'image_url', image_url: { url: `data:${type};base64,${base64(bytes)}` } },
+        ],
+      },
+    ],
+    max_tokens: 5,
+  });
+  return /^\s*yes/i.test(r?.response ?? '');
+}
 
 async function fetchImage(start) {
   let url = start;
@@ -51,12 +98,15 @@ export async function classify(env, raw) {
   if (!bytes) return { cat: false };
   const labels = await env.AI.run(MODEL, { image: [...bytes] });
   const score = labels.filter((l) => CAT.test(l.label)).reduce((s, l) => s + l.score, 0);
-  return { cat: score >= THRESHOLD, score, top: labels[0]?.label };
+  if (score >= THRESHOLD) return { cat: true, score, top: labels[0]?.label };
+  // A close call: ask the vision model (a failure there just means no)
+  const close = score >= CLOSE_CALL && (await looksLikeCat(env, bytes).catch(() => false));
+  return { cat: close, score, top: labels[0]?.label, second: score >= CLOSE_CALL };
 }
 
 // Answers live in Cloudflare's cache (free and unlimited), not KV: thousands of images a day
 // would blow through KV's 1,000 free writes. Each data center keeps its own copy, which is fine.
-const cacheKey = (key) => new Request(`https://catpics.tabbycats.party/${key}`);
+const cacheKey = (key) => new Request(`https://catpics.tabbycats.party/v2/${key}`); // v2: answers since the second opinion
 
 async function sha(s) {
   const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s));

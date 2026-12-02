@@ -466,7 +466,8 @@ function Embeds({ cast, depth = 0 }: { cast: Cast; depth?: number }) {
               💬 Quoted cast
             </a>
           );
-          return depth >= 1 ? link : <QuotedCast key={i} network={cast.network} id={e.castId} fallback={link} />;
+          // One level of cast-in-a-cast is shown in full; anything deeper is a one-line chip
+          return depth >= 1 ? <QuoteChip key={i} network={cast.network} id={castId} fallback={link} /> : <QuotedCast key={i} network={cast.network} id={e.castId} fallback={link} />;
         }
         // Embeds are written by whoever posted the cast: only ever link to web pages,
         // never javascript: or other schemes that could run code on this page.
@@ -542,6 +543,10 @@ export async function findCast(id: { fid: number; hash: string }, prefer: Networ
 
 function ReplyTo({ cast }: { cast: Cast }) {
   const p = useProfile(cast.network, cast.parent!.fid);
+  // A reply to your own cast says so ("replying to you"): you know what you said, so it stays folded
+  const { accounts } = useWrite();
+  const toYou = Object.values(accounts).some((a) => a?.fid === cast.parent!.fid);
+  const who = toYou ? 'you' : `@${p?.username ?? '…'}`;
   const [chain, setChain] = useState<Cast[] | null>(null); // nearest first
   const [busy, setBusy] = useState(false);
   const [gone, setGone] = useState(false);
@@ -557,7 +562,7 @@ function ReplyTo({ cast }: { cast: Cast }) {
     <div className="reply-to">
       {chain === null ? (
         <button className="reply-to-toggle" onClick={() => climb(cast.parent!)} title="Show the cast this replies to">
-          ↳ replying to @{p?.username ?? '…'} {busy ? '…' : '▾'}
+          ↳ replying to {who} {busy ? '…' : '▾'}
         </button>
       ) : (
         <>
@@ -572,7 +577,7 @@ function ReplyTo({ cast }: { cast: Cast }) {
             ))}
           </div>
           <button className="reply-to-toggle" onClick={() => setChain(null)}>
-            ↳ replying to @{p?.username ?? '…'} ▴
+            ↳ replying to {who} ▴
           </button>
           <button className="reply-to-toggle reply-to-thread" onClick={() => openThread(cast)}>
             Read the whole thread →
@@ -613,9 +618,38 @@ function ParentCast({ cast, depth = 0 }: { cast: Cast; depth?: number }) {
           <time title={new Date(cast.ts).toLocaleString()}>{timeAgo(cast.ts)}</time>
         </div>
         <CastText cast={cast} />
-        <Embeds cast={cast} depth={depth} />
+        <Embeds cast={cast} depth={depth + 1} />
       </div>
     </div>
+  );
+}
+
+// A cast quoted inside a cast inside a cast: one line ("💬 @kyb: Since Tabbycats used…"), tap to open it
+function QuoteChip({ network, id, fallback }: { network: Network; id: { fid: number; hash: string }; fallback: ReactNode }) {
+  const [quoted, setQuoted] = useState<Cast | null | undefined>(undefined);
+  const near = useContext(NearScreen);
+  const p = useProfile(network, id.fid);
+  useEffect(() => {
+    if (!near) return;
+    let live = true;
+    findCast(id, network).then((c) => live && setQuoted(c));
+    return () => {
+      live = false;
+    };
+  }, [network, id.fid, id.hash, near]);
+  if (quoted === null) return <>{fallback}</>;
+  return (
+    <button
+      className="quote-chip"
+      onClick={(e) => {
+        e.stopPropagation();
+        if (quoted) openThread(quoted);
+      }}
+      title="Open the quoted cast"
+    >
+      💬 <b>@{p?.username ?? '…'}</b>
+      <span>{quoted ? quoted.text || 'a cast' : '…'}</span>
+    </button>
   );
 }
 
