@@ -4276,3 +4276,26 @@ html.black-cat article {
     display: none;
   }
 }
+
+/* Signed in to both as the same account: pick which key signs (⛩️ or 🫰) */
+.sign-as {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: 4px;
+}
+.sign-as button {
+  border: 1px solid transparent;
+  background: transparent;
+  border-radius: 999px;
+  padding: 0 5px;
+  font-size: 13px;
+  line-height: 1.5;
+  opacity: 0.5;
+  cursor: pointer;
+}
+.sign-as button.on {
+  opacity: 1;
+  border-color: var(--burnt-orange);
+  background: var(--card);
+}

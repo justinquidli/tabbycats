@@ -2,7 +2,7 @@ import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import QR from 'qrcode';
 import { type Cast, NETWORKS, type Network, getCast, getProfile, keyActive } from './api';
 import { FIRST_NATIVE_FID } from './sources';
-import { CAST_LIMIT, castEmbeds, postCast, targetsFor, writerFor } from './write';
+import { CAST_LIMIT, type SignAs, canChooseSigner, castEmbeds, getSignAs, postCast, setSignAs, targetsFor, writerFor } from './write';
 import { CastText, LinkCard } from './CastCard';
 import { MAX_PHOTOS, uploadPhoto } from './upload';
 import { type Gif, GifPicker } from './gifs';
@@ -468,6 +468,7 @@ export function Composer({
   const [stickerOpen, setStickerOpen] = useState(false);
   const [channel, setChannel] = useState<Channel>(); // new casts only: replies stay in their thread
   const [channelOpen, setChannelOpen] = useState(false);
+  const [signAs, setSignAsState] = useState<SignAs>(getSignAs); // re-renders the targets when changed
 
   // Photos upload as soon as they're attached, so Cast is quick
   type Photo = { id: number; preview: string; url?: string; host?: string; error?: string };
@@ -805,8 +806,25 @@ export function Composer({
         </button>
       </div>
       {everywhere ? (
-        <p className="hint">
+        <p className="hint composer-everywhere">
           Casting to {targets.map((t) => NETWORKS[t.network].label).join(' and ')} as @{account.username ?? account.fid}
+          {canChooseSigner(accounts) && (
+            <span className="sign-as" role="radiogroup" aria-label="Sign casts as">
+              · sign as
+              {(['farcaster', 'hypersnap'] as SignAs[]).map((n) => (
+                <button
+                  key={n}
+                  role="radio"
+                  aria-checked={signAs === n}
+                  className={signAs === n ? 'on' : ''}
+                  title={n === 'hypersnap' ? 'Sign both copies with your Hypersnap key: your casts show 🫰' : 'Sign each copy with its own network key: your casts show ⛩️'}
+                  onClick={() => (setSignAs(n), setSignAsState(n))}
+                >
+                  {n === 'hypersnap' ? '🫰' : '⛩️'}
+                </button>
+              ))}
+            </span>
+          )}
         </p>
       ) : !parent && available.length > 1 ? (
         <div className="composer-network">

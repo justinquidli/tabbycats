@@ -104,7 +104,24 @@ export interface Target {
 // Which key can write to a network. A Hypersnap key (the recovery-phrase sign-in) also works on
 // Farcaster for accounts from before the split: Farcaster nodes list those keys too. A Farcaster
 // sign-in key (registered on Optimism after the split) works on Farcaster only.
+// Signed in to both networks as the same account from before the split: the account can choose which
+// key signs everything. Farcaster accepts its Hypersnap key too, so "Hypersnap" signs both copies with
+// it (casts then show 🫰); "Farcaster" (the default) signs each copy with its own network's key.
+const SIGN_AS = 'tabbycats:sign-as';
+export type SignAs = 'farcaster' | 'hypersnap';
+export const getSignAs = (): SignAs => (localStorage.getItem(SIGN_AS) === 'hypersnap' ? 'hypersnap' : 'farcaster');
+export const setSignAs = (v: SignAs) => {
+  try {
+    localStorage.setItem(SIGN_AS, v);
+  } catch {
+    /* fine: this visit only */
+  }
+};
+export const canChooseSigner = (accounts: Partial<Record<Network, WriteAccount>>) =>
+  !!accounts.farcaster && !!accounts.hypersnap && accounts.farcaster.fid === accounts.hypersnap.fid && accounts.hypersnap.fid < 2 ** 32;
+
 export function writerFor<A extends WriteAccount>(accounts: Partial<Record<Network, A>>, network: Network): A | undefined {
+  if (network === 'farcaster' && getSignAs() === 'hypersnap' && canChooseSigner(accounts)) return accounts.hypersnap;
   if (accounts[network]) return accounts[network];
   const hs = accounts.hypersnap;
   return network === 'farcaster' && hs && hs.fid < 2 ** 32 ? hs : undefined;
