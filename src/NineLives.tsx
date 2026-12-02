@@ -177,6 +177,56 @@ class Sounds {
     o.stop(t + len);
     lfo.stop(t + len);
   }
+  // a hairball cough: two short, throaty bursts
+  cough() {
+    const a = this.ac();
+    if (!a) return;
+    [0, 0.11].forEach((d, i) => {
+      const t = a.currentTime + d;
+      const s = this.noise(0.12);
+      const f = a.createBiquadFilter();
+      const gn = a.createGain();
+      f.type = 'bandpass';
+      f.frequency.value = i ? 520 : 700;
+      f.Q.value = 2;
+      gn.gain.setValueAtTime(0.5, t);
+      gn.gain.exponentialRampToValueAtTime(0.001, t + 0.1);
+      s.connect(f).connect(gn).connect(a.destination);
+      s.start(t);
+    });
+  }
+  // a hairball landing on something soft
+  splat() {
+    const a = this.ac();
+    if (!a) return;
+    const t = a.currentTime;
+    const s = this.noise(0.2);
+    const f = a.createBiquadFilter();
+    const gn = a.createGain();
+    f.type = 'lowpass';
+    f.frequency.setValueAtTime(1400, t);
+    f.frequency.exponentialRampToValueAtTime(200, t + 0.18);
+    gn.gain.setValueAtTime(0.45, t);
+    gn.gain.exponentialRampToValueAtTime(0.001, t + 0.2);
+    s.connect(f).connect(gn).connect(a.destination);
+    s.start(t);
+  }
+  // the vacuum, stunned: a hollow plastic bonk
+  bonk() {
+    const a = this.ac();
+    if (!a) return;
+    const t = a.currentTime;
+    const o = a.createOscillator();
+    const gn = a.createGain();
+    o.type = 'sine';
+    o.frequency.setValueAtTime(220, t);
+    o.frequency.exponentialRampToValueAtTime(70, t + 0.25);
+    gn.gain.setValueAtTime(0.5, t);
+    gn.gain.exponentialRampToValueAtTime(0.001, t + 0.3);
+    o.connect(gn).connect(a.destination);
+    o.start(t);
+    o.stop(t + 0.32);
+  }
   // a chirp: two quick little trills, for treats
   chirp() {
     const a = this.ac();
@@ -197,7 +247,8 @@ class Sounds {
   }
 }
 
-type Thing = { kind: 'cucumber' | 'vacuum' | 'fish' | 'laser'; x: number; y: number; vx?: number; vy?: number; alive: boolean; phase?: number };
+type Thing = { kind: 'cucumber' | 'vacuum' | 'fish' | 'laser'; x: number; y: number; vx?: number; vy?: number; alive: boolean; phase?: number; stunnedUntil?: number };
+type Hairball = { x: number; y: number; dx: number; dy: number; life: number };
 const EMOJI = { cucumber: '🥒', vacuum: '🤖', fish: '🐟', laser: '' } as const;
 
 export default function NineLives({ onClose, onShare }: { onClose: () => void; onShare: (text: string) => void }) {
@@ -236,7 +287,10 @@ export default function NineLives({ onClose, onShare }: { onClose: () => void; o
     const me = { x: 6.6, y: 8.2, a: -Math.PI / 2 };
     let lives = 9;
     let treats = 0;
-    let zoomies = 1; // 0..1
+    let hairballs = 12; // ammo: each 🐟 coughs up 3 more
+    let cooldownUntil = 0;
+    let flickUntil = 0; // the paw jerks up when you fire
+    const shots: Hairball[] = [];
     let hurtUntil = 0;
     let doorOpen = false;
     let over = false;
@@ -256,19 +310,36 @@ export default function NineLives({ onClose, onShare }: { onClose: () => void; o
     const kd = (e: KeyboardEvent) => {
       if (e.key === 'Escape') return onClose();
       if (e.key === 'm' || e.key === 'M') return toggleMute();
+      if (e.key === ' ' && !e.repeat) fire(performance.now()); // a tap fires at once; holding keeps firing
       keys.add(e.key.toLowerCase());
       if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(e.key.toLowerCase())) e.preventDefault();
     };
     const ku = (e: KeyboardEvent) => keys.delete(e.key.toLowerCase());
     window.addEventListener('keydown', kd);
     window.addEventListener('keyup', ku);
-    let drag: { x: number; y: number; dx: number; dy: number } | null = null;
-    const pd = (e: PointerEvent) => (drag = { x: e.clientX, y: e.clientY, dx: 0, dy: 0 });
+    // mouse: click to fire. touch: drag to move (up/down walks, left/right turns), tap to fire
+    let drag: { x: number; y: number; dx: number; dy: number; at: number } | null = null;
+    const pd = (e: PointerEvent) => {
+      if (e.pointerType === 'mouse') return fire(performance.now());
+      drag = { x: e.clientX, y: e.clientY, dx: 0, dy: 0, at: performance.now() };
+    };
     const pm = (e: PointerEvent) => drag && ((drag.dx = e.clientX - drag.x), (drag.dy = e.clientY - drag.y));
-    const pu = () => (drag = null);
+    const pu = () => {
+      if (drag && Math.hypot(drag.dx, drag.dy) < 10 && performance.now() - drag.at < 300) fire(performance.now());
+      drag = null;
+    };
     cv.addEventListener('pointerdown', pd);
     window.addEventListener('pointermove', pm);
     window.addEventListener('pointerup', pu);
+
+    const fire = (now: number) => {
+      if (over || now < cooldownUntil || hairballs <= 0) return;
+      cooldownUntil = now + 350;
+      flickUntil = now + 160;
+      hairballs -= 1;
+      shots.push({ x: me.x + Math.cos(me.a) * 0.3, y: me.y + Math.sin(me.a) * 0.3, dx: Math.cos(me.a) * 5.5, dy: Math.sin(me.a) * 5.5, life: 1.4 });
+      s.cough();
+    };
 
     s.meow(1, 0.55); // here we go
 
@@ -286,9 +357,8 @@ export default function NineLives({ onClose, onShare }: { onClose: () => void; o
       last = now;
       if (!over) {
         // move
-        const sprint = (keys.has('shift') || keys.has(' ')) && zoomies > 0.05;
-        zoomies = Math.max(0, Math.min(1, zoomies + (sprint ? -0.5 : 0.18) * dt));
-        const speed = (sprint ? 3.4 : 2.0) * dt;
+        if (keys.has(' ')) fire(now);
+        const speed = 2.3 * dt;
         let fwd = (keys.has('w') || keys.has('arrowup') ? 1 : 0) - (keys.has('s') || keys.has('arrowdown') ? 1 : 0);
         let turn = (keys.has('d') || keys.has('arrowright') ? 1 : 0) - (keys.has('a') || keys.has('arrowleft') ? 1 : 0);
         if (drag) {
@@ -312,6 +382,8 @@ export default function NineLives({ onClose, onShare }: { onClose: () => void; o
             else t.x = nx2;
             if (solid(t.x, ny2) || ny2 > 4.6) t.vy = -(t.vy ?? 0);
             else t.y = ny2;
+          } else if (t.kind === 'vacuum' && now < (t.stunnedUntil ?? 0)) {
+            // stunned by a hairball: sits there, dizzy
           } else if (t.kind === 'vacuum') {
             // creeps toward you, a bit slower than you walk
             const dx = me.x - t.x;
@@ -331,6 +403,7 @@ export default function NineLives({ onClose, onShare }: { onClose: () => void; o
           if (t.kind === 'fish') {
             t.alive = false;
             treats += 10;
+            hairballs += 3;
             s.chirp();
           } else if (t.kind === 'laser') {
             t.alive = false;
@@ -338,7 +411,7 @@ export default function NineLives({ onClose, onShare }: { onClose: () => void; o
             doorOpen = true;
             s.purr(0.9);
             s.meow(1.25, 0.3);
-          } else if (now > hurtUntil) {
+          } else if (now > hurtUntil && !(t.kind === 'vacuum' && now < (t.stunnedUntil ?? 0))) {
             lives -= 1;
             hurtUntil = now + 1200;
             flash = 1;
@@ -346,6 +419,31 @@ export default function NineLives({ onClose, onShare }: { onClose: () => void; o
             if (lives <= 0) finish(false);
           }
         }
+        // hairballs fly until they hit a wall, a cucumber (gone, +5) or the vacuum (stunned 3 s)
+        for (const h of shots) {
+          h.x += h.dx * dt;
+          h.y += h.dy * dt;
+          h.life -= dt;
+          if (solid(h.x, h.y)) {
+            h.life = 0;
+            s.splat();
+            continue;
+          }
+          for (const t of things) {
+            if (!t.alive || (t.kind !== 'cucumber' && t.kind !== 'vacuum') || Math.hypot(t.x - h.x, t.y - h.y) > 0.4) continue;
+            h.life = 0;
+            if (t.kind === 'cucumber') {
+              t.alive = false;
+              treats += 5;
+              s.splat();
+            } else {
+              t.stunnedUntil = now + 3000;
+              s.bonk();
+            }
+            break;
+          }
+        }
+        for (let i = shots.length - 1; i >= 0; i--) if (shots[i].life <= 0) shots.splice(i, 1);
         // the exit (left wall of the room) opens once you've caught the laser dot
         if (doorOpen && me.x < 2.5 && Math.abs(me.y - 3.5) < 0.7) finish(true);
       }
@@ -464,11 +562,34 @@ export default function NineLives({ onClose, onShare }: { onClose: () => void; o
         g.textAlign = 'center';
         g.textBaseline = 'bottom';
         g.fillText(EMOJI[t.kind], cx, bottom + bob);
+        if (t.kind === 'vacuum' && now < (t.stunnedUntil ?? 0)) {
+          g.font = `${Math.round(size * 0.4)}px serif`;
+          g.fillText('💫', cx + Math.sin(now / 120) * size * 0.2, bottom - size * 0.95);
+        }
         g.restore();
+      }
+      // hairballs in flight: fuzzy brown blobs, smaller as they fly away
+      for (const h of shots) {
+        const d = Math.hypot(h.x - me.x, h.y - me.y);
+        let rel = Math.atan2(h.y - me.y, h.x - me.x) - me.a;
+        while (rel > Math.PI) rel -= 2 * Math.PI;
+        while (rel < -Math.PI) rel += 2 * Math.PI;
+        const cx = W / 2 + (rel / fov) * W;
+        const col = Math.round(Math.max(0, Math.min(W - 1, cx)));
+        if (d < 0.15 || zbuf[col] < d) continue;
+        const r = Math.max(1.5, 7 / d);
+        const cy = VIEW_H / 2 + (VIEW_H / d) * 0.12;
+        for (let k = 0; k < 10; k++) {
+          const a2 = (k / 10) * Math.PI * 2 + h.life * 6;
+          g.fillStyle = k % 2 ? '#6b4423' : '#8a5a2e';
+          g.fillRect(cx + Math.cos(a2) * r * 0.6 - r * 0.35, cy + Math.sin(a2) * r * 0.6 - r * 0.35, r * 0.7, r * 0.7);
+        }
+        g.fillStyle = '#5a361a';
+        g.fillRect(cx - r * 0.5, cy - r * 0.5, r, r);
       }
 
       // the paw, bobbing as you walk
-      const walk = Math.sin(now / 120) * (keys.size || drag ? 3 : 0.6);
+      const walk = Math.sin(now / 120) * (keys.size || drag ? 3 : 0.6) - (now < flickUntil ? 14 : 0);
       const paw = ['....oo..oo....', '...oooooooo...', '..oPPoooPPoo..', '..oPPoooPPoo..', '.ooooPPPPoooo.', '.oooPPPPPPooo.', '.oooPPPPPPooo.', '.oostooooosto.', '.oossoooosso..', '..ooooooooo...', '..ooooooooo...', '..ooossooo....'];
       const pal: Record<string, string> = { o: '#c8782e', P: '#d98f9c', s: '#8a4a1c', t: '#a85c22' };
       paw.forEach((row, j) =>
@@ -499,16 +620,15 @@ export default function NineLives({ onClose, onShare }: { onClose: () => void; o
       g.fillStyle = '#9fa3a8';
       g.fillText('LIVES', 8, VIEW_H + 13);
       g.fillText('TREATS', 216, VIEW_H + 13);
-      g.fillText('ZOOMIES', 266, VIEW_H + 13);
+      g.fillText('HAIRBALLS', 266, VIEW_H + 13);
       g.font = '8px serif';
       for (let i = 0; i < 9; i++) g.fillText(i < lives ? '❤️' : '🖤', 9 + (i % 5) * 20, VIEW_H + 23 + Math.floor(i / 5) * 10);
       g.font = 'bold 18px monospace';
       g.fillStyle = '#d8281c';
       g.fillText(String(treats).padStart(3, '0'), 215, VIEW_H + 33);
-      g.fillStyle = '#111';
-      g.fillRect(266, VIEW_H + 20, 46, 8);
-      g.fillStyle = '#d8281c';
-      g.fillRect(267, VIEW_H + 21, Math.round(44 * zoomies), 6);
+      g.font = 'bold 18px monospace';
+      g.fillStyle = hairballs ? '#d8281c' : '#5a5d61';
+      g.fillText(String(hairballs).padStart(2, '0'), 272, VIEW_H + 33);
       g.fillStyle = '#161718';
       g.fillRect(133, VIEW_H + 3, 54, 35);
       g.save();
@@ -544,7 +664,7 @@ export default function NineLives({ onClose, onShare }: { onClose: () => void; o
         <canvas ref={canvas} width={W} height={H} className="nl-canvas" />
         <div className="nl-bar">
           <span className="nl-title">NINE LIVES</span>
-          <span className="nl-help">WASD or arrows to move · Shift for zoomies · catch the laser, then find the door · drag on phones</span>
+          <span className="nl-help">WASD or arrows to move · Space or click: hairball · catch the laser, then find the door · phones: drag to move, tap to fire</span>
           <button onClick={toggleMute} aria-label={muted ? 'Sound on' : 'Mute'} title="Mute (M)">
             {muted ? '🔇' : '🔊'}
           </button>
