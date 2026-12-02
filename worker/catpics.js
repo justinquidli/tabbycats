@@ -15,7 +15,8 @@ const THRESHOLD = 0.25;
 // call a cat goes to a small vision model: "is there a cat?". About 5 of Workers AI's 10,000 free daily
 // units a photo, capped per day so a flood of photos can't spend them all.
 const VISION = '@cf/mistralai/mistral-small-3.1-24b-instruct';
-const SECOND_OPINIONS_A_DAY = 1500;
+const CLOSE_CALL = 0.02;
+const SECOND_OPINIONS_A_DAY = 150;
 
 // The image's type, from its first bytes (the vision model is sent it as a data: URL)
 function imageType(b) {
@@ -101,11 +102,11 @@ export async function classify(env, raw) {
   const labels = await env.AI.run(MODEL, { image: [...bytes] });
   const score = labels.filter((l) => CAT.test(l.label)).reduce((s, l) => s + l.score, 0);
   if (score >= THRESHOLD) return { cat: true, score, top: labels[0]?.label };
-  // Not a clear cat: ask the vision model, which sees small cats in busy photos the classifier
-  // misses (a girl holding a cat on a cobbled street: "tricycle" 75%, no cat label at all).
-  // A failure there just means no.
-  const second = await looksLikeCat(env, bytes).catch(() => false);
-  return { cat: second, score, top: labels[0]?.label, second: true };
+  // A close call: ask the vision model (a failure there just means no). Only close calls: the vision
+  // model costs far more of the daily AI allowance than the classifier, and asking it about every
+  // photo used the whole day's allowance in hours (Dec 3).
+  const second = score >= CLOSE_CALL && (await looksLikeCat(env, bytes).catch(() => false));
+  return { cat: second, score, top: labels[0]?.label, second: score >= CLOSE_CALL };
 }
 
 // Answers live in Cloudflare's cache (free and unlimited), not KV: thousands of images a day
@@ -118,16 +119,21 @@ async function sha(s) {
 }
 
 /** Is there a cat in this picture? Asked once per image, the answer kept for everyone for 30 days. */
+const outKey = () => new Request(`https://catpics.tabbycats.party/__ai-out/${new Date().toISOString().slice(0, 10)}`);
+
 export async function isCatPhoto(env, u) {
   const key = `cp:${await sha(u)}`;
   const hit = await caches.default.match(cacheKey(key));
   if (hit) return (await hit.text()) === '1';
+  // The day's AI allowance is used up: don't keep asking (and failing) until it resets at midnight UTC
+  if (await caches.default.match(outKey())) return false;
   try {
     const { cat } = await classify(env, u);
     await caches.default.put(cacheKey(key), new Response(cat ? '1' : '0', { headers: { 'cache-control': `max-age=${30 * DAY}` } }));
     return cat;
   } catch (e) {
     console.log('catpics failed', u, String(e));
+    if (/4006|daily free allocation/.test(String(e))) await caches.default.put(outKey(), new Response('1', { headers: { 'cache-control': 'max-age=90000' } }));
     return false; // not remembered, so it's tried again later
   }
 }

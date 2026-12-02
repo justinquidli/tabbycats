@@ -348,7 +348,7 @@ async function channelPage(request, env, ctx, id) {
 export default {
   // Every 5 minutes: look at new photos for cats (see cats.js)
   async scheduled(event, env, ctx) {
-    ctx.waitUntil(scanCatPhotos(env, true));
+    ctx.waitUntil(scanCatPhotos(env));
   },
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
@@ -380,12 +380,10 @@ export default {
     }
     if (request.method === 'GET' && url.pathname === '/api/race') return signinRace(request, env, ctx);
     if (request.method === 'GET' && url.pathname === '/api/cats') return catsHistory(env, ctx);
-    if (request.method === 'POST' && url.pathname === '/api/cats/scan') {
-      // A visitor's Cats tab asks for a look at new photos (at most every 5 minutes, in its own call so
-      // it has the request budget to itself)
-      if (request.headers.get('sec-fetch-site') !== 'same-origin') return new Response(null, { status: 403 });
-      ctx.waitUntil(scanCatPhotos(env).catch((e) => console.log('cat scan failed', String(e))));
-      return new Response(null, { status: 204 });
+    if (request.method === 'POST' && url.pathname === '/__internal/catpics') {
+      // The every-minute photo scan's batches (worker/cats.js): only the Worker itself knows the key
+      if (!env.INTERNAL_KEY || request.headers.get('x-internal-key') !== env.INTERNAL_KEY) return new Response(null, { status: 404 });
+      return catPics(request, env);
     }
     if (request.method === 'POST' && url.pathname === '/api/feeds') {
       if (request.headers.get('origin') !== `https://${CANONICAL}`) return json({ error: 'Forbidden' }, 403);

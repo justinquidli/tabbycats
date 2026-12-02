@@ -9,6 +9,10 @@
     "not_found_handling": "single-page-application"
   },
   "workers_dev": false,
+  // every minute: check the newest photos for cats (worker/cats.js)
+  "triggers": { "crons": ["*/2 * * * *"] },
+  // the Worker calling itself, so each batch of photo checks gets its own request budget
+  "services": [{ "binding": "SELF", "service": "tabbycats" }],
   "preview_urls": false,
   // per-visitor limits: 10 sign-in starts and 60 posts/likes a minute
   // shared feeds for short links (tabbycats.party/f/<id>)

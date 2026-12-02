@@ -1,7 +1,7 @@
 // The Cats feed's memory, so it isn't only what arrived while you had TabbyCats open:
-//  - Cat photos: every 5 minutes the server looks at the photos posted on both networks since the
-//    last look, asks the cat check about each (answers shared with everyone, see catpics.js), and keeps
-//    the cat ones for a day. Stored in KV only when a new cat turns up (a few writes a day).
+//  - Cat photos: every 2 minutes the server looks at the photos posted on both networks in the last
+//    ~2 minutes, asks the cat check about each (answers shared with everyone, see catpics.js), and
+//    keeps the cat ones for a day. Stored in KV only when a new cat turns up (a few writes a day).
 //  - Cat words in many languages: one set of searches every 10 minutes, shared by every visitor
 //    (instead of each visitor searching for themselves).
 // GET /api/cats returns both as cast ids, newest first; the app loads the casts and re-checks them.
@@ -10,9 +10,8 @@ import { isCatPhoto } from './catpics.js';
 const FARCASTER = 'https://snap.farcaster.xyz:3381';
 const HYPERSNAP = 'https://haatz.quilibrium.com';
 const BLOCK_SHIFT = 16384;
-const MAX_LOOK_BACK_BLOCKS = 1800; // about 30 minutes
-const NEW_PHOTOS_PER_RUN = 3; // a Worker call may make 50 outside requests: up to ~16 to read the networks, ~7 per photo
-const SCAN_EVERY = 60_000;
+const LOOK_BACK_BLOCKS = 140; // about 2 minutes and 20 seconds, so runs 2 minutes apart overlap a little
+const MAX_PHOTOS_PER_RUN = 30; // checked in batches of 6, each in its own call
 const KEEP = 24 * 3600_000;
 const MAX_KEPT = 300;
 const PHOTOS = 'cats:photos';
@@ -42,7 +41,7 @@ async function recentPhotoCasts(node, lookBack) {
   for (const s of info.shardInfos ?? []) {
     if (!s.shardId) continue;
     let from = Math.max(0, s.maxHeight - lookBack) * BLOCK_SHIFT;
-    for (let page = 0; page < 4; page++) {
+    for (let page = 0; page < 2; page++) {
       const d = await getJson(`${node}/v1/events?from_event_id=${from}&shard_index=${s.shardId}&pageSize=1000`);
       const events = d.events ?? [];
       for (const e of events) {
@@ -60,38 +59,33 @@ async function recentPhotoCasts(node, lookBack) {
   return out;
 }
 
-// Where this location's look got to: the time of the newest photo checked, and when it last ran
-// (Cache API: free, no KV writes). Each run checks the oldest unchecked photos after that point, so
-// a busy few minutes is caught up over the next runs instead of skipped.
-const cursorKey = new Request('https://tabbycats.party/__cats/cursor');
+// Check a batch of photos in a separate call (the Worker calling itself), so every batch gets its own
+// request budget: a call may make 50 outside requests, and each photo can take ~7.
+async function checkBatch(env, urls) {
+  try {
+    const r = await env.SELF.fetch('https://tabbycats.party/__internal/catpics', {
+      method: 'POST',
+      headers: { 'x-internal-key': env.INTERNAL_KEY, 'content-type': 'application/json' },
+      body: JSON.stringify({ urls }),
+    });
+    return new Set(r.ok ? (await r.json()).cats ?? [] : []);
+  } catch {
+    return new Set();
+  }
+}
 
-/** Check the next few new photos for cats (at most every minute; started by Cats tabs being open). */
-export async function scanCatPhotos(env, force = false) {
-  const hit = await caches.default.match(cursorKey);
-  const prev = hit ? await hit.json().catch(() => null) : null;
-  const now = Date.now();
-  if (!force && prev && now - prev.ran < SCAN_EVERY) return;
-  // Not more than 30 minutes behind: older than that isn't news any more
-  const since = Math.max(prev?.upTo ?? 0, now - 30 * 60_000);
-  const lookBack = Math.min(MAX_LOOK_BACK_BLOCKS, Math.ceil((now - since) / 1000) + 30);
-  await caches.default.put(cursorKey, new Response(JSON.stringify({ ran: now, upTo: prev?.upTo ?? since }), { headers: { 'cache-control': 'max-age=7200' } }));
-  const found = (await Promise.all([FARCASTER, HYPERSNAP].map((n) => recentPhotoCasts(n, lookBack).catch(() => [])))).flat();
+/** Every 2 minutes: check the photos posted in the last ~2 minutes for cats, and keep the cat ones. */
+export async function scanCatPhotos(env) {
+  const found = (await Promise.all([FARCASTER, HYPERSNAP].map((n) => recentPhotoCasts(n, LOOK_BACK_BLOCKS).catch(() => [])))).flat();
   const kept = (await env.FEEDS.get(PHOTOS, 'json').catch(() => null)) ?? [];
   const known = new Set(kept.map((c) => c.hash));
-  const waiting = [...new Map(found.filter((c) => c.ts > since && !known.has(c.hash)).map((c) => [c.hash, c])).values()].sort((a, b) => a.ts - b.ts);
-  const fresh = waiting.slice(0, NEW_PHOTOS_PER_RUN);
-  const cats = [];
-  for (const c of fresh) {
-    for (const u of c.urls.slice(0, 2)) {
-      if (await isCatPhoto(env, u)) {
-        cats.push({ fid: c.fid, hash: c.hash, ts: c.ts });
-        break;
-      }
-    }
-  }
-  const upTo = fresh.length ? fresh[fresh.length - 1].ts : now - 60_000;
-  await caches.default.put(cursorKey, new Response(JSON.stringify({ ran: now, upTo }), { headers: { 'cache-control': 'max-age=7200' } }));
-  console.log('cat scan', JSON.stringify({ lookBack, waiting: waiting.length, checked: fresh.length, cats: cats.length }));
+  const fresh = [...new Map(found.filter((c) => !known.has(c.hash)).map((c) => [c.hash, c])).values()].slice(0, MAX_PHOTOS_PER_RUN);
+  const urls = [...new Set(fresh.flatMap((c) => c.urls.slice(0, 2)))];
+  const batches = [];
+  for (let i = 0; i < urls.length; i += 6) batches.push(urls.slice(i, i + 6));
+  const yes = new Set((await Promise.all(batches.map((b) => checkBatch(env, b)))).flatMap((s) => [...s]));
+  const cats = fresh.filter((c) => c.urls.some((u) => yes.has(u))).map(({ fid, hash, ts }) => ({ fid, hash, ts }));
+  console.log('cat scan', JSON.stringify({ photos: fresh.length, checked: urls.length, cats: cats.length }));
   const cutoff = Date.now() - KEEP;
   const stale = kept.some((c) => c.ts < cutoff);
   if (!cats.length && !stale) return;
