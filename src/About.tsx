@@ -4,6 +4,7 @@ import { makeBoardLink } from './board';
 import type { AppState } from './store';
 import { HYPERSNAP_NODES, NETWORKS, type Network, switchHypersnapNode } from './api';
 import { Logo } from './logo';
+import { Window } from './Window';
 
 type Status = 'checking' | 'live' | 'down';
 
@@ -100,18 +101,8 @@ function MoveBoard({ state }: { state: AppState }) {
 }
 
 export function AboutModal({ state, onClose }: { state: AppState; onClose: () => void }) {
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
-
   return (
-    <div className="modal-backdrop" onClick={onClose}>
-      <div className="modal about" role="dialog" aria-modal="true" aria-label="About TabbyCats" onClick={(e) => e.stopPropagation()}>
-        <button className="modal-close" aria-label="Close" onClick={onClose}>
-          ×
-        </button>
+    <Window label="About TabbyCats" className="about" onClose={onClose}>
         <Logo className="about-logo" />
         <h2>TabbyCats</h2>
         <p className="about-tagline">Curate multiple feeds on Farcaster &amp; Hypersnap as tabs in a single client, meow! 😺</p>
@@ -168,7 +159,6 @@ export function AboutModal({ state, onClose }: { state: AppState; onClose: () =>
             Forkcaster
           </a>
         </p>
-      </div>
-    </div>
+    </Window>
   );
 }

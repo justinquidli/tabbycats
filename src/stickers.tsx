@@ -5,6 +5,7 @@
 // Packs live only in this browser. Accusation stickers (a pack's "charges", like the Network
 // Code pack's) are grouped under their own NSFNS heading: not safe for Network School.
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { Window } from './Window';
 
 const STORE = 'tabbycats:stickers';
 // Our own pack: the one pack that comes installed (removable like any other). Served from this
@@ -116,13 +117,8 @@ export function StickerPackModal({ manifestUrl, onClose }: { manifestUrl: string
   const [error, setError] = useState('');
   const [have, setHave] = useState(() => loadPacks().some((p) => p.manifestUrl === manifestUrl));
   const [copied, setCopied] = useState(false);
-  const close = useRef(onClose); // the parent passes a new function each render: don't refetch for that
-  close.current = onClose;
   useEffect(() => {
     fetchPack(manifestUrl).then(setPack, (e) => setError((e as Error).message));
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && close.current();
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
   }, [manifestUrl]);
   const add = () => {
     if (!pack) return;
@@ -130,11 +126,7 @@ export function StickerPackModal({ manifestUrl, onClose }: { manifestUrl: string
     setHave(true);
   };
   return (
-    <div className="modal-backdrop" onClick={onClose}>
-      <div className="modal sticker-pack-modal" role="dialog" aria-modal="true" aria-label="Sticker pack" onClick={(e) => e.stopPropagation()}>
-        <button className="modal-close" aria-label="Close" onClick={onClose}>
-          ×
-        </button>
+    <Window label="Sticker pack" className="sticker-pack-modal" onClose={onClose}>
         {!pack && !error && <p className="hint">Loading sticker pack…</p>}
         {error && <p className="error">{error}</p>}
         {pack && (
@@ -172,8 +164,7 @@ export function StickerPackModal({ manifestUrl, onClose }: { manifestUrl: string
             {have && <p className="hint">It's in your stickers, under the Sticker button when you write a cast.</p>}
           </>
         )}
-      </div>
-    </div>
+    </Window>
   );
 }
 

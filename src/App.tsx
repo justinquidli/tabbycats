@@ -23,6 +23,7 @@ import { useRace } from './race';
 import { type Why, track } from './funnel';
 import { Logo } from './logo';
 import { useColumnDrag } from './drag';
+import { Window } from './Window';
 
 const ALL_NETWORKS = Object.keys(NETWORKS) as Network[];
 
@@ -472,11 +473,7 @@ export default function App() {
   const [signInHere, setSignInHere] = useState<SignedIn[]>([]);
   const stillToSignIn = signInHere.filter((a) => accounts[a.network]?.fid !== a.fid);
   const boardModal = board && (
-    <div className="modal-backdrop" onClick={() => setBoard(null)}>
-      <div className="modal shared-feed" role="dialog" aria-modal="true" aria-label="Board from another device" onClick={(e) => e.stopPropagation()}>
-        <button className="modal-close" aria-label="Close" onClick={() => setBoard(null)}>
-          ×
-        </button>
+    <Window label="Board from another device" className="shared-feed" onClose={() => setBoard(null)}>
         <div className="shared-emoji">🐾</div>
         {'error' in board ? (
           <>
@@ -521,8 +518,7 @@ export default function App() {
             </p>
           </>
         )}
-      </div>
-    </div>
+    </Window>
   );
 
   const sharedModal = incoming && (

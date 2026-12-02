@@ -6,6 +6,7 @@ import { useWrite } from './account';
 import { ColumnView, EmojiField, HandleForm, MemberEditor, WordsEditor, about, graphNetwork } from './Column';
 import { SOURCES, type Source } from './sources';
 import { type Column, LINKCAST_ICON } from './store';
+import { Window } from './Window';
 
 const TITLES: Record<Column['kind'], string> = {
   all: 'Straight from Tap',
@@ -65,19 +66,10 @@ export function NewFeed({ initial, muted, onMute, onCreate, onCancel }: Props) {
 
   // Closing by accident shouldn't lose what you've picked: outside clicks only close an untouched dialog
   const touched = col !== initial;
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && !e.defaultPrevented && onCancel();
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onCancel]);
 
   const handleLabel = col.kind === 'following' ? 'Whose follows' : col.kind === 'favorites' ? 'Whose likes' : 'Whose notifications';
   return (
-    <div className="modal-backdrop" onClick={touched ? undefined : onCancel}>
-      <div className="modal new-feed" role="dialog" aria-modal="true" aria-label={`New ${TITLES[col.kind]}`} onClick={(e) => e.stopPropagation()}>
-        <button className="modal-close" aria-label="Close" onClick={onCancel}>
-          ×
-        </button>
+    <Window label={`New ${TITLES[col.kind]}`} className="new-feed" onClose={onCancel} closeOnBackdrop={!touched}>
         <header className="nf-head">
           <span className="nf-icon" aria-hidden>
             {col.kind === 'channel' && col.channel?.image ? (
@@ -200,7 +192,6 @@ export function NewFeed({ initial, muted, onMute, onCreate, onCancel }: Props) {
             Add to board
           </button>
         </footer>
-      </div>
-    </div>
+    </Window>
   );
 }

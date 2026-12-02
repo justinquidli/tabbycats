@@ -5,7 +5,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { ColumnView } from './Column';
 import { type ChannelInfo, channelLink, getChannel } from './channels';
 import { type Column, newId } from './store';
-import { useLayer } from './layers';
+import { Window } from './Window';
 
 const count = (n?: number) => (n === undefined ? '' : n >= 10000 ? `${Math.round(n / 1000)}k` : n >= 1000 ? `${(n / 1000).toFixed(1)}k` : String(n));
 
@@ -30,22 +30,11 @@ export function ChannelView({
   behind?: boolean; // another window is showing over it: stay loaded, out of sight
   onClose: () => void;
 }) {
-  const layer = useLayer();
   const [info, setInfo] = useState<ChannelInfo | null | undefined>(undefined);
   const [copied, setCopied] = useState(false);
   useEffect(() => {
     getChannel(id).then(setInfo);
   }, [id]);
-  useEffect(() => {
-    // Escape steps back when there's somewhere to go back to, otherwise closes
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape' || !layer.isTop()) return;
-      e.stopImmediatePropagation();
-      (onBack ?? onClose)();
-    };
-    window.addEventListener('keydown', onKey, true);
-    return () => window.removeEventListener('keydown', onKey, true);
-  }, [layer, onBack, onClose]);
 
   const col: Column | null = useMemo(
     () =>
@@ -68,11 +57,7 @@ export function ChannelView({
   const onBoard = !!info && hasTab(info.url);
 
   return (
-    <div className="modal-backdrop" style={{ zIndex: layer.z, display: behind ? 'none' : undefined }} onClick={onClose}>
-      <div className="modal profile-view channel-view" role="dialog" aria-modal="true" aria-label={`/${id}`} onClick={(e) => e.stopPropagation()}>
-        <button className="modal-close" aria-label="Close" onClick={onClose}>
-          ×
-        </button>
+    <Window label={`/${id}`} className="profile-view channel-view" onClose={onClose} onBack={onBack} behind={behind}>
         {onBack && (
           <button className="pv-back" onClick={onBack}>
             ‹ {backLabel ?? 'Back'}
@@ -114,7 +99,6 @@ export function ChannelView({
             </div>
           </>
         )}
-      </div>
-    </div>
+    </Window>
   );
 }

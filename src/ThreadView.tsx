@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import { type Cast, type Network, getReplies } from './api';
 import { CastCard, findCast } from './CastCard';
 import { mergeByHash } from './sources';
-import { useLayer } from './layers';
+import { Window } from './Window';
 
 export const openThread = (cast: Cast) => window.dispatchEvent(new CustomEvent('tabbycats:thread', { detail: cast }));
 
@@ -28,7 +28,6 @@ export function ThreadView({
   behind?: boolean; // another window is showing over it: stay loaded, out of sight
   onClose: () => void;
 }) {
-  const layer = useLayer();
   const [above, setAbove] = useState<Cast[]>([]); // oldest first
   const [climbing, setClimbing] = useState(!!cast.parent);
   const [missing, setMissing] = useState(false); // an earlier cast was deleted or can't be found
@@ -82,22 +81,11 @@ export function ThreadView({
     if (!moved.current) focus.current?.scrollIntoView({ block: 'start' });
   }, [above.length, cast.hash]);
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape' || !layer.isTop()) return;
-      e.stopImmediatePropagation();
-      (onBack ?? onClose)(); // step back when there's somewhere to go back to
-    };
-    window.addEventListener('keydown', onKey, true);
-    return () => window.removeEventListener('keydown', onKey, true);
-  }, [layer, onBack, onClose]);
-
   const hidden = (c: Cast) => muted.has(`farcaster:${c.fid}`) || muted.has(`hypersnap:${c.fid}`);
   const shownReplies = (replies ?? []).filter((c) => !hidden(c));
 
   return (
-    <div className="modal-backdrop" style={{ zIndex: layer.z, display: behind ? 'none' : undefined }} onClick={onClose}>
-      <div className="modal thread-view" role="dialog" aria-modal="true" aria-label="Thread" onClick={(e) => e.stopPropagation()}>
+    <Window label="Thread" className="thread-view" onClose={onClose} onBack={onBack} behind={behind} closeButton={false}>
         <header className="tv-head">
           {onBack ? (
             <button className="tv-back" onClick={onBack} aria-label={`Back to ${backLabel ?? 'the last window'}`}>
@@ -127,7 +115,6 @@ export function ThreadView({
             <CastCard key={c.hash} cast={c} onMute={onMute} inThread />
           ))}
         </div>
-      </div>
-    </div>
+    </Window>
   );
 }

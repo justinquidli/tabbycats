@@ -7,8 +7,8 @@ import { useProfile } from './CastCard';
 import { ColumnView } from './Column';
 import { TipButton } from './tips';
 import { type Column, newId } from './store';
-import { useLayer } from './layers';
 import { FollowButton, FollowsYou } from './follow';
+import { Window } from './Window';
 
 export const openProfile = (network: Network, fid: number) => window.dispatchEvent(new CustomEvent('tabbycats:profile', { detail: { network, fid } }));
 
@@ -37,23 +37,12 @@ export function ProfileView({
   behind?: boolean; // another window is showing over it: stay loaded, out of sight
   onClose: () => void;
 }) {
-  const layer = useLayer();
   const p = useProfile(network, fid);
   const [card, setCard] = useState<Card | null | undefined>(undefined);
   const [replies, setReplies] = useState(false);
   useEffect(() => {
     getProfileCard(fid).then(setCard);
   }, [fid]);
-  useEffect(() => {
-    // Escape steps back when there's somewhere to go back to, otherwise closes
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape' || !layer.isTop()) return;
-      e.stopImmediatePropagation();
-      (onBack ?? onClose)();
-    };
-    window.addEventListener('keydown', onKey, true);
-    return () => window.removeEventListener('keydown', onKey, true);
-  }, [layer, onBack, onClose]);
 
   const name = p?.display || (p?.username ? `@${p.username}` : `fid ${fid}`);
   // Their feed is a custom feed with just them in it, so casts behave exactly as in any tab
@@ -73,11 +62,7 @@ export function ProfileView({
   const link = p?.username ? `https://farcaster.xyz/${p.username}` : `https://quilcast.com/u/${fid}`; // same as the profile card
 
   return (
-    <div className="modal-backdrop" style={{ zIndex: layer.z, display: behind ? 'none' : undefined }} onClick={onClose}>
-      <div className="modal profile-view" role="dialog" aria-modal="true" aria-label={`${name}'s profile`} onClick={(e) => e.stopPropagation()}>
-        <button className="modal-close" aria-label="Close" onClick={onClose}>
-          ×
-        </button>
+    <Window label={`${name}'s profile`} className="profile-view" onClose={onClose} onBack={onBack} behind={behind}>
         {onBack && (
           <button className="pv-back" onClick={onBack}>
             ‹ {backLabel ?? 'Back'}
@@ -118,7 +103,6 @@ export function ProfileView({
         <div className="pv-feed">
           <ColumnView preview col={col} index={0} count={1} justAdded={false} muted={muted} onMute={onMute} onChange={() => {}} onRemove={() => {}} onMove={() => {}} />
         </div>
-      </div>
-    </div>
+    </Window>
   );
 }

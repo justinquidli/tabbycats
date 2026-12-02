@@ -5,6 +5,7 @@ import { type Network, type Profile, getProfile } from './api';
 import { SOURCES, type Source } from './sources';
 import type { Column, Credit } from './store';
 import { cleanWords, describeWords } from './keywords';
+import { Window } from './Window';
 
 export interface SharedFeed {
   name: string;
@@ -177,11 +178,7 @@ export function SharedFeedModal({
   const more = feed.fids.length - names.length;
 
   return (
-    <div className="modal-backdrop" onClick={onClose}>
-      <div className="modal shared-feed" role="dialog" aria-modal="true" aria-label="Add shared feed" onClick={(e) => e.stopPropagation()}>
-        <button className="modal-close" aria-label="Close" onClick={onClose}>
-          ×
-        </button>
+    <Window label="Add shared feed" className="shared-feed" onClose={onClose}>
         <div className="shared-emoji">{feed.emoji}</div>
         <h2>{feed.name}</h2>
         {feed.by && byName && <p className="shared-by">🐾 Paw-picked by @{byName}</p>}
@@ -211,7 +208,6 @@ export function SharedFeedModal({
               : "It stays in sync with the curator's list, so new accounts show up on their own."
             : `It becomes your own copy. Edit it however you like${feed.by && byName ? `, and @${byName} stays credited` : ''}.`}
         </p>
-      </div>
-    </div>
+    </Window>
   );
 }

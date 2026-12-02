@@ -10,9 +10,9 @@ import { type Pack, type Sticker, StickerPicker, stickerEmbed } from './stickers
 import { createKey, deleteKey, importKey } from './vault';
 import { mentionAt, useMentionSuggestions } from './mentions';
 import { ChannelPicker, channelAt, useChannelSuggestions } from './channels';
-import { useLayer } from './layers';
 import { type Why, track } from './funnel';
 import type { Channel } from './store';
+import { Window } from './Window';
 
 export interface Account {
   fid: number;
@@ -137,23 +137,10 @@ export const WriteContext = createContext<WriteApi>({
 export const useWrite = () => useContext(WriteContext);
 
 function Modal({ label, onClose, className = '', children }: { label: string; onClose: () => void; className?: string; children: React.ReactNode }) {
-  // Stacks with the thread and profile windows: opened from one of them, it sits on top, and Escape closes it first
-  const layer = useLayer();
-  useEffect(() => {
-    // Bubbling, not capturing: Escape inside the composer (closing the @mention list) stays there
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && layer.isTop() && onClose();
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onClose, layer]);
   return (
-    <div className="modal-backdrop" style={{ zIndex: layer.z }} onClick={onClose}>
-      <div className={`modal ${className}`} role="dialog" aria-modal="true" aria-label={label} onClick={(e) => e.stopPropagation()}>
-        <button className="modal-close" aria-label="Close" onClick={onClose}>
-          ×
-        </button>
-        {children}
-      </div>
-    </div>
+    <Window label={label} className={className} onClose={onClose}>
+      {children}
+    </Window>
   );
 }
 

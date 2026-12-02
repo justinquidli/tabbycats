@@ -10,6 +10,7 @@ import { createPortal } from 'react-dom';
 import { useWrite } from './account';
 import { getSigner } from './vault';
 import { noteAction } from './stripes';
+import { Window } from './Window';
 
 const STORE = 'tabbycats:tips';
 const CONNECT = 'https://connect.quid.li';
@@ -337,29 +338,13 @@ function TipModal({ fid, cast, onClose }: { fid: number; cast?: Cast; onClose: (
   useEffect(() => {
     fetch('/api/tip/open', { method: 'POST' }).catch(() => {});
   }, []);
-  const close = useRef(onClose);
-  close.current = onClose;
-  useEffect(() => {
-    // Capture phase, so Escape closes only this window, not a dialog underneath (e.g. New feed)
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape') return;
-      e.preventDefault();
-      close.current();
-    };
-    window.addEventListener('keydown', onKey, true);
-    return () => window.removeEventListener('keydown', onKey, true);
-  }, []);
   useEffect(() => {
     if (saved) api<Status>('status', saved.key).then(setStatus, () => setStatus(null));
   }, [saved?.key]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const store = (s: Saved | null) => (save(s), setSaved(s));
   return (
-    <div className="modal-backdrop" onClick={onClose}>
-      <div className="modal tip-modal" role="dialog" aria-modal="true" aria-label="Treat" onClick={(e) => e.stopPropagation()}>
-        <button className="modal-close" aria-label="Close" onClick={onClose}>
-          ×
-        </button>
+    <Window label="Treat" className="tip-modal" onClose={onClose}>
         {canReceive === false && <NotSetUp who={who} cast={cast} onClose={onClose} />}
         {canReceive === null && <p className="hint">Checking…</p>}
         {canReceive && view === 'setup' && <Setup onDone={(s, st) => (store(s), setStatus(st), setView('tip'))} onCancel={onClose} />}
@@ -374,8 +359,7 @@ function TipModal({ fid, cast, onClose }: { fid: number; cast?: Cast; onClose: (
           />
         )}
         <PoweredBy />
-      </div>
-    </div>
+    </Window>
   );
 }
 
@@ -928,27 +912,11 @@ interface Replier {
 
 function ThankModal({ cast, onClose }: { cast: Cast; onClose: () => void }) {
   const [saved, setSaved] = useState(load);
-  const close = useRef(onClose);
-  close.current = onClose;
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape') return;
-      e.preventDefault();
-      close.current();
-    };
-    window.addEventListener('keydown', onKey, true);
-    return () => window.removeEventListener('keydown', onKey, true);
-  }, []);
   return (
-    <div className="modal-backdrop" onClick={onClose}>
-      <div className="modal tip-modal thank-modal" role="dialog" aria-modal="true" aria-label="Treat every account that engaged" onClick={(e) => e.stopPropagation()}>
-        <button className="modal-close" aria-label="Close" onClick={onClose}>
-          ×
-        </button>
+    <Window label="Treat every account that engaged" className="tip-modal thank-modal" onClose={onClose}>
         {saved ? <Thank saved={saved} cast={cast} onClose={onClose} onSpent={(usd) => { const next = { ...(load() ?? saved), spent: (load() ?? saved).spent + usd }; save(next); setSaved(next); }} /> : <Setup onDone={(s) => (save(s), setSaved(s))} onCancel={onClose} />}
         <PoweredBy />
-      </div>
-    </div>
+    </Window>
   );
 }
 
@@ -1229,11 +1197,7 @@ export function ReceiveModal({ onClose }: { onClose: () => void }) {
   const native = !!hs && hs.fid >= 2 ** 32;
   const farcasterOnly = !native && Object.values(write.accounts).some((a) => a && a.fid < 2 ** 32);
   return (
-    <div className="modal-backdrop" onClick={onClose}>
-      <div className="modal tip-modal" role="dialog" aria-modal="true" aria-label="Receive treats" onClick={(e) => e.stopPropagation()}>
-        <button className="modal-close" aria-label="Close" onClick={onClose}>
-          ×
-        </button>
+    <Window label="Receive treats" className="tip-modal" onClose={onClose}>
         {farcasterOnly ? (
           <>
             <div className="tip-icon">🐟</div>
@@ -1261,8 +1225,7 @@ export function ReceiveModal({ onClose }: { onClose: () => void }) {
           </>
         )}
         <PoweredBy />
-      </div>
-    </div>
+    </Window>
   );
 }
 
