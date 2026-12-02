@@ -211,16 +211,39 @@ class Sounds {
     s.connect(f).connect(gn).connect(a.destination);
     s.start(t);
   }
-  // the vacuum, stunned: a hollow plastic bonk
+  // a dog's bark: a rough, low burst
+  bark() {
+    const a = this.ac();
+    if (!a) return;
+    [0, 0.16].forEach((d) => {
+      const t = a.currentTime + d;
+      const o = a.createOscillator();
+      const f = a.createBiquadFilter();
+      const gn = a.createGain();
+      o.type = 'sawtooth';
+      o.frequency.setValueAtTime(260, t);
+      o.frequency.exponentialRampToValueAtTime(140, t + 0.12);
+      f.type = 'bandpass';
+      f.frequency.value = 700;
+      f.Q.value = 1.5;
+      gn.gain.setValueAtTime(0.0, t);
+      gn.gain.linearRampToValueAtTime(0.4, t + 0.015);
+      gn.gain.exponentialRampToValueAtTime(0.001, t + 0.13);
+      o.connect(f).connect(gn).connect(a.destination);
+      o.start(t);
+      o.stop(t + 0.14);
+    });
+  }
+  // a dog's yelp: a quick high cry falling away
   bonk() {
     const a = this.ac();
     if (!a) return;
     const t = a.currentTime;
     const o = a.createOscillator();
     const gn = a.createGain();
-    o.type = 'sine';
-    o.frequency.setValueAtTime(220, t);
-    o.frequency.exponentialRampToValueAtTime(70, t + 0.25);
+    o.type = 'triangle';
+    o.frequency.setValueAtTime(1300, t);
+    o.frequency.exponentialRampToValueAtTime(500, t + 0.25);
     gn.gain.setValueAtTime(0.5, t);
     gn.gain.exponentialRampToValueAtTime(0.001, t + 0.3);
     o.connect(gn).connect(a.destination);
@@ -247,9 +270,9 @@ class Sounds {
   }
 }
 
-type Thing = { kind: 'cucumber' | 'vacuum' | 'fish' | 'laser'; x: number; y: number; vx?: number; vy?: number; alive: boolean; phase?: number; stunnedUntil?: number };
+type Thing = { kind: 'cucumber' | 'dog' | 'fish' | 'laser'; x: number; y: number; vx?: number; vy?: number; alive: boolean; phase?: number; stunnedUntil?: number };
 type Hairball = { x: number; y: number; dx: number; dy: number; life: number };
-const EMOJI = { cucumber: '🥒', vacuum: '🤖', fish: '🐟', laser: '' } as const;
+const EMOJI = { cucumber: '🥒', dog: '🐕', fish: '🐟', laser: '' } as const;
 
 export default function NineLives({ onClose, onShare }: { onClose: () => void; onShare: (text: string) => void }) {
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -289,6 +312,8 @@ export default function NineLives({ onClose, onShare }: { onClose: () => void; o
     let treats = 0;
     let hairballs = 12; // ammo: each 🐟 coughs up 3 more
     let cooldownUntil = 0;
+    let nextBark = 0;
+    const startedAt = performance.now(); // for the objective shown at the start
     let flickUntil = 0; // the paw jerks up when you fire
     const shots: Hairball[] = [];
     let hurtUntil = 0;
@@ -298,7 +323,7 @@ export default function NineLives({ onClose, onShare }: { onClose: () => void; o
     const things: Thing[] = [
       { kind: 'cucumber', x: 4.0, y: 3.5, vx: 0.9, alive: true },
       { kind: 'cucumber', x: 9.5, y: 2.6, vy: 0.7, alive: true },
-      { kind: 'vacuum', x: 10.5, y: 4.2, alive: true },
+      { kind: 'dog', x: 10.5, y: 4.2, alive: true },
       { kind: 'fish', x: 6.5, y: 6.5, alive: true },
       { kind: 'fish', x: 3.0, y: 2.5, alive: true },
       { kind: 'fish', x: 11.0, y: 2.5, alive: true },
@@ -382,10 +407,14 @@ export default function NineLives({ onClose, onShare }: { onClose: () => void; o
             else t.x = nx2;
             if (solid(t.x, ny2) || ny2 > 4.6) t.vy = -(t.vy ?? 0);
             else t.y = ny2;
-          } else if (t.kind === 'vacuum' && now < (t.stunnedUntil ?? 0)) {
-            // stunned by a hairball: sits there, dizzy
-          } else if (t.kind === 'vacuum') {
-            // creeps toward you, a bit slower than you walk
+          } else if (t.kind === 'dog' && now < (t.stunnedUntil ?? 0)) {
+            // hit by a hairball: sits there, dizzy
+          } else if (t.kind === 'dog') {
+            // chases you, a bit slower than you walk, barking now and then when it's close
+            if (Math.hypot(me.x - t.x, me.y - t.y) < 4 && now > nextBark) {
+              s.bark();
+              nextBark = now + 2500 + Math.random() * 2500;
+            }
             const dx = me.x - t.x;
             const dy = me.y - t.y;
             const d = Math.hypot(dx, dy) || 1;
@@ -411,7 +440,7 @@ export default function NineLives({ onClose, onShare }: { onClose: () => void; o
             doorOpen = true;
             s.purr(0.9);
             s.meow(1.25, 0.3);
-          } else if (now > hurtUntil && !(t.kind === 'vacuum' && now < (t.stunnedUntil ?? 0))) {
+          } else if (now > hurtUntil && !(t.kind === 'dog' && now < (t.stunnedUntil ?? 0))) {
             lives -= 1;
             hurtUntil = now + 1200;
             flash = 1;
@@ -419,7 +448,7 @@ export default function NineLives({ onClose, onShare }: { onClose: () => void; o
             if (lives <= 0) finish(false);
           }
         }
-        // hairballs fly until they hit a wall, a cucumber (gone, +5) or the vacuum (stunned 3 s)
+        // hairballs fly until they hit a wall, a cucumber (gone, +5) or the dog (stunned 3 s)
         for (const h of shots) {
           h.x += h.dx * dt;
           h.y += h.dy * dt;
@@ -430,7 +459,7 @@ export default function NineLives({ onClose, onShare }: { onClose: () => void; o
             continue;
           }
           for (const t of things) {
-            if (!t.alive || (t.kind !== 'cucumber' && t.kind !== 'vacuum') || Math.hypot(t.x - h.x, t.y - h.y) > 0.4) continue;
+            if (!t.alive || (t.kind !== 'cucumber' && t.kind !== 'dog') || Math.hypot(t.x - h.x, t.y - h.y) > 0.4) continue;
             h.life = 0;
             if (t.kind === 'cucumber') {
               t.alive = false;
@@ -553,7 +582,7 @@ export default function NineLives({ onClose, onShare }: { onClose: () => void; o
           g.fillRect(cx - rad, cy - rad, rad * 2, rad * 2);
           continue;
         }
-        const scale = t.kind === 'vacuum' ? 0.6 : t.kind === 'fish' ? 0.32 : 0.5;
+        const scale = t.kind === 'dog' ? 0.55 : t.kind === 'fish' ? 0.32 : 0.5;
         const size = (VIEW_H / d) * scale;
         const bob = t.kind === 'fish' ? Math.sin(now / 250 + t.x) * 2 : 0;
         g.save();
@@ -562,7 +591,7 @@ export default function NineLives({ onClose, onShare }: { onClose: () => void; o
         g.textAlign = 'center';
         g.textBaseline = 'bottom';
         g.fillText(EMOJI[t.kind], cx, bottom + bob);
-        if (t.kind === 'vacuum' && now < (t.stunnedUntil ?? 0)) {
+        if (t.kind === 'dog' && now < (t.stunnedUntil ?? 0)) {
           g.font = `${Math.round(size * 0.4)}px serif`;
           g.fillText('💫', cx + Math.sin(now / 120) * size * 0.2, bottom - size * 0.95);
         }
@@ -637,6 +666,17 @@ export default function NineLives({ onClose, onShare }: { onClose: () => void; o
       g.textBaseline = 'middle';
       g.fillText(now < hurtUntil ? '🙀' : lives <= 3 ? '😿' : doorOpen ? '😸' : '😼', 160, VIEW_H + 21);
       g.restore();
+      if (!doorOpen && !over && now - startedAt < 5000) {
+        const fade = Math.min(1, (5000 - (now - startedAt)) / 800);
+        g.fillStyle = `rgba(0,0,0,${0.6 * fade})`;
+        g.fillRect(40, 54, 240, 34);
+        g.font = 'bold 9px monospace';
+        g.fillStyle = `rgba(255,226,122,${fade})`;
+        g.textAlign = 'center';
+        g.fillText('CATCH THE 🔴 LASER TO OPEN THE DOOR', 160, 68);
+        g.fillText('THEN ESCAPE! ⬅', 160, 80);
+        g.textAlign = 'left';
+      }
       if (doorOpen && !over) {
         g.font = 'bold 8px monospace';
         g.fillStyle = '#ffe27a';
