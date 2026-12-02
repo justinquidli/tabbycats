@@ -3,6 +3,7 @@ import QR from 'qrcode';
 import { makeBoardLink } from './board';
 import type { AppState } from './store';
 import { HYPERSNAP_NODES, NETWORKS, type Network, switchHypersnapNode } from './api';
+import { Logo } from './logo';
 
 type Status = 'checking' | 'live' | 'down';
 
@@ -111,7 +112,7 @@ export function AboutModal({ state, onClose }: { state: AppState; onClose: () =>
         <button className="modal-close" aria-label="Close" onClick={onClose}>
           ×
         </button>
-        <img className="about-logo" src="/pfp-2.png" alt="" />
+        <Logo className="about-logo" />
         <h2>TabbyCats</h2>
         <p className="about-tagline">Curate multiple feeds on Farcaster &amp; Hypersnap as tabs in a single client, meow! 😺</p>
 

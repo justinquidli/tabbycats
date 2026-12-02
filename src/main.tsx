@@ -1,6 +1,7 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import App from './App';
+import './race'; // the black cat, applied before the first paint
 import './styles.css';
 
 // After a deploy, an open tab can ask for code files that no longer exist. Reload once to pick up the new version.

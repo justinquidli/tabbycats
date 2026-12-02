@@ -44,11 +44,11 @@ export function useFollow(target: number) {
   return { accounts, net, me, rel, set, self: !!me && me.fid === target };
 }
 
-/** "Follows you" or "You follow each other", when either is true */
+/** "Follows you", when they do (whether you follow them back shows on the Follow button) */
 export function FollowsYou({ fid, quiet }: { fid: number; quiet?: boolean }) {
   const { rel, self } = useFollow(fid);
   if (self || !rel?.followsMe) return null;
-  return <span className={quiet ? 'follows-you-quiet' : 'follows-you'}>{rel.iFollow ? 'You follow each other' : 'Follows you'}</span>;
+  return <span className={quiet ? 'follows-you-quiet' : 'follows-you'}>Follows you</span>;
 }
 
 export function FollowButton({ fid, className = 'btn-quiet small' }: { fid: number; className?: string }) {

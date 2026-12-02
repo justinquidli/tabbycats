@@ -18,6 +18,8 @@ import { type Channel, type Column, type ColumnKind, STARTERS, type StarterKey, 
 import { ALL_SOURCES, SOURCES, type Source } from './sources';
 import { Stripes, stripeMessage, useNewStripe } from './stripes';
 import { ChannelPicker } from './channels';
+import { useRace } from './race';
+import { Logo } from './logo';
 import { useColumnDrag } from './drag';
 
 const ALL_NETWORKS = Object.keys(NETWORKS) as Network[];
@@ -124,7 +126,7 @@ function Welcome({ onStart }: { onStart: (picks: StarterKey[]) => void }) {
   return (
     <div className="welcome">
       <div className="welcome-card">
-        <img className="welcome-logo" src="/pfp-2.png" alt="TabbyCats" />
+        <Logo className="welcome-logo" alt="TabbyCats" />
         <h1>Welcome to TabbyCats</h1>
         <p className="welcome-lead">Curate multiple feeds on Farcaster &amp; Hypersnap as tabs in a single client, meow!</p>
         <div className="welcome-picks" role="group" aria-label="Start with these tabs">
@@ -548,7 +550,7 @@ export default function App() {
       <header className="topbar">
         <button className="brand" onClick={() => setShowAbout(true)} title="About TabbyCats">
           <span className="logo-wrap">
-            <img className="logo" src="/pfp-2.png" alt="" />
+            <Logo className="logo" />
             <RaceBadge />
           </span>
           <span className="wordmark">TabbyCats</span>
@@ -746,18 +748,21 @@ export default function App() {
 
 // Easter egg: the logo cat wears the emoji of the network more accounts signed in with
 // (⛩️ Farcaster, 🫰 Hypersnap). Hover it for the score.
+// When Hypersnap leads, the tabby turns black (see race.ts): the logo becomes a black cat too.
 function RaceBadge() {
-  const [race, setRace] = useState<{ farcaster: number; hypersnap: number } | null>(null);
-  useEffect(() => {
-    fetch('/api/race')
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d) => d && Number.isFinite(d.farcaster) && Number.isFinite(d.hypersnap) && setRace(d))
-      .catch(() => {});
-  }, []);
+  const { race, black, preview } = useRace();
+  if (preview && black && (!race || race.farcaster >= race.hypersnap)) {
+    const note = 'Preview: this is TabbyCats when Hypersnap leads the sign-ins';
+    return (
+      <span className="logo-badge" title={note} aria-label={note}>
+        🫰
+      </span>
+    );
+  }
   if (!race || race.farcaster === race.hypersnap) return null;
   const fc = race.farcaster > race.hypersnap;
   const [lead, trail] = fc ? [race.farcaster, race.hypersnap] : [race.hypersnap, race.farcaster];
-  const score = `${fc ? 'Farcaster' : 'Hypersnap'} leads the sign-ins, ${lead} to ${trail}`;
+  const score = `${fc ? 'Farcaster' : 'Hypersnap'} leads the sign-ins, ${lead} to ${trail}${fc ? '' : '. The tabby has turned black.'}`;
   return (
     <span className="logo-badge" title={score} aria-label={score}>
       {fc ? '⛩️' : '🫰'}

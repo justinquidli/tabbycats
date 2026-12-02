@@ -2925,6 +2925,7 @@ button.link {
   font-size: 11px;
   font-weight: 700;
   color: var(--burnt-orange);
+  white-space: nowrap;
 }
 .profile-card-top {
   flex-wrap: wrap;
@@ -3960,4 +3961,49 @@ main.board > section.column:not(.add-column):nth-of-type(even) .credit-tip {
 }
 .quote-chip:hover {
   border-color: var(--burnt-orange);
+}
+
+/* ── Black cat ─────────────────────────────────────────────────────────────────────────────
+   When Hypersnap leads the sign-in race, the tabby turns black: the whole app goes dark (for
+   everyone, until Farcaster takes the lead back). Preview: tabbycats.party/?blackcat */
+html.black-cat {
+  --golden-yellow: #120e0b; /* backdrop */
+  --peach: #221a15; /* columns */
+  --light-orange: #3a2a20;
+  --card: #2c221c;
+  --burnt-orange: #ea6a1e;
+  --persimmon: #ff8a3d;
+  --dark-orange: #d9aa80;
+  --ink: #f7ebdc;
+  --line: rgba(255, 214, 170, 0.14);
+  color-scheme: dark;
+}
+html.black-cat :is(input, select, .link-card, .composer textarea, .unlock textarea, .mention-list, .emoji-picker, .feed-description, .gif-picker, .tip-amounts input, .tip-address code, .sticker-picker, .tip-dollars, .treat-note) {
+  background: var(--card);
+  color: var(--ink);
+}
+html.black-cat main.board > section.column:not(.add-column):nth-of-type(even) {
+  background: #2b1d14; /* the striped tabs: a warmer shade, still dark */
+}
+html.black-cat main.board > section.column:not(.add-column):nth-of-type(even) .col-tools button:hover,
+html.black-cat main.board > section.column:not(.add-column):nth-of-type(even) .col-tools button.on,
+html.black-cat main.board > section.column:not(.add-column):nth-of-type(even) .col-move:hover:not(:disabled) {
+  background: #3d2a1d;
+}
+html.black-cat main.board > section.column:not(.add-column):nth-of-type(even) .credit-name,
+html.black-cat main.board > section.column:not(.add-column):nth-of-type(even) .credit-tip {
+  color: var(--persimmon);
+}
+html.black-cat .toast {
+  background: var(--ink);
+  color: var(--golden-yellow);
+}
+html.black-cat .modal-backdrop {
+  background: rgba(0, 0, 0, 0.6);
+}
+/* the moment it turns: a slow fade, not a flash */
+html.black-cat body,
+html.black-cat .column,
+html.black-cat article {
+  transition: background-color 0.8s ease, color 0.8s ease;
 }
