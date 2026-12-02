@@ -20,7 +20,7 @@ function ask(key: string) {
     batch = undefined;
     const now = [...asking].slice(0, 40);
     now.forEach((k) => asking.delete(k));
-    const res: Record<string, ViaApp | null> = await fetch(`/api/via?k=${now.join(',')}`)
+    const res: Record<string, ViaApp | null> = await fetch(`/api/via?v=2&k=${now.join(',')}`)
       .then((r) => (r.ok ? r.json() : {}))
       .catch(() => ({}));
     now.forEach((k) => known.set(k, res[k] ?? null));

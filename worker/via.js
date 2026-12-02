@@ -35,8 +35,12 @@ async function requestFid(fid, signer) {
   return undefined; // nobody knows it (yet): try again tomorrow
 }
 
+// Names that changed since the app's profile was written
+const RENAMED = { 9152: 'Farcaster' }; // the Farcaster app's account still says "Warpcast"
+
 // An app's name: its display name, else its username
 async function appName(fid) {
+  if (RENAMED[fid]) return RENAMED[fid];
   return cached(`name/${fid}`, WEEK, async () => {
     const node = fid >= 4294967296 ? HYPERSNAP[0] : FARCASTER;
     const d = await getJson(`${node}/v1/userDataByFid?fid=${fid}`);
