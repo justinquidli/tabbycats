@@ -573,6 +573,24 @@ function LinkcastCredit() {
   );
 }
 
+// On a quiet tab, say it's live and when the last new cast came in, so quiet never looks broken.
+// Only after 3 quiet minutes; refreshes itself every 30 seconds.
+function QuietLine({ newest }: { newest: number }) {
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 30_000);
+    return () => clearInterval(t);
+  }, []);
+  const m = Math.floor((now - newest) / 60_000);
+  if (m < 3) return null;
+  const ago = m < 60 ? `${m}m` : m < 48 * 60 ? `${Math.floor(m / 60)}h` : `${Math.floor(m / 1440)}d`;
+  return (
+    <div className="quiet-line" role="status">
+      <span className="live-dot" /> Live · last new cast {ago} ago
+    </div>
+  );
+}
+
 export function ColumnView({ col, index, count, justAdded, onChange, onRemove, onMove, muted, onMute, preview }: Props) {
   const source = col.source;
   const fh = useCombinedFirehose();
@@ -1067,6 +1085,7 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
 
       <div className="col-body" ref={body}>
         {notice}
+        {!notice && col.kind !== 'links' && col.kind !== 'notifications' && fh.status === 'live' && live.length > 0 && <QuietLine newest={live[0].ts} />}
         {!notice && shown.length === 0 && (
           <div className="empty">{col.kind === 'keywords' && !loading ? `Watching for ${describeWords(col.words ?? [])}. Matching casts show up here as they're posted.` : loading || checking ? 'Pouncing on the latest casts…' : source === 'hypersnap' ? 'Quiet as a cat nap. Nobody has posted from a Hypersnap app in this window yet.' : 'Quiet as a cat nap. No casts yet.'}</div>
         )}
