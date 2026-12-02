@@ -3762,3 +3762,26 @@ main.board > section.column:not(.add-column):nth-of-type(even) .credit-tip {
     animation: none;
   }
 }
+
+/* Dragging a tab by its header (desktop) */
+@media (hover: hover) and (pointer: fine) {
+  .board > .column:not(.add-column) > .col-head {
+    cursor: grab;
+  }
+}
+.board.reordering {
+  scroll-snap-type: none;
+  cursor: grabbing;
+}
+.board.reordering > .column {
+  transition: transform 0.18s ease;
+}
+.board.reordering > .column.dragging {
+  transition: none;
+  z-index: 5;
+  box-shadow: 0 14px 36px rgba(43, 23, 0, 0.28);
+  opacity: 0.96;
+}
+.board.reordering > .column.dragging > .col-head {
+  cursor: grabbing;
+}

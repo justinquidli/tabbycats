@@ -18,6 +18,7 @@ import { type Channel, type Column, type ColumnKind, STARTERS, type StarterKey, 
 import { ALL_SOURCES, SOURCES, type Source } from './sources';
 import { Stripes, stripeMessage, useNewStripe } from './stripes';
 import { ChannelPicker } from './channels';
+import { useColumnDrag } from './drag';
 
 const ALL_NETWORKS = Object.keys(NETWORKS) as Network[];
 
@@ -267,6 +268,16 @@ export default function App() {
     setTimeout(() => setToast(''), 2500);
   };
   useNewStripe((count) => flash(stripeMessage(count)));
+  // Drag a tab by its header to move it (desktop); the arrows still work everywhere
+  const boardRef = useRef<HTMLElement>(null);
+  useColumnDrag(boardRef, (from, to) =>
+    setColumns((cols) => {
+      const next = [...cols];
+      const [moved] = next.splice(from, 1);
+      next.splice(to, 0, moved);
+      return next;
+    }),
+  );
   // Most casts live on both networks; act on the first one you're signed in to (Farcaster first).
   const writableNetwork = (cast: Cast): Network | undefined =>
     (['farcaster', 'hypersnap'] as Network[]).find((n) => (cast.on ?? [cast.network]).includes(n) && writerFor(accounts, n));
@@ -579,7 +590,7 @@ export default function App() {
         </div>
       )}
 
-      <main className="board">
+      <main className="board" ref={boardRef}>
         {columns.map((col, i) => (
           <ColumnView
             key={col.id}
