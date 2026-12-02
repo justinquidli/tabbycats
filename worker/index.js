@@ -327,7 +327,7 @@ async function channelPage(request, env, ctx, id) {
   const page = await env.ASSETS.fetch(new Request(new URL('/', request.url)));
   const c = (await channelById(env, ctx)).get(id);
   if (!c) return withSecurityHeaders(page);
-  const title = `/${c.id}${c.n && c.n.toLowerCase() !== c.id ? ` (${c.n})` : ''} on TabbyCats`;
+  const title = `/${c.id}${c.n && c.n.toLowerCase() !== c.id ? ` · ${c.n}` : ''} on TabbyCats`;
   const desc = `Casts from /${c.id}${c.f ? `, ${c.f.toLocaleString('en-US')} followers` : ''}. Add it as a tab in one click, meow!`;
   const set = (attr) => ({ element: (el) => el.setAttribute('content', attr) });
   let rewriter = new HTMLRewriter()
