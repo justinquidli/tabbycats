@@ -81,6 +81,8 @@ const quilcastPackOf = (url: string) => {
 export const stickerPackOf = (url: string): string | null => {
   const quilcast = quilcastPackOf(url);
   if (quilcast) return quilcast;
+  const own = url.match(OWN_STICKER)?.[1];
+  if (own && !url.includes('#')) return `https://tabbycats.party/stickers/${own.toLowerCase()}/pack.json`;
   const hash = url.indexOf('#');
   if (hash < 0) return null;
   const pack = new URLSearchParams(url.slice(hash + 1)).get('pack');
@@ -175,8 +177,11 @@ export function StickerPackModal({ manifestUrl, onClose }: { manifestUrl: string
   );
 }
 
+// Our own stickers are stickers even when another app drops the #sticker=v1 marker from the link
+const OWN_STICKER = /^https:\/\/(?:www\.)?tabbycats?\.party\/stickers\/([a-z0-9-]+)\/[a-z0-9-]+\.(?:png|webp|gif)(?:[?#].*)?$/i;
+
 export const isStickerUrl = (url: string) => {
-  if (QUILCAST_STICKER.test(url)) return true;
+  if (QUILCAST_STICKER.test(url) || OWN_STICKER.test(url)) return true;
   const hash = url.indexOf('#');
   return hash > 0 && new URLSearchParams(url.slice(hash + 1)).get('sticker') === 'v1';
 };

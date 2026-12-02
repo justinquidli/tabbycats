@@ -468,8 +468,9 @@ function Embeds({ cast, depth = 0 }: { cast: Cast; depth?: number }) {
     [cast.embeds, known],
   );
   if (!cast.embeds.length) return null;
+  // Two or more photos sit side by side (most casts carry at most two), not stacked
   return (
-    <div className="embeds">
+    <div className={photos.length >= 2 ? 'embeds photo-pair' : 'embeds'}>
       {viewing !== null && <Lightbox urls={photos} start={viewing} pack={sharedPack} onClose={() => setViewing(null)} />}
       {cast.embeds.map((e, i) => {
         if (e.castId) {

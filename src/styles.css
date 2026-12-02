@@ -4013,3 +4013,28 @@ html.black-cat article {
   border-radius: 14px;
   object-fit: cover;
 }
+
+/* Two photos side by side instead of stacked: portrait-friendly tiles (screenshots keep most of their
+   shape), the whole picture one tap away in the viewer. Anything else in the cast stays full width. */
+.embeds.photo-pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+.embeds.photo-pair > :not(.embed-img-link) {
+  grid-column: 1 / -1;
+}
+.embeds.photo-pair > .embed-img-link {
+  align-self: stretch;
+}
+.embeds.photo-pair .embed-img {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 4 / 5;
+  max-height: 320px;
+  object-fit: cover;
+}
+/* casts inside casts keep their small thumbnail row */
+.thread-cast .embeds.photo-pair {
+  display: flex;
+}
