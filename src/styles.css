@@ -4285,14 +4285,16 @@ html.black-cat article {
 .sign-as {
   display: inline-flex;
   align-items: center;
-  gap: 2px;
-  margin-left: 4px;
+  gap: 4px;
+  margin-left: 8px;
+  vertical-align: middle;
 }
 .sign-as button {
   border: 1px solid transparent;
   background: transparent;
   border-radius: 999px;
-  padding: 0 5px;
+  padding: 1px 8px;
+  margin: 0;
   font-size: 13px;
   line-height: 1.5;
   opacity: 0.5;
