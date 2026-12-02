@@ -6,6 +6,13 @@ const FARCASTER = 'https://snap.farcaster.xyz:3381';
 const HYPERSNAP = ['https://haatz.quilibrium.com', 'https://hypersnap.imgnai.com'];
 const WEEK = 7 * 86400;
 const KEY = /^(\d{1,20}):(0x[0-9a-f]{64})$/;
+// TabbyCats' own Hypersnap keys are approved by the account itself (no app vouches for them), but we know
+// exactly how we make them: 90 days, and only these permissions. Same check as the sign-in counter.
+const TABBYCATS = 3359500;
+const TABBY_SCOPES = [
+  'MESSAGE_TYPE_CAST_ADD,MESSAGE_TYPE_CAST_REMOVE,MESSAGE_TYPE_REACTION_ADD,MESSAGE_TYPE_REACTION_REMOVE',
+  'MESSAGE_TYPE_CAST_ADD,MESSAGE_TYPE_CAST_REMOVE,MESSAGE_TYPE_REACTION_ADD,MESSAGE_TYPE_REACTION_REMOVE,MESSAGE_TYPE_LINK_ADD,MESSAGE_TYPE_LINK_REMOVE',
+];
 
 const cacheReq = (path) => new Request(`https://via.tabbycats.party/v1/${path}`);
 async function cached(path, maxAge, make) {
@@ -24,7 +31,12 @@ async function requestFid(fid, signer) {
   for (const node of nodes) {
     const s = (await getJson(`${node}/v1/signer?fid=${fid}&signer=${signer}`))?.signer;
     if (!s) continue;
-    if (s.requestFid !== undefined && s.requestFid !== null) return Number(s.requestFid); // offchain keys
+    if (s.requestFid !== undefined && s.requestFid !== null) {
+      // offchain keys
+      const own = Number(s.requestFid) === Number(fid);
+      if (own && Number(s.ttl) === 7776000 && TABBY_SCOPES.includes((s.scopes ?? []).join(','))) return TABBYCATS;
+      return Number(s.requestFid);
+    }
     const meta = s.onChainEvent?.signerEventBody?.metadata; // onchain: SignedKeyRequest metadata (ABI)
     if (meta) {
       const bytes = Uint8Array.from(atob(meta), (c) => c.charCodeAt(0));
@@ -58,7 +70,7 @@ export async function viaApps(url) {
   await Promise.all(
     keys.map(async (k) => {
       const [, fid, signer] = k.match(KEY);
-      const app = await cached(`key/${fid}/${signer}`, WEEK, () => requestFid(fid, signer));
+      const app = await cached(`key2/${fid}/${signer}`, WEEK, () => requestFid(fid, signer)); // key2: since TabbyCats' own keys are named
       out[k] = app && app !== Number(fid) ? { fid: app, name: await appName(app) } : null;
     }),
   );
