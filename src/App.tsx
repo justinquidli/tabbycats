@@ -74,7 +74,7 @@ function AddColumn({
       <button onClick={() => onAdd('following')}>
         <span>👥</span>
         <b>Following</b>
-        <small>Casts from your follows, or another account's</small>
+        <small>Casts from accounts you follow</small>
       </button>
       <button onClick={() => onAdd('favorites')}>
         <span>💛</span>
