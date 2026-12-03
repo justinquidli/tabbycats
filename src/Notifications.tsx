@@ -249,12 +249,17 @@ function TreatItem({ treat: t, fid }: { treat: ReceivedTreat; fid: number }) {
 // "🐾 Your stickers were used 18 times today": one card a day for accounts that made a sticker pack.
 // Tap to see the casts; "Don't show these" turns it off right there (and back on in the tab's settings).
 const netOf = (fid: number): Network => (fid >= FIRST_NATIVE_FID ? 'hypersnap' : 'farcaster');
-function StickersItem({ packs, off, onOff, onMute, pinned, onPin }: { packs: PackUses[]; off: boolean; onOff: () => void; onMute: (fid: number, username?: string) => void; pinned: boolean; onPin?: (on: boolean) => void }) {
-  const [open, setOpen] = useState(false);
+function StickersItem({ packs, off, onOff, pinned, onPin }: { packs: PackUses[]; off: boolean; onOff: () => void; pinned: boolean; onPin?: (on: boolean) => void }) {
   const total = packs.reduce((n, p) => n + p.n, 0);
   const per = new Map<string, number>();
-  for (const p of packs) for (const [img, n] of Object.entries(p.s)) per.set(img, (per.get(img) ?? 0) + n);
+  const apps = new Map<string, number>();
+  for (const p of packs) {
+    for (const [img, n] of Object.entries(p.s)) per.set(img, (per.get(img) ?? 0) + n);
+    for (const [app, n] of Object.entries(p.a ?? {})) apps.set(app, (apps.get(app) ?? 0) + n);
+  }
   const top = [...per].sort((a, b) => b[1] - a[1]).slice(0, 4);
+  // "Other" (a key with no app behind it, or not known) goes last
+  const byApp = [...apps].sort((a, b) => (a[0] === 'Other' ? 1 : b[0] === 'Other' ? -1 : b[1] - a[1]));
   const ts = Math.max(...packs.map((p) => p.t ?? 0));
   if (off)
     return (
@@ -264,7 +269,7 @@ function StickersItem({ packs, off, onOff, onMute, pinned, onPin }: { packs: Pac
     );
   return (
     <div className="notif">
-      {/* No names: a sticker is aimed at someone else, not at its maker (the casts are a tap away) */}
+      {/* Counts only: a sticker is aimed at someone else, not at its maker, so never who or which casts */}
       <div className="notif-head">
         <div className="notif-line">
           🐾 Your stickers were used <b>{total === 1 ? 'once' : `${total} times`}</b> today
@@ -278,40 +283,19 @@ function StickersItem({ packs, off, onOff, onMute, pinned, onPin }: { packs: Pac
           )}
         </span>
       </div>
-      <button className="notif-stickers" onClick={() => setOpen(!open)} title={open ? 'Hide the casts' : 'See the casts'}>
+      <div className="notif-stickers">
         {top.map(([img, n]) => (
           <span key={img}>
             <img src={img} alt="" loading="lazy" referrerPolicy="no-referrer" />×{n}
           </span>
         ))}
-      </button>
-      {open && <StickerCasts packs={packs} onMute={onMute} />}
+      </div>
       <div className="notif-foot">
+        {byApp.length > 0 && <span className="notif-apps">{byApp.map(([app, n]) => `${app} ${n}`).join(' · ')}</span>}
         <button className="link" onClick={onOff}>
           Don't show these
         </button>
       </div>
-    </div>
-  );
-}
-function StickerCasts({ packs, onMute }: { packs: PackUses[]; onMute: (fid: number, username?: string) => void }) {
-  const [casts, setCasts] = useState<Cast[] | null>(null);
-  useEffect(() => {
-    let live = true;
-    const ids = packs.flatMap((p) => p.c).sort((a, b) => b[2] - a[2]).slice(0, 10);
-    Promise.all(ids.map(([fid, hash]) => findCast({ fid, hash }, netOf(fid)).catch(() => null))).then((cs) => live && setCasts(cs.filter((c): c is Cast => !!c)));
-    return () => {
-      live = false;
-    };
-  }, [packs]);
-  if (!casts) return <p className="hint">Fetching the casts…</p>;
-  return (
-    <div className="notif-sticker-casts">
-      {casts.map((c) => (
-        <CastBoundary key={c.hash}>
-          <CastCard cast={c} onMute={onMute} />
-        </CastBoundary>
-      ))}
     </div>
   );
 }
@@ -493,7 +477,6 @@ export function Notifications({
               off={!stickers}
               pinned={pinStickers}
               onPin={onPinStickers}
-              onMute={onMute}
               onOff={() => {
                 setJustOff(true);
                 onStickers?.(false);

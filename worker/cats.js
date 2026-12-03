@@ -51,7 +51,8 @@ export async function recentCasts(node, lookBack = LOOK_BACK_BLOCKS) {
         const text = typeof data.castAddBody?.text === 'string' ? data.castAddBody.text : '';
         const hash = e.mergeMessageBody.message.hash;
         const fid = Number(data.fid);
-        if ((embeds.length || text.includes('https://')) && Number.isSafeInteger(fid) && typeof hash === 'string') out.push({ fid, hash, ts: (FC_EPOCH + data.timestamp) * 1000, embeds, text });
+        const signer = typeof e.mergeMessageBody.message.signer === 'string' ? e.mergeMessageBody.message.signer : '';
+        if ((embeds.length || text.includes('https://')) && Number.isSafeInteger(fid) && typeof hash === 'string') out.push({ fid, hash, ts: (FC_EPOCH + data.timestamp) * 1000, embeds, text, signer });
       }
       if (events.length < 1000) break;
       from = Number(events[events.length - 1].id) + 1;

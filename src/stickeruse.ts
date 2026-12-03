@@ -24,8 +24,7 @@ export interface PackUses {
   name: string;
   n: number; // uses today
   s: Record<string, number>; // per sticker image
-  u: number[]; // who used them (fids)
-  c: [number, string, number][]; // latest casts: fid, hash, time
+  a: Record<string, number>; // per app they were used from (never who, or which casts)
   t?: number; // latest use
 }
 

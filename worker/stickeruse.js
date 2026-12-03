@@ -2,6 +2,9 @@
 // image links in casts). Every 2 minutes the scan looks at the casts of the last ~2 minutes, the
 // same window the cat-photo scan uses, and counts stickers per pack per day.
 //
+// Kept per pack per day: how many uses, of which stickers, and from which apps. Never who used them
+// or in which casts (a sticker is aimed at someone else, not at its maker).
+//
 // Who made a pack: the fid the pack names (Quilcast), else its author's @handle, else the first
 // account seen casting the pack's own link. Pack creators get one grouped line a day in their
 // Notifications tab ("Your stickers were used 18 times today").
@@ -15,8 +18,6 @@ const HYPERSNAP = 'https://haatz.quilibrium.com';
 const PACKS = 'stk:packs';
 const dayKey = (d) => `stk:day:${d}`;
 const today = () => new Date().toISOString().slice(0, 10);
-const MAX_USERS = 50;
-const MAX_CASTS = 30;
 const MAX_NEW_PACKS = 3; // pack lookups per run (each is a separate small call)
 
 const IMG = /\.(png|webp|gif)(\?|#|$)/i;
@@ -114,26 +115,33 @@ export async function countStickers(env) {
     }
   }
 
+  // Which app each sticker cast came from (the same lookup cast cards use), in one call
+  const withStickers = fresh.filter((c) => c.embeds.some((u) => isSticker(u, images)));
+  const keys = [...new Set(withStickers.filter((c) => /^0x[0-9a-f]{64}$/i.test(c.signer)).map((c) => `${c.fid}:${c.signer.toLowerCase()}`))].slice(0, 40);
+  const apps = keys.length ? ((await self(env, `/api/via?k=${keys.join(',')}`)) ?? {}) : {};
+  const appOf = (c) => apps[`${c.fid}:${c.signer.toLowerCase()}`]?.name ?? 'Other';
+
   let counted = false;
-  for (const c of fresh) {
+  for (const c of withStickers) {
     const used = c.embeds.filter((u) => isSticker(u, images));
-    if (!used.length) continue;
     for (const u of used) {
       const manifest = namedPack(u) ?? images[base(u)];
       if (!manifest) continue;
       if (!register[manifest]) await learn(manifest, null);
       if (register[manifest]?.o === c.fid) continue; // a maker using their own stickers isn't counted
-      const p = (day.p[manifest] ??= { n: 0, s: {}, u: [], c: [] });
+      const p = (day.p[manifest] ??= { n: 0, s: {}, a: {} });
       p.n++;
       p.s[base(u)] = (p.s[base(u)] ?? 0) + 1;
-      if (!p.u.includes(c.fid) && p.u.length < MAX_USERS) p.u.push(c.fid);
-      if (!p.c.some((x) => x[1] === c.hash)) p.c = [[c.fid, c.hash, c.ts], ...p.c].slice(0, MAX_CASTS);
+      p.a ??= {};
+      p.a[appOf(c)] = (p.a[appOf(c)] ?? 0) + 1;
       p.t = Math.max(p.t ?? 0, c.ts);
       counted = true;
     }
     day.seen.push(c.hash);
   }
-  // Only casts that used a sticker need remembering (so an overlapping run doesn't count them twice)
+  // Only the latest sticker casts' ids are kept, just so the next run (which overlaps) doesn't count them twice
+  day.seen = day.seen.slice(-300);
+  for (const p of Object.values(day.p)) delete p.u, delete p.c; // older records kept who and which casts: not any more
   if (counted) await env.FEEDS.put(dayKey(today()), JSON.stringify(day), { expirationTtl: 9 * 86400 });
   if (registerChanged) await env.FEEDS.put(PACKS, JSON.stringify(register));
   console.log('sticker count', JSON.stringify({ casts: fresh.length, counted, packs: Object.keys(register).length }));
@@ -156,7 +164,10 @@ export async function stickerMine(env, fid) {
   const [register, day] = await Promise.all([env.FEEDS.get(PACKS, 'json').catch(() => null), env.FEEDS.get(dayKey(today()), 'json').catch(() => null)]);
   const owned = Object.entries(register ?? {}).filter(([, p]) => p.o === fid);
   const packs = owned
-    .map(([m, p]) => ({ manifest: m, name: p.n, ...(day?.p?.[m] ?? { n: 0, s: {}, u: [], c: [] }) }))
+    .map(([m, p]) => {
+      const d = day?.p?.[m] ?? { n: 0, s: {}, a: {} };
+      return { manifest: m, name: p.n, n: d.n, s: d.s, a: d.a ?? {}, t: d.t }; // counts only: never who, or which casts
+    })
     .filter((p) => p.n > 0);
   return json({ owner: owned.length > 0, packs }, 120);
 }
