@@ -176,8 +176,7 @@ async function updateFeed(request, env, id) {
   const feed = cleanFeed(await request.json().catch(() => null));
   if (!feed) return json({ error: 'Invalid feed' }, 400);
   if (!(await spendWrites(request))) return json({ error: "TabbyCats has hit today's limit for this. Try again tomorrow." }, 429);
-  // Keep the curator's proof: it still counts only while it matches the contents (worker/lists.js)
-  await env.FEEDS.put(id, JSON.stringify({ ...feed, live: true, key: stored.key, ...(stored.v ? { v: stored.v } : {}), ...(stored.p ? { p: stored.p } : {}) }));
+  await env.FEEDS.put(id, JSON.stringify({ ...feed, live: true, key: stored.key })); // (the curator's proof is kept apart: worker/lists.js)
   return json({ ok: true });
 }
 

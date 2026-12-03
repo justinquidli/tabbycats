@@ -776,7 +776,8 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
       return;
     }
     // Your own list: prove it's yours, so other apps can find it under your account
-    if (!channelShare && !col.remote && account && credited.by?.fid === account.fid) void claimShared(url, account);
+    // (a synced list was just saved: give storage a minute to catch up before signing)
+    if (!channelShare && !col.remote && account && credited.by?.fid === account.fid) void claimShared(url, account, curating);
     try {
       const live = following || mode === 'live';
       if (navigator.share && matchMedia('(pointer: coarse)').matches) {
