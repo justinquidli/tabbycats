@@ -39,19 +39,14 @@ const canAutoFocus = typeof matchMedia === 'function' && matchMedia('(hover: hov
 export const graphNetwork = (source: Source, fid?: number): Network =>
   source === 'hypersnap' || (fid !== undefined && fid >= FIRST_NATIVE_FID) ? 'hypersnap' : 'farcaster';
 
-// Follows for a Combined tab: Farcaster's node first; if it hasn't answered in 4 seconds (or fails), the
-// Hypersnap node is asked too (same follows from before the split), and the first good answer wins
-function followsFromEither(fid: number): Promise<number[]> {
-  return new Promise((resolve, reject) => {
-    let done = false;
-    let failures = 0;
-    const win = (f: number[]) => !done && ((done = true), resolve(f));
-    const lose = (e: unknown) => ++failures === 2 && reject(e);
-    let asked = false;
-    const askHypersnap = () => !asked && !done && ((asked = true), getFollowing('hypersnap', fid).then(win, lose));
-    getFollowing('farcaster', fid).then(win, (e) => (lose(e), askHypersnap()));
-    setTimeout(askHypersnap, 4000);
-  });
+// Follows for a Combined tab: both networks' lists merged (they're the same up to the Nov 12, 2026 split,
+// then each network keeps its own). Both nodes are asked at once; one that's slow (6s) or down is left out.
+async function followsFromBoth(fid: number): Promise<number[]> {
+  const within = (p: Promise<number[]>) => Promise.race([p, new Promise<never>((_, no) => setTimeout(() => no(new Error('The node took too long to answer. Try again in a moment.')), 6000))]);
+  const got = await Promise.allSettled([within(getFollowing('farcaster', fid)), within(getFollowing('hypersnap', fid))]);
+  const lists = got.flatMap((r) => (r.status === 'fulfilled' ? [r.value] : []));
+  if (!lists.length) throw (got[0] as PromiseRejectedResult).reason;
+  return [...new Set(lists.flat())];
 }
 
 function useColumnFids(source: Source, col: Column): FidState {
@@ -91,8 +86,8 @@ function useColumnFids(source: Source, col: Column): FidState {
           fids = (await getMostLiked(net, fid)).map((x) => x.fid);
           if (!fids.length) throw new Error('No likes in the past 4 weeks yet. Like a few casts and this fills up.');
         } else
-          // Combined: if the Farcaster node is slow or down, the Hypersnap node has the same follows (from before the split)
-          fids = source === 'combined' && net === 'farcaster' ? await followsFromEither(fid) : await getFollowing(net, fid);
+          // Combined: follows on either network (a native Hypersnap account only has Hypersnap's)
+          fids = source === 'combined' && net === 'farcaster' ? await followsFromBoth(fid) : await getFollowing(net, fid);
         followCache.set(cacheKey, fids);
         if (live) setState({ fids, loading: false });
       } catch (e) {
