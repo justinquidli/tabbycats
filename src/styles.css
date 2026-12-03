@@ -4333,3 +4333,5 @@ html.black-cat article {
 .notif-where { font-size: 12px; color: var(--dark-orange); margin: 0; padding-left: 13px; display: grid; gap: 1px; }
 .notif-where div { display: flex; gap: 4px; }
 .notif-where dt, .notif-where dd { margin: 0; }
+.col-head h2.col-name { cursor: pointer; }
+.new-pill.top-pill { background: var(--card); color: var(--burnt-orange); border: 1px solid var(--light-orange); }

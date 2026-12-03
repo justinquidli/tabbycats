@@ -683,6 +683,9 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
   // New casts wait behind a "new casts" button instead of pushing the column around.
   const [cutoff, setCutoff] = useState(() => Date.now());
   const body = useRef<HTMLDivElement>(null);
+  // Scrolled a couple of screens down: offer a quick way back up (the tab's name does it too)
+  const [far, setFar] = useState(false);
+  const toTop = () => body.current?.scrollTo({ top: 0, behavior: 'smooth' });
   const [limit, setLimit] = useState(PAGE);
   const [shared, setShared] = useState<'' | 'making' | 'copied'>('');
   const [shareError, setShareError] = useState('');
@@ -954,7 +957,9 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
         ) : (
           <span className="col-emoji">{col.emoji || '📋'}</span>
         )}
-        <h2 title={col.name}>{col.name || 'Untitled'}</h2>
+        <h2 title={col.name} onClick={toTop} className="col-name">
+          {col.name || 'Untitled'}
+        </h2>
         {/* The tab's networks as small icons (⛩️ Farcaster, 🫰 Hypersnap), so the name keeps the room */}
         <span className="net-icons" title={`${source === 'combined' ? 'Farcaster & Hypersnap' : SOURCES[source].label}: ${SOURCES[source].about}`}>
           {(source === 'combined' ? (['farcaster', 'hypersnap'] as const) : [source]).map((n) => (
@@ -1156,13 +1161,27 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
         </div>
       )}
 
-      {waiting > 0 && (
+      {waiting > 0 ? (
         <button className="new-pill" onClick={catchUp}>
           ↑ {waiting} new {waiting === 1 ? 'cast' : 'casts'}
         </button>
+      ) : (
+        far && (
+          <button className="new-pill top-pill" onClick={toTop}>
+            ↑ Top
+          </button>
+        )
       )}
 
-      <div className="col-body" ref={body}>
+      <div
+        className="col-body"
+        ref={body}
+        onScroll={(e) => {
+          const el = e.currentTarget;
+          const next = el.scrollTop > el.clientHeight * 2;
+          if (next !== far) setFar(next);
+        }}
+      >
         {notice}
         {!notice && col.kind !== 'links' && col.kind !== 'notifications' && fh.status === 'live' && live.length > 0 && <QuietLine newest={live[0].ts} />}
         {!notice && shown.length === 0 && (
