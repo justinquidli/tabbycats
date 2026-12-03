@@ -249,6 +249,19 @@ function TreatItem({ treat: t, fid }: { treat: ReceivedTreat; fid: number }) {
 // "🐾 Your stickers were used 18 times today": one card a day for accounts that made a sticker pack.
 // Tap to see the casts; "Don't show these" turns it off right there (and back on in the tab's settings).
 const netOf = (fid: number): Network => (fid >= FIRST_NATIVE_FID ? 'hypersnap' : 'farcaster');
+// ", all in Terminus" / ", mostly in Terminus" / ", in Terminus, TabbyCats and vibeshift". Keys with no app
+// behind them ("Other") are never named.
+function whereUsed(apps: Map<string, number>, total: number): string {
+  const named = [...apps].filter(([a]) => a !== 'Other').sort((a, b) => b[1] - a[1]);
+  if (!named.length) return '';
+  const [top, n] = named[0];
+  if (n === total) return total === 1 ? `, in ${top}` : `, all in ${top}`;
+  if (n / total >= 0.6) return `, mostly in ${top}`;
+  const names = named.slice(0, 3).map(([a]) => a);
+  const more = named.length > 3 || apps.has('Other');
+  return `, in ${names.length > 1 && !more ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : `${names.join(', ')}${more ? ' and elsewhere' : ''}`}`;
+}
+
 function StickersItem({ packs, off, onOff, pinned, onPin }: { packs: PackUses[]; off: boolean; onOff: () => void; pinned: boolean; onPin?: (on: boolean) => void }) {
   const total = packs.reduce((n, p) => n + p.n, 0);
   const per = new Map<string, number>();
@@ -258,8 +271,7 @@ function StickersItem({ packs, off, onOff, pinned, onPin }: { packs: PackUses[];
     for (const [app, n] of Object.entries(p.a ?? {})) apps.set(app, (apps.get(app) ?? 0) + n);
   }
   const top = [...per].sort((a, b) => b[1] - a[1]).slice(0, 4);
-  // "Other" (a key with no app behind it, or not known) goes last
-  const byApp = [...apps].sort((a, b) => (a[0] === 'Other' ? 1 : b[0] === 'Other' ? -1 : b[1] - a[1]));
+  const where = whereUsed(apps, total);
   const ts = Math.max(...packs.map((p) => p.t ?? 0));
   if (off)
     return (
@@ -272,7 +284,7 @@ function StickersItem({ packs, off, onOff, pinned, onPin }: { packs: PackUses[];
       {/* Counts only: a sticker is aimed at someone else, not at its maker, so never who or which casts */}
       <div className="notif-head">
         <div className="notif-line">
-          🐾 Your stickers were used <b>{total === 1 ? 'once' : `${total} times`}</b> today
+          🐾 Your stickers were used <b>{total === 1 ? 'once' : `${total} times`}</b> today{where}
         </div>
         <span className="notif-head-end">
           <time title={new Date(ts).toLocaleString()}>{timeAgo(ts)}</time>
@@ -291,7 +303,6 @@ function StickersItem({ packs, off, onOff, pinned, onPin }: { packs: PackUses[];
         ))}
       </div>
       <div className="notif-foot">
-        {byApp.length > 0 && <span className="notif-apps">{byApp.map(([app, n]) => `${app} ${n}`).join(' · ')}</span>}
         <button className="link" onClick={onOff}>
           Don't show these
         </button>

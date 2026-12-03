@@ -4323,7 +4323,6 @@ html.black-cat article {
 .notif-stickers img { width: 44px; height: 44px; object-fit: contain; }
 .notif-foot { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-size: 12px; }
 .notif-foot .link { margin-left: auto; }
-.notif-apps { color: var(--dark-orange); }
 .notif-foot .link { color: var(--dark-orange); }
 .pack-uses { display: block; font-size: 12px; color: var(--dark-orange); opacity: 0.8; }
 .notif-head-end { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
