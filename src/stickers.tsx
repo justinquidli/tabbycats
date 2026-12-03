@@ -220,7 +220,7 @@ export function StickerPicker({ onPick, onClose }: { onPick: (sticker: Sticker, 
           Browse packs
         </button>
         {view === 'mine' && packs.length > 0 && (
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search stickers" aria-label="Search stickers" />
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search" aria-label="Search stickers" />
         )}
         <button className="sticker-close" aria-label="Close stickers" onClick={onClose}>
           ×

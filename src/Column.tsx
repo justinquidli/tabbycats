@@ -248,14 +248,8 @@ function useCatHistory(on: boolean) {
       })
       .catch(() => {})
       .finally(() => live && setLoading(false));
-    // Ask the server to look at new photos now and every 90 seconds while the tab is open (it looks
-    // at most once a minute, however many people ask)
-    const scan = () => fetch('/api/cats/scan', { method: 'POST' }).catch(() => {});
-    scan();
-    const timer = setInterval(scan, 90_000);
     return () => {
       live = false;
-      clearInterval(timer);
     };
   }, [on]);
   return { casts, photos, loading };

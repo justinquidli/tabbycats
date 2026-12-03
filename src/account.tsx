@@ -12,6 +12,9 @@ import { mentionAt, useMentionSuggestions } from './mentions';
 import { ChannelPicker, channelAt, useChannelSuggestions } from './channels';
 import { type Why, track } from './funnel';
 import type { Channel } from './store';
+
+// Phones: open the composer without popping the keyboard; a tap on the box brings it up
+const canAutoFocus = typeof matchMedia === 'function' && matchMedia('(hover: hover) and (pointer: fine)').matches;
 import { Window } from './Window';
 
 export interface Account {
@@ -579,7 +582,7 @@ export function Composer({
       <div className="composer-box">
         <textarea
           ref={box}
-          autoFocus
+          autoFocus={canAutoFocus}
           value={text}
           onChange={(e) => {
             setText(e.target.value);
