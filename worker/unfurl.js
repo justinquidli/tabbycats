@@ -159,10 +159,25 @@ async function xPost(url) {
     video = xMedia(pick.url ?? '', 'video.twimg.com');
     if (vid.width && vid.height) ratio = Math.round((vid.width / vid.height) * 1000) / 1000;
   }
+  const photos = media.filter((m) => m.type === 'photo').map((m) => xMedia(m.url ?? '', 'pbs.twimg.com')).filter(Boolean).slice(0, 4);
+  const n = (v) => (Number.isFinite(Number(v)) ? Number(v) : undefined);
+  const when = Date.parse(t.created_at ?? '');
   return {
     title: clean(`${t.author.name ?? ''} (@${t.author.screen_name ?? ''})`, 200),
     description: clean(t.text, 300),
     site: 'X',
+    // The whole post, for a card that looks like one (TabbyCats draws it; nothing from X runs on the page)
+    x: {
+      name: clean(t.author.name, 80),
+      handle: /^[A-Za-z0-9_]{1,15}$/.test(t.author.screen_name ?? '') ? t.author.screen_name : '',
+      avatar: xMedia(t.author.avatar_url ?? '', 'pbs.twimg.com'),
+      text: typeof t.text === 'string' ? t.text.replace(/[\u0000-\u0008\u000b-\u001f]/g, '').slice(0, 1000) : '',
+      photos: vid ? [] : photos,
+      ...(Number.isFinite(when) ? { date: new Date(when).toISOString() } : {}),
+      likes: n(t.likes),
+      reposts: n(t.retweets),
+      replies: n(t.replies),
+    },
     image: xMedia(vid?.thumbnail_url ?? photo?.url ?? '', 'pbs.twimg.com'),
     ...(video ? { video, ratio: ratio > 0.2 && ratio < 5 ? ratio : 16 / 9 } : {}),
   };
@@ -199,7 +214,7 @@ export async function unfurl(request, env, ctx) {
   }
   const target = publicUrl(asked);
   if (!target) return reply({}, 86400);
-  const cacheKey = new Request(`https://tabbycats.party/api/unfurl?v=2&url=${encodeURIComponent(target.href)}`);
+  const cacheKey = new Request(`https://tabbycats.party/api/unfurl?v=3&url=${encodeURIComponent(target.href)}`);
   const cached = await caches.default.match(cacheKey);
   if (cached) return cached;
   let data = {};

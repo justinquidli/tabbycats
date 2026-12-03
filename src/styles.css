@@ -4403,3 +4403,22 @@ html.black-cat article {
 .cast-write .ico { white-space: nowrap; }
 .tv-branch { display: block; margin: 6px 0 0 2px; font-size: 13px; font-weight: 600; color: var(--burnt-orange); }
 .list-link { margin: -2px 0 8px; } .list-link .error { margin: 6px 0 0; font-size: 13px; }
+/* X posts, drawn like a post */
+.x-card { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: #fff; color: var(--ink); cursor: pointer; text-align: left; }
+.x-card:hover { border-color: var(--burnt-orange); }
+.x-card-head { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.x-card-pfp { width: 32px; height: 32px; border-radius: 50%; flex: none; background: var(--peach); object-fit: cover; }
+.x-card-who { display: flex; flex-direction: column; min-width: 0; line-height: 1.2; }
+.x-card-who b { font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.x-card-who span { font-size: 12px; color: var(--dark-orange); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.x-card-logo { margin-left: auto; flex: none; font-size: 16px; font-weight: 700; color: var(--ink); opacity: 0.75; }
+.x-card-text { margin: 0; font-size: 14px; line-height: 1.4; white-space: pre-wrap; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 10; -webkit-box-orient: vertical; overflow: hidden; }
+.x-card-photos { display: grid; gap: 3px; border-radius: 10px; overflow: hidden; }
+.x-card-photos.n2, .x-card-photos.n4 { grid-template-columns: 1fr 1fr; }
+.x-card-photos.n3 { grid-template-columns: 2fr 1fr; grid-template-rows: 1fr 1fr; }
+.x-card-photos.n3 img:first-child { grid-row: span 2; }
+.x-card-photos img { width: 100%; height: 100%; max-height: 320px; object-fit: cover; display: block; background: var(--peach); }
+.x-card-photos.n2 img, .x-card-photos.n3 img, .x-card-photos.n4 img { aspect-ratio: 1; max-height: 180px; }
+.x-card-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; font-size: 12px; color: var(--dark-orange); }
+.x-card-open { margin-left: auto; font-weight: 600; }
+.x-card .x-video { border-radius: 10px; }

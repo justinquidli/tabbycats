@@ -213,6 +213,48 @@ interface Preview {
   image?: string;
   video?: string; // X posts: their video, played here
   ratio?: number;
+  x?: { name: string; handle: string; avatar?: string; text: string; photos: string[]; date?: string; likes?: number; reposts?: number; replies?: number };
+}
+
+// An X post, drawn like a post (avatar, name, full text, photos or video, counts); tap opens it on X
+const compact = (n?: number) => (n === undefined ? '' : n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1e3 ? `${(n / 1e3).toFixed(n >= 1e4 ? 0 : 1)}k` : String(n));
+function XPostCard({ url, p, cardRef }: { url: string; p: Preview & { x: NonNullable<Preview['x']> }; cardRef: RefObject<HTMLDivElement> }) {
+  const x = p.x;
+  const open = (e: { stopPropagation: () => void }) => (e.stopPropagation(), window.open(url, '_blank', 'noopener'));
+  const date = x.date ? new Date(x.date).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: new Date(x.date).getFullYear() === new Date().getFullYear() ? undefined : 'numeric' }) : '';
+  return (
+    <div ref={cardRef} className="x-card" role="link" tabIndex={0} onClick={open} onKeyDown={(e) => e.key === 'Enter' && open(e)}>
+      <div className="x-card-head">
+        {x.avatar ? <img className="x-card-pfp" src={x.avatar} alt="" loading="lazy" referrerPolicy="no-referrer" /> : <span className="x-card-pfp" />}
+        <span className="x-card-who">
+          <b>{x.name}</b>
+          {x.handle && <span>@{x.handle}</span>}
+        </span>
+        <span className="x-card-logo" aria-label="X">𝕏</span>
+      </div>
+      {x.text && <p className="x-card-text">{x.text}</p>}
+      {p.video ? (
+        <div onClick={(e) => e.stopPropagation()}>
+          <XVideo video={p.video} poster={p.image} ratio={p.ratio} />
+        </div>
+      ) : (
+        x.photos.length > 0 && (
+          <div className={`x-card-photos n${x.photos.length}`}>
+            {x.photos.map((src) => (
+              <img key={src} src={src} alt="" loading="lazy" referrerPolicy="no-referrer" />
+            ))}
+          </div>
+        )
+      )}
+      <div className="x-card-foot">
+        {date && <span>{date}</span>}
+        {x.replies ? <span>💬 {compact(x.replies)}</span> : null}
+        {x.reposts ? <span>🔁 {compact(x.reposts)}</span> : null}
+        {x.likes ? <span>🤍 {compact(x.likes)}</span> : null}
+        <span className="x-card-open">View on X ↗</span>
+      </div>
+    </div>
+  );
 }
 
 // X only serves its videos to pages that don't say where they're from, and TabbyCats' pages do (as
@@ -311,7 +353,7 @@ const getPreview = (url: string) => {
   if (!p) {
     // TabbyCats' own links change as we change them: always ask fresh (other sites' cards may be reused)
     const own = /^https:\/\/(www\.)?tabbycats?\.party\//i.test(url);
-    p = fetch(`/api/unfurl?v=2&url=${encodeURIComponent(url)}`, own ? { cache: 'no-cache' } : undefined)
+    p = fetch(`/api/unfurl?v=3&url=${encodeURIComponent(url)}`, own ? { cache: 'no-cache' } : undefined)
       .then((r) => (r.ok ? r.json() : {}))
       .catch(() => ({}));
     previews.set(url, p);
@@ -355,6 +397,7 @@ export function LinkCard({ url, host }: { url: string; host: string }) {
       </div>
     );
   }
+  if (preview?.x && (preview.x.text || preview.x.photos.length || preview.video)) return <XPostCard url={url} p={preview as Preview & { x: NonNullable<Preview['x']> }} cardRef={ref as unknown as RefObject<HTMLDivElement>} />;
   if (!preview?.title) {
     return (
       <a ref={ref} className="embed-link" href={url} target="_blank" rel="noreferrer noopener">
