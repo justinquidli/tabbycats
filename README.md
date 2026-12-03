@@ -91,7 +91,7 @@ Use the pack link exactly as the pack is published (its `.json`, or for Quilcast
 
 ## Portable lists, for any app
 
-**Status: community draft (farcaster-list v1).** Comments and changes welcome before other apps ship it; once they do, breaking changes get a new version number.
+**Status: community draft (caster-list v1).** Comments and changes welcome before other apps ship it; once they do, breaking changes get a new version number.
 
 A list of accounts (or words) that any Farcaster or Hypersnap app can read, host and add, with no key and no sign-up (`worker/lists.js`). The link people already share is the list.
 
@@ -100,7 +100,7 @@ A list of accounts (or words) that any Farcaster or Hypersnap app can read, host
 ```
 GET https://tabbycats.party/f/<id>.json
 {
-  "format": "farcaster-list", "version": 1,
+  "format": "caster-list", "version": 1,
   "name": "Builders", "emoji": "🛠️", "description": "…",
   "network": "combined",              // farcaster, hypersnap, or combined (both)
   "accounts": [8004, 4167, …],        // fids
@@ -120,7 +120,7 @@ Only `format`, `version`, `name` and `accounts` are needed; ignore anything you 
 **Hosting your own.** Serve the same JSON anywhere, and put one tag on the list's page so any app can find it from the link people share:
 
 ```html
-<link rel="alternate" type="application/farcaster-list+json" href="https://your.app/lists/abc.json">
+<link rel="alternate" type="application/caster-list+json" href="https://your.app/lists/abc.json">
 ```
 
 **Adding one in TabbyCats.** Create a new tab → List from a link → paste any list link: a TabbyCats one, another app's page with the tag, or the `.json` itself. The list stays in step with its link, credits its curator (with a Treat), and "Make it my own" turns it into your own copy.
@@ -129,7 +129,7 @@ Only `format`, `version`, `name` and `accounts` are needed; ignore anything you 
 
 ```
 GET https://tabbycats.party/api/lists?curator=<fid>
-→ { "curator": 8004, "lists": [ { "format": "farcaster-list", "verified": true, … }, … ] }
+→ { "curator": 8004, "lists": [ { "format": "caster-list", "verified": true, … }, … ] }
 ```
 
 Only lists the account shared and signed are listed (in their current, signed version); tabs you never shared stay in your browser.
@@ -142,22 +142,22 @@ Only lists the account shared and signed are listed (in their current, signed ve
   "signer": "0x5f12…",              // an ed25519 posting key (the kind casts are signed with)
   "signedAt": "2026-12-03T15:00:00Z",
   "contentHash": "sha256:9c1e…",
-  "message": "farcaster-list v1\ncurator fid: 8004\ncontent: sha256:9c1e…\nsigned at: 2026-12-03T15:00:00Z",
+  "message": "caster-list v1\ncurator fid: 8004\ncontent: sha256:9c1e…\nsigned at: 2026-12-03T15:00:00Z",
   "signature": "0x…"
 }
 ```
 
 1. **Hash the contents.** Build this array, with `""` for a missing description or emoji and `[]` for missing lists:
-   `["farcaster-list", 1, name, description, emoji, network, accounts, words, only]`
+   `["caster-list", 1, name, description, emoji, network, accounts, words, only]`
    Serialize it as compact JSON (no spaces; non-ASCII characters written as themselves, in UTF-8; only `"` and `\` escaped), exactly what JavaScript's `JSON.stringify` produces (in Python: `json.dumps(x, separators=(",", ":"), ensure_ascii=False)`). SHA-256 the UTF-8 bytes, lowercase hex. It must equal `contentHash` (after its `sha256:` prefix). The order of `accounts` counts.
-2. **Check the signature.** Ed25519, strict (reject small-order keys), over the UTF-8 bytes of `message`, which must read exactly `farcaster-list v1\ncurator fid: <fid>\ncontent: sha256:<hash>\nsigned at: <signedAt>` with the hash from step 1.
+2. **Check the signature.** Ed25519, strict (reject small-order keys), over the UTF-8 bytes of `message`, which must read exactly `caster-list v1\ncurator fid: <fid>\ncontent: sha256:<hash>\nsigned at: <signedAt>` with the hash from step 1.
 3. **Check who signed.** `proof.fid` must equal `curator.fid`, and `proof.signer` must be an active key of that fid on a public node: `GET https://snap.farcaster.xyz:3381/v1/onChainSignersByFid?fid=<fid>` (Farcaster's onchain key registry, its latest event for the key is an add) or `GET https://haatz.quilibrium.com/v1/signer?fid=<fid>&signer=<key>` (Hypersnap). If the curator later removes that key, the proof stops checking out until they sign again (TabbyCats re-signs when they share or edit it).
 
 **Test vector** (check your hashing):
 
 ```
-["farcaster-list",1,"Builders","People shipping on Farcaster & Hypersnap 🛠️","🛠️","combined",[8004,4167,3356316],[],["base","\"quotes\""]]
-→ sha256: 6c1e6a74bb1d8c8a3e1fc3dcecad49e8bb453a883b85b4d83270cd3d39c84b53
+["caster-list",1,"Builders","People shipping on Farcaster & Hypersnap 🛠️","🛠️","combined",[8004,4167,3356316],[],["base","\"quotes\""]]
+→ sha256: 5ff2d88622839f0c519aaf9eff3bebc7a8d9f952a706df2b3e362cb902ca6710
 ```
 
 Change one account, or the description, and the hash no longer matches, so the proof breaks. When a curator edits a synced list, their TabbyCats signs the new version automatically. That makes lists content-addressed and self-verifying, so they can be mirrored anywhere (IPFS, GitHub, your own server) and still prove who made them.
@@ -166,14 +166,14 @@ Change one account, or the description, and the hash no longer matches, so the p
 
 ```js
 async function readList(link) {
-  let res = await fetch(link, { headers: { accept: 'application/farcaster-list+json, text/html' } });
+  let res = await fetch(link, { headers: { accept: 'application/caster-list+json, text/html' } });
   if (!res.headers.get('content-type')?.includes('json')) {
     const html = await res.text();
-    const href = html.match(/<link[^>]+type="application\/farcaster-list\+json"[^>]+href="([^"]+)"/)?.[1];
+    const href = html.match(/<link[^>]+type="application\/caster-list\+json"[^>]+href="([^"]+)"/)?.[1];
     res = await fetch(new URL(href, link));
   }
   const list = await res.json();
-  if (list.format !== 'farcaster-list') throw new Error('Not a list');
+  if (list.format !== 'caster-list') throw new Error('Not a list');
   return list; // list.name, list.accounts (fids), list.curator…
 }
 ```

@@ -124,7 +124,7 @@ export async function claimShared(url: string, account: { fid: number; signer: s
     if (!signer) return;
     const at = new Date().toISOString();
     // The same text any app can rebuild from the list and check (see "Portable lists" in the README)
-    const message = `farcaster-list v1\ncurator fid: ${account.fid}\ncontent: ${contentHash}\nsigned at: ${at}`;
+    const message = `caster-list v1\ncurator fid: ${account.fid}\ncontent: ${contentHash}\nsigned at: ${at}`;
     const sig = await signer.sign(new TextEncoder().encode(message));
     const hex = (b: Uint8Array) => '0x' + [...b].map((x) => x.toString(16).padStart(2, '0')).join('');
     const r = await fetch('/api/lists/claim', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id, fid: account.fid, signer: hex(signer.pub), at, contentHash, signature: hex(sig) }) });

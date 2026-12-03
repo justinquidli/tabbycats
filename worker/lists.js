@@ -1,6 +1,6 @@
-// Portable lists ("farcaster-list" v1): a list of accounts (or words) any app can read, host and add.
+// Portable lists ("caster-list" v1): a list of accounts (or words) any app can read, host and add.
 //  - Every shared TabbyCats list is readable at tabbycats.party/f/<id>.json (open to any site), and its
-//    page names that address with <link rel="alternate" type="application/farcaster-list+json">.
+//    page names that address with <link rel="alternate" type="application/caster-list+json">.
 //  - Any app can host lists on its own domain the same way; TabbyCats adds a list from any such link.
 // See "Portable lists" in the README.
 import { publicUrl } from './unfurl.js';
@@ -8,7 +8,7 @@ import { ed25519 } from '@noble/curves/ed25519.js';
 import { keyActive } from './tips.js';
 import { spendWrites } from './budget.js';
 
-const TYPE = 'application/farcaster-list+json';
+const TYPE = 'application/caster-list+json';
 const MAX_BYTES = 256 * 1024;
 const MAX_ACCOUNTS = 1000;
 const text = (v, max) => (typeof v === 'string' ? v.replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, max) : '');
@@ -21,8 +21,8 @@ const text = (v, max) => (typeof v === 'string' ? v.replace(/[\u0000-\u001f\u007
 //   3. proof.signer is an active key of proof.fid on a public Farcaster or Hypersnap node
 // Change one account and the hash, so the proof, no longer matches.
 // Everything a reader sees is signed: name, description, emoji, network, accounts, words, filter
-export const canonical = (l) => JSON.stringify(['farcaster-list', 1, l.name, l.description ?? '', l.emoji ?? '', l.network, l.accounts ?? [], l.words ?? [], l.only ?? []]);
-export const PROOF_MESSAGE = (fid, hash, at) => `farcaster-list v1\ncurator fid: ${fid}\ncontent: sha256:${hash}\nsigned at: ${at}`;
+export const canonical = (l) => JSON.stringify(['caster-list', 1, l.name, l.description ?? '', l.emoji ?? '', l.network, l.accounts ?? [], l.words ?? [], l.only ?? []]);
+export const PROOF_MESSAGE = (fid, hash, at) => `caster-list v1\ncurator fid: ${fid}\ncontent: sha256:${hash}\nsigned at: ${at}`;
 async function sha256hex(s) {
   const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s));
   return [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, '0')).join('');
@@ -37,7 +37,7 @@ export async function toPortable(id, f) {
   const keywords = f.k === 'keywords';
   const curator = Array.isArray(f.by) ? { network: f.by[0] === 'h' ? 'hypersnap' : 'farcaster', fid: f.by[1], ...(f.by[2] ? { username: f.by[2] } : {}) } : undefined;
   return {
-    format: 'farcaster-list',
+    format: 'caster-list',
     version: 1,
     name: f.n,
     ...(f.d ? { description: f.d } : {}),
@@ -95,7 +95,7 @@ async function fetchCapped(href) {
 
 // Only the fields a list needs, with sane sizes
 function cleanList(d) {
-  if (d?.format !== 'farcaster-list' || d?.version !== 1) throw new Error("That link isn't a list");
+  if (d?.format !== 'caster-list' || d?.version !== 1) throw new Error("That link isn't a list");
   const accounts = Array.isArray(d.accounts) ? [...new Set(d.accounts.map(Number).filter((x) => Number.isSafeInteger(x) && x > 0))].slice(0, MAX_ACCOUNTS) : [];
   const words = Array.isArray(d.words) ? [...new Set(d.words.map((w) => text(w, 40).toLowerCase()).filter(Boolean))].slice(0, 10) : [];
   const only = Array.isArray(d.only) ? [...new Set(d.only.map((w) => text(w, 40).toLowerCase()).filter(Boolean))].slice(0, 10) : [];
@@ -129,7 +129,7 @@ export async function importList(env, raw) {
     }
     let got = await fetchCapped(raw);
     if (!/json/i.test(got.type) && /<html|<head|<link/i.test(got.body)) {
-      // A list page: follow its <link rel="alternate" type="application/farcaster-list+json">
+      // A list page: follow its <link rel="alternate" type="application/caster-list+json">
       const tag = [...got.body.matchAll(/<link\b[^>]*>/gi)].map((m) => m[0]).find((t) => /rel=["']?alternate/i.test(t) && t.includes(TYPE));
       const href = tag?.match(/href=["']([^"']+)["']/i)?.[1];
       if (!href) return reply({ error: "That page doesn't have a list" }, 400);
