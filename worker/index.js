@@ -130,6 +130,8 @@ function cleanFeed(d) {
     m: keywords ? [] : fids,
     names: keywords ? [] : names,
     ...(keywords ? { k: 'keywords', w: words } : {}),
+    // Lists can keep only the casts with certain words
+    ...(!keywords && Array.isArray(d?.o) && d.o.length ? { o: [...new Set(d.o.map((w) => text(w, 40).toLowerCase()).filter(Boolean))].slice(0, 10) } : {}),
     // who first made it: [network, fid, username?]
     by:
       Array.isArray(d?.by) && (d.by[0] === 'f' || d.by[0] === 'h') && Number.isSafeInteger(d.by[1]) && d.by[1] > 0
@@ -181,7 +183,7 @@ async function feedPage(request, env, id) {
   const page = await env.ASSETS.fetch(new Request(new URL('/', request.url)));
   if (!raw) return withSecurityHeaders(page);
   const f = JSON.parse(raw);
-  const count = f.k === 'keywords' ? `watching for ${f.w.join(', ')}` : `${f.m.length} ${f.m.length === 1 ? 'account' : 'accounts'}`;
+  const count = f.k === 'keywords' ? `watching for ${f.w.join(', ')}` : `${f.m.length} ${f.m.length === 1 ? 'account' : 'accounts'}${f.o?.length ? `, only casts with ${f.o.join(', ')}` : ''}`;
   const who = f.names.length ? `: ${f.names.map((n) => '@' + n).join(', ')}${f.m.length > f.names.length ? ` and ${f.m.length - f.names.length} more` : ''}` : '';
   const title = `${f.e} ${f.n}`;
   // The curator's own description if there is one; otherwise who's in it. No creator name: a link's

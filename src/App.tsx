@@ -88,8 +88,8 @@ function AddColumn({
       </button>
       <button onClick={() => onAdd('list')}>
         <span>📋</span>
-        <b>Custom</b>
-        <small>Hand-pick the accounts yourself</small>
+        <b>List</b>
+        <small>Casts from accounts you pick, newest first</small>
       </button>
       <button onClick={() => onAdd('notifications')}>
         <span>🔔</span>
@@ -543,7 +543,7 @@ export default function App() {
               name: incoming.name,
               emoji: incoming.emoji,
               description: incoming.description,
-              ...(incoming.words ? { words: incoming.words } : { members }),
+              ...(incoming.words ? { words: incoming.words } : { members, ...(incoming.only ? { only: incoming.only } : {}) }),
               // credit whoever made it (unless that's you)
               ...(incoming.by && incoming.by.fid !== (accounts[incoming.by.network]?.fid ?? -1) ? { by: incoming.by } : {}),
               ...(incoming.live ? { live: { id: incoming.live } } : {}),

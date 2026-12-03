@@ -13,6 +13,7 @@ export interface SharedFeed {
   source: Source;
   fids: number[];
   words?: string[]; // keyword feeds: what it watches for (no accounts)
+  only?: string[]; // lists: only casts with these words
   description?: string;
   by?: Credit; // who first made it
   live?: string; // id of a synced feed: the curator's later edits come through
@@ -35,7 +36,7 @@ const feedData = (col: Column) => {
   }
   const members = (col.members ?? []).slice(0, MAX_MEMBERS);
   const by = col.by ? [col.by.network === 'hypersnap' ? 'h' : 'f', col.by.fid, ...(col.by.username ? [col.by.username] : [])] : undefined;
-  return { v: 1, n: col.name, e: col.emoji, d: col.description?.trim() || undefined, src: col.source, m: members.map((m) => m.fid), by };
+  return { v: 1, n: col.name, e: col.emoji, d: col.description?.trim() || undefined, src: col.source, m: members.map((m) => m.fid), ...(col.only?.length ? { o: col.only } : {}), by };
 };
 const withNames = (col: Column) => ({ ...feedData(col), names: (col.members ?? []).map((m) => m.username).filter(Boolean).slice(0, 3) });
 
@@ -132,7 +133,8 @@ function parseFeed(d: any, id?: string): SharedFeed | null {
           }
         : undefined;
     const description = typeof d.d === 'string' ? d.d.trim().slice(0, 200) : '';
-    return { name: String(d.n || 'Shared feed').slice(0, 60), emoji: String(d.e || '📋').slice(0, 8), description: description || undefined, source, fids: words ? [] : fids, ...(words ? { words } : {}), by, live: d.live === true && id ? id : undefined };
+    const only = !words && Array.isArray(d.o) ? cleanWords(d.o.filter((w: unknown) => typeof w === 'string')) : [];
+    return { name: String(d.n || 'Shared feed').slice(0, 60), emoji: String(d.e || '📋').slice(0, 8), description: description || undefined, source, fids: words ? [] : fids, ...(words ? { words } : {}), ...(only.length ? { only } : {}), by, live: d.live === true && id ? id : undefined };
   } catch {
     return null;
   }
@@ -185,7 +187,7 @@ export function SharedFeedModal({
         {feed.description && <p className="shared-description">{feed.description}</p>}
         <p className="shared-meta">
           <span className={`net net-${feed.source}`}>{SOURCES[feed.source].tag}</span>
-          {feed.words ? `Watching for ${describeWords(feed.words)}` : `${feed.fids.length} ${feed.fids.length === 1 ? 'account' : 'accounts'}`}
+          {feed.words ? `Watching for ${describeWords(feed.words)}` : `${feed.fids.length} ${feed.fids.length === 1 ? 'account' : 'accounts'}${feed.only ? `, only casts with ${describeWords(feed.only)}` : ''}`}
         </p>
         {names.length > 0 && (
           <p className="hint">

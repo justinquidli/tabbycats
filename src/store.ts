@@ -34,6 +34,7 @@ export interface Column {
   description?: string; // custom feeds: shown in share-link previews
   channel?: Channel; // channel feeds
   words?: string[]; // keyword feeds: words, phrases or #hashtags to watch for
+  only?: string[]; // lists: optionally, only casts with these words
   by?: Credit; // who first made this feed, when it came from someone else's share link (kept through edits and re-shares)
   live?: { id: string; token?: string }; // a synced shared feed: with token you curate it, without you follow it
   hideReplies?: boolean;

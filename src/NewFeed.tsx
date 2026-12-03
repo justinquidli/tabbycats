@@ -3,7 +3,7 @@
 // you see exactly what you'll get. On phones the preview sits under the form.
 import { useEffect, useRef, useState } from 'react';
 import { useWrite } from './account';
-import { ColumnView, EmojiField, HandleForm, MemberEditor, WordsEditor, about, graphNetwork } from './Column';
+import { ColumnView, EmojiField, HandleForm, MemberEditor, OnlyWords, WordsEditor, about, graphNetwork } from './Column';
 import { SOURCES, type Source } from './sources';
 import { type Column, LINKCAST_ICON } from './store';
 import { Window } from './Window';
@@ -14,7 +14,7 @@ const TITLES: Record<Column['kind'], string> = {
   notifications: 'Notifications',
   favorites: 'Favorites',
   cats: 'Cats',
-  list: 'Custom feed',
+  list: 'List',
   channel: 'Channel',
   keywords: 'Keyword feed',
   links: 'Linkcast',
@@ -91,6 +91,7 @@ export function NewFeed({ initial, muted, onMute, onCreate, onCancel }: Props) {
             {(col.kind === 'list' || col.kind === 'keywords' || whose) && (
               <section className={problem ? 'nf-what nf-needs' : 'nf-what'} ref={what}>
                 {col.kind === 'list' && <MemberEditor source={col.source} col={col} onChange={change} />}
+                {col.kind === 'list' && <OnlyWords col={col} onChange={change} />}
                 {col.kind === 'keywords' && <WordsEditor words={col.words ?? []} onChange={(words) => change({ words })} autoFocus={!col.words?.length} />}
                 {whose && (
                   <div className="field">

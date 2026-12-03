@@ -284,7 +284,7 @@ function useKeywordHistory(words: string[] | undefined) {
 }
 
 // Words, phrases, hashtags or emoji to watch for, shown as removable chips (like accounts)
-export function WordsEditor({ words, onChange, autoFocus }: { words: string[]; onChange: (words: string[]) => void; autoFocus?: boolean }) {
+export function WordsEditor({ words, onChange, autoFocus, label = 'Words or hashtags', hint }: { words: string[]; onChange: (words: string[]) => void; autoFocus?: boolean; label?: string; hint?: string }) {
   const [v, setV] = useState('');
   const add = () => {
     if (!v.trim()) return;
@@ -294,7 +294,7 @@ export function WordsEditor({ words, onChange, autoFocus }: { words: string[]; o
   };
   return (
     <div className="field">
-      <label>Words or hashtags</label>
+      <label>{label}</label>
       <form
         className="inline-form"
         onSubmit={(e) => {
@@ -325,8 +325,29 @@ export function WordsEditor({ words, onChange, autoFocus }: { words: string[]; o
           </span>
         ))}
       </div>
-      <p className="hint">"gm" also catches #gm, while "#gm" catches only the hashtag. Emoji work too. Up to {MAX_WORDS}.</p>
+      <p className="hint">{hint ?? `"gm" also catches #gm, while "#gm" catches only the hashtag. Emoji work too. Up to ${MAX_WORDS}.`}</p>
     </div>
+  );
+}
+
+// Lists: optionally only the casts that mention certain words (folded away until asked for)
+export function OnlyWords({ col, onChange }: { col: Column; onChange: (patch: Partial<Column>) => void }) {
+  const only = col.only ?? [];
+  const [open, setOpen] = useState(only.length > 0);
+  if (!open)
+    return (
+      <button className="link only-words-open" onClick={() => setOpen(true)}>
+        + Only casts with certain words
+      </button>
+    );
+  return (
+    <WordsEditor
+      words={only}
+      onChange={(w) => onChange({ only: w.length ? w : undefined })}
+      autoFocus={!only.length}
+      label="Only casts with"
+      hint={only.length ? 'Casts from these accounts that mention any of these.' : 'Leave empty for everything they cast.'}
+    />
   );
 }
 
@@ -552,7 +573,7 @@ export function about(col: Column): string {
     case 'cats':
       return 'Casts that mention cats in words or emoji, or have a cat in a photo, plus everything in /cats and /catwalk. New ones show up live.';
     case 'list':
-      return "Casts from accounts you hand-pick. You can share it as a link once it's on your board.";
+      return `Casts from accounts you pick${col.only?.length ? `, only when they mention ${describeWords(col.only)}` : ''}. You can share it as a link once it's on your board.`;
     case 'channel':
       return `Everything posted in /${col.channel?.id ?? 'this channel'}.`;
     case 'strays':
@@ -707,7 +728,7 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
     }
   };
   // Curator: push edits to everyone following this feed (batched, a few seconds after the last change)
-  const liveKey = curating ? JSON.stringify([col.name, col.emoji, col.description, col.source, (col.members ?? []).map((m) => m.fid), col.words ?? []]) : '';
+  const liveKey = curating ? JSON.stringify([col.name, col.emoji, col.description, col.source, (col.members ?? []).map((m) => m.fid), col.words ?? [], col.only ?? []]) : '';
   const firstSync = useRef(true);
   useEffect(() => {
     if (!curating) return;
@@ -736,11 +757,14 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
       }
       const known = new Map((col.members ?? []).map((m) => [m.fid, m]));
       const same = feed.fids.length === known.size && feed.fids.every((f) => known.has(f));
-      if (same && feed.description === col.description) return;
+      const only = feed.only?.length ? feed.only : undefined;
+      const sameOnly = (only ?? []).join('\n') === (col.only ?? []).join('\n');
+      if (same && sameOnly && feed.description === col.description) return;
+      if (same) return void onChange({ only, description: feed.description });
       const members = await Promise.all(
         feed.fids.map(async (fid) => known.get(fid) ?? { fid, username: (await getProfile(graphNetwork(source, fid), fid)).username }),
       );
-      if (alive) onChange({ members, description: feed.description });
+      if (alive) onChange({ members, only, description: feed.description });
     };
     pull();
     const timer = setInterval(pull, 10 * 60 * 1000);
@@ -758,6 +782,8 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
   const wordsKey = (col.words ?? []).join('\n');
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const matchWords = useMemo(() => keywordMatcher(col.kind === 'keywords' ? col.words ?? [] : []), [col.kind, wordsKey]);
+  const onlyKey = (col.kind === 'list' ? col.only ?? [] : []).join('\n');
+  const matchOnly = useMemo(() => (onlyKey ? keywordMatcher(onlyKey.split('\n')) : null), [onlyKey]);
   const merged = useMemo(() => {
     let list: Cast[];
     if (col.kind === 'all') list = fh.casts;
@@ -792,7 +818,8 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
         !fh.removed.has(c.hash) &&
         !muted.has(`farcaster:${c.fid}`) &&
         !muted.has(`hypersnap:${c.fid}`) &&
-        !(col.hideReplies && c.parent),
+        !(col.hideReplies && c.parent) &&
+        !(matchOnly && !matchOnly(c)),
     );
     if (col.kind !== 'strays') return shown;
     // Strays is a sampler: a few casts from each account, so one busy account can't fill it
@@ -802,7 +829,7 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
       per.set(c.fid, n);
       return n <= 3;
     });
-  }, [col.kind, col.channel?.url, col.hideReplies, catPhotos, matchWords, keywordHistory.casts, catHistory, links.list, fh.casts, fh.removed, fids.fids, history.casts, channelHistory.casts, muted]);
+  }, [col.kind, col.channel?.url, col.hideReplies, catPhotos, matchWords, keywordHistory.casts, catHistory, links.list, fh.casts, fh.removed, fids.fids, history.casts, channelHistory.casts, muted, matchOnly]);
   // Remember who posts in big follow lists and lists, so the next visit loads them first
   const tracksActivity = (col.kind === 'following' || col.kind === 'list') && (fids.fids?.length ?? 0) > MAX_HISTORY_FIDS;
   useEffect(() => {
@@ -966,6 +993,7 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
       {editing && !preview && (
         <div className="col-settings">
           {col.kind === 'list' && <MemberEditor source={source} col={col} onChange={onChange} />}
+          {col.kind === 'list' && <OnlyWords col={col} onChange={onChange} />}
           <div className="field">
             <label>Name</label>
             <input value={col.name} onChange={(e) => onChange({ name: e.target.value })} aria-label="Tab name" />
