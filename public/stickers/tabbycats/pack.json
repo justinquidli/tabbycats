@@ -195,6 +195,26 @@
         "cheeky",
         "warning"
       ]
+    },
+    {
+      "id": "think-different",
+      "name": "Think Different",
+      "alt": "A cat in a black turtleneck and round glasses: THINK DIFFERENT",
+      "url": "https://tabbycats.party/stickers/tabbycats/think-different.png?v=3",
+      "mimeType": "image/png",
+      "width": 200,
+      "height": 200,
+      "sha256": "507851fab486bd68f4ac89c1e369ebc7bd0458038b274eafff1c82712e8c4cea",
+      "tags": [
+        "think different",
+        "different",
+        "genius",
+        "visionary",
+        "turtleneck",
+        "glasses",
+        "innovation",
+        "bold"
+      ]
     }
   ]
 }
