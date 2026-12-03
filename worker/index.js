@@ -7,7 +7,7 @@ import { noteFarcasterSignin, noteSignin, signinRace } from './signins.js';
 import { spendWrites } from './budget.js';
 import { catPics } from './catpics.js';
 import { knownStickers, stickerDirectory, stickerPack } from './stickers.js';
-import { countStickers, stickerMine, stickerWeek } from './stickeruse.js';
+import { countStickers, stickerMine, stickerUsesPublic, stickerWeek } from './stickeruse.js';
 import { latestLinks, topLinks } from './links.js';
 import { castPreview } from './casts.js';
 import { lastTreat, noteTipOpen, receiveTips, receivedTreats, sendTip, tipBalance, tipDestination, tipPortfolio, tipRecipients, tipStatus } from './tips.js';
@@ -468,6 +468,13 @@ export default {
     if (request.method === 'GET' && (url.pathname === '/api/links/top' || url.pathname === '/api/links/latest')) {
       if (request.headers.get('sec-fetch-site') !== 'same-origin') return json({ error: 'Forbidden' }, 403);
       return url.pathname === '/api/links/top' ? topLinks() : latestLinks();
+    }
+    // Sticker pack use counts, open to any app (counts only; see "Sticker counts" in the README)
+    if (request.method === 'GET' && url.pathname === '/api/stickers/uses') {
+      const ip = request.headers.get('cf-connecting-ip') ?? 'unknown';
+      if (env.UNFURL_LIMIT && !(await env.UNFURL_LIMIT.limit({ key: ip })).success) return new Response('{"error":"Slow down a little"}', { status: 429, headers: { 'content-type': 'application/json', 'access-control-allow-origin': '*' } });
+      const pack = url.searchParams.get('pack');
+      return stickerUsesPublic(env, ctx, pack && /^https:\/\//.test(pack) && pack.length <= 500 ? pack : null);
     }
     if (request.method === 'GET' && url.pathname.startsWith('/api/stickers')) {
       if (request.headers.get('sec-fetch-site') !== 'same-origin') return json({ error: 'Forbidden' }, 403);

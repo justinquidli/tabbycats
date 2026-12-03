@@ -171,3 +171,32 @@ export async function stickerMine(env, fid) {
     .filter((p) => p.n > 0);
   return json({ owner: owned.length > 0, packs }, 120);
 }
+
+/** GET /api/stickers/uses[?pack=<pack link>]: open to any app (CORS). Counts only, never who or which casts.
+ *  With a pack: { pack, today, week, days: { date: n }, apps: { app: n } (this week) }.
+ *  Without: { packs: { <pack link>: { today, week } } }. Rebuilt at most every 5 minutes. */
+export async function stickerUsesPublic(env, ctx, pack) {
+  const key = new Request('https://tabbycats.party/__stickers/uses/v1');
+  let all = await caches.default.match(key).then((r) => r?.json());
+  if (!all) {
+    const dates = lastDays(7);
+    const days = await Promise.all(dates.map((d) => env.FEEDS.get(dayKey(d), 'json').catch(() => null)));
+    all = {};
+    days.forEach((d, i) => {
+      for (const [m, p] of Object.entries(d?.p ?? {})) {
+        const a = (all[m] ??= { today: 0, week: 0, days: {}, apps: {} });
+        a.week += p.n;
+        if (i === 0) a.today = p.n;
+        a.days[dates[i]] = p.n;
+        for (const [app, n] of Object.entries(p.a ?? {})) a.apps[app] = (a.apps[app] ?? 0) + n;
+      }
+    });
+    ctx.waitUntil(caches.default.put(key, new Response(JSON.stringify(all), { headers: { 'cache-control': 'max-age=300' } })));
+  }
+  const body = pack
+    ? { pack, ...(all[pack] ?? { today: 0, week: 0, days: {}, apps: {} }) }
+    : { packs: Object.fromEntries(Object.entries(all).map(([m, a]) => [m, { today: a.today, week: a.week }])) };
+  return new Response(JSON.stringify(body), {
+    headers: { 'content-type': 'application/json', 'cache-control': 'public, max-age=300', 'access-control-allow-origin': '*' },
+  });
+}
