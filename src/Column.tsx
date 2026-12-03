@@ -1094,18 +1094,6 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
                           : 'Everyone who adds it gets their own copy to tailor.'}
                     </span>
                   )}
-                  {!channelShare && !following && (
-                    <button
-                      className="link"
-                      onClick={() => {
-                        const other = sharedAs.mode === 'live' ? 'copy' : 'live';
-                        setShareMode(other);
-                        share(other);
-                      }}
-                    >
-                      {sharedAs.mode === 'live' ? 'Share a copy instead' : 'Share it synced instead'}
-                    </button>
-                  )}
                 </div>
               )}
               <button title="Edit tab" aria-label="Edit tab" className={editing ? 'on' : ''} onClick={() => setEditing(!editing)}>
