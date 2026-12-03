@@ -4398,3 +4398,6 @@ html.black-cat article {
 @keyframes curator-ask { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
 .profile-card-follow { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .profile-card-follow .follow-btn { flex: none; margin-left: auto; }
+/* Counts beside Reply, Recast and Like */
+.cast-write .count { margin-left: 3px; font-weight: 500; opacity: 0.75; font-variant-numeric: tabular-nums; }
+.cast-write .ico { white-space: nowrap; }

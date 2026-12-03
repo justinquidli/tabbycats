@@ -4,6 +4,7 @@ import { ThankButton, TipButton } from './tips';
 import { CASHTAG, HASHTAG, openHashtag } from './keywords';
 import { openChannel, useRealChannels } from './channels';
 import { useVia } from './via';
+import { useCounts } from './counts';
 import { type Cast, NETWORKS, type Network, type Profile, castAuthor, getCast, getProfile, peekProfile } from './api';
 import { ProfileHover } from './ProfileCard';
 import { openLinks, primaryLink } from './clients';
@@ -872,6 +873,12 @@ function CastCardBody({ cast, onMute, linkcast, inThread, cardRef }: CastCardPro
   const write = useWrite();
   const [done, setDone] = useState<{ like?: boolean; recast?: boolean }>({});
   const [recastMenu, setRecastMenu] = useState(false); // Recast or Quote
+  // How many replies, recasts and likes (loaded once the card is near the screen). A like or recast you
+  // just made counts at once, even before the node's numbers catch up.
+  const counts = useCounts(cast.hash, useContext(NearScreen));
+  const reactedAt = useRef<{ like?: number; recast?: number }>({});
+  const plus = (kind: 'like' | 'recast') => (done[kind] && counts && (reactedAt.current[kind] ?? 0) > counts.at ? 1 : 0);
+  const num = (n: number | undefined) => (n ? <span className="count">{n >= 1000 ? `${(n / 1000).toFixed(n >= 10000 ? 0 : 1)}k` : n}</span> : null);
   useEffect(() => {
     if (!recastMenu) return;
     const close = (e: MouseEvent) => !(e.target as Element).closest?.('.recast-wrap') && setRecastMenu(false);
@@ -890,6 +897,7 @@ function CastCardBody({ cast, onMute, linkcast, inThread, cardRef }: CastCardPro
   const doReact = async (kind: 'like' | 'recast') => {
     if (done[kind]) return;
     setFailed('');
+    reactedAt.current[kind] = Date.now();
     setDone((d) => ({ ...d, [kind]: true }));
     try {
       await write.react(kind, cast);
@@ -968,11 +976,11 @@ function CastCardBody({ cast, onMute, linkcast, inThread, cardRef }: CastCardPro
         {(
           <div className="cast-write">
             <button onClick={() => write.compose(cast)} title="Reply">
-              💬 Reply
+              <span className="ico">💬{num(counts?.replies)}</span> Reply
             </button>
             <span className="recast-wrap">
               <button className={done.recast ? 'on' : recastMenu ? 'open' : ''} onClick={() => setRecastMenu(!recastMenu)} title="Recast or quote" aria-expanded={recastMenu}>
-                🔁 {done.recast ? 'Recasted' : 'Recast'}
+                <span className="ico">🔁{num(counts && counts.recasts + plus('recast'))}</span> {done.recast ? 'Recasted' : 'Recast'}
               </button>
               {recastMenu && (
                 <span className="recast-menu" role="menu">
@@ -986,7 +994,11 @@ function CastCardBody({ cast, onMute, linkcast, inThread, cardRef }: CastCardPro
               )}
             </span>
             <button className={done.like ? 'on' : ''} onClick={() => doReact('like')} title="Like">
-              {done.like ? '❤️ Liked' : '🤍 Like'}
+              <span className="ico">
+                {done.like ? '❤️' : '🤍'}
+                {num(counts && counts.likes + plus('like'))}
+              </span>{' '}
+              {done.like ? 'Liked' : 'Like'}
             </button>
             {Object.values(write.accounts).some((a) => a?.fid === cast.fid) ? <ThankButton cast={cast} /> : <TipButton fid={cast.fid} cast={cast} />}
             <span className="more-wrap">

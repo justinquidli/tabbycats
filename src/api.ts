@@ -107,6 +107,20 @@ async function get<T>(network: Network, path: string): Promise<T> {
   }
 }
 
+/** Likes, recasts and replies for up to 25 casts at once (the Hypersnap node's cast lookup, which also
+ *  knows Farcaster casts). Casts it doesn't know are left out. */
+export async function getCastCounts(hashes: string[]): Promise<Record<string, { likes: number; recasts: number; replies: number }>> {
+  const d = await get<{ casts?: any[]; result?: { casts?: any[] } }>('hypersnap', `/v2/farcaster/casts?casts=${hashes.join(',')}`);
+  const out: Record<string, { likes: number; recasts: number; replies: number }> = {};
+  for (const c of d.casts ?? d.result?.casts ?? []) {
+    const h = typeof c?.hash === 'string' ? (c.hash.startsWith('0x') ? c.hash : `0x${c.hash}`).toLowerCase() : '';
+    if (!h) continue;
+    const n = (v: unknown) => (Number.isFinite(Number(v)) ? Math.max(0, Number(v)) : 0);
+    out[h] = { likes: n(c.reactions?.likes_count), recasts: n(c.reactions?.recasts_count), replies: n(c.replies?.count) };
+  }
+  return out;
+}
+
 // Shared concurrency limit so a big Following column doesn't flood the node.
 const MAX_ACTIVE = 8;
 let active = 0;
