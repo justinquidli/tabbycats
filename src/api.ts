@@ -102,6 +102,10 @@ async function get<T>(network: Network, path: string): Promise<T> {
     const res = await fetch(NETWORKS[network].node + path, { signal: ctrl.signal });
     if (!res.ok) throw new Error(`Node returned ${res.status}`);
     return JSON.parse(await res.text(), idsAsNumbers) as T;
+  } catch (e) {
+    // A timeout reads "signal is aborted without reason": say what happened instead
+    if ((e as Error)?.name === 'AbortError') throw new Error(`The ${NETWORKS[network].label} node took too long to answer. Try again in a moment.`);
+    throw e;
   } finally {
     clearTimeout(timer);
   }

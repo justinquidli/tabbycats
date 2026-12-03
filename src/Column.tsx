@@ -75,7 +75,9 @@ function useColumnFids(source: Source, col: Column): FidState {
           // Rebuilt from scratch on every visit, so it follows where your attention goes
           fids = (await getMostLiked(net, fid)).map((x) => x.fid);
           if (!fids.length) throw new Error('No likes in the past 4 weeks yet. Like a few casts and this fills up.');
-        } else fids = await getFollowing(net, fid);
+        } else
+          // Combined: if the Farcaster node is slow or down, the Hypersnap node has the same follows (from before the split)
+          fids = await getFollowing(net, fid).catch((e) => (source === 'combined' && net === 'farcaster' ? getFollowing('hypersnap', fid) : Promise.reject(e)));
         followCache.set(cacheKey, fids);
         if (live) setState({ fids, loading: false });
       } catch (e) {
