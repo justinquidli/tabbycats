@@ -7,7 +7,7 @@ export function usePackWeek(manifestUrl: string): number {
   const [n, setN] = useState(0);
   useEffect(() => {
     let live = true;
-    (week ??= fetch('/api/stickers/week')
+    (week ??= fetch('/api/stickers/week', { cache: 'no-cache' })
       .then((r) => (r.ok ? r.json() : { packs: {} }))
       .then((d) => d.packs ?? {})
       .catch(() => ({})))
@@ -36,7 +36,7 @@ export function useMyStickerUses(fid: number | undefined): { owner: boolean; pac
     if (!fid) return;
     let live = true;
     const pull = () =>
-      fetch(`/api/stickers/mine?fid=${fid}`)
+      fetch(`/api/stickers/mine?fid=${fid}`, { cache: 'no-cache' })
         .then((r) => (r.ok ? r.json() : null))
         .then((x) => live && x && setD({ owner: !!x.owner, packs: Array.isArray(x.packs) ? x.packs : [] }))
         .catch(() => {});
