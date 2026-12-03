@@ -532,10 +532,10 @@ export function MemberEditor({ source, col, onChange }: { source: Source; col: C
       <div className="field">
         <label>Accounts in this feed</label>
         <p className="hint">Kept in sync with the curator's list, so new accounts show up on their own.</p>
-        <div className="chips">
+        <div className="chips member-chips">
           {members.map((m) => (
-            <span key={m.fid} className="chip">
-              {memberLabel(m)}
+            <span key={m.fid} className="chip" title={memberLabel(m)}>
+              <span className="chip-name">{memberLabel(m)}</span>
             </span>
           ))}
         </div>
@@ -547,10 +547,10 @@ export function MemberEditor({ source, col, onChange }: { source: Source; col: C
       <label>Accounts in this feed</label>
       <HandleForm label={busy ? 'Adding…' : 'Add'} onSubmit={add} key={members.length} autoFocus={!members.length} network={graphNetwork(source)} />
       {error && <div className="error">{error}</div>}
-      <div className="chips">
+      <div className="chips member-chips">
         {members.map((m) => (
-          <span key={m.fid} className="chip">
-            {memberLabel(m)}
+          <span key={m.fid} className="chip" title={memberLabel(m)}>
+            <span className="chip-name">{memberLabel(m)}</span>
             <button aria-label={`Remove ${m.username}`} onClick={() => onChange({ members: members.filter((x) => x.fid !== m.fid) })}>
               ×
             </button>

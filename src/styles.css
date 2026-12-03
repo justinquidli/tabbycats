@@ -4424,3 +4424,8 @@ html.black-cat article {
 .x-card-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; font-size: 12px; color: var(--dark-orange); }
 .x-card-open { margin-left: auto; font-weight: 600; }
 .x-card .x-video { border-radius: 10px; }
+/* A list's accounts: an even grid of pills (equal widths, neat columns); long handles shorten with … */
+.chips.member-chips { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 6px; }
+.member-chips .chip { min-width: 0; justify-content: space-between; padding: 4px 6px 4px 10px; }
+.member-chips .chip-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.member-chips .chip:not(:has(button)) { padding-right: 10px; }
