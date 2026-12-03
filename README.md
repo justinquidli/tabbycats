@@ -125,6 +125,25 @@ GET https://tabbycats.party/api/lists?curator=<fid>
 
 Only lists the account shared and proved are listed; tabs you never shared stay in your browser.
 
+**Check it yourself (no need to trust TabbyCats).** A verified list carries its curator's signature over its contents:
+
+```
+"proof": {
+  "fid": 8004,
+  "signer": "0x5f12…",              // an ed25519 posting key (the kind casts are signed with)
+  "signedAt": "2026-12-03T15:00:00Z",
+  "contentHash": "sha256:9c1e…",
+  "message": "farcaster-list v1\ncurator fid: 8004\ncontent: sha256:9c1e…\nsigned at: 2026-12-03T15:00:00Z",
+  "signature": "0x…"
+}
+```
+
+1. **Hash the contents:** `sha256(JSON.stringify(["farcaster-list", 1, name, network, accounts, words ?? [], only ?? []]))`, lowercase hex. It must equal `contentHash`.
+2. **Check the signature:** ed25519 (strict) over `message`, which must read exactly as above with this `fid`, hash and `signedAt`.
+3. **Check the key belongs to the account:** ask any public node, e.g. `GET https://snap.farcaster.xyz:3381/v1/onChainSignersByFid?fid=8004` (Farcaster's onchain key registry) or `GET https://haatz.quilibrium.com/v1/signer?fid=8004&signer=0x5f12…` (Hypersnap).
+
+Change one account and the hash no longer matches, so the proof breaks. When a curator edits a synced list, TabbyCats asks them to sign the new version. That makes lists content-addressed and self-verifying, so they can be mirrored anywhere (IPFS, GitHub, your own server) and still prove who made them.
+
 **Sample code** (add a list by link in your app):
 
 ```js

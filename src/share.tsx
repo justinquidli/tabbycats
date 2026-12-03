@@ -102,30 +102,35 @@ export async function fetchSharedFeedById(id: string): Promise<SharedFeed | null
   }
 }
 
-// Prove a list you shared is yours (signed with your posting key), so it's listed under your account for
-// any app (tabbycats.party/api/lists?curator=<fid>). Once per list, quietly; nothing changes if it fails.
-const CLAIMED = 'tabbycats:claimed';
+// Sign your shared list's contents with your posting key, so the list carries a proof anyone can check
+// (and is listed under your account for any app: tabbycats.party/api/lists?curator=<fid>). Done again
+// whenever the contents change; quietly, and nothing breaks if it fails.
+const CLAIMED = 'tabbycats:claimed'; // "<id> <contentHash>" already signed
 export async function claimShared(url: string, account: { fid: number; signer: string } | undefined) {
   const id = sharedFeedId(url);
   if (!id || !account) return;
-  let done: string[] = [];
   try {
-    done = JSON.parse(localStorage.getItem(CLAIMED) ?? '[]');
-  } catch {
-    /* start over */
-  }
-  if (done.includes(id)) return;
-  try {
+    const { contentHash } = await (await fetch(`/api/lists/tosign?id=${id}`, { cache: 'no-store' })).json();
+    if (typeof contentHash !== 'string' || !contentHash.startsWith('sha256:')) return;
+    let done: string[] = [];
+    try {
+      done = JSON.parse(localStorage.getItem(CLAIMED) ?? '[]');
+    } catch {
+      /* start over */
+    }
+    if (done.includes(`${id} ${contentHash}`)) return;
     const { getSigner } = await import('./vault');
     const signer = await getSigner(account.signer);
     if (!signer) return;
     const at = new Date().toISOString();
-    const sig = await signer.sign(new TextEncoder().encode(`TabbyCats: list ${id} is by account ${account.fid} (${at})`));
+    // The same text any app can rebuild from the list and check (see "Portable lists" in the README)
+    const message = `farcaster-list v1\ncurator fid: ${account.fid}\ncontent: ${contentHash}\nsigned at: ${at}`;
+    const sig = await signer.sign(new TextEncoder().encode(message));
     const hex = (b: Uint8Array) => '0x' + [...b].map((x) => x.toString(16).padStart(2, '0')).join('');
-    const r = await fetch('/api/lists/claim', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id, fid: account.fid, signer: hex(signer.pub), at, signature: hex(sig) }) });
-    if (r.ok) localStorage.setItem(CLAIMED, JSON.stringify([id, ...done].slice(0, 300)));
+    const r = await fetch('/api/lists/claim', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id, fid: account.fid, signer: hex(signer.pub), at, contentHash, signature: hex(sig) }) });
+    if (r.ok) localStorage.setItem(CLAIMED, JSON.stringify([`${id} ${contentHash}`, ...done].slice(0, 300)));
   } catch {
-    /* try again next time it's shared */
+    /* try again next time */
   }
 }
 

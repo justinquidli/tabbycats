@@ -13,8 +13,26 @@ const MAX_BYTES = 256 * 1024;
 const MAX_ACCOUNTS = 1000;
 const text = (v, max) => (typeof v === 'string' ? v.replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, max) : '');
 
-/** A stored TabbyCats share (compact fields) as a portable list */
-export function toPortable(id, f) {
+// ── Self-verifying lists ──
+// The curator signs the list's contents (not just its id) with their Farcaster/Hypersnap posting key
+// (ed25519). The proof travels with the list, so any app can check it without asking TabbyCats:
+//   1. contentHash = sha256 of the canonical contents (below), recomputed from the list itself
+//   2. the signature is valid for PROOF_MESSAGE(fid, contentHash, signedAt) under proof.signer
+//   3. proof.signer is an active key of proof.fid on a public Farcaster or Hypersnap node
+// Change one account and the hash, so the proof, no longer matches.
+export const canonical = (l) => JSON.stringify(['farcaster-list', 1, l.name, l.network, l.accounts ?? [], l.words ?? [], l.only ?? []]);
+export const PROOF_MESSAGE = (fid, hash, at) => `farcaster-list v1\ncurator fid: ${fid}\ncontent: sha256:${hash}\nsigned at: ${at}`;
+async function sha256hex(s) {
+  const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s));
+  return [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, '0')).join('');
+}
+const contentOf = (f) => ({ name: f.n, network: f.src ?? 'combined', accounts: f.k === 'keywords' ? [] : f.m, words: f.k === 'keywords' ? f.w : [], only: f.o ?? [] });
+export const contentHash = (f) => sha256hex(canonical(contentOf(f)));
+
+/** A stored TabbyCats share (compact fields) as a portable list, with its proof when the proof still matches */
+export async function toPortable(id, f) {
+  const hash = await contentHash(f);
+  const proof = f.p && f.p.contentHash === `sha256:${hash}` ? f.p : null;
   const keywords = f.k === 'keywords';
   const curator = Array.isArray(f.by) ? { network: f.by[0] === 'h' ? 'hypersnap' : 'farcaster', fid: f.by[1], ...(f.by[2] ? { username: f.by[2] } : {}) } : undefined;
   return {
@@ -28,7 +46,7 @@ export function toPortable(id, f) {
     ...(keywords ? { words: f.w } : {}),
     ...(f.o?.length ? { only: f.o } : {}),
     ...(curator ? { curator } : {}),
-    ...(curator && f.v === curator.fid ? { verified: true } : {}), // the curator proved it's theirs (signed with their key)
+    ...(proof && curator && proof.fid === curator.fid ? { verified: true, proof } : {}), // signed by the curator: check it yourself (see above)
     synced: !!f.live, // this address always has the curator's latest version
     url: `https://tabbycats.party/f/${id}`,
   };
@@ -39,7 +57,7 @@ export async function listJson(env, id) {
   const raw = await env.FEEDS.get(id);
   const headers = { 'content-type': `${TYPE}; charset=utf-8`, 'access-control-allow-origin': '*', 'cache-control': 'public, max-age=60' };
   if (!raw) return new Response(JSON.stringify({ error: 'No list here' }), { status: 404, headers });
-  return new Response(JSON.stringify(toPortable(id, JSON.parse(raw))), { headers });
+  return new Response(JSON.stringify(await toPortable(id, JSON.parse(raw))), { headers });
 }
 
 export const alternateLink = (id) => `<link rel="alternate" type="${TYPE}" href="https://tabbycats.party/f/${id}.json">`;
@@ -106,7 +124,7 @@ export async function importList(env, raw) {
     if (own) {
       const stored = await env.FEEDS.get(own[1]);
       if (!stored) return reply({ error: "That list isn't available anymore" }, 404);
-      return reply({ source: raw, ...cleanList(toPortable(own[1], JSON.parse(stored))) });
+      return reply({ source: raw, ...cleanList(await toPortable(own[1], JSON.parse(stored))) });
     }
     let got = await fetchCapped(raw);
     if (!/json/i.test(got.type) && /<html|<head|<link/i.test(got.body)) {
@@ -127,11 +145,18 @@ export async function importList(env, raw) {
 // "what has fid N shared?". A list is only listed under an account that proved it's theirs: the
 // curator signs "this list is mine" with one of their posting keys, the same proof Treats use.
 
-export const CLAIM_MESSAGE = (id, fid, at) => `TabbyCats: list ${id} is by account ${fid} (${at})`;
+
 const byKey = (fid) => `lists:${fid}`;
 const hexBytes = (h) => Uint8Array.from(h.slice(2).match(/../g).map((b) => parseInt(b, 16)));
 
-/** POST /api/lists/claim { id, fid, signer, at, signature } */
+/** GET /api/lists/tosign?id=: the exact message for the curator to sign (the list's current content hash) */
+export async function toSign(env, id) {
+  const raw = /^[A-Za-z0-9]{8}$/.test(id ?? '') ? await env.FEEDS.get(id) : null;
+  if (!raw) return new Response(JSON.stringify({ error: 'No list here' }), { status: 404, headers: { 'content-type': 'application/json' } });
+  return new Response(JSON.stringify({ contentHash: `sha256:${await contentHash(JSON.parse(raw))}` }), { headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
+}
+
+/** POST /api/lists/claim { id, fid, signer, at, contentHash, signature } */
 export async function claimList(request, env) {
   const reply = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
   const b = await request.json().catch(() => null);
@@ -140,19 +165,24 @@ export async function claimList(request, env) {
   const signer = String(b?.signer ?? '').toLowerCase();
   const at = String(b?.at ?? '');
   const sig = String(b?.signature ?? '');
+  const claimed = String(b?.contentHash ?? '');
   if (!/^[A-Za-z0-9]{8}$/.test(id) || !Number.isSafeInteger(fid) || fid <= 0 || !/^0x[0-9a-f]{64}$/.test(signer) || !/^0x[0-9a-f]{128}$/i.test(sig)) return reply({ error: 'Bad request' }, 400);
   if (!(Math.abs(Date.now() - Date.parse(at)) < 10 * 60 * 1000)) return reply({ error: 'That took too long. Try again.' }, 400);
-  if (!ed25519.verify(hexBytes(sig), new TextEncoder().encode(CLAIM_MESSAGE(id, fid, at)), hexBytes(signer), { zip215: false })) return reply({ error: "That signature didn't check out." }, 403);
   const raw = await env.FEEDS.get(id);
   if (!raw) return reply({ error: 'No list here' }, 404);
   const f = JSON.parse(raw);
+  const hash = `sha256:${await contentHash(f)}`;
+  if (claimed !== hash) return reply({ error: 'The list changed while signing. Try again.' }, 409);
+  if (!ed25519.verify(hexBytes(sig), new TextEncoder().encode(PROOF_MESSAGE(fid, hash.slice(7), at)), hexBytes(signer), { zip215: false })) return reply({ error: "That signature didn't check out." }, 403);
   // Only the credited curator can claim it (someone re-sharing a copy keeps the original curator's credit)
   if (!Array.isArray(f.by) || Number(f.by[1]) !== fid) return reply({ error: "That list credits someone else." }, 403);
-  if (f.v === fid) return reply({ ok: true });
+  if (f.p?.contentHash === hash && f.p.fid === fid) return reply({ ok: true });
   if (!(await keyActive(fid, signer))) return reply({ error: "That key isn't this account's." }, 403);
-  if (!(await spendWrites(request, 2))) return reply({ error: "TabbyCats has hit today's limit for this. Try again tomorrow." }, 429);
+  if (!(await spendWrites(request, 1))) return reply({ error: "TabbyCats has hit today's limit for this. Try again tomorrow." }, 429);
   const ids = JSON.parse((await env.FEEDS.get(byKey(fid))) ?? '[]');
-  await Promise.all([env.FEEDS.put(id, JSON.stringify({ ...f, v: fid })), env.FEEDS.put(byKey(fid), JSON.stringify([id, ...ids.filter((x) => x !== id)].slice(0, 200)))]);
+  const proof = { fid, signer, signedAt: at, contentHash: hash, message: PROOF_MESSAGE(fid, hash.slice(7), at), signature: sig.toLowerCase() };
+  const listed = ids.includes(id);
+  await Promise.all([env.FEEDS.put(id, JSON.stringify({ ...f, v: fid, p: proof })), ...(listed ? [] : [env.FEEDS.put(byKey(fid), JSON.stringify([id, ...ids].slice(0, 200)))])]);
   return reply({ ok: true });
 }
 
@@ -161,8 +191,9 @@ export async function listsBy(env, fid) {
   const headers = { 'content-type': 'application/json', 'access-control-allow-origin': '*', 'cache-control': 'public, max-age=60' };
   if (!Number.isSafeInteger(fid) || fid <= 0) return new Response(JSON.stringify({ error: 'Add ?curator=<fid>' }), { status: 400, headers });
   const ids = JSON.parse((await env.FEEDS.get(byKey(fid))) ?? '[]');
-  const lists = (await Promise.all(ids.map(async (id) => [id, JSON.parse((await env.FEEDS.get(id)) ?? 'null')])))
-    .filter(([, f]) => f && f.v === fid)
-    .map(([id, f]) => toPortable(id, f));
+  const found = (await Promise.all(ids.map(async (id) => [id, JSON.parse((await env.FEEDS.get(id)) ?? 'null')])))
+    .filter(([, f]) => f && f.v === fid);
+  // Only lists whose current contents carry the curator's proof
+  const lists = (await Promise.all(found.map(([id, f]) => toPortable(id, f)))).filter((l) => l.verified);
   return new Response(JSON.stringify({ curator: fid, lists }), { headers });
 }
