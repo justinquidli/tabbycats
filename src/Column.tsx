@@ -307,7 +307,7 @@ export function WordsEditor({ words, onChange, autoFocus, label = 'Words or hash
           value={v}
           onChange={(e) => setV(e.target.value)}
           onBlur={add}
-          placeholder="e.g. #gm, base, 🔥"
+          placeholder="e.g. #gm, $ETH, base, 🔥"
           aria-label="Words or hashtags"
           autoFocus={autoFocus && canAutoFocus}
           autoCapitalize="off"
@@ -326,7 +326,7 @@ export function WordsEditor({ words, onChange, autoFocus, label = 'Words or hash
           </span>
         ))}
       </div>
-      <p className="hint">{hint ?? `"gm" also catches #gm, while "#gm" catches only the hashtag. Emoji work too. Up to ${MAX_WORDS}.`}</p>
+      <p className="hint">{hint ?? `"gm" also catches #gm, while "#gm" catches only the hashtag. Same for $tickers: "eth" catches $ETH too. Emoji work too. Up to ${MAX_WORDS}.`}</p>
     </div>
   );
 }

@@ -24,7 +24,8 @@ export function keywordMatcher(words: string[]): (c: Cast) => boolean {
   if (!words.length) return () => false;
   const parts = words.map((raw) => {
     const w = raw.replace(VS16, '');
-    const starts = /^[#\p{L}\p{N}_]/u.test(w) ? '(?<![\\p{L}\\p{N}_])' : '';
+    // "$eth" not inside "x$eth"; "eth" still catches "$ETH" (a $ before it is fine)
+    const starts = w.startsWith('$') ? '(?<![\\p{L}\\p{N}_$])' : /^[#\p{L}\p{N}_]/u.test(w) ? '(?<![\\p{L}\\p{N}_])' : '';
     const ends = /[\p{L}\p{N}_]$/u.test(w) ? '(?![\\p{L}\\p{N}_])' : '';
     return starts + esc(w) + ends;
   });
@@ -38,5 +39,8 @@ export const describeWords = (words: string[]) =>
 // Hashtags in cast text: a # followed by a letter, not inside a word ("a#b") or a link.
 export const HASHTAG = /(?<![\p{L}\p{N}_&/#])#([\p{L}_][\p{L}\p{N}_]{0,39})/gu;
 
-// Tapping a hashtag anywhere opens (or finds) a keyword feed for it
+// Tickers in cast text: $ETH, $DEGEN (a $ then a letter, up to 10 letters or digits; not $5 or a$b)
+export const CASHTAG = /(?<![\p{L}\p{N}_$&/#])\$([A-Za-z][A-Za-z0-9]{0,9})(?![\p{L}\p{N}_])/gu;
+
+// Tapping a hashtag (or $ticker) anywhere opens (or finds) a keyword feed for it
 export const openHashtag = (tag: string) => window.dispatchEvent(new CustomEvent('tabbycats:hashtag', { detail: tag.toLowerCase() }));

@@ -101,7 +101,7 @@ function AddColumn({
       <button onClick={() => onAdd('keywords')}>
         <span>🔎</span>
         <b>Keywords</b>
-        <small>Casts with words or hashtags you pick</small>
+        <small>Casts with words, #tags or $tickers you pick</small>
       </button>
       <button onClick={() => setPickingChannel(!pickingChannel)} aria-expanded={pickingChannel}>
         <span>📺</span>
@@ -454,7 +454,7 @@ export default function App() {
       const tag = (e as CustomEvent<string>).detail;
       const have = latest.current.columns.find((c) => c.kind === 'keywords' && c.words?.length === 1 && c.words[0] === tag);
       if (have) document.getElementById(`col-${have.id}`)?.scrollIntoView({ behavior: 'smooth', inline: 'start', block: 'nearest' });
-      else latest.current.add('keywords', undefined, { name: tag, emoji: '#️⃣', words: [tag], source: 'combined' });
+      else latest.current.add('keywords', undefined, { name: tag.startsWith('$') ? tag.toUpperCase() : tag, emoji: tag.startsWith('$') ? '🪙' : '#️⃣', words: [tag], source: 'combined' });
     };
     window.addEventListener('tabbycats:hashtag', onTag);
     return () => window.removeEventListener('tabbycats:hashtag', onTag);

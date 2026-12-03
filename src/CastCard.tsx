@@ -1,7 +1,7 @@
 import { Component, type ReactNode, type RefObject, createContext, memo, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { SHORTCODE, ipfsRetry, isStickerUrl, openStickerPack, packShareLink, stickerPackOf, useKnownStickers, useSharedPack } from './stickers';
 import { ThankButton, TipButton } from './tips';
-import { HASHTAG, openHashtag } from './keywords';
+import { CASHTAG, HASHTAG, openHashtag } from './keywords';
 import { openChannel, useRealChannels } from './channels';
 import { useVia } from './via';
 import { type Cast, NETWORKS, type Network, type Profile, castAuthor, getCast, getProfile, peekProfile } from './api';
@@ -81,6 +81,7 @@ function Tagged({ text }: { text: string }) {
   // Hashtags and real channel mentions, in the order they appear
   const hits = [
     ...[...text.matchAll(HASHTAG)].map((m) => ({ at: m.index!, len: m[0].length, tag: m[0] })),
+    ...[...text.matchAll(CASHTAG)].map((m) => ({ at: m.index!, len: m[0].length, tag: m[0] })),
     ...[...text.matchAll(CHANNEL_MENTION)].filter((m) => real.has(m[1].toLowerCase())).map((m) => ({ at: m.index!, len: m[0].length, channel: m[1].toLowerCase() })),
   ].sort((a, b) => a.at - b.at);
   if (!hits.length) return <>{text}</>;
