@@ -77,7 +77,8 @@ Any app can read the counts, no key needed (cached 5 minutes):
 
 ```
 GET https://tabbycats.party/api/stickers/uses?pack=<pack link>
-→ { "pack": "…", "today": 4, "week": 21, "days": { "2026-12-03": 4, … }, "apps": { "Quilcast": 9, "TabbyCats": 6, … } }
+→ { "pack": "…", "today": 4, "week": 21, "days": { "2026-12-03": 4, … },
+    "stickers": { "<sticker image link>": 7, … }, "apps": { "Quilcast": 9, "TabbyCats": 6, … } }
 
 GET https://tabbycats.party/api/stickers/uses
 → { "packs": { "<pack link>": { "today": 4, "week": 21 }, … } }
