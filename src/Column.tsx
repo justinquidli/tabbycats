@@ -681,9 +681,9 @@ function Signed({ id, by, name }: { id?: string; by: NonNullable<Column['by']>; 
   const who = `@${name ?? `fid:${by.fid}`}`;
   const net = keyOn === 'farcaster' ? 'Farcaster' : keyOn === 'hypersnap' ? 'Hypersnap' : '';
   return (
-    <span className="credit-signed" title={`Signed with ${who}'s ${net ? `${net} ` : ''}key. Anyone can check it.`}>
+    <a className="credit-signed" href={`/verify?list=${encodeURIComponent(`https://tabbycats.party/f/${id}`)}`} target="_blank" rel="noreferrer" title={`Signed with ${who}'s ${net ? `${net} ` : ''}key. Tap to check it yourself.`}>
       ✓{net && <span aria-hidden="true">{keyOn === 'farcaster' ? ' ⛩️' : ' 🫰'}</span>}
-    </span>
+    </a>
   );
 }
 

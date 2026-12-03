@@ -1,4 +1,4 @@
-import { StrictMode } from 'react';
+import { StrictMode, Suspense, lazy } from 'react';
 import { createRoot } from 'react-dom/client';
 import App from './App';
 import './race'; // the black cat, applied before the first paint
@@ -20,8 +20,16 @@ try {
   /* ignore */
 }
 
+// tabbycats.party/verify: the list proof checker, a page of its own (loaded only there)
+const VerifyPage = lazy(() => import('./VerifyPage'));
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <App />
+    {location.pathname === '/verify' ? (
+      <Suspense fallback={null}>
+        <VerifyPage />
+      </Suspense>
+    ) : (
+      <App />
+    )}
   </StrictMode>,
 );

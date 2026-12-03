@@ -134,7 +134,7 @@ GET https://tabbycats.party/api/lists?curator=<fid>
 
 Only lists the account shared and signed are listed (in their current, signed version); tabs you never shared stay in your browser.
 
-**Check it yourself (no need to trust TabbyCats).** A verified list carries its curator's signature over its contents:
+**Check it yourself (no need to trust TabbyCats).** The quick way: [tabbycats.party/verify](https://tabbycats.party/verify) runs the three checks below in your browser, against the public Farcaster and Hypersnap records, for any list link (in TabbyCats, tap the ✓ next to a curator). The thorough way is to do them yourself. A verified list carries its curator's signature over its contents:
 
 ```
 "proof": {

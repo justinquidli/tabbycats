@@ -121,8 +121,9 @@ function cleanList(d) {
 }
 
 /** GET /api/lists/import?url=: any list link (its JSON, or a page that names it) as a clean list */
-export async function importList(env, raw) {
-  const reply = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json', 'cache-control': status === 200 ? 'public, max-age=300' : 'no-store' } });
+/** `asIs`: the list exactly as published (proof included), for the verify page; it still has to be a list */
+export async function importList(env, raw, asIs = false) {
+  const reply = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-cache' } });
   try {
     if (!raw || !/^https:\/\//.test(raw)) return reply({ error: 'Paste a list link (https://…)' }, 400);
     // Our own lists: read straight from storage (a Worker can't fetch its own site)
@@ -130,7 +131,8 @@ export async function importList(env, raw) {
     if (own) {
       const stored = await env.FEEDS.get(own[1]);
       if (!stored) return reply({ error: "That list isn't available anymore" }, 404);
-      return reply({ source: raw, ...cleanList(await toPortable(own[1], JSON.parse(stored), await readProof(env, own[1]))) });
+      const portable = await toPortable(own[1], JSON.parse(stored), await readProof(env, own[1]));
+      return reply(asIs ? portable : { source: raw, ...cleanList(portable) });
     }
     let got = await fetchCapped(raw);
     if (!/json/i.test(got.type) && /<html|<head|<link/i.test(got.body)) {
@@ -140,7 +142,9 @@ export async function importList(env, raw) {
       if (!href) return reply({ error: "That page doesn't have a list" }, 400);
       got = await fetchCapped(new URL(href.replace(/&amp;/g, '&'), got.url).href);
     }
-    return reply({ source: raw, ...cleanList(JSON.parse(got.body)) });
+    const published = JSON.parse(got.body);
+    const clean = cleanList(published); // (throws if it isn't a list)
+    return reply(asIs ? published : { source: raw, ...clean });
   } catch (e) {
     return reply({ error: e instanceof SyntaxError ? "That link isn't a list" : (e.message ?? "Couldn't read that list") }, 400);
   }

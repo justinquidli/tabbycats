@@ -4435,4 +4435,24 @@ html.black-cat article {
 .synced-lock { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 10px 12px; border-radius: 10px; background: var(--card); }
 .synced-lock p { margin: 0; font-size: 13px; line-height: 1.4; color: var(--ink); }
 .synced-lock .credit-name { color: var(--burnt-orange); font-weight: 600; cursor: pointer; } .synced-lock .profile-hover:hover .credit-name { text-decoration: underline; }
-.credit-signed { margin-left: 4px; font-weight: 700; color: #2e8b57; cursor: help; font-size: 12px; } .credit-signed span { font-weight: 400; }
+.credit-signed { margin-left: 4px; font-weight: 700; color: #2e8b57; cursor: pointer; font-size: 12px; text-decoration: none; } .credit-signed span { font-weight: 400; }
+/* tabbycats.party/verify */
+.verify-page { max-width: 620px; margin: 0 auto; padding: 28px 18px 48px; color: var(--ink); }
+.verify-home { font-weight: 700; color: var(--dark-orange); text-decoration: none; }
+.verify-page h1 { margin: 14px 0 6px; font-size: 28px; }
+.verify-lead { margin: 0 0 16px; color: var(--dark-orange); line-height: 1.45; }
+.verify-form { display: flex; gap: 8px; }
+.verify-form input { flex: 1; min-width: 0; }
+.verify-card { margin-top: 18px; padding: 16px; border-radius: 14px; background: var(--card); border: 1px solid var(--line); }
+.verify-card h2 { margin: 0 0 4px; font-size: 20px; }
+.verify-verdict { margin: 12px 0 4px; font-weight: 700; font-size: 15px; }
+.verify-verdict.ok { color: #2e8b57; }
+.verify-verdict.no { color: #b3261e; }
+.verify-steps { margin: 8px 0 0; padding-left: 20px; display: flex; flex-direction: column; gap: 10px; }
+.verify-steps li { display: flex; flex-direction: column; gap: 2px; font-size: 14px; line-height: 1.4; }
+.verify-steps li.ok b { color: #2e8b57; }
+.verify-steps li.no b { color: #b3261e; }
+.verify-steps span { color: var(--dark-orange); overflow-wrap: anywhere; }
+.verify-steps a, .verify-raw a { font-size: 13px; font-weight: 600; color: var(--burnt-orange); }
+.verify-raw { margin: 14px 0 0; }
+.verify-foot { margin-top: 22px; font-size: 13px; color: var(--dark-orange); }

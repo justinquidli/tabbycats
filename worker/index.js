@@ -536,7 +536,7 @@ export default {
       if (request.headers.get('sec-fetch-site') !== 'same-origin') return json({ error: 'Forbidden' }, 403);
       const ip = request.headers.get('cf-connecting-ip') ?? 'unknown';
       if (env.UNFURL_LIMIT && !(await env.UNFURL_LIMIT.limit({ key: ip })).success) return json({ error: 'Slow down a little' }, 429);
-      return importList(env, url.searchParams.get('url'));
+      return importList(env, url.searchParams.get('url'), url.searchParams.get('as') === 'published');
     }
     const feedLink = url.pathname.match(/^\/f\/([A-Za-z0-9]{8})$/);
     if (request.method === 'GET' && feedLink && FEED_ID.test(feedLink[1])) return feedPage(request, env, feedLink[1]);
