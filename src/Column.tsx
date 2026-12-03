@@ -65,7 +65,10 @@ function useColumnFids(source: Source, col: Column): FidState {
     setState({ loading: true });
     (async () => {
       try {
-        const fid = await resolveHandle(graphNetwork(source), col.handle!);
+        // Combined: the handle may only exist on Hypersnap (accounts made there, or switched from a Hypersnap tab)
+        const fid = await resolveHandle(graphNetwork(source), col.handle!).catch((e) =>
+          source === 'combined' ? resolveHandle('hypersnap', col.handle!) : Promise.reject(e),
+        );
         const net = graphNetwork(source, fid);
         let fids: number[];
         if (col.kind === 'favorites') {
@@ -501,7 +504,7 @@ export function MemberEditor({ source, col, onChange }: { source: Source; col: C
     setError('');
     setBusy(true);
     try {
-      const fid = await resolveHandle(graphNetwork(source), handle);
+      const fid = await resolveHandle(graphNetwork(source), handle).catch((e) => (source === 'combined' ? resolveHandle('hypersnap', handle) : Promise.reject(e)));
       if (!members.some((m) => m.fid === fid)) {
         const p = await getProfile(graphNetwork(source, fid), fid);
         onChange({ members: [...members, { fid, username: p.username ?? p.display ?? handle }] });

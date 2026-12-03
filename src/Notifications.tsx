@@ -369,7 +369,9 @@ export function Notifications({
     setFid(undefined);
     setBacklog(null);
     setError('');
-    resolveHandle(source === 'hypersnap' ? 'hypersnap' : 'farcaster', handle).then(
+    resolveHandle(source === 'hypersnap' ? 'hypersnap' : 'farcaster', handle)
+      .catch((e) => (source === 'combined' ? resolveHandle('hypersnap', handle) : Promise.reject(e))) // a Hypersnap-only handle
+      .then(
       (f) => live && setFid(f),
       (e) => live && setError((e as Error).message),
     );
