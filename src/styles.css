@@ -4464,3 +4464,6 @@ html.black-cat article {
 .verify-raw { margin: 14px 0 0; }
 .verify-foot { margin-top: 22px; font-size: 13px; color: var(--dark-orange); }
 .credit-kind { margin-left: 4px; color: var(--dark-orange); opacity: 0.85; cursor: help; }
+/* A checkbox inside a settings section reads like every other checkbox, not like the section's heading */
+.field > label.check { font-size: 14px; font-weight: 400; text-transform: none; letter-spacing: normal; color: var(--ink); margin-top: 6px; }
+.field > label.check .hint { font-size: 13px; }

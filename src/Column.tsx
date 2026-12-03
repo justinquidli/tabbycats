@@ -1312,7 +1312,9 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
                       void claimShared(`https://tabbycats.party/f/${col.live!.id}`, account, listed);
                     }}
                   />
-                  Show on my profile, so any app can find it
+                  <span>
+                    Show on my profile <span className="hint">· any app can find it</span>
+                  </span>
                 </label>
               )}
             </div>
