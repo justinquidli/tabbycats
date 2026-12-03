@@ -36,25 +36,6 @@ Everything is saved in your browser. Posting keys are created by the browser as 
 
 **Stickers:** the Sticker button in the composer follows the community [sticker pack draft](https://vibeshift.onchain.cooking/miniapps/vibeshift/stickers/INTEGRATION.md) (format `farcaster-sticker-pack` v1, with the draft 0.2 `#sticker=v1` marker). A sticker is an ordinary image embed, so every app shows it; TabbyCats shows marked ones small and frameless. Only TabbyCats's own pack comes installed (eleven cat stickers at 200×200, `public/stickers/tabbycats/pack.json`, made with `scripts/make-stickers.mjs`, cat faces from Noto Emoji, free for any app to use and mirror); Browse packs lists the public directory in its own order, and any pack can be added by link (saved on this device only). Stickers a pack labels as charges (like the Network Code pack's accusations) are grouped under **NSFNS**, not safe for Network School. Quilcast's own sticker packs work too: their stickers (`quilcast.com/st/<pack>/<sticker>.webp`) show as stickers, tapping one offers its pack, Quilcast's pack links (`stickers.quilcast.com/<id>`) open the same Add pack pop-up, and Quilcast packs from the directory are listed in Browse packs (read through an adapter in `worker/stickers.js`). Packs can be shared: Share in the picker copies `tabbycats.party/?stickers=<pack link>`, which opens an Add pack pop-up, and tapping a sticker in a cast opens its pack the same way. The Worker fetches packs for the page with size and format checks (`worker/stickers.js`).
 
-**Sticker counts (open to any app):** every 2 minutes the Worker reads the new casts on both networks and counts the stickers in them (`worker/stickeruse.js`). Counts only: it never keeps who used a sticker or in which cast.
-- **What's a sticker:** an image embed with the `#sticker=v1` marker, a Quilcast sticker link (`quilcast.com/st/…`), a TabbyCats sticker link, or an image from a pack in the public directory.
-- **Which pack:** the `pack=` in the marker, else the pack whose stickers include that image (packs are learned from the directory and from pack links cast on the networks).
-- **Who made it:** the fid the pack names (Quilcast packs), else its author's @handle, else the first account seen casting the pack's link. A maker using their own stickers isn't counted. Makers see a daily card in TabbyCats' Notifications.
-- **Which app:** from the key the cast was signed with (the app that added it, like cast cards' app tag). Keys an account approved for itself are named when the app is recognizable: TabbyCats' Hypersnap keys, and Quilcast's (90 days, its 7 permissions). Anything else is "Other".
-- **Days are UTC.** A cast that reaches both networks counts once.
-
-Any app can read the counts, no key needed (cached 5 minutes):
-
-```
-GET https://tabbycats.party/api/stickers/uses?pack=<pack link>
-→ { "pack": "…", "today": 4, "week": 21, "days": { "2026-12-03": 4, … }, "apps": { "Quilcast": 9, "TabbyCats": 6, … } }
-
-GET https://tabbycats.party/api/stickers/uses
-→ { "packs": { "<pack link>": { "today": 4, "week": 21 }, … } }
-```
-
-Use the pack link exactly as the pack is published (its `.json`, or for Quilcast packs `https://quilcast.com/api/stickers/pack/<id>`).
-
 **Posting (Farcaster):** sign in with Farcaster by scanning a QR code and approving TabbyCats in the Farcaster app. TabbyCats then holds a posting key in your browser that can cast, reply, like, recast and follow, but can't move your account. Remove it any time in Farcaster's settings under Connected apps. 
 
 **Posting (Hypersnap):** connect the wallet that holds your account (Rabby, MetaMask, a wallet app's browser) and approve two signatures, or unlock with your account's recovery phrase. Either way your account's custody wallet signs a 90-day posting key that goes straight to a Hypersnap node, with no gas and no Farcaster step. The phrase is used once, in your browser, and is never saved or sent anywhere (see `src/hypersnap.ts`). Once the key is confirmed, the page tells the Worker the account's fid so sign-ins can be counted (Farcaster ones are already counted onchain). The Worker checks the key exists, then stores only the fid, the first and last sign-in dates, and the public posting key (so posts made with it can be counted, as Farcaster's onchain keys allow): no IP or browser details (see `worker/signins.js`). Works for accounts created before the Nov 12, 2026 split and for native Hypersnap accounts.
@@ -82,6 +63,27 @@ Treat anyone on your feed with tokens, whether they're on Farcaster or Hypersnap
 - **The key.** Your Connect API key stays in your browser. The Worker only forwards it to Connect, which doesn't accept calls from other sites, and never stores or logs it (see `worker/tips.js`). Connect keys have no spending limits of their own, which is why TabbyCats enforces the daily limit.
 - **Hypersnap-made accounts.** They register their receiving wallet with a signature from their Hypersnap posting key. The signature is tied to their Connect key, and TabbyCats only ever pays them at that wallet.
 - **What the Worker keeps.** Daily totals (sends and dollars), and for each treat, a note for each recipient: the sender's account (checked from the sender's own Connect account), their note, the amount, token, chain, transaction and cast. Kept 30 days. A recipient's list is only given to a request signed with one of that account's posting keys (`receivedTreats` in `worker/tips.js`).
+
+## Sticker counts, open to any app
+
+Every 2 minutes the Worker reads the new casts on both networks and counts the stickers in them (`worker/stickeruse.js`). Counts only: it never keeps who used a sticker or in which cast.
+- **What's a sticker:** an image embed with the `#sticker=v1` marker, a Quilcast sticker link (`quilcast.com/st/…`), a TabbyCats sticker link, or an image from a pack in the public directory.
+- **Which pack:** the `pack=` in the marker, else the pack whose stickers include that image (packs are learned from the directory and from pack links cast on the networks).
+- **Who made it:** the fid the pack names (Quilcast packs), else its author's @handle, else the first account seen casting the pack's link. A maker using their own stickers isn't counted. Makers see a daily card in TabbyCats' Notifications.
+- **Which app:** from the key the cast was signed with (the app that added it, like cast cards' app tag). Keys an account approved for itself are named when the app is recognizable: TabbyCats' Hypersnap keys, and Quilcast's (90 days, its 7 permissions). Anything else is "Other".
+- **Days are UTC.** A cast that reaches both networks counts once.
+
+Any app can read the counts, no key needed (cached 5 minutes):
+
+```
+GET https://tabbycats.party/api/stickers/uses?pack=<pack link>
+→ { "pack": "…", "today": 4, "week": 21, "days": { "2026-12-03": 4, … }, "apps": { "Quilcast": 9, "TabbyCats": 6, … } }
+
+GET https://tabbycats.party/api/stickers/uses
+→ { "packs": { "<pack link>": { "today": 4, "week": 21 }, … } }
+```
+
+Use the pack link exactly as the pack is published (its `.json`, or for Quilcast packs `https://quilcast.com/api/stickers/pack/<id>`).
 
 ## Develop
 
