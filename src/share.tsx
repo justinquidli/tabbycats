@@ -105,7 +105,7 @@ export async function fetchSharedFeedById(id: string): Promise<SharedFeed | null
 // Sign your shared list's contents with your posting key, so the list carries a proof anyone can check
 // (and is listed under your account for any app: tabbycats.party/api/lists?curator=<fid>). Done again
 // whenever the contents change; quietly, and nothing breaks if it fails.
-const CLAIMED = 'tabbycats:claimed'; // "<id> <contentHash>" already signed
+const CLAIMED = 'tabbycats:claimed2'; // "<id> <contentHash>" already signed (2: proofs used to be dropped when a list was saved, so sign again)
 // After an edit, storage takes up to about a minute to show the new version everywhere: wait that long
 // before signing (`afterEdit`), and if the server still had the old version, try once more a minute later.
 export async function claimShared(url: string, account: { fid: number; signer: string } | undefined, afterEdit = false, retried = false): Promise<void> {
