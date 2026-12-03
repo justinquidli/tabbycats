@@ -4335,3 +4335,44 @@ html.black-cat article {
 .notif-where dt, .notif-where dd { margin: 0; }
 .col-head h2.col-name { cursor: pointer; }
 .new-pill.top-pill { background: var(--card); color: var(--burnt-orange); border: 1px solid var(--light-orange); }
+
+/* After sharing: what was shared (synced or a copy), with the other way one tap away */
+.share-note {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 6;
+  width: 236px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--ink);
+  color: #fff;
+  font-size: 12px;
+  line-height: 1.35;
+  box-shadow: 0 6px 18px rgba(43, 23, 0, 0.25);
+  animation: share-note 6s ease forwards;
+}
+.share-note::before {
+  content: '';
+  position: absolute;
+  top: -5px;
+  right: 46px;
+  width: 10px;
+  height: 10px;
+  background: var(--ink);
+  transform: rotate(45deg);
+  border-radius: 2px;
+}
+.share-note b { font-size: 13px; }
+.share-note span { opacity: 0.85; }
+.share-note .link { align-self: flex-start; margin-top: 3px; color: #ffcf8a; font-size: 12px; font-weight: 600; padding: 0; }
+.share-note:hover { animation-play-state: paused; }
+@keyframes share-note {
+  0% { opacity: 0; transform: translateY(-3px); }
+  5%, 88% { opacity: 1; transform: none; }
+  100% { opacity: 0; visibility: hidden; }
+}
+.make-own { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; margin-top: 8px; }

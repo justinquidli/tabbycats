@@ -691,23 +691,26 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
   const [shared, setShared] = useState<'' | 'making' | 'copied'>('');
   const [shareError, setShareError] = useState('');
   // How this tab is shared, remembered on the tab as soon as it's picked (not only once a link is made)
-  const shareMode: 'copy' | 'live' = col.shareMode ?? (col.live?.token ? 'live' : 'copy');
+  // Synced by default: a curated list keeps growing, and everyone who added it should get the new picks
+  const shareMode: 'copy' | 'live' = col.shareMode ?? 'live';
+  const [sharedAs, setSharedAs] = useState<{ mode: 'copy' | 'live'; how: 'copied' | 'shared' }>({ mode: 'live', how: 'copied' });
   const setShareMode = (m: 'copy' | 'live') => onChange({ shareMode: m });
   // Shares carry who made the feed: the original creator if it came from someone else, otherwise you
   const myNet: Network = account && account === accounts.farcaster ? 'farcaster' : 'hypersnap';
+  const shareTimer = useRef<ReturnType<typeof setTimeout>>();
   const credited: Column = col.by || !account ? col : { ...col, by: { network: myNet, fid: account.fid, username: account.username } };
   const curating = !!col.live?.token;
   const following = !!col.live && !col.live.token;
 
   // Make the share link (their own copy, or synced, per the setting) and copy it, or open the share
   // sheet on phones. Used by the header's share button and by Share in settings.
-  const share = async () => {
+  const share = async (mode: 'copy' | 'live' = shareMode) => {
     setShared('making');
     setShareError('');
     let url: string;
     try {
       if (channelShare) url = channelLink(col.channel!.id);
-      else if (following || shareMode === 'live') {
+      else if (following || mode === 'live') {
         const r = await liveShareLink(credited);
         if (!col.live) onChange({ live: r.live });
         url = r.url;
@@ -719,14 +722,19 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
       return;
     }
     try {
+      const live = following || mode === 'live';
       if (navigator.share && matchMedia('(pointer: coarse)').matches) {
         setShared('');
         await navigator.share({ title: col.name, url });
+        setSharedAs({ mode: live ? 'live' : 'copy', how: 'shared' });
       } else {
         await navigator.clipboard.writeText(url);
-        setShared('copied');
-        setTimeout(() => setShared(''), 1500);
+        setSharedAs({ mode: live ? 'live' : 'copy', how: 'copied' });
       }
+      // Say what they shared (synced or a copy), with a way to switch right there
+      setShared('copied');
+      clearTimeout(shareTimer.current);
+      shareTimer.current = setTimeout(() => setShared(''), 6000);
     } catch {
       setShared(''); /* share sheet dismissed or clipboard blocked */
     }
@@ -985,7 +993,7 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
                   aria-label="Copy share link"
                   className={shared === 'copied' ? 'on' : ''}
                   disabled={shared === 'making'}
-                  onClick={share}
+                  onClick={() => share()}
                 >
                   <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                     <path d="M12 15V3M7 8l5-5 5 5M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6" />
@@ -993,9 +1001,37 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
                 </button>
               )}
               {shareable && shared === 'copied' && (
-                <span className="copied-note" role="status">
-                  Link copied
-                </span>
+                <div
+                  className="share-note"
+                  role="status"
+                  onMouseEnter={() => clearTimeout(shareTimer.current)}
+                  onMouseLeave={() => (shareTimer.current = setTimeout(() => setShared(''), 2500))}
+                >
+                  <b>
+                    🔗 {channelShare ? 'Channel link' : sharedAs.mode === 'live' ? 'Synced link' : 'Link'} {sharedAs.how}
+                  </b>
+                  {!channelShare && (
+                    <span>
+                      {following
+                        ? "They'll follow the curator's list, like you."
+                        : sharedAs.mode === 'live'
+                          ? 'Your later changes reach everyone who adds it.'
+                          : 'Everyone who adds it gets their own copy to tailor.'}
+                    </span>
+                  )}
+                  {!channelShare && !following && (
+                    <button
+                      className="link"
+                      onClick={() => {
+                        const other = sharedAs.mode === 'live' ? 'copy' : 'live';
+                        setShareMode(other);
+                        share(other);
+                      }}
+                    >
+                      {sharedAs.mode === 'live' ? 'Share a copy instead' : 'Share it synced instead'}
+                    </button>
+                  )}
+                </div>
               )}
               <button title="Edit tab" aria-label="Edit tab" className={editing ? 'on' : ''} onClick={() => setEditing(!editing)}>
                 ⚙
@@ -1115,18 +1151,18 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
               <label>Share this feed</label>
               {!following && !channelShare && (
                 <div className="switch small share-mode" role="radiogroup" aria-label="What they get">
-                  <button role="radio" aria-checked={shareMode === 'copy'} className={shareMode === 'copy' ? 'on' : ''} onClick={() => setShareMode('copy')}>
-                    Their own copy
-                  </button>
                   <button role="radio" aria-checked={shareMode === 'live'} className={shareMode === 'live' ? 'on' : ''} onClick={() => setShareMode('live')}>
                     Synced with yours
+                  </button>
+                  <button role="radio" aria-checked={shareMode === 'copy'} className={shareMode === 'copy' ? 'on' : ''} onClick={() => setShareMode('copy')}>
+                    Their own copy
                   </button>
                 </div>
               )}
               <div className="share-row">
                 <button
                   className="btn-quiet"
-                  onClick={share}
+                  onClick={() => share()}
                 >
                   {shared === 'copied' ? 'Link copied ✓' : shared === 'making' ? 'Making link…' : '🔗 Copy share link'}
                 </button>
@@ -1135,10 +1171,23 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
                   {following
                     ? 'Any account with the link gets this feed, synced with the curator.'
                     : shareMode === 'live'
-                      ? "Accounts that add it get your changes as you make them, and can't edit the list."
+                      ? 'Accounts that add it get your changes as you make them.'
                       : 'Accounts that add it get their own copy to tailor. Your later changes stay with you.'}
                 </span>
               </div>
+              {following && (
+                <div className="make-own">
+                  <button
+                    className="btn-quiet"
+                    onClick={() => {
+                      if (confirm(`Make "${col.name}" your own? It stops following the curator's changes, and you can edit it however you like.`)) onChange({ live: undefined, shareMode: 'live' });
+                    }}
+                  >
+                    ✂️ Make it my own
+                  </button>
+                  <span className="hint">Stop syncing and edit it yourself. The curator stays credited.</span>
+                </div>
+              )}
             </div>
           )}
           <div className="settings-actions">
