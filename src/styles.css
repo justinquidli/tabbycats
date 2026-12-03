@@ -3755,7 +3755,7 @@ main.board > section.column:not(.add-column):nth-of-type(even) .credit-tip {
   padding: 0;
   cursor: pointer;
 }
-.link-card .x-video-start img {
+.x-video-start img {
   width: 100%;
   height: 100%;
   max-height: none;
@@ -4423,7 +4423,9 @@ html.black-cat article {
 .x-card-photos.n2 img, .x-card-photos.n3 img, .x-card-photos.n4 img { aspect-ratio: 1; max-height: 180px; }
 .x-card-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; font-size: 12px; color: var(--dark-orange); }
 .x-card-open { margin-left: auto; font-weight: 600; }
-.x-card .x-video { border-radius: 10px; }
+.x-card { overflow: hidden; }
+.x-card .x-video { border-radius: 10px; border-bottom: 0; margin: 0 auto; }
+.x-video-start img { display: block; position: absolute; inset: 0; }
 /* A list's accounts: an even grid of pills (equal widths, neat columns); long handles shorten with … */
 .chips.member-chips { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 6px; }
 .member-chips .chip { min-width: 0; justify-content: space-between; padding: 4px 6px 4px 10px; }

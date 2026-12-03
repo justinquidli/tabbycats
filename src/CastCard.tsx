@@ -264,7 +264,9 @@ const attr = (v: string) => v.replace(/&/g, '&amp;').replace(/"/g, '&quot;').rep
 function XVideo({ video, poster, ratio }: { video: string; poster?: string; ratio?: number }) {
   const [playing, setPlaying] = useState(false);
   const ok = /^https:\/\/video\.twimg\.com\//.test(video);
-  const style = { aspectRatio: String(ratio && ratio > 0.2 && ratio < 5 ? ratio : 16 / 9) };
+  const r = ratio && ratio > 0.2 && ratio < 5 ? ratio : 16 / 9;
+  // A tall (phone) video stays at most 520px high: narrower and centered, not a full-width tower
+  const style = { aspectRatio: String(r), ...(r < 1 ? { maxWidth: `${Math.round(520 * r)}px`, marginInline: 'auto' } : {}) };
   if (!ok) return null;
   if (!playing) {
     return (
