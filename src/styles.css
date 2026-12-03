@@ -4368,7 +4368,9 @@ html.black-cat article {
 }
 .share-note b { font-size: 13px; }
 .share-note span { opacity: 0.85; }
-.share-note .link { align-self: flex-start; margin-top: 3px; color: #ffcf8a; font-size: 12px; font-weight: 600; padding: 0; }
+/* (the header styles its buttons as small square icons: this one is a plain text link) */
+.col-tools .share-note button.link { display: inline; align-self: flex-start; width: auto; height: auto; margin-top: 3px; padding: 0; border-radius: 0; background: none; color: #ffcf8a; font-size: 12px; font-weight: 600; white-space: nowrap; text-decoration: underline; text-underline-offset: 2px; }
+.col-tools .share-note button.link:hover { background: none; color: #fff; }
 .share-note:hover { animation-play-state: paused; }
 @keyframes share-note {
   0% { opacity: 0; transform: translateY(-3px); }

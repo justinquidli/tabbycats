@@ -1051,7 +1051,7 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
               )}
               {shareable && (
                 <button
-                  title={shared === 'copied' ? 'Link copied' : 'Copy share link (change how in ⚙)'}
+                  title={shared === 'copied' ? undefined : 'Share this tab'} // the note below says what was shared
                   aria-label="Copy share link"
                   className={shared === 'copied' ? 'on' : ''}
                   disabled={shared === 'making'}
