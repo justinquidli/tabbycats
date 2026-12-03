@@ -605,9 +605,14 @@ export function about(col: Column): string {
 
 // "Paw-picked by" for feeds from someone else's share link. The name shown is the one the network
 // has for that fid (a link's own name could be made up, and the Tip button pays that fid).
+// The curator's name, tappable like every other name (hover card, then their profile)
 const CuratorName = ({ by }: { by: NonNullable<Column['by']> }) => {
   const p = useProfile(by.network, by.fid);
-  return <>@{p?.username ?? by.username ?? `fid:${by.fid}`}</>;
+  return (
+    <ProfileHover network={by.network} fid={by.fid}>
+      <span className="credit-name">@{p?.username ?? by.username ?? `fid:${by.fid}`}</span>
+    </ProfileHover>
+  );
 };
 
 // After a few days with someone's list, once: "Enjoying @x's picks?" with a Treat. Then the usual credit line.
@@ -1124,7 +1129,7 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
             // A synced copy mirrors the curator's list: nothing to edit here until you make it your own
             <div className="field synced-lock">
               <p>
-                🔒 Synced with {col.by ? <CuratorName by={col.by} /> : 'the curator'}'s list: name, icon, network and accounts follow their changes.
+                🔒 Synced with {col.by ? <CuratorName by={col.by} /> : 'the curator'}'s list, so it updates whenever they edit it.
               </p>
               <button className="btn-quiet" onClick={() => confirm(`Make "${col.name}" your own? It stops following the curator's changes, and you can edit it however you like.`) && onChange({ live: undefined, remote: undefined, shareMode: 'live' })}>
                 ✂️ Make it my own to edit
