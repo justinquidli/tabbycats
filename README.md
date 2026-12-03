@@ -138,6 +138,7 @@ Only lists the account shared and signed are listed (in their current, signed ve
 
 ```
 "proof": {
+  "alg": "ed25519",                   // the signature scheme (see "Post-quantum" below)
   "fid": 8004,
   "signer": "0x5f12…",              // an ed25519 posting key (the kind casts are signed with)
   "keyOn": "farcaster",               // where TabbyCats found the key: farcaster (onchain registry) or hypersnap (a node)
@@ -166,6 +167,7 @@ Change one account, or the description, and the hash no longer matches, so the p
 **Planned extensions** (optional fields, so v1 lists keep working; feedback welcome):
 - **Handing a list over.** The curator signs "this list, from fid A to fid B", the new curator signs that they accept, and both signatures stay with the list as its `history`, so anyone can check the whole chain. Same link; followers keep syncing; the original curator stays credited ("started by").
 - **Co-curators.** The curator adds editors; each edit is signed by whoever made it.
+- **Post-quantum.** Ed25519 is elliptic-curve cryptography, which a large quantum computer could break; lists are as safe as the posting keys that sign casts. As Hypersnap adds Falcon-512 signatures next to Ed25519, a list can carry a second proof with `"alg": "falcon-512"` over the same message, alongside the Ed25519 one. A proof without `alg` is Ed25519.
 
 **Sample code** (add a list by link in your app):
 

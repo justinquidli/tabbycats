@@ -194,7 +194,7 @@ export async function claimList(request, env) {
   if (!keyOn) return reply({ error: "That key isn't this account's." }, 403);
   if (!(await spendWrites(request, 1))) return reply({ error: "TabbyCats has hit today's limit for this. Try again tomorrow." }, 429);
   const ids = JSON.parse((await env.FEEDS.get(byKey(fid))) ?? '[]');
-  const proof = { fid, signer, keyOn, signedAt: at, contentHash: hash, message: PROOF_MESSAGE(fid, hash.slice(7), at), signature: sig.toLowerCase() };
+  const proof = { alg: 'ed25519', fid, signer, keyOn, signedAt: at, contentHash: hash, message: PROOF_MESSAGE(fid, hash.slice(7), at), signature: sig.toLowerCase() };
   const listed = ids.includes(id);
   await Promise.all([env.FEEDS.put(proofKey(id), JSON.stringify(proof)), ...(listed ? [] : [env.FEEDS.put(byKey(fid), JSON.stringify([id, ...ids].slice(0, 200)))])]);
   return reply({ ok: true });
