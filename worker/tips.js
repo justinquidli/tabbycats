@@ -267,7 +267,7 @@ export async function receiveTips(request, env) {
   if (!(Math.abs(Date.now() - Date.parse(at)) < 10 * 60 * 1000)) return reply({ error: 'That took too long. Try again.' }, 400);
   // The signature must come from a posting key that's active for this account on Hypersnap
   const hex = (h) => Uint8Array.from(h.slice(2).match(/../g).map((b) => parseInt(b, 16)));
-  if (!ed25519.verify(hex(sig), new TextEncoder().encode(RECEIVE_MESSAGE(fid, at, await keyFingerprint(key))), hex(signer))) return reply({ error: "That signature didn't check out." }, 400);
+  if (!ed25519.verify(hex(sig), new TextEncoder().encode(RECEIVE_MESSAGE(fid, at, await keyFingerprint(key))), hex(signer), { zip215: false })) return reply({ error: "That signature didn't check out." }, 400);
   let active = false;
   for (const node of HYPERSNAP_NODES) {
     try {
