@@ -4330,4 +4330,6 @@ html.black-cat article {
 .notif-pin:hover { opacity: 0.7; }
 .notif-pin.on { opacity: 1; filter: none; transform: rotate(-20deg); }
 .notif-stickers[role='button'] { cursor: pointer; }
-.notif-where { font-size: 12px; color: var(--dark-orange); padding-left: 13px; }
+.notif-where { font-size: 12px; color: var(--dark-orange); margin: 0; padding-left: 13px; display: grid; gap: 1px; }
+.notif-where div { display: flex; gap: 4px; }
+.notif-where dt, .notif-where dd { margin: 0; }

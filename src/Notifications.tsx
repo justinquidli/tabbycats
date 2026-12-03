@@ -249,12 +249,9 @@ function TreatItem({ treat: t, fid }: { treat: ReceivedTreat; fid: number }) {
 // "🐾 Your stickers were used 18 times today": one card a day for accounts that made a sticker pack.
 // Tap to see the casts; "Don't show these" turns it off right there (and back on in the tab's settings).
 const netOf = (fid: number): Network => (fid >= FIRST_NATIVE_FID ? 'hypersnap' : 'farcaster');
-// "Terminus 3 · TabbyCats 1 · Elsewhere 2": where they were used (keys with no app behind them last)
-function breakdown(apps: Map<string, number>): string {
-  return [...apps]
-    .sort((a, b) => (a[0] === 'Other' ? 1 : b[0] === 'Other' ? -1 : b[1] - a[1]))
-    .map(([a, n]) => `${a === 'Other' ? 'Elsewhere' : a} ${n}`)
-    .join(' · ');
+// Where they were used, most first ("Terminus: 3", "Quilcast: 1"…; keys with no app behind them last)
+function breakdown(apps: Map<string, number>): [string, number][] {
+  return [...apps].sort((a, b) => (a[0] === 'Other' ? 1 : b[0] === 'Other' ? -1 : b[1] - a[1])).map(([a, n]) => [a === 'Other' ? 'Elsewhere' : a, n]);
 }
 
 function StickersItem({ packs, off, onOff, pinned, onPin }: { packs: PackUses[]; off: boolean; onOff: () => void; pinned: boolean; onPin?: (on: boolean) => void }) {
@@ -292,14 +289,23 @@ function StickersItem({ packs, off, onOff, pinned, onPin }: { packs: PackUses[];
         </span>
       </div>
       {/* Where they were used: on hover (desktop), or tap the stickers (anywhere) */}
-      <div className="notif-stickers" title={where ? `Used in ${where}` : undefined} onClick={() => where && setShowWhere(!showWhere)} role={where ? 'button' : undefined}>
+      <div className="notif-stickers" title={where.length ? where.map(([a, n]) => `${a}: ${n}`).join('\n') : undefined} onClick={() => where.length && setShowWhere(!showWhere)} role={where.length ? 'button' : undefined}>
         {top.map(([img, n]) => (
           <span key={img}>
             <img src={img} alt="" loading="lazy" referrerPolicy="no-referrer" />×{n}
           </span>
         ))}
       </div>
-      {showWhere && where && <div className="notif-where">Used in {where}</div>}
+      {showWhere && where.length > 0 && (
+        <dl className="notif-where">
+          {where.map(([a, n]) => (
+            <div key={a}>
+              <dt>{a}:</dt>
+              <dd>{n}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
       <div className="notif-foot">
         <button className="link" onClick={onOff}>
           Don't show these

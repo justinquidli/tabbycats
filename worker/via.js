@@ -14,6 +14,11 @@ const TABBY_SCOPES = [
   'MESSAGE_TYPE_CAST_ADD,MESSAGE_TYPE_CAST_REMOVE,MESSAGE_TYPE_REACTION_ADD,MESSAGE_TYPE_REACTION_REMOVE,MESSAGE_TYPE_LINK_ADD,MESSAGE_TYPE_LINK_REMOVE',
 ];
 
+// Quilcast's keys are also approved by the account itself, always for 90 days with these permissions
+// (straight from Quilcast's own code): counted as Quilcast, its account @quilcast.
+const QUILCAST = 3356316;
+const QUILCAST_SCOPES = 'MESSAGE_TYPE_CAST_ADD,MESSAGE_TYPE_CAST_REMOVE,MESSAGE_TYPE_REACTION_ADD,MESSAGE_TYPE_REACTION_REMOVE,MESSAGE_TYPE_LINK_ADD,MESSAGE_TYPE_LINK_REMOVE,MESSAGE_TYPE_USER_DATA_ADD';
+
 const cacheReq = (path) => new Request(`https://via.tabbycats.party/v1/${path}`);
 async function cached(path, maxAge, make) {
   const hit = await caches.default.match(cacheReq(path));
@@ -35,6 +40,7 @@ async function requestFid(fid, signer) {
       // offchain keys
       const own = Number(s.requestFid) === Number(fid);
       if (own && Number(s.ttl) === 7776000 && TABBY_SCOPES.includes((s.scopes ?? []).join(','))) return TABBYCATS;
+      if (own && Number(s.ttl) === 7776000 && (s.scopes ?? []).join(',') === QUILCAST_SCOPES) return QUILCAST;
       return Number(s.requestFid);
     }
     const meta = s.onChainEvent?.signerEventBody?.metadata; // onchain: SignedKeyRequest metadata (ABI)
@@ -70,7 +76,7 @@ export async function viaApps(url) {
   await Promise.all(
     keys.map(async (k) => {
       const [, fid, signer] = k.match(KEY);
-      const app = await cached(`key2/${fid}/${signer}`, WEEK, () => requestFid(fid, signer)); // key2: since TabbyCats' own keys are named
+      const app = await cached(`key3/${fid}/${signer}`, WEEK, () => requestFid(fid, signer)); // key3: since Quilcast's keys are named too
       out[k] = app && app !== Number(fid) ? { fid: app, name: await appName(app) } : null;
     }),
   );
