@@ -447,16 +447,23 @@ export async function keyActive(fid, signer) {
   const checks = [
     // The hub returns every onchain key event for the fid (it ignores a signer filter): the key counts
     // if its latest event is an add (not a later removal)
-    () =>
-      fetch(`https://snap.farcaster.xyz:3381/v1/onChainSignersByFid?fid=${fid}`, { signal: AbortSignal.timeout(6000) }).then(async (r) => {
+    // (every page: an account that's connected many apps has a long key history)
+    async () => {
+      let state = null;
+      let token = '';
+      for (let page = 0; page < 5; page++) {
+        const r = await fetch(`https://snap.farcaster.xyz:3381/v1/onChainSignersByFid?fid=${fid}${token ? `&pageToken=${encodeURIComponent(token)}` : ''}`, { signal: AbortSignal.timeout(6000) });
         if (!r.ok) return false;
-        let state = null;
-        for (const e of (await r.json())?.events ?? []) {
+        const d = await r.json();
+        for (const e of d?.events ?? []) {
           const b = e?.signerEventBody;
           if (String(b?.key ?? '').toLowerCase() === signer) state = b.eventType;
         }
-        return state === 'SIGNER_EVENT_TYPE_ADD';
-      }),
+        if (!d?.nextPageToken) break;
+        token = d.nextPageToken;
+      }
+      return state === 'SIGNER_EVENT_TYPE_ADD';
+    },
     ...HYPERSNAP_NODES.map((n) => () => fetch(`${n}/v1/signer?fid=${fid}&signer=${signer}`, { signal: AbortSignal.timeout(6000) }).then((r) => r.ok)),
   ];
   for (const check of checks) if (await check().catch(() => false)) return true;
