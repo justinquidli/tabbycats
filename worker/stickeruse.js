@@ -122,6 +122,7 @@ export async function countStickers(env) {
       const manifest = namedPack(u) ?? images[base(u)];
       if (!manifest) continue;
       if (!register[manifest]) await learn(manifest, null);
+      if (register[manifest]?.o === c.fid) continue; // a maker using their own stickers isn't counted
       const p = (day.p[manifest] ??= { n: 0, s: {}, u: [], c: [] });
       p.n++;
       p.s[base(u)] = (p.s[base(u)] ?? 0) + 1;
@@ -142,16 +143,11 @@ const json = (body, maxAge) => new Response(JSON.stringify(body), { headers: { '
 const lastDays = (n) => [...Array(n)].map((_, i) => new Date(Date.now() - i * 86400_000).toISOString().slice(0, 10));
 
 /** GET /api/stickers/week: uses per pack over the last 7 days (for the pack page) */
-export async function stickerWeek(env, ctx) {
-  const key = new Request('https://tabbycats.party/__stickers/week');
-  const hit = await caches.default.match(key);
-  if (hit) return hit;
+export async function stickerWeek(env) {
   const days = await Promise.all(lastDays(7).map((d) => env.FEEDS.get(dayKey(d), 'json').catch(() => null)));
   const packs = {};
   for (const d of days) for (const [m, p] of Object.entries(d?.p ?? {})) packs[m] = (packs[m] ?? 0) + p.n;
-  const res = json({ packs }, 600);
-  ctx.waitUntil(caches.default.put(key, res.clone()));
-  return res;
+  return json({ packs }, 600); // seven small reads, no server cache (so new counts show right away)
 }
 
 /** GET /api/stickers/mine?fid=: today's uses of the packs this account made (for its Notifications) */

@@ -462,7 +462,8 @@ export function Notifications({
     const treatItems: Item[] = treats.filter((t) => !t.from || !isMuted(t.from.fid)).map((t) => ({ type: 'treat', key: `t:${t.hash ?? t.ts}`, ts: t.ts, treat: t }));
     const stickerItems: Item[] =
       (stickers || justOff) && uses.packs.length ? [{ type: 'stickers', key: 's:today', ts: Math.max(...uses.packs.map((p) => p.t ?? 0)), packs: uses.packs }] : [];
-    return [...groups.values(), ...castItems.values(), ...days.values(), ...treatItems, ...stickerItems].sort((a, b) => b.ts - a.ts);
+    // Today's sticker card is a summary of the day: it stays on top
+    return [...stickerItems, ...[...groups.values(), ...castItems.values(), ...days.values(), ...treatItems].sort((a, b) => b.ts - a.ts)];
   }, [fid, backlog, liveActions, fh.casts, fh.removed, muted, source, ownByHash, extra, treats, threads, stickers, justOff, uses.packs]);
 
   if (error) return <div className="empty error">{error}</div>;

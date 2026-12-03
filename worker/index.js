@@ -476,7 +476,7 @@ export default {
       if (url.pathname === '/api/stickers') return stickerDirectory();
       if (url.pathname === '/api/stickers/known') return knownStickers();
       if (url.pathname === '/api/stickers/pack') return stickerPack(url.searchParams.get('url'));
-      if (url.pathname === '/api/stickers/week') return stickerWeek(env, ctx);
+      if (url.pathname === '/api/stickers/week') return stickerWeek(env);
       if (url.pathname === '/api/stickers/mine') return stickerMine(env, Number(url.searchParams.get('fid')));
     }
     if (request.method === 'GET' && url.pathname === '/api/gifs') {
