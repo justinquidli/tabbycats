@@ -605,6 +605,11 @@ export function about(col: Column): string {
 
 // "Paw-picked by" for feeds from someone else's share link. The name shown is the one the network
 // has for that fid (a link's own name could be made up, and the Tip button pays that fid).
+const CuratorName = ({ by }: { by: NonNullable<Column['by']> }) => {
+  const p = useProfile(by.network, by.fid);
+  return <>@{p?.username ?? by.username ?? `fid:${by.fid}`}</>;
+};
+
 // After a few days with someone's list, once: "Enjoying @x's picks?" with a Treat. Then the usual credit line.
 const ASK_AFTER = 3 * 86400_000;
 function Credit({ by, col, onChange }: { by: NonNullable<Column['by']>; col: Column; onChange: (patch: Partial<Column>) => void }) {
@@ -1115,6 +1120,8 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
           <div className="field">
             <label>Name</label>
             <input value={col.name} onChange={(e) => onChange({ name: e.target.value })} aria-label="Tab name" />
+            {/* A synced copy: renaming or a new icon only changes your board, never the curator's list */}
+            {following && <p className="hint">Name and icon are just for your board.{col.by ? <> <CuratorName by={col.by} />'s list isn't affected.</> : " The curator's list isn't affected."}</p>}
           </div>
           <EmojiField value={col.emoji} onChange={(emoji) => onChange({ emoji, icon: undefined })} /> {/* picking an emoji replaces a picture icon */}
           {col.kind === 'following' && (
