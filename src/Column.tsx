@@ -39,6 +39,21 @@ const canAutoFocus = typeof matchMedia === 'function' && matchMedia('(hover: hov
 export const graphNetwork = (source: Source, fid?: number): Network =>
   source === 'hypersnap' || (fid !== undefined && fid >= FIRST_NATIVE_FID) ? 'hypersnap' : 'farcaster';
 
+// Follows for a Combined tab: Farcaster's node first; if it hasn't answered in 4 seconds (or fails), the
+// Hypersnap node is asked too (same follows from before the split), and the first good answer wins
+function followsFromEither(fid: number): Promise<number[]> {
+  return new Promise((resolve, reject) => {
+    let done = false;
+    let failures = 0;
+    const win = (f: number[]) => !done && ((done = true), resolve(f));
+    const lose = (e: unknown) => ++failures === 2 && reject(e);
+    let asked = false;
+    const askHypersnap = () => !asked && !done && ((asked = true), getFollowing('hypersnap', fid).then(win, lose));
+    getFollowing('farcaster', fid).then(win, (e) => (lose(e), askHypersnap()));
+    setTimeout(askHypersnap, 4000);
+  });
+}
+
 function useColumnFids(source: Source, col: Column): FidState {
   const listKey = (col.kind === 'strays' ? col.strays?.fids ?? [] : (col.members ?? []).map((m) => m.fid)).join(',');
   const [state, setState] = useState<FidState>({ loading: false });
@@ -77,7 +92,7 @@ function useColumnFids(source: Source, col: Column): FidState {
           if (!fids.length) throw new Error('No likes in the past 4 weeks yet. Like a few casts and this fills up.');
         } else
           // Combined: if the Farcaster node is slow or down, the Hypersnap node has the same follows (from before the split)
-          fids = await getFollowing(net, fid).catch((e) => (source === 'combined' && net === 'farcaster' ? getFollowing('hypersnap', fid) : Promise.reject(e)));
+          fids = source === 'combined' && net === 'farcaster' ? await followsFromEither(fid) : await getFollowing(net, fid);
         followCache.set(cacheKey, fids);
         if (live) setState({ fids, loading: false });
       } catch (e) {
