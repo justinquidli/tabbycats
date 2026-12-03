@@ -851,6 +851,7 @@ type CastCardProps = {
   onMute: (fid: number, username?: string) => void;
   linkcast?: boolean; // in the Linkcast feed: the cast's home is its Linkcast page
   inThread?: boolean; // inside the thread view: the conversation is already shown around it
+  branch?: boolean; // a reply in the thread view: if it has replies of its own, offer to open them
 };
 
 // The card watches whether it's near the screen; everything inside it loads once it is
@@ -863,7 +864,7 @@ export const CastCard = memo(function CastCard(props: CastCardProps) {
   );
 });
 
-function CastCardBody({ cast, onMute, linkcast, inThread, cardRef }: CastCardProps & { cardRef: RefObject<HTMLElement> }) {
+function CastCardBody({ cast, onMute, linkcast, inThread, branch, cardRef }: CastCardProps & { cardRef: RefObject<HTMLElement> }) {
   const linkcastUrl = linkcast ? `https://linkcast.xyz/cast/${cast.hash.replace(/^0x/, '')}` : null;
   const p = useProfile(cast.network, cast.fid);
   const [openMenu, setOpenMenu] = useState(false);
@@ -885,17 +886,18 @@ function CastCardBody({ cast, onMute, linkcast, inThread, cardRef }: CastCardPro
   const num = (n: number | undefined) => (n ? <span className="count">{n >= 1000 ? `${(n / 1000).toFixed(n >= 10000 ? 0 : 1)}k` : n}</span> : null);
   useEffect(() => {
     if (!recastMenu) return;
-    const close = (e: MouseEvent) => !(e.target as Element).closest?.('.recast-wrap') && setRecastMenu(false);
-    document.addEventListener('click', close);
-    return () => document.removeEventListener('click', close);
+    // Any tap outside closes it, inside windows too (they stop clicks, so listen before they do)
+    const close = (e: PointerEvent) => !(e.target as Element).closest?.('.recast-wrap') && setRecastMenu(false);
+    document.addEventListener('pointerdown', close, true);
+    return () => document.removeEventListener('pointerdown', close, true);
   }, [recastMenu]);
   // ··· : the less-used actions (Thread, Copy link, Open in…, Mute), so each cast keeps one row of buttons
   const [moreMenu, setMoreMenu] = useState(false);
   useEffect(() => {
     if (!moreMenu) return;
-    const close = (e: MouseEvent) => !(e.target as Element).closest?.('.more-wrap') && setMoreMenu(false);
-    document.addEventListener('click', close);
-    return () => document.removeEventListener('click', close);
+    const close = (e: PointerEvent) => !(e.target as Element).closest?.('.more-wrap') && setMoreMenu(false);
+    document.addEventListener('pointerdown', close, true);
+    return () => document.removeEventListener('pointerdown', close, true);
   }, [moreMenu]);
   const [failed, setFailed] = useState('');
   const doReact = async (kind: 'like' | 'recast') => {
@@ -1040,6 +1042,12 @@ function CastCardBody({ cast, onMute, linkcast, inThread, cardRef }: CastCardPro
           </div>
         )}
         {failed && <div className="error">{failed}</div>}
+        {/* In a thread, a reply with replies of its own: open that branch (Back comes back here) */}
+        {branch && !!counts?.replies && (
+          <button className="link tv-branch" onClick={(e) => (e.stopPropagation(), openThread(cast))}>
+            Show {counts.replies} {counts.replies === 1 ? 'reply' : 'replies'} ›
+          </button>
+        )}
         {openMenu && (
           <nav className="open-menu" aria-label="Open this cast in">
             {[...(linkcastUrl ? [{ label: 'Linkcast', href: linkcastUrl }] : []), ...openLinks(cast.network, cast, p?.username)].map((l) => (

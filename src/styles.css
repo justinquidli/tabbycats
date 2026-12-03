@@ -4401,3 +4401,4 @@ html.black-cat article {
 /* Counts beside Reply, Recast and Like */
 .cast-write .count { margin-left: 3px; font-weight: 500; opacity: 0.75; font-variant-numeric: tabular-nums; }
 .cast-write .ico { white-space: nowrap; }
+.tv-branch { display: block; margin: 6px 0 0 2px; font-size: 13px; font-weight: 600; color: var(--burnt-orange); }

@@ -112,7 +112,7 @@ export function ThreadView({
           </div>
           <div className="tv-replies-head">{replies === null ? 'Loading replies…' : shownReplies.length ? `${shownReplies.length} ${shownReplies.length === 1 ? 'reply' : 'replies'}` : 'No replies yet'}</div>
           {shownReplies.map((c) => (
-            <CastCard key={c.hash} cast={c} onMute={onMute} inThread />
+            <CastCard key={c.hash} cast={c} onMute={onMute} inThread branch />
           ))}
         </div>
     </Window>
