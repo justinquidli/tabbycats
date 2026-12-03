@@ -260,6 +260,16 @@ export async function searchCasts(q: string, limit = 25): Promise<Cast[]> {
   return casts.filter((c): c is Cast => !!c);
 }
 
+/** Replies, mentions and quotes aimed at an account, newest first, from the Hypersnap node's notifications
+ *  (it covers all of the account's casts, not just the latest few). Ids only; load the casts yourself. */
+export async function getNotificationIds(fid: number, limit = 50): Promise<{ fid: number; hash: string }[]> {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const d = await limited(() => get<{ notifications?: any[] }>('hypersnap', `/v2/farcaster/notifications?fid=${fid}&limit=${limit}`));
+  return (d.notifications ?? [])
+    .filter((n) => ['reply', 'mention', 'quote'].includes(n?.type) && okId(n?.cast?.author?.fid) && typeof n?.cast?.hash === 'string')
+    .map((n) => ({ fid: Number(n.cast.author.fid), hash: n.cast.hash.startsWith('0x') ? n.cast.hash : `0x${n.cast.hash}` }));
+}
+
 export interface ProfileCard {
   bio: string;
   followers: number | null;

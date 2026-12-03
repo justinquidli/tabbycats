@@ -12,6 +12,7 @@ import {
   getCastsByFid,
   getFollowers,
   getMentions,
+  getNotificationIds,
   getReactions,
   getReplies,
   resolveHandle,
@@ -97,6 +98,16 @@ async function loadBacklog(networks: Network[], fid: number, threads: boolean): 
         await Promise.all(direct.map((r) => followUps(n, r)));
       }),
     ),
+    // Replies, mentions and quotes on any of your casts (not only the latest few), from the node's notifications
+    (async () => {
+      const ids = await quiet(getNotificationIds(fid), []);
+      const found = await Promise.all(ids.slice(0, 30).map((id) => findCast(id, networks[0]).catch(() => null)));
+      for (const c of found) {
+        if (!c) continue;
+        const why = whyFor(c, fid);
+        if (why) casts.push({ cast: c, why });
+      }
+    })(),
     ...networks.map(async (n) => {
       for (const c of await quiet(getMentions(n, fid), [])) {
         const why = whyFor(c, fid);
