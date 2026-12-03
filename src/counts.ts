@@ -2,6 +2,7 @@
 // kept for two minutes. Counts come from the Hypersnap node's view of the cast.
 import { useEffect, useState } from 'react';
 import { getCastCounts } from './api';
+import { onLiveEvent } from './firehose';
 
 export interface Counts {
   likes: number;
@@ -34,6 +35,24 @@ async function flush() {
     /* counts are a nice-to-have: try again next time the card shows */
   }
 }
+
+// Live: a like, recast or reply on a cast whose counts are showing bumps them right away (each once, even
+// when it arrives from both networks; nothing older than the counts themselves)
+const counted = new Set<string>();
+onLiveEvent(({ kind, hash, fid, ts }) => {
+  const h = hash.toLowerCase();
+  const c = known.get(h);
+  if (!c || ts <= c.at - 5000) return;
+  const once = `${kind}:${fid}:${h}`;
+  if (counted.has(once)) return;
+  counted.add(once);
+  const next = { ...c };
+  if (kind === 'like') (next.likes++, fid === viewer && (next.liked = true));
+  else if (kind === 'recast') (next.recasts++, fid === viewer && (next.recasted = true));
+  else next.replies++;
+  known.set(h, next);
+  listeners.get(h)?.forEach((f) => f());
+});
 
 /** The cast's counts once known (undefined until then, or if the node doesn't have it) */
 export function useCounts(hash: string, on: boolean, me?: number): Counts | undefined {

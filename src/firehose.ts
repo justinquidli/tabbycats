@@ -19,6 +19,13 @@ export interface Action {
 
 // Likes and follows are far too many to keep them all: only ones aimed at watched accounts are kept.
 const watched = new Map<number, number>();
+
+// Every like, recast and reply as it arrives, for whoever wants them (the counts under casts)
+type LiveEvent = { kind: 'like' | 'recast' | 'reply'; hash: string; fid: number; ts: number };
+let liveListener: ((e: LiveEvent) => void) | null = null;
+export const onLiveEvent = (f: (e: LiveEvent) => void) => {
+  liveListener = f;
+};
 export function watchAccount(fid: number) {
   watched.set(fid, (watched.get(fid) ?? 0) + 1);
   return () => {
@@ -115,12 +122,15 @@ class Firehose {
         if (cast && !this.seen.has(cast.hash)) {
           this.seen.add(cast.hash);
           fresh.push(cast);
+          if (cast.parent) liveListener?.({ kind: 'reply', hash: cast.parent.hash, fid: cast.fid, ts: cast.ts });
         }
-      } else if (type === 'MESSAGE_TYPE_REACTION_ADD' && watched.size) {
+      } else if (type === 'MESSAGE_TYPE_REACTION_ADD') {
         const r = msg.data.reactionBody;
         const t = r?.targetCastId;
         const kind = r?.type === 'REACTION_TYPE_LIKE' ? 'like' : r?.type === 'REACTION_TYPE_RECAST' ? 'recast' : null;
-        if (kind && t && watched.has(t.fid) && isHash(t.hash) && isId(msg.data.fid) && Number.isSafeInteger(msg.data.timestamp)) {
+        if (kind && t && isHash(t.hash) && isId(msg.data.fid) && Number.isSafeInteger(msg.data.timestamp))
+          liveListener?.({ kind, hash: t.hash, fid: msg.data.fid, ts: (1609459200 + msg.data.timestamp) * 1000 });
+        if (kind && t && watched.size && watched.has(t.fid) && isHash(t.hash) && isId(msg.data.fid) && Number.isSafeInteger(msg.data.timestamp)) {
           acts.push({ kind, fid: msg.data.fid, network: this.network, ts: (1609459200 + msg.data.timestamp) * 1000, target: { fid: t.fid, hash: t.hash }, targetFid: t.fid });
         }
       } else if (type === 'MESSAGE_TYPE_LINK_ADD' && watched.size) {
