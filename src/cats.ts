@@ -3,6 +3,7 @@
 // There's no search on the networks, so text matches only arrive live; the channels also load history.
 import { useEffect, useMemo, useState } from 'react';
 import type { Cast } from './api';
+import { isStickerUrl, stickerPackOf } from './stickers';
 
 // Checked Nov 2026: the only cat channels still posting. (Most others went quiet in 2024–25.)
 export const CAT_CHANNELS = [
@@ -38,10 +39,26 @@ const EMOJI = /🐈|🐱|😺|😸|😹|😻|😼|😽|🙀|😿|😾/u;
 
 // TabbyCats' own stickers are all cats
 const TABBYCATS_STICKER = /^https:\/\/(www\.)?tabbycats?\.party\/stickers\/tabbycats\//i;
+// Other packs count when their link says cat: Stabby Cats, Le Chat, kitty, neko, gato… (same rule on the
+// server, worker/stickeruse.js)
+const CAT_PACK = /(^|[^a-z])(cats?|kitty|kitties|kittens?|chat|chats|chaton|neko|gat[oa]s?|katzen?|meow)([^a-z]|$)/i;
+export const isCatPack = (manifest: string) => {
+  try {
+    return CAT_PACK.test(decodeURIComponent(new URL(manifest).pathname));
+  } catch {
+    return false;
+  }
+};
+const catSticker = (url: string, known?: Record<string, string>) => {
+  if (!isStickerUrl(url) && !known?.[url.split('#')[0]]) return false;
+  const pack = stickerPackOf(url) ?? known?.[url.split('#')[0]];
+  return !!pack && isCatPack(pack);
+};
 
-export function isCatCast(c: Cast): boolean {
+/** `known`: sticker images from the public packs (image link -> pack), for stickers whose link doesn't name their pack */
+export function isCatCast(c: Cast, known?: Record<string, string>): boolean {
   if (c.parentUrl && CAT_CHANNELS.includes(c.parentUrl)) return true;
-  if (c.embeds.some((e) => e.url && TABBYCATS_STICKER.test(e.url))) return true;
+  if (c.embeds.some((e) => e.url && (TABBYCATS_STICKER.test(e.url) || catSticker(e.url, known)))) return true;
   return !!c.text && (EMOJI.test(c.text) || WORDS.test(c.text) || SCRIPTS.test(c.text));
 }
 

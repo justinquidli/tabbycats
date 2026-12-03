@@ -18,7 +18,16 @@ const HYPERSNAP = 'https://haatz.quilibrium.com';
 const PACKS = 'stk:packs';
 const dayKey = (d) => `stk:day:${d}`;
 const today = () => new Date().toISOString().slice(0, 10);
-const MAX_NEW_PACKS = 3; // pack lookups per run (each is a separate small call)
+const MAX_NEW_PACKS = 3;
+// Packs whose link says cat (Stabby Cats, Le Chat…): their stickers go in the Cats feed (same rule as src/cats.ts)
+const CAT_PACK = /(^|[^a-z])(cats?|kitty|kitties|kittens?|chat|chats|chaton|neko|gat[oa]s?|katzen?|meow)([^a-z]|$)/i;
+const isCatPack = (m) => {
+  try {
+    return /\/stickers\/tabbycats\//.test(m) || CAT_PACK.test(decodeURIComponent(new URL(m).pathname));
+  } catch {
+    return false;
+  }
+}; // pack lookups per run (each is a separate small call)
 
 const IMG = /\.(png|webp|gif)(\?|#|$)/i;
 const QUILCAST_STICKER = /^https:\/\/quilcast\.com\/st\/([A-Za-z0-9_-]{4,32})\/[0-9a-f]{8,64}\.webp(?:[?#].*)?$/;
@@ -122,12 +131,14 @@ export async function countStickers(env) {
   const appOf = (c) => apps[`${c.fid}:${c.signer.toLowerCase()}`]?.name ?? 'Other';
 
   let counted = false;
+  const catCasts = [];
   for (const c of withStickers) {
     const used = c.embeds.filter((u) => isSticker(u, images));
     for (const u of used) {
       const manifest = namedPack(u) ?? images[base(u)];
       if (!manifest) continue;
       if (!register[manifest]) await learn(manifest, null);
+      if (isCatPack(manifest) && !catCasts.some((x) => x.hash === c.hash)) catCasts.push({ fid: c.fid, hash: c.hash, ts: c.ts });
       if (register[manifest]?.o === c.fid) continue; // a maker using their own stickers isn't counted
       const p = (day.p[manifest] ??= { n: 0, s: {}, a: {} });
       p.n++;
@@ -144,6 +155,13 @@ export async function countStickers(env) {
   for (const p of Object.values(day.p)) delete p.u, delete p.c; // older records kept who and which casts: not any more
   if (counted) await env.FEEDS.put(dayKey(today()), JSON.stringify(day), { expirationTtl: 9 * 86400 });
   if (registerChanged) await env.FEEDS.put(PACKS, JSON.stringify(register));
+  // Cat stickers join the Cats feed's day of cat photos (cats.js keeps that list)
+  if (catCasts.length) {
+    const kept = (await env.FEEDS.get('cats:photos', 'json').catch(() => null)) ?? [];
+    const have = new Set(kept.map((x) => x.hash));
+    const add = catCasts.filter((x) => !have.has(x.hash));
+    if (add.length) await env.FEEDS.put('cats:photos', JSON.stringify([...add, ...kept].sort((a, b) => b.ts - a.ts).slice(0, 300)));
+  }
   console.log('sticker count', JSON.stringify({ casts: fresh.length, counted, packs: Object.keys(register).length }));
 }
 

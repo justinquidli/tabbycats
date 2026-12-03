@@ -9,6 +9,7 @@ import { pickStrays, today } from './strays';
 import { ProfileHover } from './ProfileCard';
 import { FIRST_NATIVE_FID, SOURCES, type Source, mergeByHash, useCombinedFirehose, useSourceFilter } from './sources';
 import { CAT_CHANNELS, isCatCast, useCatPhotos } from './cats';
+import { useKnownStickers } from './stickers';
 import { channelLink } from './channels';
 import { useViaFor, viaOf } from './via';
 import { MAX_WORDS, cleanWords, describeWords, keywordMatcher } from './keywords';
@@ -779,6 +780,7 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
   }, [following, col.live?.id]);
 
   const catPhotos = useCatPhotos(fh.casts, col.kind === 'cats');
+  const knownStickers = useKnownStickers();
   const links = useLinks(col.kind === 'links');
   const keywordHistory = useKeywordHistory(col.kind === 'keywords' ? col.words : undefined);
   const catHistory = useCatHistory(col.kind === 'cats');
@@ -799,8 +801,8 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
     else if (col.kind === 'cats')
       list = mergeByHash([
         { network: 'farcaster', casts: channelHistory.casts },
-        { network: 'farcaster', casts: catHistory.casts.filter((c) => isCatCast(c) || catHistory.photos.has(c.hash)) },
-        { network: 'farcaster', casts: fh.casts.filter((c) => isCatCast(c) || catPhotos.has(c.hash)) },
+        { network: 'farcaster', casts: catHistory.casts.filter((c) => isCatCast(c, knownStickers?.images) || catHistory.photos.has(c.hash)) },
+        { network: 'farcaster', casts: fh.casts.filter((c) => isCatCast(c, knownStickers?.images) || catPhotos.has(c.hash)) },
       ]);
     else if (col.kind === 'channel') {
       const url = col.channel?.url;
@@ -832,7 +834,7 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
       per.set(c.fid, n);
       return n <= 3;
     });
-  }, [col.kind, col.channel?.url, col.hideReplies, catPhotos, matchWords, keywordHistory.casts, catHistory, links.list, fh.casts, fh.removed, fids.fids, history.casts, channelHistory.casts, muted, matchOnly]);
+  }, [col.kind, col.channel?.url, col.hideReplies, catPhotos, matchWords, keywordHistory.casts, catHistory, links.list, fh.casts, fh.removed, fids.fids, history.casts, channelHistory.casts, muted, matchOnly, knownStickers]);
   // Remember who posts in big follow lists and lists, so the next visit loads them first
   const tracksActivity = (col.kind === 'following' || col.kind === 'list') && (fids.fids?.length ?? 0) > MAX_HISTORY_FIDS;
   useEffect(() => {
