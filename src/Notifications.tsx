@@ -149,7 +149,6 @@ function Faces({ actors }: { actors: Actor[] }) {
 }
 
 function ReactionsItem({ item }: { item: Extract<Item, { type: 'reactions' }> }) {
-  const [open, setOpen] = useState(false);
   return (
     <div className="notif">
       <div className="notif-head">
@@ -166,7 +165,8 @@ function ReactionsItem({ item }: { item: Extract<Item, { type: 'reactions' }> })
           🔁 <Who actors={item.recasts} verb="recast" />
         </div>
       )}
-      <button className={`notif-own ${open ? 'open' : ''}`} onClick={() => setOpen(!open)} title={open ? 'Show less' : 'Show all'}>
+      {/* Tap to open your cast's thread (the whole text and its replies) */}
+      <button className="notif-own" onClick={() => item.cast && openThread(item.cast)} title="Open the thread">
         {item.cast ? <OwnCast cast={item.cast} /> : 'One of your casts'}
       </button>
     </div>
