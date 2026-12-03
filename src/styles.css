@@ -4435,3 +4435,4 @@ html.black-cat article {
 .synced-lock { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 10px 12px; border-radius: 10px; background: var(--card); }
 .synced-lock p { margin: 0; font-size: 13px; line-height: 1.4; color: var(--ink); }
 .synced-lock .credit-name { color: var(--burnt-orange); font-weight: 600; cursor: pointer; } .synced-lock .profile-hover:hover .credit-name { text-decoration: underline; }
+.credit-signed { margin-left: 4px; font-weight: 700; color: #2e8b57; cursor: help; font-size: 12px; } .credit-signed span { font-weight: 400; }

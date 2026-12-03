@@ -462,11 +462,15 @@ export async function keyActive(fid, signer) {
         if (!d?.nextPageToken) break;
         token = d.nextPageToken;
       }
-      return state === 'SIGNER_EVENT_TYPE_ADD';
+      return state === 'SIGNER_EVENT_TYPE_ADD' && 'farcaster';
     },
-    ...HYPERSNAP_NODES.map((n) => () => fetch(`${n}/v1/signer?fid=${fid}&signer=${signer}`, { signal: AbortSignal.timeout(6000) }).then((r) => r.ok)),
+    ...HYPERSNAP_NODES.map((n) => () => fetch(`${n}/v1/signer?fid=${fid}&signer=${signer}`, { signal: AbortSignal.timeout(6000) }).then((r) => r.ok && 'hypersnap')),
   ];
-  for (const check of checks) if (await check().catch(() => false)) return true;
+  // Which network vouches for the key ('farcaster' or 'hypersnap'), or false
+  for (const check of checks) {
+    const on = await check().catch(() => false);
+    if (on) return on;
+  }
   return false;
 }
 export async function receivedTreats(request, env) {

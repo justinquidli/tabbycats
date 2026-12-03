@@ -652,8 +652,38 @@ function Credit({ by, col, onChange }: { by: NonNullable<Column['by']>; col: Col
       <ProfileHover network={by.network} fid={by.fid}>
         <span className="credit-name">@{name ?? `fid:${by.fid}`}</span>
       </ProfileHover>
+      <Signed id={col.live?.id} by={by} name={name} />
       <TipButton className="credit-tip" fid={by.fid} />
     </div>
+  );
+}
+
+// ✓ next to the curator when the list carries their signature (its proof, checked on our side and
+// checkable by anyone: see "Portable lists" in the README), with the network whose key signed it
+function Signed({ id, by, name }: { id?: string; by: NonNullable<Column['by']>; name?: string }) {
+  const [keyOn, setKeyOn] = useState<'farcaster' | 'hypersnap' | 'yes' | null>(null);
+  useEffect(() => {
+    if (!id) return setKeyOn(null);
+    let live = true;
+    const look = () =>
+      fetch(`/f/${id}.json`, { cache: 'no-cache' })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d) => live && setKeyOn(d?.verified && d.proof?.fid === by.fid ? (d.proof.keyOn === 'farcaster' || d.proof.keyOn === 'hypersnap' ? d.proof.keyOn : 'yes') : null))
+        .catch(() => {});
+    look();
+    const t = setInterval(look, 5 * 60_000);
+    return () => {
+      live = false;
+      clearInterval(t);
+    };
+  }, [id, by.fid]);
+  if (!keyOn) return null;
+  const who = `@${name ?? `fid:${by.fid}`}`;
+  const net = keyOn === 'farcaster' ? 'Farcaster' : keyOn === 'hypersnap' ? 'Hypersnap' : '';
+  return (
+    <span className="credit-signed" title={`Signed with ${who}'s ${net ? `${net} ` : ''}key. Anyone can check it.`}>
+      ✓{net && <span aria-hidden="true">{keyOn === 'farcaster' ? ' ⛩️' : ' 🫰'}</span>}
+    </span>
   );
 }
 

@@ -140,6 +140,7 @@ Only lists the account shared and signed are listed (in their current, signed ve
 "proof": {
   "fid": 8004,
   "signer": "0x5f12…",              // an ed25519 posting key (the kind casts are signed with)
+  "keyOn": "farcaster",               // where TabbyCats found the key: farcaster (onchain registry) or hypersnap (a node)
   "signedAt": "2026-12-03T15:00:00Z",
   "contentHash": "sha256:9c1e…",
   "message": "caster-list v1\ncurator fid: 8004\ncontent: sha256:9c1e…\nsigned at: 2026-12-03T15:00:00Z",
