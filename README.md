@@ -163,6 +163,10 @@ Only lists the account shared and signed are listed (in their current, signed ve
 
 Change one account, or the description, and the hash no longer matches, so the proof breaks. When a curator edits a synced list, their TabbyCats signs the new version automatically. That makes lists content-addressed and self-verifying, so they can be mirrored anywhere (IPFS, GitHub, your own server) and still prove who made them.
 
+**Planned extensions** (optional fields, so v1 lists keep working; feedback welcome):
+- **Handing a list over.** The curator signs "this list, from fid A to fid B", the new curator signs that they accept, and both signatures stay with the list as its `history`, so anyone can check the whole chain. Same link; followers keep syncing; the original curator stays credited ("started by").
+- **Co-curators.** The curator adds editors; each edit is signed by whoever made it.
+
 **Sample code** (add a list by link in your app):
 
 ```js
