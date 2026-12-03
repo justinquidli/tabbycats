@@ -112,6 +112,26 @@ export const packFromShareLink = (href: string): string | null => {
 };
 
 // Ask TabbyCats to show the "add this pack" pop-up (from a sticker in a cast, or a share link)
+// A cast that links a pack's own .json file (as packs are published on GitHub and elsewhere):
+// checked once per link through the pack endpoint, so only real packs turn into "add this pack"
+const checkedPacks = new Map<string, Promise<string | null>>();
+const PACK_JSON = /^https:\/\/[^\s#]+\.json(?:\?[^\s#]*)?$/i;
+export function useSharedPack(urls: string[]): { url: string; name: string } | null {
+  const direct = urls.map((u) => packFromShareLink(u)).find(Boolean) ?? null;
+  const json = direct ? null : (urls.find((u) => PACK_JSON.test(u)) ?? null);
+  const [found, setFound] = useState<{ url: string; name: string } | null>(null);
+  useEffect(() => {
+    if (!json) return;
+    let live = true;
+    if (!checkedPacks.has(json)) checkedPacks.set(json, fetchPack(json).then((p) => p.name || 'Sticker pack', () => null));
+    checkedPacks.get(json)!.then((name) => live && name && setFound({ url: json, name }));
+    return () => {
+      live = false;
+    };
+  }, [json]);
+  return direct ? { url: direct, name: '' } : found;
+}
+
 export const openStickerPack = (manifestUrl: string) => window.dispatchEvent(new CustomEvent('tabbycats:stickerpack', { detail: manifestUrl }));
 
 export function StickerPackModal({ manifestUrl, onClose }: { manifestUrl: string; onClose: () => void }) {

@@ -1,5 +1,5 @@
 import { Component, type ReactNode, type RefObject, createContext, memo, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { SHORTCODE, isStickerUrl, openStickerPack, packFromShareLink, stickerPackOf, useKnownStickers } from './stickers';
+import { SHORTCODE, isStickerUrl, openStickerPack, packShareLink, stickerPackOf, useKnownStickers, useSharedPack } from './stickers';
 import { ThankButton, TipButton } from './tips';
 import { HASHTAG, openHashtag } from './keywords';
 import { openChannel, useRealChannels } from './channels';
@@ -545,14 +545,8 @@ function Embeds({ cast, depth = 0 }: { cast: Cast; depth?: number }) {
   const [viewing, setViewing] = useState<number | null>(null);
   // A cast sharing a sticker pack link (in an embed or its text) is usually showing that pack off:
   // its pictures open in the viewer as usual, with a button for the pack
-  const sharedPack = useMemo(() => {
-    const urls = [...cast.embeds.map((e) => e.url ?? ''), ...(cast.text.match(/https?:\/\/\S+/g) ?? [])];
-    for (const u of urls) {
-      const pack = u && packFromShareLink(u);
-      if (pack) return pack;
-    }
-    return null;
-  }, [cast.embeds, cast.text]);
+  const pack = useSharedPack([...cast.embeds.map((e) => e.url ?? ''), ...(cast.text.match(/https?:\/\/\S+/g) ?? [])]);
+  const sharedPack = pack?.url ?? null;
   const photos = useMemo(
     () =>
       cast.embeds
@@ -603,7 +597,7 @@ function Embeds({ cast, depth = 0 }: { cast: Cast; depth?: number }) {
         const knownPack = known?.images[e.url.split('#')[0]];
         if ((isStickerUrl(e.url) || knownPack) && IMG_RE.test(e.url)) {
           const src = e.url.split('#')[0];
-          const pack = stickerPackOf(e.url) ?? knownPack;
+          const pack = stickerPackOf(e.url) ?? knownPack ?? sharedPack;
           return (
             <a
               key={i}
@@ -639,6 +633,26 @@ function Embeds({ cast, depth = 0 }: { cast: Cast; depth?: number }) {
               }}
             >
               <img className="embed-img" src={e.url} alt="" loading="lazy" referrerPolicy="no-referrer" />
+            </a>
+          );
+        }
+        if (pack?.name && e.url === pack.url) {
+          const url = pack.url;
+          return (
+            <a
+              key={i}
+              className="embed-link"
+              href={packShareLink(url)}
+              target="_blank"
+              rel="noreferrer noopener"
+              onClick={(ev) => {
+                ev.stopPropagation();
+                if (ev.metaKey || ev.ctrlKey || ev.shiftKey) return;
+                ev.preventDefault();
+                openStickerPack(url);
+              }}
+            >
+              🐾 Sticker pack: {pack.name}
             </a>
           );
         }
