@@ -21,13 +21,18 @@ const text = (v, max) => (typeof v === 'string' ? v.replace(/[\u0000-\u001f\u007
 //   3. proof.signer is an active key of proof.fid on a public Farcaster or Hypersnap node
 // Change one account and the hash, so the proof, no longer matches.
 // Everything a reader sees is signed: name, description, emoji, network, accounts, words, filter
-export const canonical = (l) => JSON.stringify(['caster-list', 1, l.name, l.description ?? '', l.emoji ?? '', l.network, l.accounts ?? [], l.words ?? [], l.only ?? []]);
+// A list with an `id` also signs its id and revision, so an older version can't pass as the current one
+// (readers keep the highest revision they've accepted). Lists signed before ids existed hash without them.
+export const canonical = (l) =>
+  l.id
+    ? JSON.stringify(['caster-list', 1, l.id, l.revision, l.name, l.description ?? '', l.emoji ?? '', l.network, l.accounts ?? [], l.words ?? [], l.only ?? []])
+    : JSON.stringify(['caster-list', 1, l.name, l.description ?? '', l.emoji ?? '', l.network, l.accounts ?? [], l.words ?? [], l.only ?? []]);
 export const PROOF_MESSAGE = (fid, hash, at) => `caster-list v1\ncurator fid: ${fid}\ncontent: sha256:${hash}\nsigned at: ${at}`;
 async function sha256hex(s) {
   const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s));
   return [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, '0')).join('');
 }
-const contentOf = (f) => ({ name: f.n, description: f.d ?? '', emoji: f.e ?? '', network: f.src ?? 'combined', accounts: f.k === 'keywords' ? [] : f.m, words: f.k === 'keywords' ? f.w : [], only: f.o ?? [] });
+const contentOf = (f) => ({ ...(f.lid ? { id: f.lid, revision: f.rev ?? 1 } : {}), name: f.n, description: f.d ?? '', emoji: f.e ?? '', network: f.src ?? 'combined', accounts: f.k === 'keywords' ? [] : f.m, words: f.k === 'keywords' ? f.w : [], only: f.o ?? [] });
 export const contentHash = (f) => sha256hex(canonical(contentOf(f)));
 
 /** A stored TabbyCats share (compact fields) as a portable list, with its proof when the proof still matches */
@@ -44,6 +49,7 @@ export async function toPortable(id, f, stored) {
   return {
     format: 'caster-list',
     version: 1,
+    ...(f.lid ? { id: f.lid, revision: f.rev ?? 1 } : {}), // stays the same across edits and mirrors; revision goes up with every change
     name: f.n,
     ...(f.d ? { description: f.d } : {}),
     ...(f.e ? { emoji: f.e } : {}),
@@ -107,7 +113,10 @@ function cleanList(d) {
   if (!accounts.length && !words.length) throw new Error('That list is empty');
   const c = d.curator;
   const curator = c && Number.isSafeInteger(Number(c.fid)) && Number(c.fid) > 0 ? { network: c.network === 'hypersnap' ? 'hypersnap' : 'farcaster', fid: Number(c.fid), ...(typeof c.username === 'string' && /^[a-z0-9][a-z0-9._-]{0,40}$/i.test(c.username) ? { username: c.username } : {}) } : null;
+  const id = typeof d.id === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(d.id) ? d.id : undefined;
+  const revision = Number.isSafeInteger(d.revision) && d.revision > 0 ? d.revision : undefined;
   return {
+    ...(id ? { id, ...(revision ? { revision } : {}) } : {}),
     name: text(d.name, 60) || 'Shared list',
     description: text(d.description, 200),
     emoji: text(d.emoji, 8) || '📋',
@@ -189,14 +198,18 @@ export async function claimList(request, env) {
   // Only the credited curator can claim it (someone re-sharing a copy keeps the original curator's credit)
   if (!Array.isArray(f.by) || Number(f.by[1]) !== fid) return reply({ error: "That list credits someone else." }, 403);
   const had = await readProof(env, id);
-  if (had?.contentHash === hash && had.fid === fid) return reply({ ok: true });
+  const already = had?.contentHash === hash && had.fid === fid;
   const keyOn = await keyActive(fid, signer); // 'farcaster' (onchain key registry) or 'hypersnap' (node)
   if (!keyOn) return reply({ error: "That key isn't this account's." }, 403);
-  if (!(await spendWrites(request, 1))) return reply({ error: "TabbyCats has hit today's limit for this. Try again tomorrow." }, 429);
   const ids = JSON.parse((await env.FEEDS.get(byKey(fid))) ?? '[]');
+  if (already && (b?.listed === true) === ids.includes(id)) return reply({ ok: true }); // nothing to change
+  if (!(await spendWrites(request, 1))) return reply({ error: "TabbyCats has hit today's limit for this. Try again tomorrow." }, 429);
   const proof = { alg: 'ed25519', fid, signer, keyOn, signedAt: at, contentHash: hash, message: PROOF_MESSAGE(fid, hash.slice(7), at), signature: sig.toLowerCase() };
+  // Shown on the curator's profile (GET /api/lists?curator=) only if they chose to: sharing a link isn't advertising it
+  const want = b?.listed === true;
   const listed = ids.includes(id);
-  await Promise.all([env.FEEDS.put(proofKey(id), JSON.stringify(proof)), ...(listed ? [] : [env.FEEDS.put(byKey(fid), JSON.stringify([id, ...ids].slice(0, 200)))])]);
+  const index = want && !listed ? [id, ...ids].slice(0, 200) : !want && listed ? ids.filter((x) => x !== id) : null;
+  await Promise.all([...(already ? [] : [env.FEEDS.put(proofKey(id), JSON.stringify(proof))]), ...(index ? [env.FEEDS.put(byKey(fid), JSON.stringify(index))] : [])]);
   return reply({ ok: true });
 }
 

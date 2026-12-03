@@ -15,9 +15,12 @@ export async function check(L: any): Promise<Step[]> {
   const p = L?.proof;
   if (!p) return [{ ok: false, title: 'Not signed', detail: "This list doesn't carry a curator's signature (yet). It may have been edited since it was signed." }];
   // 1. the contents' fingerprint
-  const canonical = JSON.stringify(['caster-list', 1, L.name, L.description ?? '', L.emoji ?? '', L.network, L.accounts ?? [], L.words ?? [], L.only ?? []]);
+  // (a list with an id also signs its id and revision; lists signed before ids existed don't)
+  const canonical = L.id
+    ? JSON.stringify(['caster-list', 1, L.id, L.revision, L.name, L.description ?? '', L.emoji ?? '', L.network, L.accounts ?? [], L.words ?? [], L.only ?? []])
+    : JSON.stringify(['caster-list', 1, L.name, L.description ?? '', L.emoji ?? '', L.network, L.accounts ?? [], L.words ?? [], L.only ?? []]);
   const hash = hexOf(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(canonical)));
-  steps.push({ ok: `sha256:${hash}` === p.contentHash, title: 'The contents match what was signed', detail: `SHA-256 of the list (name, description, emoji, network, ${L.accounts?.length ?? 0} accounts, words) is ${hash.slice(0, 16)}…, the hash in the proof is ${String(p.contentHash).slice(7, 23)}…` });
+  steps.push({ ok: `sha256:${hash}` === p.contentHash, title: 'The contents match what was signed', detail: `SHA-256 of the list (${L.id ? `id, revision ${L.revision}, ` : ''}name, description, emoji, network, ${L.accounts?.length ?? 0} accounts, words) is ${hash.slice(0, 16)}…, the hash in the proof is ${String(p.contentHash).slice(7, 23)}…` });
   // 2. the signature
   const message = `caster-list v1\ncurator fid: ${p.fid}\ncontent: sha256:${hash}\nsigned at: ${p.signedAt}`;
   let sigOk = false;
@@ -114,7 +117,7 @@ export default function VerifyPage() {
             {list.emoji} {list.name}
           </h2>
           <p className="hint">
-            {list.accounts?.length ?? 0} accounts{list.curator ? ` · by @${list.curator.username ?? `fid ${list.curator.fid}`}` : ''}
+            {list.accounts?.length ?? 0} accounts{list.revision ? ` · revision ${list.revision}` : ''}{list.curator ? ` · by @${list.curator.username ?? `fid ${list.curator.fid}`}` : ''}
             {list.proof?.keyOn ? ` · signed with a ${list.proof.keyOn === 'farcaster' ? '⛩️ Farcaster' : '🫰 Hypersnap'} key` : ''}
           </p>
           {all !== null && <p className={all ? 'verify-verdict ok' : 'verify-verdict no'}>{all ? '✓ Verified: signed by its curator, unchanged since' : '✗ Not verified'}</p>}

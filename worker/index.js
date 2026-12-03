@@ -157,6 +157,9 @@ async function createFeed(request, env) {
   if (!feed) return json({ error: 'Invalid feed' }, 400);
   if (!(await spendWrites(request))) return json({ error: "TabbyCats has hit today's limit for this. Try again tomorrow." }, 429);
   const id = newFeedId();
+  // A permanent list id (kept across edits and mirrors) and its first revision
+  feed.lid = crypto.randomUUID();
+  feed.rev = 1;
   if (body.live === true) {
     const token = newToken();
     await env.FEEDS.put(id, JSON.stringify({ ...feed, live: true, key: await sha256hex(token) }));
@@ -177,6 +180,10 @@ async function updateFeed(request, env, id) {
   const feed = cleanFeed(await request.json().catch(() => null));
   if (!feed) return json({ error: 'Invalid feed' }, 400);
   if (!(await spendWrites(request))) return json({ error: "TabbyCats has hit today's limit for this. Try again tomorrow." }, 429);
+  // Same list id forever (lists shared before ids existed get one now); the revision goes up when the contents change
+  feed.lid = stored.lid ?? crypto.randomUUID();
+  const same = stored.lid && (await contentHash({ ...stored, rev: 1 })) === (await contentHash({ ...feed, rev: 1 }));
+  feed.rev = same ? stored.rev ?? 1 : (stored.rev ?? 0) + 1;
   await env.FEEDS.put(id, JSON.stringify({ ...feed, live: true, key: stored.key })); // (the curator's proof is kept apart: worker/lists.js)
   return json({ ok: true, contentHash: `sha256:${await contentHash(feed)}` });
 }

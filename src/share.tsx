@@ -18,6 +18,7 @@ export interface SharedFeed {
   by?: Credit; // who first made it
   live?: string; // id of a synced feed: the curator's later edits come through
   remote?: string; // a list from another app's link: TabbyCats keeps it in step with that link
+  revision?: number; // the list's revision (goes up with every change)
   from?: string; // the share link's id (so opening the same link again finds the tab you already have)
 }
 
@@ -119,7 +120,7 @@ export async function fetchSharedFeedById(id: string): Promise<SharedFeed | null
 const CLAIMED = 'tabbycats:claimed2'; // "<id> <contentHash>" already signed (2: proofs used to be dropped when a list was saved, so sign again)
 // After an edit, storage takes up to about a minute to show the new version everywhere: wait that long
 // before signing (`afterEdit`), and if the server still had the old version, try once more a minute later.
-export async function claimShared(url: string, account: { fid: number; signer: string } | undefined): Promise<void> {
+export async function claimShared(url: string, account: { fid: number; signer: string } | undefined, listed = false): Promise<void> {
   const id = sharedFeedId(url);
   if (!id || !account) return;
   try {
@@ -132,7 +133,7 @@ export async function claimShared(url: string, account: { fid: number; signer: s
     } catch {
       /* start over */
     }
-    if (done.includes(`${id} ${contentHash}`)) return;
+    if (done.includes(`${id} ${contentHash} ${listed}`)) return;
     const { getSigner } = await import('./vault');
     const signer = await getSigner(account.signer);
     if (!signer) return;
@@ -141,8 +142,8 @@ export async function claimShared(url: string, account: { fid: number; signer: s
     const message = `caster-list v1\ncurator fid: ${account.fid}\ncontent: ${contentHash}\nsigned at: ${at}`;
     const sig = await signer.sign(new TextEncoder().encode(message));
     const hex = (b: Uint8Array) => '0x' + [...b].map((x) => x.toString(16).padStart(2, '0')).join('');
-    const r = await fetch('/api/lists/claim', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id, fid: account.fid, signer: hex(signer.pub), at, contentHash, signature: hex(sig) }) });
-    if (r.ok) localStorage.setItem(CLAIMED, JSON.stringify([`${id} ${contentHash}`, ...done].slice(0, 300)));
+    const r = await fetch('/api/lists/claim', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id, fid: account.fid, signer: hex(signer.pub), at, contentHash, signature: hex(sig), listed }) });
+    if (r.ok) localStorage.setItem(CLAIMED, JSON.stringify([`${id} ${contentHash} ${listed}`, ...done].slice(0, 300)));
   } catch {
     /* try again next time */
   }
@@ -165,6 +166,7 @@ export async function fetchListByLink(href: string): Promise<SharedFeed | null> 
     ...(d.only?.length ? { only: d.only } : {}),
     description: d.description || undefined,
     ...(d.curator ? { by: d.curator } : {}),
+    ...(Number.isSafeInteger(d.revision) ? { revision: d.revision } : {}),
     remote: href.trim(),
   };
 }
@@ -202,7 +204,8 @@ function parseFeed(d: any, id?: string): SharedFeed | null {
         : undefined;
     const description = typeof d.d === 'string' ? d.d.trim().slice(0, 200) : '';
     const only = !words && Array.isArray(d.o) ? cleanWords(d.o.filter((w: unknown) => typeof w === 'string')) : [];
-    return { name: String(d.n || 'Shared feed').slice(0, 60), emoji: String(d.e || '📋').slice(0, 8), description: description || undefined, source, fids: words ? [] : fids, ...(words ? { words } : {}), ...(only.length ? { only } : {}), by, live: d.live === true && id ? id : undefined, ...(id ? { from: id } : {}) };
+    const revision = Number.isSafeInteger(d.rev) && d.rev > 0 ? (d.rev as number) : undefined;
+    return { name: String(d.n || 'Shared feed').slice(0, 60), emoji: String(d.e || '📋').slice(0, 8), description: description || undefined, source, fids: words ? [] : fids, ...(words ? { words } : {}), ...(only.length ? { only } : {}), by, live: d.live === true && id ? id : undefined, ...(id ? { from: id } : {}), ...(revision ? { revision } : {}) };
   } catch {
     return null;
   }

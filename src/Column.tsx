@@ -821,7 +821,7 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
       return;
     }
     // Your own list: prove it's yours, so other apps can find it under your account
-    if (!channelShare && !col.remote && account && credited.by?.fid === account.fid) void claimShared(url, account);
+    if (!channelShare && !col.remote && account && credited.by?.fid === account.fid) void claimShared(url, account, !!col.listed);
     try {
       const live = following || mode === 'live';
       if (navigator.share && matchMedia('(pointer: coarse)').matches) {
@@ -850,7 +850,7 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
       const ok = await syncLiveFeed(credited);
       if (!ok) setTimeout(() => syncLiveFeed(credited), 20000); // one retry
       // Your list's contents changed: sign the new version, so its proof keeps matching
-      else if (account && credited.by?.fid === account.fid && col.live) void claimShared(`https://tabbycats.party/f/${col.live.id}`, account);
+      else if (account && credited.by?.fid === account.fid && col.live) void claimShared(`https://tabbycats.party/f/${col.live.id}`, account, !!col.listed);
     }, 4000);
     return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -867,9 +867,12 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
       const col = current.current;
       const feed = col.remote ? await fetchListByLink(col.remote).catch(() => null) : await fetchLiveFeed(col.live!.id);
       if (!alive || !feed) return;
+      // Never step back: an older revision (a stale copy somewhere) doesn't replace a newer one we already have
+      if (feed.revision && col.rev && feed.revision < col.rev) return;
+      const rev = feed.revision ? { rev: feed.revision } : {};
       // A synced copy mirrors the curator's list exactly: name, icon and network too
-      const looks = { name: feed.name, emoji: feed.emoji, icon: undefined, source: feed.source };
-      const sameLooks = feed.name === col.name && feed.emoji === col.emoji && !col.icon && feed.source === col.source;
+      const looks = { name: feed.name, emoji: feed.emoji, icon: undefined, source: feed.source, ...rev };
+      const sameLooks = feed.name === col.name && feed.emoji === col.emoji && !col.icon && feed.source === col.source && (!feed.revision || feed.revision === col.rev);
       if (feed.words) {
         if (feed.words.join('\n') !== (col.words ?? []).join('\n') || feed.description !== col.description || !sameLooks) onChange({ words: feed.words, description: feed.description, ...looks });
         return;
@@ -1297,6 +1300,21 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
                       : 'Accounts that add it get their own copy to tailor. Your later changes stay with you.'}
                 </span>
               </div>
+              {/* Your synced list, signed by you: shown on your profile for any app only if you say so */}
+              {curating && account && credited.by?.fid === account.fid && (
+                <label className="check">
+                  <input
+                    type="checkbox"
+                    checked={!!col.listed}
+                    onChange={(e) => {
+                      const listed = e.target.checked;
+                      onChange({ listed });
+                      void claimShared(`https://tabbycats.party/f/${col.live!.id}`, account, listed);
+                    }}
+                  />
+                  Show on my profile, so any app can find it
+                </label>
+              )}
             </div>
           )}
           <div className="settings-actions">

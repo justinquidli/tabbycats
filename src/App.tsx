@@ -606,6 +606,7 @@ export default function App() {
               addedAt: Date.now(),
               ...(incoming.remote ? { remote: incoming.remote } : {}),
               ...(incoming.from ? { from: incoming.from } : {}),
+              ...(incoming.revision ? { rev: incoming.revision } : {}),
             };
             setJustAdded(col.id);
             track('share_added', state.onboarded ? '' : 'new');

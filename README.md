@@ -101,6 +101,8 @@ A list of accounts (or words) that any Farcaster or Hypersnap app can read, host
 GET https://tabbycats.party/f/<id>.json
 {
   "format": "caster-list", "version": 1,
+  "id": "3f1c…",                      // permanent: the same across edits and mirrors
+  "revision": 4,                      // goes up with every change to the list
   "name": "Builders", "emoji": "🛠️", "description": "…",
   "network": "combined",              // farcaster, hypersnap, or combined (both)
   "accounts": [8004, 4167, …],        // fids
@@ -125,14 +127,16 @@ Only `format`, `version`, `name` and `accounts` are needed; ignore anything you 
 
 **Adding one in TabbyCats.** Create a new tab → List from a link → paste any list link: a TabbyCats one, another app's page with the tag, or the `.json` itself. The list stays in step with its link, credits its curator (with a Treat), and "Make it my own" turns it into your own copy.
 
-**An account's lists, in any app.** When you share a list from TabbyCats, your posting key signs its contents to prove it's yours (see below), so any app can show your lists when you sign in:
+**Following a list.** Keep the `id` and the highest `revision` you've accepted, and never replace it with a lower one: an old copy served by a mirror (or anyone) still carries a valid signature for its old contents, and the revision is how you tell it's old. Apps that only want the accounts can skip this.
+
+**An account's lists, in any app.** When you share a list from TabbyCats, your posting key signs its contents to prove it's yours (see below). If you also turn on **Show on my profile** (off by default: sharing a link isn't advertising it), any app can show your lists when you sign in:
 
 ```
 GET https://tabbycats.party/api/lists?curator=<fid>
 → { "curator": 8004, "lists": [ { "format": "caster-list", "verified": true, … }, … ] }
 ```
 
-Only lists the account shared and signed are listed (in their current, signed version); tabs you never shared stay in your browser.
+Only lists the account shared, signed and chose to show are listed (in their current, signed version); tabs you never shared stay in your browser.
 
 **Check it yourself (no need to trust TabbyCats).** The quick way: [tabbycats.party/verify](https://tabbycats.party/verify) runs the three checks below in your browser, against the public Farcaster and Hypersnap records, for any list link (in TabbyCats, tap the ✓ next to a curator). The thorough way is to do them yourself. A verified list carries its curator's signature over its contents:
 
@@ -150,7 +154,8 @@ Only lists the account shared and signed are listed (in their current, signed ve
 ```
 
 1. **Hash the contents.** Build this array, with `""` for a missing description or emoji and `[]` for missing lists:
-   `["caster-list", 1, name, description, emoji, network, accounts, words, only]`
+   `["caster-list", 1, id, revision, name, description, emoji, network, accounts, words, only]`
+   (Lists signed before ids existed have no `id`: for those, leave `id` and `revision` out of the array.)
    Serialize it as compact JSON (no spaces; non-ASCII characters written as themselves, in UTF-8; only `"` and `\` escaped), exactly what JavaScript's `JSON.stringify` produces (in Python: `json.dumps(x, separators=(",", ":"), ensure_ascii=False)`). SHA-256 the UTF-8 bytes, lowercase hex. It must equal `contentHash` (after its `sha256:` prefix). The order of `accounts` counts.
 2. **Check the signature.** Ed25519, strict (reject small-order keys), over the UTF-8 bytes of `message`, which must read exactly `caster-list v1\ncurator fid: <fid>\ncontent: sha256:<hash>\nsigned at: <signedAt>` with the hash from step 1.
 3. **Check who signed.** `proof.fid` must equal `curator.fid`, and `proof.signer` must be an active key of that fid on a public node: `GET https://snap.farcaster.xyz:3381/v1/onChainSignersByFid?fid=<fid>` (Farcaster's onchain key registry, its latest event for the key is an add) or `GET https://haatz.quilibrium.com/v1/signer?fid=<fid>&signer=<key>` (Hypersnap). If the curator later removes that key, the proof stops checking out until they sign again (TabbyCats re-signs when they share or edit it).
@@ -158,8 +163,8 @@ Only lists the account shared and signed are listed (in their current, signed ve
 **Test vector** (check your hashing):
 
 ```
-["caster-list",1,"Builders","People shipping on Farcaster & Hypersnap 🛠️","🛠️","combined",[8004,4167,3356316],[],["base","\"quotes\""]]
-→ sha256: 5ff2d88622839f0c519aaf9eff3bebc7a8d9f952a706df2b3e362cb902ca6710
+["caster-list",1,"3f1c2a4e-8b7d-4c1a-9e2f-6d5b4a3c2b1a",4,"Builders","People shipping on Farcaster & Hypersnap 🛠️","🛠️","combined",[8004,4167,3356316],[],["base","\"quotes\""]]
+→ sha256: dda02d92493ae7e8f955b3c7d2deacf6488ab3ea827a54ce4ed90d63ae7b2025
 ```
 
 Change one account, or the description, and the hash no longer matches, so the proof breaks. When a curator edits a synced list, their TabbyCats signs the new version automatically. That makes lists content-addressed and self-verifying, so they can be mirrored anywhere (IPFS, GitHub, your own server) and still prove who made them.
