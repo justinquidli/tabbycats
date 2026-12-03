@@ -4329,3 +4329,5 @@ html.black-cat article {
 .notif-pin { border: 0; background: transparent; padding: 0 2px; font-size: 13px; line-height: 1; cursor: pointer; opacity: 0.3; filter: grayscale(1); transition: opacity 0.15s, transform 0.15s; }
 .notif-pin:hover { opacity: 0.7; }
 .notif-pin.on { opacity: 1; filter: none; transform: rotate(-20deg); }
+.notif-stickers[role='button'] { cursor: pointer; }
+.notif-where { font-size: 12px; color: var(--dark-orange); padding-left: 13px; }
