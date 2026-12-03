@@ -7,7 +7,7 @@ import { noteFarcasterSignin, noteSignin, signinRace } from './signins.js';
 import { spendWrites } from './budget.js';
 import { catPics } from './catpics.js';
 import { knownStickers, stickerDirectory, stickerPack } from './stickers.js';
-import { alternateLink, claimList, importList, listJson, listsBy, toSign } from './lists.js';
+import { alternateLink, claimList, contentHash, importList, listJson, listsBy, toSign } from './lists.js';
 import { countStickers, stickerMine, stickerUsesPublic, stickerWeek } from './stickeruse.js';
 import { latestLinks, topLinks } from './links.js';
 import { castPreview } from './casts.js';
@@ -160,10 +160,11 @@ async function createFeed(request, env) {
   if (body.live === true) {
     const token = newToken();
     await env.FEEDS.put(id, JSON.stringify({ ...feed, live: true, key: await sha256hex(token) }));
-    return json({ id, url: `https://${CANONICAL}/f/${id}`, token });
+    return json({ id, url: `https://${CANONICAL}/f/${id}`, token, contentHash: `sha256:${await contentHash(feed)}` });
   }
   await env.FEEDS.put(id, JSON.stringify(feed));
-  return json({ id, url: `https://${CANONICAL}/f/${id}` });
+  // (the fingerprint of exactly what was saved, for the curator to sign right away)
+  return json({ id, url: `https://${CANONICAL}/f/${id}`, contentHash: `sha256:${await contentHash(feed)}` });
 }
 
 // The curator's edits to a synced feed
@@ -177,7 +178,7 @@ async function updateFeed(request, env, id) {
   if (!feed) return json({ error: 'Invalid feed' }, 400);
   if (!(await spendWrites(request))) return json({ error: "TabbyCats has hit today's limit for this. Try again tomorrow." }, 429);
   await env.FEEDS.put(id, JSON.stringify({ ...feed, live: true, key: stored.key })); // (the curator's proof is kept apart: worker/lists.js)
-  return json({ ok: true });
+  return json({ ok: true, contentHash: `sha256:${await contentHash(feed)}` });
 }
 
 async function feedPage(request, env, id) {

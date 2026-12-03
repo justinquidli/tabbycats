@@ -821,8 +821,7 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
       return;
     }
     // Your own list: prove it's yours, so other apps can find it under your account
-    // (a synced list was just saved: give storage a minute to catch up before signing)
-    if (!channelShare && !col.remote && account && credited.by?.fid === account.fid) void claimShared(url, account, curating);
+    if (!channelShare && !col.remote && account && credited.by?.fid === account.fid) void claimShared(url, account);
     try {
       const live = following || mode === 'live';
       if (navigator.share && matchMedia('(pointer: coarse)').matches) {
@@ -851,7 +850,7 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
       const ok = await syncLiveFeed(credited);
       if (!ok) setTimeout(() => syncLiveFeed(credited), 20000); // one retry
       // Your list's contents changed: sign the new version, so its proof keeps matching
-      else if (account && credited.by?.fid === account.fid && col.live) void claimShared(`https://tabbycats.party/f/${col.live.id}`, account, true);
+      else if (account && credited.by?.fid === account.fid && col.live) void claimShared(`https://tabbycats.party/f/${col.live.id}`, account);
     }, 4000);
     return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps

@@ -44,10 +44,18 @@ const withNames = (col: Column) => ({ ...feedData(col), names: (col.members ?? [
 
 // Short link (tabbycats.party/f/<id>) with its own link preview; falls back to a long link
 // that carries the whole list in the URL if the short-link service is unavailable.
+// The fingerprint of what the server just saved for each list, to sign straight away (see claimShared)
+const savedHash = new Map<string, string>();
+const noteSaved = (id: string | undefined, d: { contentHash?: unknown }) => id && typeof d?.contentHash === 'string' && savedHash.set(id, d.contentHash);
+
 export async function shareLink(col: Column): Promise<string> {
   try {
     const res = await fetch('/api/feeds', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(withNames(col)) });
-    if (res.ok) return (await res.json()).url;
+    if (res.ok) {
+      const d = await res.json();
+      noteSaved(d.id, d);
+      return d.url;
+    }
   } catch {
     /* fall back below */
   }
@@ -63,6 +71,7 @@ export async function liveShareLink(col: Column): Promise<{ url: string; live: {
   const res = await fetch('/api/feeds', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...withNames(col), live: true }) });
   if (!res.ok) throw new Error("Couldn't make a synced link right now");
   const d = await res.json();
+  noteSaved(d.id, d);
   return { url: d.url, live: { id: d.id, token: d.token } };
 }
 
@@ -74,6 +83,7 @@ export async function syncLiveFeed(col: Column): Promise<boolean> {
     headers: { 'content-type': 'application/json', authorization: `Bearer ${col.live.token}` },
     body: JSON.stringify(withNames(col)),
   }).catch(() => null);
+  if (res?.ok) noteSaved(col.live.id, await res.json().catch(() => ({})));
   return !!res?.ok;
 }
 
@@ -109,12 +119,12 @@ export async function fetchSharedFeedById(id: string): Promise<SharedFeed | null
 const CLAIMED = 'tabbycats:claimed2'; // "<id> <contentHash>" already signed (2: proofs used to be dropped when a list was saved, so sign again)
 // After an edit, storage takes up to about a minute to show the new version everywhere: wait that long
 // before signing (`afterEdit`), and if the server still had the old version, try once more a minute later.
-export async function claimShared(url: string, account: { fid: number; signer: string } | undefined, afterEdit = false, retried = false): Promise<void> {
-  if (afterEdit && !retried) await new Promise((r) => setTimeout(r, 65_000));
+export async function claimShared(url: string, account: { fid: number; signer: string } | undefined): Promise<void> {
   const id = sharedFeedId(url);
   if (!id || !account) return;
   try {
-    const { contentHash } = await (await fetch(`/api/lists/tosign?id=${id}`, { cache: 'no-store' })).json();
+    // What the server just saved (right away), or else ask it
+    const contentHash = savedHash.get(id) ?? (await (await fetch(`/api/lists/tosign?id=${id}`, { cache: 'no-store' })).json()).contentHash;
     if (typeof contentHash !== 'string' || !contentHash.startsWith('sha256:')) return;
     let done: string[] = [];
     try {
@@ -133,7 +143,6 @@ export async function claimShared(url: string, account: { fid: number; signer: s
     const hex = (b: Uint8Array) => '0x' + [...b].map((x) => x.toString(16).padStart(2, '0')).join('');
     const r = await fetch('/api/lists/claim', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id, fid: account.fid, signer: hex(signer.pub), at, contentHash, signature: hex(sig) }) });
     if (r.ok) localStorage.setItem(CLAIMED, JSON.stringify([`${id} ${contentHash}`, ...done].slice(0, 300)));
-    else if (r.status === 409 && !retried) setTimeout(() => void claimShared(url, account, true, true), 60_000); // the list moved on while signing
   } catch {
     /* try again next time */
   }

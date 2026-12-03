@@ -178,11 +178,13 @@ export async function claimList(request, env) {
   const claimed = String(b?.contentHash ?? '');
   if (!/^[A-Za-z0-9]{8}$/.test(id) || !Number.isSafeInteger(fid) || fid <= 0 || !/^0x[0-9a-f]{64}$/.test(signer) || !/^0x[0-9a-f]{128}$/i.test(sig)) return reply({ error: 'Bad request' }, 400);
   if (!(Math.abs(Date.now() - Date.parse(at)) < 10 * 60 * 1000)) return reply({ error: 'That took too long. Try again.' }, 400);
+  // The hash the curator signs comes from their own save (no waiting for storage to catch up). A proof only
+  // counts while it matches the list's current contents, so signing a hash that isn't the list's does nothing.
+  if (!/^sha256:[0-9a-f]{64}$/.test(claimed)) return reply({ error: 'Bad request' }, 400);
+  const hash = claimed;
   const raw = await env.FEEDS.get(id);
   if (!raw) return reply({ error: 'No list here' }, 404);
   const f = JSON.parse(raw);
-  const hash = `sha256:${await contentHash(f)}`;
-  if (claimed !== hash) return reply({ error: 'The list changed while signing. Try again.' }, 409);
   if (!ed25519.verify(hexBytes(sig), new TextEncoder().encode(PROOF_MESSAGE(fid, hash.slice(7), at)), hexBytes(signer), { zip215: false })) return reply({ error: "That signature didn't check out." }, 403);
   // Only the credited curator can claim it (someone re-sharing a copy keeps the original curator's credit)
   if (!Array.isArray(f.by) || Number(f.by[1]) !== fid) return reply({ error: "That list credits someone else." }, 403);
