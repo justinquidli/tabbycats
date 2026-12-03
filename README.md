@@ -5,12 +5,15 @@ A simple, column-based reader for **Farcaster** and **Hypersnap**. Line up the f
 - **🌊 Straight from Tap**: every new cast from Farcaster and Hypersnap, live, newest first, without duplicates
 - **⛩️ Farcaster / 🫰 Hypersnap**: posts by where they were written. Hypersnap apps sign with keys from Hypersnap's free key system, Farcaster apps with keys registered on Optimism, so each cast lands in exactly one (native Hypersnap accounts always count as Hypersnap)
 - **👥 Following**: casts from the accounts someone follows
-- **🐈 Cats**: every cast that mentions cats (cat, kitten, meow, 🐈 and friends), carries a TabbyCats sticker, or has a cat in a photo, plus /cats and /catwalk. Matches arrive live, since the networks have no search. Photos are checked by the Worker with Cloudflare's resnet-50 image classifier (`worker/catpics.js`); each image once, answers cached for 30 days in Cloudflare's cache (not KV, to stay within its free daily writes)
+- **🐈 Cats**: every cast that mentions cats (cat, kitten, meow, 🐈 and friends, in many languages), carries a sticker from a cat pack (TabbyCats, Stabby Cats, Le Chat: any pack whose link says cat), has a cat in a photo, or is a picture people reply to or quote about cats (drawings the photo check misses), plus /cats and /catwalk. Every 2 minutes the Worker checks the photos posted on both networks with Cloudflare's resnet-50 image classifier and keeps the cat ones for a day (`worker/cats.js`, `worker/catpics.js`; answers cached in Cloudflare's cache, not KV); older cat-word casts come from Hypersnap's cast search
 - **Linkcast** (with Linkcast's icon): links being shared, from [Linkcast](https://linkcast.xyz). Top comes from Linkcast's Top 24h API (`/api/v1/top/24h`, which Linkcast pointed us to): the last 24 hours' top links across Farcaster in Linkcast's own order. If it doesn't answer, its Top 24h page, then its daily Top RSS digest. New links from Linkcast's trusted sharers come from its Latest RSS, checked every 5 minutes while the tab is open (those casts are found on the Hypersnap node by their hash). All cached in `worker/links.js`, so Linkcast sees only a few requests. A starter feed for new boards
 - **🐈‍⬛ Strays**: new faces each day. About 15 accounts you don't follow yet, mostly ones the accounts you follow have liked lately (topped up with accounts posting right now when that's thin), never one already in your tabs or the ~20 accounts that dominate your board, and only accounts with a real profile, some followers, a post this week and a human posting pace. Their own casts (replies hidden to start), at most 3 each. 🧶 reshuffles, and it remembers who it has shown you on this device (`src/strays.ts`)
-- **🔎 Keywords**: casts with words, phrases or hashtags you pick ("gm" also matches #gm; "#gm" only the hashtag). Keyword feeds can be shared like custom feeds (their own copy, or synced with yours). Tap a hashtag in any cast to preview a feed for it. Older matches come from Hypersnap's public cast search (`/v2/farcaster/cast/search` on the Hypersnap node, the same one Quilcast uses), re-checked with the feed's exact matching; emoji and Farcaster-only casts arrive live only. Cats uses the same search for older cat casts
-- **📋 Custom feeds**: pick the accounts yourself, and share them as a link. Shared feeds credit whoever first made them ("🐾 Paw-picked by @name"), and the credit stays through edits and re-shares
-- **Thread** on any cast opens the whole conversation: where it started, every reply down to that cast, and the replies to it, each full size to reply, like or treat. Thread on a reply follows that branch; Back steps out (`src/ThreadView.tsx`)
+- **🔎 Keywords**: casts with words, phrases, #hashtags or $tickers you pick ("gm" also matches #gm, and "eth" matches $ETH; "#gm" and "$eth" match only themselves). Keyword feeds can be shared like lists. Tap a hashtag or $ticker in any cast to preview a feed for it. Older matches come from Hypersnap's public cast search (`/v2/farcaster/cast/search` on the Hypersnap node, the same one Quilcast uses), re-checked with the feed's exact matching; emoji and Farcaster-only casts arrive live only. Cats uses the same search for older cat casts
+- **📋 List**: accounts you pick, optionally only their casts with certain words. Share it as a link: synced by default (everyone who adds it gets your later changes), or as a copy they can tailor. Shared lists credit whoever first made them ("🐾 Paw-picked by @name", with a 🐟 Treat, and a one-time "Enjoying their picks?" after a few days), and the credit stays through edits and re-shares. "Make it my own" turns a synced list into your own copy. Lists are portable: any app can read, host and add them, and they prove who made them (see [Portable lists](#portable-lists-for-any-app))
+- **🔔 Notifications**: replies, quotes, mentions, likes, recasts, follows and treats, including replies on older casts (from the node's notifications) and, if you like, replies anywhere in threads you started. Sticker pack makers get a daily count of their stickers used (pinned, or not; see [Sticker counts](#sticker-counts-open-to-any-app))
+- **Thread** on any cast opens the whole conversation: where it started, every reply down to that cast, and the replies to it, each full size to reply, like or treat. A reply with replies of its own shows "Show N replies ›" to follow that branch; Back steps out (`src/ThreadView.tsx`)
+- **Counts and your reactions**: each cast shows its replies, recasts and likes, and whether you've already liked or recast it (from any app). Loaded for casts near the screen, 25 at a time, from the Hypersnap node's cast lookup, and bumped live as likes, recasts and replies stream in (`src/counts.ts`)
+- **X posts** linked in casts show as a post (avatar, name, full text, photos or video, date and counts), drawn by TabbyCats from FxTwitter's public API; nothing from X runs on the page
 - **Cast links**: Copy link copies `tabbycats.party/c/<hash>`, which opens that cast's thread in TabbyCats (for anyone, signed in or not). Its link preview shows the author, the text and the cast's first picture (`castPage` in `worker/index.js`). Casts in the Linkcast tab copy their Linkcast link
 - New feeds are set up in one dialog: what's in it, name, icon, network and replies on the left, a live preview on the right
 - Rename columns, give them an emoji, reorder, hide replies, pause, remove
@@ -93,16 +96,18 @@ A list of accounts (or words) that any Farcaster or Hypersnap app can read, host
 **Reading one.** Every shared TabbyCats list is also JSON at its link plus `.json`, open to any site:
 
 ```
-GET https://tabbycats.party/f/D8SBD9Rr.json
+GET https://tabbycats.party/f/<id>.json
 {
   "format": "farcaster-list", "version": 1,
-  "name": "Sluts", "emoji": "🫦", "description": "…",
+  "name": "Builders", "emoji": "🛠️", "description": "…",
   "network": "combined",              // farcaster, hypersnap, or combined (both)
-  "accounts": [15211, 4167, …],       // fids
+  "accounts": [8004, 4167, …],        // fids
   "only": ["…"],                      // optional: only casts with these words
-  "curator": { "network": "farcaster", "fid": 15211, "username": "statuette" },
+  "curator": { "network": "farcaster", "fid": 8004, "username": "ahn.eth" },
   "synced": true,                     // this address always has the curator's latest version
-  "url": "https://tabbycats.party/f/D8SBD9Rr"
+  "url": "https://tabbycats.party/f/<id>",
+  "verified": true,                   // the curator signed these exact contents (see below)
+  "proof": { … }
 }
 ```
 
@@ -116,14 +121,14 @@ Only `format`, `version`, `name` and `accounts` are needed; ignore anything you 
 
 **Adding one in TabbyCats.** Create a new tab → List from a link → paste any list link: a TabbyCats one, another app's page with the tag, or the `.json` itself. The list stays in step with its link, credits its curator (with a Treat), and "Make it my own" turns it into your own copy.
 
-**An account's lists, in any app.** When you share a list from TabbyCats, it's signed with your posting key to prove it's yours (the same proof Treats use), so any app can show your lists when you sign in:
+**An account's lists, in any app.** When you share a list from TabbyCats, your posting key signs its contents to prove it's yours (see below), so any app can show your lists when you sign in:
 
 ```
 GET https://tabbycats.party/api/lists?curator=<fid>
 → { "curator": 8004, "lists": [ { "format": "farcaster-list", "verified": true, … }, … ] }
 ```
 
-Only lists the account shared and proved are listed; tabs you never shared stay in your browser.
+Only lists the account shared and signed are listed (in their current, signed version); tabs you never shared stay in your browser.
 
 **Check it yourself (no need to trust TabbyCats).** A verified list carries its curator's signature over its contents:
 
@@ -142,7 +147,7 @@ Only lists the account shared and proved are listed; tabs you never shared stay 
 2. **Check the signature:** ed25519 (strict) over `message`, which must read exactly as above with this `fid`, hash and `signedAt`.
 3. **Check the key belongs to the account:** ask any public node, e.g. `GET https://snap.farcaster.xyz:3381/v1/onChainSignersByFid?fid=8004` (Farcaster's onchain key registry) or `GET https://haatz.quilibrium.com/v1/signer?fid=8004&signer=0x5f12…` (Hypersnap).
 
-Change one account and the hash no longer matches, so the proof breaks. When a curator edits a synced list, TabbyCats asks them to sign the new version. That makes lists content-addressed and self-verifying, so they can be mirrored anywhere (IPFS, GitHub, your own server) and still prove who made them.
+Change one account and the hash no longer matches, so the proof breaks. When a curator edits a synced list, their TabbyCats signs the new version automatically. That makes lists content-addressed and self-verifying, so they can be mirrored anywhere (IPFS, GitHub, your own server) and still prove who made them.
 
 **Sample code** (add a list by link in your app):
 
