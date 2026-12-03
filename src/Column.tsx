@@ -606,11 +606,15 @@ export function about(col: Column): string {
 // "Paw-picked by" for feeds from someone else's share link. The name shown is the one the network
 // has for that fid (a link's own name could be made up, and the Tip button pays that fid).
 // The curator's name, tappable like every other name (hover card, then their profile)
+// "@username", or for an account made on Hypersnap (no username) its display name
+export const curatorLabel = (p: { username?: string; display?: string } | undefined, by: { fid: number; username?: string }) =>
+  p?.username ? `@${p.username}` : by.username ? `@${by.username}` : p?.display || `fid ${by.fid}`;
+
 const CuratorName = ({ by }: { by: NonNullable<Column['by']> }) => {
   const p = useProfile(by.network, by.fid);
   return (
     <ProfileHover network={by.network} fid={by.fid}>
-      <span className="credit-name">@{p?.username ?? by.username ?? `fid:${by.fid}`}</span>
+      <span className="credit-name">{curatorLabel(p, by)}</span>
     </ProfileHover>
   );
 };
@@ -620,6 +624,7 @@ const ASK_AFTER = 3 * 86400_000;
 function Credit({ by, col, onChange }: { by: NonNullable<Column['by']>; col: Column; onChange: (patch: Partial<Column>) => void }) {
   const p = useProfile(by.network, by.fid);
   const name = p?.username; // never the name saved from the link
+  const label = curatorLabel(p, { fid: by.fid }); // (the network's name for that fid)
   const { accounts } = useWrite();
   const mine = Object.values(accounts).some((a) => a?.fid === by.fid);
   useEffect(() => {
@@ -634,7 +639,7 @@ function Credit({ by, col, onChange }: { by: NonNullable<Column['by']>; col: Col
         <span className="curator-ask-text">
           🐾 Enjoying{' '}
           <ProfileHover network={by.network} fid={by.fid}>
-            <span className="credit-name">@{name ?? `fid:${by.fid}`}</span>
+            <span className="credit-name">{label}</span>
           </ProfileHover>
           's picks? A treat says thanks.
         </span>
@@ -648,11 +653,11 @@ function Credit({ by, col, onChange }: { by: NonNullable<Column['by']>; col: Col
     );
   return (
     <div className="col-credit">
-      🐾 Paw-picked by{' '}
+      <span>🐾 Paw-picked by</span>
       <ProfileHover network={by.network} fid={by.fid}>
-        <span className="credit-name">@{name ?? `fid:${by.fid}`}</span>
+        <span className="credit-name">{label}</span>
       </ProfileHover>
-      <Signed id={col.live?.id} by={by} name={name} />
+      <Signed id={col.live?.id} by={by} label={label} />
       {/* Synced or a copy, at a glance */}
       {(col.live && !col.live.token) || col.remote ? (
         <span className="credit-kind" title="Synced: the curator's changes show up here on their own">
@@ -670,7 +675,7 @@ function Credit({ by, col, onChange }: { by: NonNullable<Column['by']>; col: Col
 
 // ✓ next to the curator when the list carries their signature (its proof, checked on our side and
 // checkable by anyone: see "Portable lists" in the README), with the network whose key signed it
-function Signed({ id, by, name }: { id?: string; by: NonNullable<Column['by']>; name?: string }) {
+function Signed({ id, by, label }: { id?: string; by: NonNullable<Column['by']>; label: string }) {
   const [keyOn, setKeyOn] = useState<'farcaster' | 'hypersnap' | 'yes' | null>(null);
   useEffect(() => {
     if (!id) return setKeyOn(null);
@@ -688,7 +693,7 @@ function Signed({ id, by, name }: { id?: string; by: NonNullable<Column['by']>; 
     };
   }, [id, by.fid]);
   if (!keyOn) return null;
-  const who = `@${name ?? `fid:${by.fid}`}`;
+  const who = label;
   const net = keyOn === 'farcaster' ? 'Farcaster' : keyOn === 'hypersnap' ? 'Hypersnap' : '';
   return (
     <a className="credit-signed" href={`/verify?list=${encodeURIComponent(`https://tabbycats.party/f/${id}`)}`} target="_blank" rel="noreferrer" title={`Signed with ${who}'s ${net ? `${net} ` : ''}key. Tap to check it yourself.`}>

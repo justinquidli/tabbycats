@@ -2174,7 +2174,14 @@ button.link {
   font-size: 12px;
   color: var(--dark-orange);
   border-bottom: 1px solid var(--line);
+  /* one tidy line: "🐾 Paw-picked by @x ✓ ⛩️ · 🔄 Synced" … Treat on the right; wraps between pieces, not inside them */
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 4px;
 }
+.col-credit > * { white-space: nowrap; }
+.col-credit .credit-tip { margin-left: auto; }
 
 .col-credit .credit-name,
 .feed-section .credit-name {

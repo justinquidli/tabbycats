@@ -235,14 +235,15 @@ export function SharedFeedModal({
     if (feed.by) getProfile(feed.by.network, feed.by.fid).then(setByProfile, () => {});
   }, [feed.by]);
   // Only a name the network gives for that fid (never the link's own); until then, no credit line
-  const byName = byProfile?.username;
+  // "@username", or a Hypersnap-made account's display name (it has no username)
+  const byName = byProfile?.username ? `@${byProfile.username}` : byProfile?.display;
   const more = feed.fids.length - names.length;
 
   return (
     <Window label="Add shared feed" className="shared-feed" onClose={onClose}>
         <div className="shared-emoji">{feed.emoji}</div>
         <h2>{feed.name}</h2>
-        {feed.by && byName && <p className="shared-by">🐾 Paw-picked by @{byName}</p>}
+        {feed.by && byName && <p className="shared-by">🐾 Paw-picked by {byName}</p>}
         {feed.description && <p className="shared-description">{feed.description}</p>}
         <p className="shared-meta">
           <span className={`net net-${feed.source}`}>{SOURCES[feed.source].tag}</span>
@@ -269,7 +270,7 @@ export function SharedFeedModal({
             ? feed.words
               ? "It stays in sync with the curator's words, so new ones show up on their own."
               : "It stays in sync with the curator's list, so new accounts show up on their own."
-            : `It becomes your own copy. Edit it however you like${feed.by && byName ? `, and @${byName} stays credited` : ''}.`}
+            : `It becomes your own copy. Edit it however you like${feed.by && byName ? `, and ${byName} stays credited` : ''}.`}
         </p>
     </Window>
   );
