@@ -875,9 +875,13 @@ function CastCardBody({ cast, onMute, linkcast, inThread, cardRef }: CastCardPro
   const [recastMenu, setRecastMenu] = useState(false); // Recast or Quote
   // How many replies, recasts and likes (loaded once the card is near the screen). A like or recast you
   // just made counts at once, even before the node's numbers catch up.
-  const counts = useCounts(cast.hash, useContext(NearScreen));
+  const me = write.accounts.farcaster?.fid ?? write.accounts.hypersnap?.fid;
+  const counts = useCounts(cast.hash, useContext(NearScreen), me);
   const reactedAt = useRef<{ like?: number; recast?: number }>({});
-  const plus = (kind: 'like' | 'recast') => (done[kind] && counts && (reactedAt.current[kind] ?? 0) > counts.at ? 1 : 0);
+  // Already liked or recast (here or in any app) shows as done
+  const liked = !!done.like || !!counts?.liked;
+  const recasted = !!done.recast || !!counts?.recasted;
+  const plus = (kind: 'like' | 'recast') => (done[kind] && counts && !(kind === 'like' ? counts.liked : counts.recasted) && (reactedAt.current[kind] ?? 0) > counts.at ? 1 : 0);
   const num = (n: number | undefined) => (n ? <span className="count">{n >= 1000 ? `${(n / 1000).toFixed(n >= 10000 ? 0 : 1)}k` : n}</span> : null);
   useEffect(() => {
     if (!recastMenu) return;
@@ -895,7 +899,7 @@ function CastCardBody({ cast, onMute, linkcast, inThread, cardRef }: CastCardPro
   }, [moreMenu]);
   const [failed, setFailed] = useState('');
   const doReact = async (kind: 'like' | 'recast') => {
-    if (done[kind]) return;
+    if (kind === 'like' ? liked : recasted) return;
     setFailed('');
     reactedAt.current[kind] = Date.now();
     setDone((d) => ({ ...d, [kind]: true }));
@@ -979,13 +983,13 @@ function CastCardBody({ cast, onMute, linkcast, inThread, cardRef }: CastCardPro
               <span className="ico">💬{num(counts?.replies)}</span> Reply
             </button>
             <span className="recast-wrap">
-              <button className={done.recast ? 'on' : recastMenu ? 'open' : ''} onClick={() => setRecastMenu(!recastMenu)} title="Recast or quote" aria-expanded={recastMenu}>
-                <span className="ico">🔁{num(counts && counts.recasts + plus('recast'))}</span> {done.recast ? 'Recasted' : 'Recast'}
+              <button className={recasted ? 'on' : recastMenu ? 'open' : ''} onClick={() => setRecastMenu(!recastMenu)} title="Recast or quote" aria-expanded={recastMenu}>
+                <span className="ico">🔁{num(counts && counts.recasts + plus('recast'))}</span> {recasted ? 'Recasted' : 'Recast'}
               </button>
               {recastMenu && (
                 <span className="recast-menu" role="menu">
-                  <button role="menuitem" disabled={done.recast} onClick={() => (setRecastMenu(false), doReact('recast'))}>
-                    🔁 {done.recast ? 'Recasted' : 'Recast'}
+                  <button role="menuitem" disabled={recasted} onClick={() => (setRecastMenu(false), doReact('recast'))}>
+                    🔁 {recasted ? 'Recasted' : 'Recast'}
                   </button>
                   <button role="menuitem" onClick={() => (setRecastMenu(false), write.quote(cast))}>
                     💬 Quote
@@ -993,12 +997,12 @@ function CastCardBody({ cast, onMute, linkcast, inThread, cardRef }: CastCardPro
                 </span>
               )}
             </span>
-            <button className={done.like ? 'on' : ''} onClick={() => doReact('like')} title="Like">
+            <button className={liked ? 'on' : ''} onClick={() => doReact('like')} title="Like">
               <span className="ico">
-                {done.like ? '❤️' : '🤍'}
+                {liked ? '❤️' : '🤍'}
                 {num(counts && counts.likes + plus('like'))}
               </span>{' '}
-              {done.like ? 'Liked' : 'Like'}
+              {liked ? 'Liked' : 'Like'}
             </button>
             {Object.values(write.accounts).some((a) => a?.fid === cast.fid) ? <ThankButton cast={cast} /> : <TipButton fid={cast.fid} cast={cast} />}
             <span className="more-wrap">

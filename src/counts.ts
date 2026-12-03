@@ -7,6 +7,8 @@ export interface Counts {
   likes: number;
   recasts: number;
   replies: number;
+  liked?: boolean; // by you (the signed-in account)
+  recasted?: boolean;
   at: number; // when fetched
 }
 const FRESH = 2 * 60_000;
@@ -14,6 +16,7 @@ const known = new Map<string, Counts>();
 const queued = new Set<string>();
 const listeners = new Map<string, Set<() => void>>();
 let timer: ReturnType<typeof setTimeout> | undefined;
+let viewer: number | undefined; // whose likes and recasts to mark (changing account starts over)
 
 async function flush() {
   timer = undefined;
@@ -21,7 +24,7 @@ async function flush() {
   batch.forEach((h) => queued.delete(h));
   if (queued.size) timer = setTimeout(flush, 300);
   try {
-    const got = await getCastCounts(batch);
+    const got = await getCastCounts(batch, viewer);
     const at = Date.now();
     for (const h of batch) {
       if (got[h]) known.set(h, { ...got[h], at });
@@ -33,8 +36,12 @@ async function flush() {
 }
 
 /** The cast's counts once known (undefined until then, or if the node doesn't have it) */
-export function useCounts(hash: string, on: boolean): Counts | undefined {
+export function useCounts(hash: string, on: boolean, me?: number): Counts | undefined {
   const h = hash.toLowerCase();
+  if (me !== viewer) {
+    viewer = me;
+    known.clear();
+  }
   const [, redraw] = useState(0);
   useEffect(() => {
     if (!on) return;
@@ -50,6 +57,6 @@ export function useCounts(hash: string, on: boolean): Counts | undefined {
     return () => {
       set!.delete(f);
     };
-  }, [h, on]);
+  }, [h, on, me]);
   return known.get(h);
 }
