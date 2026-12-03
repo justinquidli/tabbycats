@@ -17,6 +17,7 @@ export interface SharedFeed {
   description?: string;
   by?: Credit; // who first made it
   live?: string; // id of a synced feed: the curator's later edits come through
+  remote?: string; // a list from another app's link: TabbyCats keeps it in step with that link
 }
 
 const MAX_MEMBERS = 1000;
@@ -99,6 +100,27 @@ export async function fetchSharedFeedById(id: string): Promise<SharedFeed | null
   } catch {
     return null;
   }
+}
+
+/** Any list link: a TabbyCats share link, or another app's portable list (its .json, or a page naming it) */
+export async function fetchListByLink(href: string): Promise<SharedFeed | null> {
+  const id = sharedFeedId(href.trim());
+  if (id) return fetchSharedFeedById(id);
+  const r = await fetch(`/api/lists/import?url=${encodeURIComponent(href.trim())}`);
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const d: any = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(d.error || "Couldn't read that list");
+  return {
+    name: d.name,
+    emoji: d.emoji,
+    source: d.network,
+    fids: d.words?.length && !d.accounts?.length ? [] : d.accounts,
+    ...(d.words?.length && !d.accounts?.length ? { words: d.words } : {}),
+    ...(d.only?.length ? { only: d.only } : {}),
+    description: d.description || undefined,
+    ...(d.curator ? { by: d.curator } : {}),
+    remote: href.trim(),
+  };
 }
 
 // A TabbyCats share link (tabbycats.party/f/<id>, any of our domains): its feed id
@@ -204,7 +226,9 @@ export function SharedFeedModal({
           </button>
         </div>
         <p className="hint">
-          {feed.live
+          {feed.remote
+            ? `It stays in step with the list at ${(() => { try { return new URL(feed.remote).hostname.replace(/^www\./, ''); } catch { return 'its link'; } })()}, so changes there show up here.`
+            : feed.live
             ? feed.words
               ? "It stays in sync with the curator's words, so new ones show up on their own."
               : "It stays in sync with the curator's list, so new accounts show up on their own."

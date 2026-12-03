@@ -86,6 +86,52 @@ GET https://tabbycats.party/api/stickers/uses
 
 Use the pack link exactly as the pack is published (its `.json`, or for Quilcast packs `https://quilcast.com/api/stickers/pack/<id>`).
 
+## Portable lists, for any app
+
+A list of accounts (or words) that any Farcaster or Hypersnap app can read, host and add, with no key and no sign-up (`worker/lists.js`). The link people already share is the list.
+
+**Reading one.** Every shared TabbyCats list is also JSON at its link plus `.json`, open to any site:
+
+```
+GET https://tabbycats.party/f/D8SBD9Rr.json
+{
+  "format": "farcaster-list", "version": 1,
+  "name": "Sluts", "emoji": "🫦", "description": "…",
+  "network": "combined",              // farcaster, hypersnap, or combined (both)
+  "accounts": [15211, 4167, …],       // fids
+  "only": ["…"],                      // optional: only casts with these words
+  "curator": { "network": "farcaster", "fid": 15211, "username": "statuette" },
+  "synced": true,                     // this address always has the curator's latest version
+  "url": "https://tabbycats.party/f/D8SBD9Rr"
+}
+```
+
+Only `format`, `version`, `name` and `accounts` are needed; ignore anything you don't use. A word list has `words` instead of `accounts`. To stay in sync, fetch it again.
+
+**Hosting your own.** Serve the same JSON anywhere, and put one tag on the list's page so any app can find it from the link people share:
+
+```html
+<link rel="alternate" type="application/farcaster-list+json" href="https://your.app/lists/abc.json">
+```
+
+**Adding one in TabbyCats.** Create a new tab → List from a link → paste any list link: a TabbyCats one, another app's page with the tag, or the `.json` itself. The list stays in step with its link, credits its curator (with a Treat), and "Make it my own" turns it into your own copy.
+
+**Sample code** (add a list by link in your app):
+
+```js
+async function readList(link) {
+  let res = await fetch(link, { headers: { accept: 'application/farcaster-list+json, text/html' } });
+  if (!res.headers.get('content-type')?.includes('json')) {
+    const html = await res.text();
+    const href = html.match(/<link[^>]+type="application\/farcaster-list\+json"[^>]+href="([^"]+)"/)?.[1];
+    res = await fetch(new URL(href, link));
+  }
+  const list = await res.json();
+  if (list.format !== 'farcaster-list') throw new Error('Not a list');
+  return list; // list.name, list.accounts (fids), list.curator…
+}
+```
+
 ## Develop
 
 ```sh

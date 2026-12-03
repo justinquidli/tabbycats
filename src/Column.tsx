@@ -15,7 +15,7 @@ import { useViaFor, viaOf } from './via';
 import { MAX_WORDS, cleanWords, describeWords, keywordMatcher } from './keywords';
 import { notePosts, pickAccounts } from './activity';
 import { Notifications } from './Notifications';
-import { fetchLiveFeed, liveShareLink, shareLink, syncLiveFeed } from './share';
+import { fetchListByLink, fetchLiveFeed, liveShareLink, shareLink, syncLiveFeed } from './share';
 
 const MAX_HISTORY_FIDS = 300;
 const PAGE = 50;
@@ -743,7 +743,7 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
   const shareTimer = useRef<ReturnType<typeof setTimeout>>();
   const credited: Column = col.by || !account ? col : { ...col, by: { network: myNet, fid: account.fid, username: account.username } };
   const curating = !!col.live?.token;
-  const following = !!col.live && !col.live.token;
+  const following = (!!col.live && !col.live.token) || !!col.remote; // synced with a curator (ours, or a list from another app's link)
 
   // Make the share link (their own copy, or synced, per the setting) and copy it, or open the share
   // sheet on phones. Used by the header's share button and by Share in settings.
@@ -753,6 +753,7 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
     let url: string;
     try {
       if (channelShare) url = channelLink(col.channel!.id);
+      else if (col.remote) url = col.remote; // another app's list: share its own link
       else if (following || mode === 'live') {
         const r = await liveShareLink(credited);
         if (!col.live) onChange({ live: r.live });
@@ -804,7 +805,7 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
     let alive = true;
     const pull = async () => {
       const col = current.current;
-      const feed = await fetchLiveFeed(col.live!.id);
+      const feed = col.remote ? await fetchListByLink(col.remote).catch(() => null) : await fetchLiveFeed(col.live!.id);
       if (!alive || !feed) return;
       if (feed.words) {
         if (feed.words.join('\n') !== (col.words ?? []).join('\n') || feed.description !== col.description) onChange({ words: feed.words, description: feed.description });
@@ -828,7 +829,7 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
       clearInterval(timer);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [following, col.live?.id]);
+  }, [following, col.live?.id, col.remote]);
 
   const catPhotos = useCatPhotos(fh.casts, col.kind === 'cats');
   const knownStickers = useKnownStickers();
@@ -1230,7 +1231,7 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
                   <button
                     className="btn-quiet"
                     onClick={() => {
-                      if (confirm(`Make "${col.name}" your own? It stops following the curator's changes, and you can edit it however you like.`)) onChange({ live: undefined, shareMode: 'live' });
+                      if (confirm(`Make "${col.name}" your own? It stops following the curator's changes, and you can edit it however you like.`)) onChange({ live: undefined, remote: undefined, shareMode: 'live' });
                     }}
                   >
                     ✂️ Make it my own

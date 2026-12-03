@@ -10,7 +10,7 @@ import { type Cast, NETWORKS, type Network, castAuthor, getCast, peekProfile } f
 import { react, targetsFor, writerFor } from './write';
 import { AboutModal } from './About';
 import { type Board, type SignedIn, boardIdFromUrl, takeBoard } from './board';
-import { type SharedFeed, SharedFeedModal, clearSharedFeedFromUrl, fetchSharedFeed, fetchSharedFeedById, readSharedFeed, sharedFeedId } from './share';
+import { type SharedFeed, SharedFeedModal, clearSharedFeedFromUrl, fetchListByLink, fetchSharedFeed, fetchSharedFeedById, readSharedFeed, sharedFeedId } from './share';
 import { useProfile } from './CastCard';
 import { type Account, type Accounts, AlsoFarcaster, Composer, FarcasterSignIn, HypersnapSignIn, SignInChooser, WriteContext, forgetKey, loadAccounts, migrateKeys, saveAccount } from './account';
 import { ColumnView } from './Column';
@@ -41,16 +41,53 @@ function SourcePicker({ value, onChange }: { value: Source; onChange: (s: Source
   );
 }
 
+// Paste any list link (a TabbyCats share, or another app's portable list) to preview and add it
+function ListLink({ onLink }: { onLink: (href: string) => Promise<void> }) {
+  const [href, setHref] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  return (
+    <form
+      className="list-link"
+      onSubmit={async (e) => {
+        e.preventDefault();
+        if (!href.trim()) return;
+        setBusy(true);
+        setError('');
+        try {
+          await onLink(href);
+          setHref('');
+        } catch (err) {
+          setError((err as Error).message);
+        } finally {
+          setBusy(false);
+        }
+      }}
+    >
+      <div className="inline-form">
+        <input autoFocus value={href} onChange={(e) => setHref(e.target.value)} placeholder="Paste a list link" aria-label="List link" autoCapitalize="off" autoCorrect="off" spellCheck={false} inputMode="url" />
+        <button className="btn" disabled={busy}>
+          {busy ? 'Opening…' : 'Open'}
+        </button>
+      </div>
+      {error && <p className="error">{error}</p>}
+    </form>
+  );
+}
+
 function AddColumn({
   source,
   onSource,
   onAdd,
+  onLink,
 }: {
   source: Source;
   onSource: (s: Source) => void;
   onAdd: (kind: ColumnKind, channel?: Channel) => void;
+  onLink: (href: string) => Promise<void>;
 }) {
   const [pickingChannel, setPickingChannel] = useState(false);
+  const [pastingList, setPastingList] = useState(false);
   const what = source === 'combined' ? 'both networks' : `${source === 'farcaster' ? 'Farcaster' : 'Hypersnap'} apps`;
   return (
     <section className="column add-column">
@@ -91,6 +128,12 @@ function AddColumn({
         <b>List</b>
         <small>Casts from accounts you pick, newest first</small>
       </button>
+      <button onClick={() => setPastingList(!pastingList)} aria-expanded={pastingList}>
+        <span>🔗</span>
+        <b>List from a link</b>
+        <small>Someone's list, from TabbyCats or any app</small>
+      </button>
+      {pastingList && <ListLink onLink={onLink} />}
       <button onClick={() => onAdd('notifications')}>
         <span>🔔</span>
         <b>Notifications</b>
@@ -548,6 +591,7 @@ export default function App() {
               ...(incoming.by && incoming.by.fid !== (accounts[incoming.by.network]?.fid ?? -1) ? { by: incoming.by } : {}),
               ...(incoming.live ? { live: { id: incoming.live } } : {}),
               addedAt: Date.now(),
+              ...(incoming.remote ? { remote: incoming.remote } : {}),
             };
             setJustAdded(col.id);
             track('share_added', state.onboarded ? '' : 'new');
@@ -762,7 +806,13 @@ export default function App() {
             }
           />
         ))}
-        <AddColumn source={state.lastSource} onSource={(src) => setState((s) => ({ ...s, lastSource: src }))} onAdd={add} />
+        <AddColumn source={state.lastSource} onSource={(src) => setState((s) => ({ ...s, lastSource: src }))} onAdd={add}
+          onLink={async (href) => {
+            const f = await fetchListByLink(href);
+            if (!f) throw new Error("That list isn't available anymore");
+            setIncoming(f);
+          }}
+        />
       </main>
 
       {stickerPack && <StickerPackModal manifestUrl={stickerPack} onClose={() => setStickerPack(null)} />}

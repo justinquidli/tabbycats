@@ -7,6 +7,7 @@ import { noteFarcasterSignin, noteSignin, signinRace } from './signins.js';
 import { spendWrites } from './budget.js';
 import { catPics } from './catpics.js';
 import { knownStickers, stickerDirectory, stickerPack } from './stickers.js';
+import { alternateLink, importList, listJson } from './lists.js';
 import { countStickers, stickerMine, stickerUsesPublic, stickerWeek } from './stickeruse.js';
 import { latestLinks, topLinks } from './links.js';
 import { castPreview } from './casts.js';
@@ -199,6 +200,7 @@ async function feedPage(request, env, id) {
     .on('meta[name="twitter:description"]', set(desc))
     .on('meta[name="description"]', set(desc))
     .on('meta[property="og:url"]', set(`https://${CANONICAL}/f/${id}`))
+    .on('head', { element: (el) => el.append(alternateLink(id), { html: true }) }) // where any app finds the list itself
     .transform(page);
   return withSecurityHeaders(rewritten);
 }
@@ -519,6 +521,15 @@ export default {
     if (request.method === 'GET' && castLink) return castPage(request, env, castLink[1].replace(/^0x/i, '').toLowerCase());
     const channelLink = url.pathname.match(/^\/ch\/([a-z0-9][a-z0-9-]{0,31})$/i);
     if (request.method === 'GET' && channelLink) return channelPage(request, env, ctx, channelLink[1].toLowerCase());
+    // Portable lists: any shared list as JSON, open to every app (see worker/lists.js)
+    const listLink = url.pathname.match(/^\/f\/([A-Za-z0-9]{8})\.json$/);
+    if (request.method === 'GET' && listLink && FEED_ID.test(listLink[1])) return listJson(env, listLink[1]);
+    if (request.method === 'GET' && url.pathname === '/api/lists/import') {
+      if (request.headers.get('sec-fetch-site') !== 'same-origin') return json({ error: 'Forbidden' }, 403);
+      const ip = request.headers.get('cf-connecting-ip') ?? 'unknown';
+      if (env.UNFURL_LIMIT && !(await env.UNFURL_LIMIT.limit({ key: ip })).success) return json({ error: 'Slow down a little' }, 429);
+      return importList(env, url.searchParams.get('url'));
+    }
     const feedLink = url.pathname.match(/^\/f\/([A-Za-z0-9]{8})$/);
     if (request.method === 'GET' && feedLink && FEED_ID.test(feedLink[1])) return feedPage(request, env, feedLink[1]);
     if (request.method === 'POST' && url.pathname === '/api/submit') {
