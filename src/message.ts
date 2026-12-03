@@ -1,8 +1,8 @@
 // Minimal Farcaster message builder: protobuf encoding, BLAKE3 hash, ed25519 signature.
 // Covers only what TabbyCats writes (casts and reactions); the full @farcaster/core
 // library is ~1 MB gzipped, this is a few KB. Checked byte-for-byte against @farcaster/core.
-import { ed25519 } from '@noble/curves/ed25519';
-import { blake3 } from '@noble/hashes/blake3';
+// BLAKE3 loads the first time something is signed (not on every page load)
+const loadBlake3 = () => import('@noble/hashes/blake3').then((m) => m.blake3);
 import type { Signer } from './vault';
 
 const FARCASTER_EPOCH = 1609459200;
@@ -97,7 +97,7 @@ export function reactionBody(type: number, target: CastIdBytes) {
 export async function buildMessage(type: number, fid: number, bodyField: 5 | 7 | 14, body: Writer, key: Signer, timestamp?: number) {
   const ts = timestamp ?? Math.floor(Date.now() / 1000) - FARCASTER_EPOCH;
   const data = new Writer().uint(1, type).uint(2, fid).uint(3, ts).uint(4, MAINNET).message(bodyField, body).finish();
-  const hash = blake3(data, { dkLen: 20 });
+  const hash = (await loadBlake3())(data, { dkLen: 20 });
   const signature = await key.sign(hash);
   const signer = key.pub;
   // Message: data=1, hash=2, hash_scheme=3 (BLAKE3=1), signature=4, signature_scheme=5 (ED25519=1), signer=6, data_bytes=7
@@ -119,4 +119,4 @@ function concat(...parts: Uint8Array[]) {
   return out;
 }
 
-export const publicKey = (privateKey: Uint8Array) => ed25519.getPublicKey(privateKey);
+export const publicKey = async (privateKey: Uint8Array) => (await import('@noble/curves/ed25519')).ed25519.getPublicKey(privateKey);

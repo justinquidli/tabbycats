@@ -5,7 +5,7 @@ import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { type Network, type ProfileCard as Card, getProfileCard } from './api';
 import { useProfile } from './CastCard';
-import { openTip } from './tips';
+import { openTip } from './treat';
 import { useWrite } from './account';
 import { FollowButton, FollowsYou } from './follow';
 

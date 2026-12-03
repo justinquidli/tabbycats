@@ -2,7 +2,6 @@
 // (Blossom servers, https://github.com/hzrd149/blossom), never through TabbyCats.
 // Each upload is signed with a throwaway key made for that upload alone, so nothing links
 // one upload to another or to the account that posts it.
-import { schnorr } from '@noble/curves/secp256k1';
 
 interface Host {
   upload: string; // where to send the file
@@ -49,6 +48,7 @@ async function prepare(file: File): Promise<Blob> {
 
 /** Blossom's upload permission: a short-lived note signed by a key made just for this upload. */
 async function authHeader(fileHash: string): Promise<string> {
+  const { schnorr } = await import('@noble/curves/secp256k1'); // only when uploading a photo
   const priv = schnorr.utils.randomPrivateKey();
   const pubkey = hex(schnorr.getPublicKey(priv));
   const created_at = Math.floor(Date.now() / 1000);

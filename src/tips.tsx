@@ -6,7 +6,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useProfile } from './CastCard';
 import { type Cast, getProfile, getQuoters, getReactions, getReplies } from './api';
-import { createPortal } from 'react-dom';
+import { type ReceivedTreat, treatAmount } from './treat';
 import { useWrite } from './account';
 import { getSigner } from './vault';
 import { noteAction } from './stripes';
@@ -295,34 +295,7 @@ function tokensWorth(usd: number, price?: number | null): string {
   return String(n);
 }
 
-export const openTip = (fid: number) => window.dispatchEvent(new CustomEvent('tabbycats:tip', { detail: fid }));
-
-// Mounted once in App: shows a tip window for openTip(), independent of whatever opened it
-export function TipHost() {
-  const [fid, setFid] = useState<number | null>(null);
-  useEffect(() => {
-    const on = (e: Event) => setFid((e as CustomEvent<number>).detail);
-    window.addEventListener('tabbycats:tip', on);
-    return () => window.removeEventListener('tabbycats:tip', on);
-  }, []);
-  return fid === null ? null : createPortal(<TipModal fid={fid} onClose={() => setFid(null)} />, document.body);
-}
-
-export function TipButton({ fid, cast, className = '', label = '🐟 Treat', onOpen }: { fid: number; cast?: Cast; className?: string; label?: string; onOpen?: () => void }) {
-  const [open, setOpen] = useState(false);
-  const { accounts } = useWrite();
-  if (Object.values(accounts).some((a) => a?.fid === fid)) return null; // not yourself
-  return (
-    <>
-      <button className={className} title="Send a treat" onClick={() => setOpen(true)}>
-        {label}
-      </button>
-      {open && createPortal(<TipModal fid={fid} cast={cast} onClose={() => (setOpen(false), onOpen?.())} />, document.body)}
-    </>
-  );
-}
-
-function TipModal({ fid, cast, onClose }: { fid: number; cast?: Cast; onClose: () => void }) {
+export function TipModal({ fid, cast, onClose }: { fid: number; cast?: Cast; onClose: () => void }) {
   const [saved, setSaved] = useState(load);
   const [view, setView] = useState<'setup' | 'tip' | 'manage'>(saved ? 'tip' : 'setup');
   const [canReceive, setCanReceive] = useState<boolean | null>(fid < 2 ** 32 ? true : null);
@@ -883,18 +856,6 @@ const markThanked = (hash: string, fids: number[]) => {
   localStorage.setItem(THANKED, JSON.stringify(all));
 };
 
-export function ThankButton({ cast }: { cast: Cast }) {
-  const [open, setOpen] = useState(false);
-  return (
-    <>
-      <button title="Treat the accounts that replied, quoted, recast or liked" onClick={() => setOpen(true)}>
-        🐟 Treat
-      </button>
-      {open && createPortal(<ThankModal cast={cast} onClose={() => setOpen(false)} />, document.body)}
-    </>
-  );
-}
-
 // How someone engaged. Replies and quotes took effort, so they start ticked; recasts and likes
 // (where bots gather) start unticked. Someone who did several things is listed once, under the first.
 type How = 'replied' | 'quoted' | 'recast' | 'liked';
@@ -910,7 +871,7 @@ interface Replier {
   how: How;
 }
 
-function ThankModal({ cast, onClose }: { cast: Cast; onClose: () => void }) {
+export function ThankModal({ cast, onClose }: { cast: Cast; onClose: () => void }) {
   const [saved, setSaved] = useState(load);
   return (
     <Window label="Treat every account that engaged" className="tip-modal thank-modal" onClose={onClose}>
@@ -1229,62 +1190,3 @@ export function ReceiveModal({ onClose }: { onClose: () => void }) {
   );
 }
 
-// ── Treats you received (through TabbyCats), for Notifications ─────────────────────────────────
-export interface ReceivedTreat {
-  from: { fid: number; username: string | null } | null;
-  units: string;
-  decimals: number | null;
-  symbol: string | null;
-  chainId: number;
-  chain: string | null;
-  hash: string | null;
-  cast: string | null;
-  note?: string | null;
-  ts: number;
-}
-
-// Only the account itself can read its list: the request is signed with one of its posting keys
-// `nudge` changes whenever something new lands in Notifications: a good moment to look for treats too
-export function useReceivedTreats(fid?: number, nudge = 0): ReceivedTreat[] {
-  const { accounts } = useWrite();
-  const account = fid ? Object.values(accounts).find((a) => a?.fid === fid) : undefined;
-  const [treats, setTreats] = useState<ReceivedTreat[]>([]);
-  useEffect(() => {
-    if (!fid || !account) return setTreats([]);
-    let live = true;
-    const load = async () => {
-      const signer = await getSigner(account.signer);
-      if (!signer) return;
-      const at = new Date().toISOString();
-      const sig = await signer.sign(new TextEncoder().encode(`TabbyCats: show the treats sent to account ${fid} (${at})`));
-      const hex = (b: Uint8Array) => '0x' + [...b].map((x) => x.toString(16).padStart(2, '0')).join('');
-      const r = await fetch('/api/tip/received', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ fid, signer: hex(signer.pub), at, signature: hex(sig) }) });
-      const d = await r.json().catch(() => ({}));
-      if (live && Array.isArray(d.treats)) setTreats(d.treats);
-    };
-    load().catch(() => {});
-    // New treats arrive while the tab is open: look again every 2 minutes, and when you come back to the page
-    const timer = setInterval(() => document.visibilityState === 'visible' && load().catch(() => {}), 2 * 60 * 1000);
-    const onShow = () => document.visibilityState === 'visible' && load().catch(() => {});
-    document.addEventListener('visibilitychange', onShow);
-    return () => {
-      live = false;
-      clearInterval(timer);
-      document.removeEventListener('visibilitychange', onShow);
-    };
-  }, [fid, account?.signer, nudge]);
-  return treats;
-}
-
-// The exact amount, written out (e.g. 250000000000000000 with 18 decimals is 0.25)
-export function treatAmount(t: ReceivedTreat): string {
-  if (t.decimals === null) return t.units;
-  const v = BigInt(t.units);
-  const base = 10n ** BigInt(t.decimals);
-  const whole = v / base;
-  const frac = (v % base).toString().padStart(t.decimals, '0').replace(/0+$/, '').slice(0, 6);
-  return `${whole.toLocaleString()}${frac ? `.${frac}` : ''}`;
-}
-
-export const treatTxLink = (t: ReceivedTreat) =>
-  !t.hash ? null : t.chainId === SOLANA ? `https://solscan.io/tx/${t.hash}` : t.chainId === 8453 ? `https://basescan.org/tx/${t.hash}` : `https://blockscan.com/tx/${t.hash}`;

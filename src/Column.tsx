@@ -1,5 +1,5 @@
 import { Fragment, type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
-import { TipButton } from './tips';
+import { TipButton } from './treat';
 import { type Cast, type Network, getCast, getCastsByChannel, searchCasts, getCastsByFid, getFollowing, getMostLiked, getProfile, resolveHandle, searchAccounts } from './api';
 import { CastBoundary, CastCard, findCast, useProfile } from './CastCard';
 import { type Column, LINKCAST_ICON } from './store';

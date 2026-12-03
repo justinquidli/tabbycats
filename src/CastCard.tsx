@@ -1,6 +1,6 @@
 import { Component, type ReactNode, type RefObject, createContext, memo, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { SHORTCODE, ipfsRetry, isStickerUrl, openStickerPack, packShareLink, stickerPackOf, useKnownStickers, useSharedPack } from './stickers';
-import { ThankButton, TipButton } from './tips';
+import { ThankButton, TipButton } from './treat';
 import { CASHTAG, HASHTAG, openHashtag } from './keywords';
 import { openChannel, useRealChannels } from './channels';
 import { useVia } from './via';

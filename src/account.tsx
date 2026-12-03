@@ -1,5 +1,4 @@
 import { createContext, useContext, useEffect, useRef, useState } from 'react';
-import QR from 'qrcode';
 import { type Cast, NETWORKS, type Network, getCast, getProfile, keyActive } from './api';
 import { FIRST_NATIVE_FID } from './sources';
 import { CAST_LIMIT, type SignAs, canChooseSigner, castEmbeds, getSignAs, postCast, setSignAs, targetsFor, writerFor } from './write';
@@ -204,6 +203,7 @@ export function FarcasterSignIn({ note, onClose, onDone }: { note?: string; onCl
         });
         if (!res.ok) throw new Error("Couldn't reach Farcaster. Give it a moment and try again.");
         const { token, deeplinkUrl } = await res.json();
+        const QR = (await import('qrcode')).default; // only when a sign-in QR is shown
         const qr = await QR.toDataURL(deeplinkUrl, { margin: 1, width: 240, color: { dark: '#2b1700', light: '#fff8ea' } });
         if (!live) return;
         setStep({ kind: 'waiting', qr, link: deeplinkUrl });

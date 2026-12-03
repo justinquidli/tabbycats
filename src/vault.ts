@@ -3,7 +3,8 @@
 // but no script (ours, an extension's, or an attacker's) can ever read the key itself.
 // Browsers without Ed25519 in WebCrypto get a fallback: the key is encrypted with a
 // non-exportable AES key that also lives in IndexedDB.
-import { ed25519 } from '@noble/curves/ed25519';
+// The ed25519 library loads only when needed (importing an old key, or browsers without WebCrypto Ed25519)
+const noble = () => import('@noble/curves/ed25519').then((m) => m.ed25519);
 
 export interface Signer {
   pub: Uint8Array; // 32-byte public key
@@ -57,7 +58,7 @@ async function store(priv: Uint8Array | null): Promise<string> {
     let pub: Uint8Array;
     if (priv) {
       key = await crypto.subtle.importKey('pkcs8', Uint8Array.from([...PKCS8_PREFIX, ...priv]), { name: 'Ed25519' }, false, ['sign']);
-      pub = ed25519.getPublicKey(priv);
+      pub = (await noble()).getPublicKey(priv);
     } else {
       const pair = (await crypto.subtle.generateKey({ name: 'Ed25519' }, false, ['sign', 'verify'])) as CryptoKeyPair;
       key = pair.privateKey;
@@ -67,6 +68,7 @@ async function store(priv: Uint8Array | null): Promise<string> {
     return toHex(pub);
   } catch {
     // Fallback: keep the raw key, but only encrypted
+    const ed25519 = await noble();
     const raw = priv ?? ed25519.utils.randomPrivateKey();
     const pub = ed25519.getPublicKey(raw);
     const iv = crypto.getRandomValues(new Uint8Array(12));
@@ -97,7 +99,7 @@ export async function getSigner(pubHex: string): Promise<Signer | null> {
     sign: async (hash) => {
       const raw = new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: rec.iv! }, await seal(), rec.data!));
       try {
-        return ed25519.sign(hash, raw);
+        return (await noble()).sign(hash, raw);
       } finally {
         raw.fill(0);
       }

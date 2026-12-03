@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react';
-import QR from 'qrcode';
 import { makeBoardLink } from './board';
 import type { AppState } from './store';
 import { HYPERSNAP_NODES, NETWORKS, type Network, switchHypersnapNode } from './api';
@@ -63,6 +62,7 @@ function MoveBoard({ state }: { state: AppState }) {
     setError('');
     try {
       const url = await makeBoardLink(state);
+      const QR = (await import('qrcode')).default;
       const qr = await QR.toDataURL(url, { margin: 1, width: 200, color: { dark: '#2b1700', light: '#fff8ea' } });
       setLink({ url, qr });
     } catch (e) {

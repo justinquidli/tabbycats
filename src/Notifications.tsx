@@ -17,7 +17,7 @@ import {
   resolveHandle,
 } from './api';
 import { CastBoundary, CastCard, TextWithNames, findCast, timeAgo, useProfile } from './CastCard';
-import { type ReceivedTreat, treatAmount, treatTxLink, useReceivedTreats } from './tips';
+import { type ReceivedTreat, treatAmount, treatTxLink, useReceivedTreats } from './treat';
 import { ProfileHover } from './ProfileCard';
 import { openThread } from './ThreadView';
 import { watchAccount } from './firehose';

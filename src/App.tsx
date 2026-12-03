@@ -2,7 +2,7 @@ import { ProfileView } from './ProfileView';
 import { ThreadView, openThread } from './ThreadView';
 import { findCast } from './CastCard';
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ReceiveModal, TipHost } from './tips';
+import { ReceiveModal, TipHost } from './treat';
 import { LINKCAST_ICON } from './store';
 import { StickerPackModal, packFromShareLink } from './stickers';
 import { NewFeed } from './NewFeed';

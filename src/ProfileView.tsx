@@ -5,7 +5,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { type Network, type ProfileCard as Card, getProfileCard } from './api';
 import { useProfile } from './CastCard';
 import { ColumnView } from './Column';
-import { TipButton } from './tips';
+import { TipButton } from './treat';
 import { type Column, newId } from './store';
 import { FollowButton, FollowsYou } from './follow';
 import { Window } from './Window';
