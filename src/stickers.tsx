@@ -145,6 +145,19 @@ function PackUses({ manifestUrl }: { manifestUrl: string }) {
   return n > 0 ? <span className="pack-uses">Used {n.toLocaleString()} {n === 1 ? 'time' : 'times'} this week</span> : null;
 }
 
+// A sticker image on an IPFS gateway that won't load (some private gateways are slow or picky): try the
+// same file on public gateways (IPFS links name the content itself, so it's the same picture)
+const IPFS_PATH = /\/ipfs\/([A-Za-z0-9]{46,}(?:\/[^?#]*)?)/;
+const GATEWAYS = ['https://ipfs.io/ipfs/', 'https://dweb.link/ipfs/'];
+export function ipfsRetry(e: { currentTarget: HTMLImageElement }) {
+  const img = e.currentTarget;
+  const tried = Number(img.dataset.tried ?? 0);
+  const path = (img.dataset.ipfs ??= img.src.match(IPFS_PATH)?.[1] ?? '');
+  if (!path || tried >= GATEWAYS.length) return;
+  img.dataset.tried = String(tried + 1);
+  img.src = GATEWAYS[tried] + path;
+}
+
 export const openStickerPack = (manifestUrl: string) => window.dispatchEvent(new CustomEvent('tabbycats:stickerpack', { detail: manifestUrl }));
 
 export function StickerPackModal({ manifestUrl, onClose }: { manifestUrl: string; onClose: () => void }) {
@@ -181,7 +194,7 @@ export function StickerPackModal({ manifestUrl, onClose }: { manifestUrl: string
             <div className="sticker-grid pack-preview">
               {pack.stickers.slice(0, 12).map((s) => (
                 <span key={s.id} title={s.name}>
-                  <img src={s.url} alt={s.alt} loading="lazy" referrerPolicy="no-referrer" />
+                  <img src={s.url} alt={s.alt} loading="lazy" referrerPolicy="no-referrer" onError={ipfsRetry} />
                 </span>
               ))}
             </div>
@@ -294,7 +307,7 @@ function Mine({ packs, q, onPick, onBrowse }: { packs: Pack[]; q: string; onPick
     <div className="sticker-grid">
       {list.map((s) => (
         <button key={s.id} title={s.rule ? `${s.name} (${s.rule.code}: ${s.rule.title})` : s.name} onClick={() => onPick(s, pack)}>
-          <img src={s.url} alt={s.alt} loading="lazy" referrerPolicy="no-referrer" />
+          <img src={s.url} alt={s.alt} loading="lazy" referrerPolicy="no-referrer" onError={ipfsRetry} />
         </button>
       ))}
     </div>

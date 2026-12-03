@@ -2,7 +2,7 @@
 // they're about; replies, quotes and mentions show as full casts you can answer.
 // Older activity comes from the nodes (recent casts, mentions, followers); new activity arrives
 // live from the same stream every other feed uses.
-import { isStickerUrl } from './stickers';
+import { ipfsRetry, isStickerUrl } from './stickers';
 import { useEffect, useMemo, useState } from 'react';
 import {
   type Cast,
@@ -292,7 +292,7 @@ function StickersItem({ packs, off, onOff, pinned, onPin }: { packs: PackUses[];
       <div className="notif-stickers" title={where.length ? where.map(([a, n]) => `${a}: ${n}`).join('\n') : undefined} onClick={() => where.length && setShowWhere(!showWhere)} role={where.length ? 'button' : undefined}>
         {top.map(([img, n]) => (
           <span key={img}>
-            <img src={img} alt="" loading="lazy" referrerPolicy="no-referrer" />×{n}
+            <img src={img} alt="" loading="lazy" referrerPolicy="no-referrer" onError={ipfsRetry} />×{n}
           </span>
         ))}
       </div>

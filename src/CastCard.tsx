@@ -1,5 +1,5 @@
 import { Component, type ReactNode, type RefObject, createContext, memo, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { SHORTCODE, isStickerUrl, openStickerPack, packShareLink, stickerPackOf, useKnownStickers, useSharedPack } from './stickers';
+import { SHORTCODE, ipfsRetry, isStickerUrl, openStickerPack, packShareLink, stickerPackOf, useKnownStickers, useSharedPack } from './stickers';
 import { ThankButton, TipButton } from './tips';
 import { HASHTAG, openHashtag } from './keywords';
 import { openChannel, useRealChannels } from './channels';
@@ -635,7 +635,7 @@ function Embeds({ cast, depth = 0 }: { cast: Cast; depth?: number }) {
                 openStickerPack(pack);
               }}
             >
-              <img src={src} alt="Sticker" loading="lazy" referrerPolicy="no-referrer" />
+              <img src={src} alt="Sticker" loading="lazy" referrerPolicy="no-referrer" onError={ipfsRetry} />
             </a>
           );
         }
