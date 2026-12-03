@@ -527,7 +527,7 @@ export function MemberEditor({ source, col, onChange }: { source: Source; col: C
       setBusy(false);
     }
   };
-  if (col.live && !col.live.token) {
+  if ((col.live && !col.live.token) || col.remote) {
     return (
       <div className="field">
         <label>Accounts in this feed</label>
@@ -820,18 +820,24 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
       const same = feed.fids.length === known.size && feed.fids.every((f) => known.has(f));
       const only = feed.only?.length ? feed.only : undefined;
       const sameOnly = (only ?? []).join('\n') === (col.only ?? []).join('\n');
-      if (same && sameOnly && feed.description === col.description) return;
-      if (same) return void onChange({ only, description: feed.description });
+      const unnamed = (col.members ?? []).some((m) => !m.username);
+      if (same && sameOnly && !unnamed && feed.description === col.description) return;
+      if (same && !unnamed) return void onChange({ only, description: feed.description });
       const members = await Promise.all(
-        feed.fids.map(async (fid) => known.get(fid) ?? { fid, username: (await getProfile(graphNetwork(source, fid), fid)).username }),
+        // (a native Hypersnap account has no username: its display name stands in)
+        feed.fids.map(async (fid) => (known.get(fid)?.username ? known.get(fid)! : await getProfile(graphNetwork(source, fid), fid).then((p) => ({ fid, username: p.username ?? p.display }), () => ({ fid })))),
       );
       if (alive) onChange({ members, only, description: feed.description });
     };
     pull();
-    const timer = setInterval(pull, 10 * 60 * 1000);
+    // Every 2 minutes, and whenever you come back to the page (a curator's change shows up quickly)
+    const timer = setInterval(pull, 2 * 60 * 1000);
+    const onShow = () => document.visibilityState === 'visible' && pull();
+    document.addEventListener('visibilitychange', onShow);
     return () => {
       alive = false;
       clearInterval(timer);
+      document.removeEventListener('visibilitychange', onShow);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [following, col.live?.id, col.remote]);
@@ -1105,7 +1111,7 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
       {editing && !preview && (
         <div className="col-settings">
           {col.kind === 'list' && <MemberEditor source={source} col={col} onChange={onChange} />}
-          {col.kind === 'list' && <OnlyWords col={col} onChange={onChange} />}
+          {col.kind === 'list' && !following && <OnlyWords col={col} onChange={onChange} />}
           <div className="field">
             <label>Name</label>
             <input value={col.name} onChange={(e) => onChange({ name: e.target.value })} aria-label="Tab name" />
