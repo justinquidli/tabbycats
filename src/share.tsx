@@ -18,6 +18,7 @@ export interface SharedFeed {
   by?: Credit; // who first made it
   live?: string; // id of a synced feed: the curator's later edits come through
   remote?: string; // a list from another app's link: TabbyCats keeps it in step with that link
+  from?: string; // the share link's id (so opening the same link again finds the tab you already have)
 }
 
 const MAX_MEMBERS = 1000;
@@ -192,7 +193,7 @@ function parseFeed(d: any, id?: string): SharedFeed | null {
         : undefined;
     const description = typeof d.d === 'string' ? d.d.trim().slice(0, 200) : '';
     const only = !words && Array.isArray(d.o) ? cleanWords(d.o.filter((w: unknown) => typeof w === 'string')) : [];
-    return { name: String(d.n || 'Shared feed').slice(0, 60), emoji: String(d.e || '📋').slice(0, 8), description: description || undefined, source, fids: words ? [] : fids, ...(words ? { words } : {}), ...(only.length ? { only } : {}), by, live: d.live === true && id ? id : undefined };
+    return { name: String(d.n || 'Shared feed').slice(0, 60), emoji: String(d.e || '📋').slice(0, 8), description: description || undefined, source, fids: words ? [] : fids, ...(words ? { words } : {}), ...(only.length ? { only } : {}), by, live: d.live === true && id ? id : undefined, ...(id ? { from: id } : {}) };
   } catch {
     return null;
   }

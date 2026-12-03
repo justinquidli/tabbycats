@@ -653,6 +653,16 @@ function Credit({ by, col, onChange }: { by: NonNullable<Column['by']>; col: Col
         <span className="credit-name">@{name ?? `fid:${by.fid}`}</span>
       </ProfileHover>
       <Signed id={col.live?.id} by={by} name={name} />
+      {/* Synced or a copy, at a glance */}
+      {(col.live && !col.live.token) || col.remote ? (
+        <span className="credit-kind" title="Synced: the curator's changes show up here on their own">
+          · 🔄 Synced
+        </span>
+      ) : col.from ? (
+        <span className="credit-kind" title="Your own copy: the curator's later changes don't reach it">
+          · Your copy
+        </span>
+      ) : null}
       <TipButton className="credit-tip" fid={by.fid} />
     </div>
   );

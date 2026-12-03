@@ -390,6 +390,19 @@ export default function App() {
     return () => document.removeEventListener('click', onClick, true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+  // Opening a link for a tab you already have: go to that tab instead of adding it twice
+  useEffect(() => {
+    if (!incoming) return;
+    const have = state.columns.find(
+      (c) => (incoming.live && (c.live?.id === incoming.live || c.from === incoming.live)) || (incoming.from && c.from === incoming.from) || (incoming.remote && c.remote === incoming.remote),
+    );
+    if (!have) return;
+    clearSharedFeedFromUrl();
+    setIncoming(null);
+    document.getElementById(`col-${have.id}`)?.scrollIntoView({ behavior: 'smooth', inline: 'start', block: 'nearest' });
+    flash(`Already on your board: ${have.name}`);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [incoming]);
   const flash = (msg: string) => {
     setToast(msg);
     setTimeout(() => setToast(''), 2500);
@@ -592,6 +605,7 @@ export default function App() {
               ...(incoming.live ? { live: { id: incoming.live } } : {}),
               addedAt: Date.now(),
               ...(incoming.remote ? { remote: incoming.remote } : {}),
+              ...(incoming.from ? { from: incoming.from } : {}),
             };
             setJustAdded(col.id);
             track('share_added', state.onboarded ? '' : 'new');

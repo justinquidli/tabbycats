@@ -4456,3 +4456,4 @@ html.black-cat article {
 .verify-steps a, .verify-raw a { font-size: 13px; font-weight: 600; color: var(--burnt-orange); }
 .verify-raw { margin: 14px 0 0; }
 .verify-foot { margin-top: 22px; font-size: 13px; color: var(--dark-orange); }
+.credit-kind { margin-left: 4px; color: var(--dark-orange); opacity: 0.85; cursor: help; }
