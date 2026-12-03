@@ -215,6 +215,26 @@
         "innovation",
         "bold"
       ]
+    },
+    {
+      "id": "client-surfing",
+      "name": "Client Surfing",
+      "alt": "A tabby cat surfing a big wave: CLIENT SURFING",
+      "url": "https://tabbycats.party/stickers/tabbycats/client-surfing.png?v=3",
+      "mimeType": "image/png",
+      "width": 200,
+      "height": 200,
+      "sha256": "07351b9e1d3cb8dfa57f1b93c28681b03933cf15c335f810d1facfc8d9efc37e",
+      "tags": [
+        "client surfing",
+        "surf",
+        "surfing",
+        "wave",
+        "ride",
+        "switching apps",
+        "hopping",
+        "beach"
+      ]
     }
   ]
 }
