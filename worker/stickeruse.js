@@ -104,7 +104,8 @@ export async function countStickers(env) {
     registerChanged = true;
   };
   const seen = new Set(day.seen);
-  const fresh = casts.filter((c) => !seen.has(c.hash)).sort((a, b) => a.ts - b.ts);
+  // The same cast often arrives from both networks: count it once
+  const fresh = [...new Map(casts.filter((c) => !seen.has(c.hash)).map((c) => [c.hash, c])).values()].sort((a, b) => a.ts - b.ts);
   for (const c of fresh) {
     const links = [...c.embeds, ...(c.text.match(/https:\/\/\S+/g) ?? [])];
     for (const l of links) {
