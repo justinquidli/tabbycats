@@ -817,8 +817,11 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
       const col = current.current;
       const feed = col.remote ? await fetchListByLink(col.remote).catch(() => null) : await fetchLiveFeed(col.live!.id);
       if (!alive || !feed) return;
+      // A synced copy mirrors the curator's list exactly: name, icon and network too
+      const looks = { name: feed.name, emoji: feed.emoji, icon: undefined, source: feed.source };
+      const sameLooks = feed.name === col.name && feed.emoji === col.emoji && !col.icon && feed.source === col.source;
       if (feed.words) {
-        if (feed.words.join('\n') !== (col.words ?? []).join('\n') || feed.description !== col.description) onChange({ words: feed.words, description: feed.description });
+        if (feed.words.join('\n') !== (col.words ?? []).join('\n') || feed.description !== col.description || !sameLooks) onChange({ words: feed.words, description: feed.description, ...looks });
         return;
       }
       const known = new Map((col.members ?? []).map((m) => [m.fid, m]));
@@ -826,13 +829,13 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
       const only = feed.only?.length ? feed.only : undefined;
       const sameOnly = (only ?? []).join('\n') === (col.only ?? []).join('\n');
       const unnamed = (col.members ?? []).some((m) => !m.username);
-      if (same && sameOnly && !unnamed && feed.description === col.description) return;
-      if (same && !unnamed) return void onChange({ only, description: feed.description });
+      if (same && sameOnly && !unnamed && sameLooks && feed.description === col.description) return;
+      if (same && !unnamed) return void onChange({ only, description: feed.description, ...looks });
       const members = await Promise.all(
         // (a native Hypersnap account has no username: its display name stands in)
         feed.fids.map(async (fid) => (known.get(fid)?.username ? known.get(fid)! : await getProfile(graphNetwork(source, fid), fid).then((p) => ({ fid, username: p.username ?? p.display }), () => ({ fid })))),
       );
-      if (alive) onChange({ members, only, description: feed.description });
+      if (alive) onChange({ members, only, description: feed.description, ...looks });
     };
     pull();
     // Every 2 minutes, and whenever you come back to the page (a curator's change shows up quickly)
@@ -1117,13 +1120,25 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
         <div className="col-settings">
           {col.kind === 'list' && <MemberEditor source={source} col={col} onChange={onChange} />}
           {col.kind === 'list' && !following && <OnlyWords col={col} onChange={onChange} />}
-          <div className="field">
-            <label>Name</label>
-            <input value={col.name} onChange={(e) => onChange({ name: e.target.value })} aria-label="Tab name" />
-            {/* A synced copy: renaming or a new icon only changes your board, never the curator's list */}
-            {following && <p className="hint">Name and icon are just for your board.{col.by ? <> <CuratorName by={col.by} />'s list isn't affected.</> : " The curator's list isn't affected."}</p>}
-          </div>
-          <EmojiField value={col.emoji} onChange={(emoji) => onChange({ emoji, icon: undefined })} /> {/* picking an emoji replaces a picture icon */}
+          {following ? (
+            // A synced copy mirrors the curator's list: nothing to edit here until you make it your own
+            <div className="field synced-lock">
+              <p>
+                🔒 Synced with {col.by ? <CuratorName by={col.by} /> : 'the curator'}'s list: name, icon, network and accounts follow their changes.
+              </p>
+              <button className="btn-quiet" onClick={() => confirm(`Make "${col.name}" your own? It stops following the curator's changes, and you can edit it however you like.`) && onChange({ live: undefined, remote: undefined, shareMode: 'live' })}>
+                ✂️ Make it my own to edit
+              </button>
+            </div>
+          ) : (
+            <>
+              <div className="field">
+                <label>Name</label>
+                <input value={col.name} onChange={(e) => onChange({ name: e.target.value })} aria-label="Tab name" />
+              </div>
+              <EmojiField value={col.emoji} onChange={(emoji) => onChange({ emoji, icon: undefined })} /> {/* picking an emoji replaces a picture icon */}
+            </>
+          )}
           {col.kind === 'following' && (
             <div className="field">
               <label>Show follows of</label>
@@ -1205,7 +1220,7 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
               <p className="hint">Tap an app to {hideVia.length ? 'hide or bring back' : 'hide'} its casts in this tab.</p>
             </div>
           )}
-          <div className="field">
+          {!following && <div className="field">
             <label>Show</label>
             <div className="switch small source-switch" role="radiogroup" aria-label="Which casts">
               {(['combined', 'farcaster', 'hypersnap'] as Source[]).map((s) => (
@@ -1214,7 +1229,7 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
                 </button>
               ))}
             </div>
-          </div>
+          </div>}
           {shareable && (
             <div className="field">
               <label>Share this feed</label>
@@ -1244,19 +1259,6 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
                       : 'Accounts that add it get their own copy to tailor. Your later changes stay with you.'}
                 </span>
               </div>
-              {following && (
-                <div className="make-own">
-                  <button
-                    className="btn-quiet"
-                    onClick={() => {
-                      if (confirm(`Make "${col.name}" your own? It stops following the curator's changes, and you can edit it however you like.`)) onChange({ live: undefined, remote: undefined, shareMode: 'live' });
-                    }}
-                  >
-                    ✂️ Make it my own
-                  </button>
-                  <span className="hint">Stop syncing and edit it yourself. The curator stays credited.</span>
-                </div>
-              )}
             </div>
           )}
           <div className="settings-actions">
