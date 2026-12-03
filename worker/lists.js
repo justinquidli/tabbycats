@@ -20,13 +20,14 @@ const text = (v, max) => (typeof v === 'string' ? v.replace(/[\u0000-\u001f\u007
 //   2. the signature is valid for PROOF_MESSAGE(fid, contentHash, signedAt) under proof.signer
 //   3. proof.signer is an active key of proof.fid on a public Farcaster or Hypersnap node
 // Change one account and the hash, so the proof, no longer matches.
-export const canonical = (l) => JSON.stringify(['farcaster-list', 1, l.name, l.network, l.accounts ?? [], l.words ?? [], l.only ?? []]);
+// Everything a reader sees is signed: name, description, emoji, network, accounts, words, filter
+export const canonical = (l) => JSON.stringify(['farcaster-list', 1, l.name, l.description ?? '', l.emoji ?? '', l.network, l.accounts ?? [], l.words ?? [], l.only ?? []]);
 export const PROOF_MESSAGE = (fid, hash, at) => `farcaster-list v1\ncurator fid: ${fid}\ncontent: sha256:${hash}\nsigned at: ${at}`;
 async function sha256hex(s) {
   const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s));
   return [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, '0')).join('');
 }
-const contentOf = (f) => ({ name: f.n, network: f.src ?? 'combined', accounts: f.k === 'keywords' ? [] : f.m, words: f.k === 'keywords' ? f.w : [], only: f.o ?? [] });
+const contentOf = (f) => ({ name: f.n, description: f.d ?? '', emoji: f.e ?? '', network: f.src ?? 'combined', accounts: f.k === 'keywords' ? [] : f.m, words: f.k === 'keywords' ? f.w : [], only: f.o ?? [] });
 export const contentHash = (f) => sha256hex(canonical(contentOf(f)));
 
 /** A stored TabbyCats share (compact fields) as a portable list, with its proof when the proof still matches */

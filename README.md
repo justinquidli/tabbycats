@@ -91,6 +91,8 @@ Use the pack link exactly as the pack is published (its `.json`, or for Quilcast
 
 ## Portable lists, for any app
 
+**Status: community draft (farcaster-list v1).** Comments and changes welcome before other apps ship it; once they do, breaking changes get a new version number.
+
 A list of accounts (or words) that any Farcaster or Hypersnap app can read, host and add, with no key and no sign-up (`worker/lists.js`). The link people already share is the list.
 
 **Reading one.** Every shared TabbyCats list is also JSON at its link plus `.json`, open to any site:
@@ -112,6 +114,8 @@ GET https://tabbycats.party/f/<id>.json
 ```
 
 Only `format`, `version`, `name` and `accounts` are needed; ignore anything you don't use. A word list has `words` instead of `accounts`. To stay in sync, fetch it again.
+
+**Limits:** `name` up to 60 characters, `description` 200, `emoji` 8; up to 1,000 `accounts` and 10 `words` / `only` (each up to 40 characters, lowercase). Text has no control characters (U+0000 to U+001F).
 
 **Hosting your own.** Serve the same JSON anywhere, and put one tag on the list's page so any app can find it from the link people share:
 
@@ -143,11 +147,20 @@ Only lists the account shared and signed are listed (in their current, signed ve
 }
 ```
 
-1. **Hash the contents:** `sha256(JSON.stringify(["farcaster-list", 1, name, network, accounts, words ?? [], only ?? []]))`, lowercase hex. It must equal `contentHash`.
-2. **Check the signature:** ed25519 (strict) over `message`, which must read exactly as above with this `fid`, hash and `signedAt`.
-3. **Check the key belongs to the account:** ask any public node, e.g. `GET https://snap.farcaster.xyz:3381/v1/onChainSignersByFid?fid=8004` (Farcaster's onchain key registry) or `GET https://haatz.quilibrium.com/v1/signer?fid=8004&signer=0x5f12…` (Hypersnap).
+1. **Hash the contents.** Build this array, with `""` for a missing description or emoji and `[]` for missing lists:
+   `["farcaster-list", 1, name, description, emoji, network, accounts, words, only]`
+   Serialize it as compact JSON (no spaces; non-ASCII characters written as themselves, in UTF-8; only `"` and `\` escaped), exactly what JavaScript's `JSON.stringify` produces (in Python: `json.dumps(x, separators=(",", ":"), ensure_ascii=False)`). SHA-256 the UTF-8 bytes, lowercase hex. It must equal `contentHash` (after its `sha256:` prefix). The order of `accounts` counts.
+2. **Check the signature.** Ed25519, strict (reject small-order keys), over the UTF-8 bytes of `message`, which must read exactly `farcaster-list v1\ncurator fid: <fid>\ncontent: sha256:<hash>\nsigned at: <signedAt>` with the hash from step 1.
+3. **Check who signed.** `proof.fid` must equal `curator.fid`, and `proof.signer` must be an active key of that fid on a public node: `GET https://snap.farcaster.xyz:3381/v1/onChainSignersByFid?fid=<fid>` (Farcaster's onchain key registry, its latest event for the key is an add) or `GET https://haatz.quilibrium.com/v1/signer?fid=<fid>&signer=<key>` (Hypersnap). If the curator later removes that key, the proof stops checking out until they sign again (TabbyCats re-signs when they share or edit it).
 
-Change one account and the hash no longer matches, so the proof breaks. When a curator edits a synced list, their TabbyCats signs the new version automatically. That makes lists content-addressed and self-verifying, so they can be mirrored anywhere (IPFS, GitHub, your own server) and still prove who made them.
+**Test vector** (check your hashing):
+
+```
+["farcaster-list",1,"Builders","People shipping on Farcaster & Hypersnap 🛠️","🛠️","combined",[8004,4167,3356316],[],["base","\"quotes\""]]
+→ sha256: 6c1e6a74bb1d8c8a3e1fc3dcecad49e8bb453a883b85b4d83270cd3d39c84b53
+```
+
+Change one account, or the description, and the hash no longer matches, so the proof breaks. When a curator edits a synced list, their TabbyCats signs the new version automatically. That makes lists content-addressed and self-verifying, so they can be mirrored anywhere (IPFS, GitHub, your own server) and still prove who made them.
 
 **Sample code** (add a list by link in your app):
 
