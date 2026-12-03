@@ -113,3 +113,46 @@ export function useCatPhotos(casts: Cast[], on: boolean): Set<string> {
     [casts, on, version],
   );
 }
+
+// ── Pictures people call cats ───────────────────────────────────────────────────────
+// A cast that talks about cats while replying to (or quoting) a cast with a picture, like "the cat in
+// that window light is lovely" under a drawing: the picture's cast joins the Cats feed too. The photo
+// check misses drawings and art; the conversation doesn't.
+const targets = new Map<string, Cast | null>(); // target hash -> the cast if it has a picture
+const targetWatchers = new Set<() => void>();
+const asking = new Set<string>();
+const hasPicture = (c: Cast) => imageUrls(c).some((u) => !isStickerUrl(u));
+
+export function useCatTargets(catCasts: Cast[], on: boolean, find: (id: { fid: number; hash: string }, network: Cast['network']) => Promise<Cast | null>): Cast[] {
+  const [version, redraw] = useState(0);
+  const ids = useMemo(() => {
+    if (!on) return [];
+    const out = new Map<string, { id: { fid: number; hash: string }; network: Cast['network'] }>();
+    for (const c of catCasts) {
+      if (c.parent) out.set(c.parent.hash, { id: c.parent, network: c.network });
+      for (const e of c.embeds) if (e.castId) out.set(e.castId.hash, { id: e.castId, network: c.network });
+    }
+    return [...out.values()].slice(0, 80);
+  }, [catCasts, on]);
+  useEffect(() => {
+    if (!on) return;
+    const f = () => redraw((n) => n + 1);
+    targetWatchers.add(f);
+    for (const { id, network } of ids) {
+      if (targets.has(id.hash) || asking.has(id.hash)) continue;
+      asking.add(id.hash);
+      find(id, network)
+        .then((c) => targets.set(id.hash, c && hasPicture(c) ? c : null))
+        .catch(() => targets.set(id.hash, null))
+        .finally(() => {
+          asking.delete(id.hash);
+          targetWatchers.forEach((w) => w());
+        });
+    }
+    return () => {
+      targetWatchers.delete(f);
+    };
+  }, [ids, on, find]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  return useMemo(() => ids.map(({ id }) => targets.get(id.hash)).filter((c): c is Cast => !!c), [ids, version]);
+}

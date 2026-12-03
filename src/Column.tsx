@@ -1,14 +1,14 @@
 import { Fragment, type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { TipButton } from './tips';
 import { type Cast, type Network, getCast, getCastsByChannel, searchCasts, getCastsByFid, getFollowing, getMostLiked, getProfile, resolveHandle, searchAccounts } from './api';
-import { CastBoundary, CastCard, useProfile } from './CastCard';
+import { CastBoundary, CastCard, findCast, useProfile } from './CastCard';
 import { type Column, LINKCAST_ICON } from './store';
 import { useWrite } from './account';
 import { useMentionSuggestions } from './mentions';
 import { pickStrays, today } from './strays';
 import { ProfileHover } from './ProfileCard';
 import { FIRST_NATIVE_FID, SOURCES, type Source, mergeByHash, useCombinedFirehose, useSourceFilter } from './sources';
-import { CAT_CHANNELS, isCatCast, useCatPhotos } from './cats';
+import { CAT_CHANNELS, isCatCast, useCatPhotos, useCatTargets } from './cats';
 import { useKnownStickers } from './stickers';
 import { channelLink } from './channels';
 import { useViaFor, viaOf } from './via';
@@ -820,6 +820,12 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
   const links = useLinks(col.kind === 'links');
   const keywordHistory = useKeywordHistory(col.kind === 'keywords' ? col.words : undefined);
   const catHistory = useCatHistory(col.kind === 'cats');
+  // Pictures that cat talk replies to or quotes (drawings the photo check misses)
+  const catTalk = useMemo(
+    () => (col.kind === 'cats' ? [...catHistory.casts, ...fh.casts].filter((c) => isCatCast(c, knownStickers?.images)) : []),
+    [col.kind, catHistory.casts, fh.casts, knownStickers],
+  );
+  const catTargets = useCatTargets(catTalk, col.kind === 'cats', findCast);
   const wordsKey = (col.words ?? []).join('\n');
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const matchWords = useMemo(() => keywordMatcher(col.kind === 'keywords' ? col.words ?? [] : []), [col.kind, wordsKey]);
@@ -839,6 +845,7 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
         { network: 'farcaster', casts: channelHistory.casts },
         { network: 'farcaster', casts: catHistory.casts.filter((c) => isCatCast(c, knownStickers?.images) || catHistory.photos.has(c.hash)) },
         { network: 'farcaster', casts: fh.casts.filter((c) => isCatCast(c, knownStickers?.images) || catPhotos.has(c.hash)) },
+        { network: 'farcaster', casts: catTargets },
       ]);
     else if (col.kind === 'channel') {
       const url = col.channel?.url;
@@ -870,7 +877,7 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
       per.set(c.fid, n);
       return n <= 3;
     });
-  }, [col.kind, col.channel?.url, col.hideReplies, catPhotos, matchWords, keywordHistory.casts, catHistory, links.list, fh.casts, fh.removed, fids.fids, history.casts, channelHistory.casts, muted, matchOnly, knownStickers]);
+  }, [col.kind, col.channel?.url, col.hideReplies, catPhotos, matchWords, keywordHistory.casts, catHistory, links.list, fh.casts, fh.removed, fids.fids, history.casts, channelHistory.casts, muted, matchOnly, knownStickers, catTargets]);
   // Remember who posts in big follow lists and lists, so the next visit loads them first
   const tracksActivity = (col.kind === 'following' || col.kind === 'list') && (fids.fids?.length ?? 0) > MAX_HISTORY_FIDS;
   useEffect(() => {
