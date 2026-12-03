@@ -55,7 +55,7 @@ export async function toPortable(id, f) {
 /** GET /f/<id>.json */
 export async function listJson(env, id) {
   const raw = await env.FEEDS.get(id);
-  const headers = { 'content-type': `${TYPE}; charset=utf-8`, 'access-control-allow-origin': '*', 'cache-control': 'public, max-age=60' };
+  const headers = { 'content-type': `${TYPE}; charset=utf-8`, 'access-control-allow-origin': '*', 'cache-control': 'no-cache' };
   if (!raw) return new Response(JSON.stringify({ error: 'No list here' }), { status: 404, headers });
   return new Response(JSON.stringify(await toPortable(id, JSON.parse(raw))), { headers });
 }
@@ -188,7 +188,7 @@ export async function claimList(request, env) {
 
 /** GET /api/lists?curator=<fid>: the lists an account has shared (and proved are theirs), open to any app */
 export async function listsBy(env, fid) {
-  const headers = { 'content-type': 'application/json', 'access-control-allow-origin': '*', 'cache-control': 'public, max-age=60' };
+  const headers = { 'content-type': 'application/json', 'access-control-allow-origin': '*', 'cache-control': 'no-cache' }; // always current (a new share shows at once)
   if (!Number.isSafeInteger(fid) || fid <= 0) return new Response(JSON.stringify({ error: 'Add ?curator=<fid>' }), { status: 400, headers });
   const ids = JSON.parse((await env.FEEDS.get(byKey(fid))) ?? '[]');
   const found = (await Promise.all(ids.map(async (id) => [id, JSON.parse((await env.FEEDS.get(id)) ?? 'null')])))
