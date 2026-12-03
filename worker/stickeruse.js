@@ -117,7 +117,7 @@ export async function countStickers(env) {
 
   // Which app each sticker cast came from (the same lookup cast cards use), in one call
   const withStickers = fresh.filter((c) => c.embeds.some((u) => isSticker(u, images)));
-  const keys = [...new Set(withStickers.filter((c) => /^0x[0-9a-f]{64}$/i.test(c.signer)).map((c) => `${c.fid}:${c.signer.toLowerCase()}`))].slice(0, 40);
+  const keys = [...new Set(withStickers.filter((c) => /^0x[0-9a-f]{64}$/i.test(c.signer)).map((c) => `${c.fid}:${c.signer.toLowerCase()}`))].slice(0, 10);
   const apps = keys.length ? ((await self(env, `/api/via?k=${keys.join(',')}`)) ?? {}) : {};
   const appOf = (c) => apps[`${c.fid}:${c.signer.toLowerCase()}`]?.name ?? 'Other';
 

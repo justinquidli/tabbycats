@@ -893,7 +893,7 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
         onMute={onMute}
         threads={!!col.threadReplies}
         stickers={col.stickerUses !== false}
-        pinStickers={!!col.stickerPin}
+        pinStickers={col.stickerPin !== false}
         onStickers={(on) => onChange({ stickerUses: on })}
         onPinStickers={(on) => onChange({ stickerPin: on })}
         onOwner={() => !col.packOwner && onChange({ packOwner: true })}

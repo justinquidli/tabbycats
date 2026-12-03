@@ -40,7 +40,7 @@ export interface Column {
   hideReplies?: boolean;
   threadReplies?: boolean;
   stickerUses?: boolean; // notifications: the daily count of your stickers used (on unless turned off)
-  stickerPin?: boolean; // notifications: keep today's sticker count on top
+  stickerPin?: boolean; // notifications: today's sticker count stays on top (pinned unless unpinned)
   packOwner?: boolean; // notifications: this account made a sticker pack (shows that setting) // Notifications: also replies deeper in threads you started
   hideVia?: { fid: number; name: string }[]; // apps whose casts this tab hides ("via Terminus")
   shareMode?: 'copy' | 'live'; // how this tab is shared: their own copy, or synced with yours (remembered once picked)
