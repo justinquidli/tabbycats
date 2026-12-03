@@ -139,6 +139,12 @@ function WeekUses({ manifestUrl }: { manifestUrl: string }) {
   return n > 0 ? <>{` · used ${n.toLocaleString()} ${n === 1 ? 'time' : 'times'} this week`}</> : null;
 }
 
+// "Used 54 times this week", under a pack's name in Browse packs (nothing until it's been used)
+function PackUses({ manifestUrl }: { manifestUrl: string }) {
+  const n = usePackWeek(manifestUrl);
+  return n > 0 ? <span className="pack-uses">Used {n.toLocaleString()} {n === 1 ? 'time' : 'times'} this week</span> : null;
+}
+
 export const openStickerPack = (manifestUrl: string) => window.dispatchEvent(new CustomEvent('tabbycats:stickerpack', { detail: manifestUrl }));
 
 export function StickerPackModal({ manifestUrl, onClose }: { manifestUrl: string; onClose: () => void }) {
@@ -364,6 +370,7 @@ function Browse({ installed, onAdd, onRemove }: { installed: Pack[]; onAdd: (p: 
             <div>
               <b>{p.name}</b>
               {p.author && <span className="hint"> by {p.author}</span>}
+              <PackUses manifestUrl={p.manifestUrl} />
             </div>
             {have.has(p.manifestUrl) ? (
               <button className="btn-quiet small" onClick={() => onRemove(p.manifestUrl)}>
