@@ -4119,8 +4119,7 @@ html.black-cat article {
 .cast-head .origin {
   margin-left: auto;
   padding-left: 6px;
-  flex: 0 3 auto;
-  min-width: 0;
+  flex: none; /* the network and app always show in full (the app name tops out at 110px); the name and handle give way */
   display: inline-flex;
   align-items: baseline;
   gap: 3px;
@@ -4180,6 +4179,7 @@ html.black-cat article {
   display: flex;
   align-items: baseline;
   gap: 4px;
+  flex-shrink: 100; /* short of room, the handle (then the name) shortens before the time or the network */
 }
 .cast-head .profile-hover .display {
   flex: none; /* the name keeps its full width… */
