@@ -885,7 +885,18 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
       </div>
     );
   } else if (col.kind === 'notifications') {
-    notice = <Notifications source={source} handle={effective.handle!} muted={muted} onMute={onMute} threads={!!col.threadReplies} />;
+    notice = (
+      <Notifications
+        source={source}
+        handle={effective.handle!}
+        muted={muted}
+        onMute={onMute}
+        threads={!!col.threadReplies}
+        stickers={col.stickerUses !== false}
+        onStickers={(on) => onChange({ stickerUses: on })}
+        onOwner={() => !col.packOwner && onChange({ packOwner: true })}
+      />
+    );
   } else if (col.kind === 'favorites' && !effective.handle) {
     notice = (
       <div className="empty">
@@ -1046,6 +1057,12 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
             <label className="check">
               <input type="checkbox" checked={!!col.threadReplies} onChange={(e) => onChange({ threadReplies: e.target.checked })} />
               Replies anywhere in threads you started
+            </label>
+          )}
+          {col.kind === 'notifications' && col.packOwner && (
+            <label className="check">
+              <input type="checkbox" checked={col.stickerUses !== false} onChange={(e) => onChange({ stickerUses: e.target.checked })} />
+              Daily count of your stickers used
             </label>
           )}
           <label className="check">

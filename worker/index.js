@@ -7,6 +7,7 @@ import { noteFarcasterSignin, noteSignin, signinRace } from './signins.js';
 import { spendWrites } from './budget.js';
 import { catPics } from './catpics.js';
 import { knownStickers, stickerDirectory, stickerPack } from './stickers.js';
+import { countStickers, stickerMine, stickerWeek } from './stickeruse.js';
 import { latestLinks, topLinks } from './links.js';
 import { castPreview } from './casts.js';
 import { lastTreat, noteTipOpen, receiveTips, receivedTreats, sendTip, tipBalance, tipDestination, tipPortfolio, tipRecipients, tipStatus } from './tips.js';
@@ -348,9 +349,11 @@ async function channelPage(request, env, ctx, id) {
 }
 
 export default {
-  // Every 5 minutes: look at new photos for cats (see cats.js)
+  // Every 2 minutes: new photos for cats (cats.js), and sticker counts (stickeruse.js)
   async scheduled(event, env, ctx) {
     ctx.waitUntil(scanCatPhotos(env));
+    // Sticker counts run as their own call, with their own request budget
+    ctx.waitUntil(env.SELF.fetch('https://tabbycats.party/__internal/stickeruse', { method: 'POST', headers: { 'x-internal-key': env.INTERNAL_KEY ?? '' } }).catch(() => {}));
   },
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
@@ -382,6 +385,11 @@ export default {
     }
     if (request.method === 'GET' && url.pathname === '/api/race') return signinRace(request, env, ctx);
     if (request.method === 'GET' && url.pathname === '/api/cats') return catsHistory(env, ctx);
+    if (request.method === 'POST' && url.pathname === '/__internal/stickeruse') {
+      if (!env.INTERNAL_KEY || request.headers.get('x-internal-key') !== env.INTERNAL_KEY) return new Response(null, { status: 404 });
+      await countStickers(env);
+      return new Response(null, { status: 204 });
+    }
     if (request.method === 'POST' && url.pathname === '/__internal/catpics') {
       // The every-minute photo scan's batches (worker/cats.js): only the Worker itself knows the key
       if (!env.INTERNAL_KEY || request.headers.get('x-internal-key') !== env.INTERNAL_KEY) return new Response(null, { status: 404 });
@@ -468,6 +476,8 @@ export default {
       if (url.pathname === '/api/stickers') return stickerDirectory();
       if (url.pathname === '/api/stickers/known') return knownStickers();
       if (url.pathname === '/api/stickers/pack') return stickerPack(url.searchParams.get('url'));
+      if (url.pathname === '/api/stickers/week') return stickerWeek(env, ctx);
+      if (url.pathname === '/api/stickers/mine') return stickerMine(env, Number(url.searchParams.get('fid')));
     }
     if (request.method === 'GET' && url.pathname === '/api/gifs') {
       if (request.headers.get('sec-fetch-site') !== 'same-origin') return json({ error: 'Forbidden' }, 403);

@@ -1,0 +1,165 @@
+// How often each sticker pack gets used, on both networks and from every app (stickers are ordinary
+// image links in casts). Every 2 minutes the scan looks at the casts of the last ~2 minutes, the
+// same window the cat-photo scan uses, and counts stickers per pack per day.
+//
+// Who made a pack: the fid the pack names (Quilcast), else its author's @handle, else the first
+// account seen casting the pack's own link. Pack creators get one grouped line a day in their
+// Notifications tab ("Your stickers were used 18 times today").
+//
+// KV: one record per day (stk:day:<date>) plus the pack register (stk:packs), each written only
+// when something changed: a few dozen writes a day at most.
+import { recentCasts } from './cats.js';
+
+const FARCASTER = 'https://snap.farcaster.xyz:3381';
+const HYPERSNAP = 'https://haatz.quilibrium.com';
+const PACKS = 'stk:packs';
+const dayKey = (d) => `stk:day:${d}`;
+const today = () => new Date().toISOString().slice(0, 10);
+const MAX_USERS = 50;
+const MAX_CASTS = 30;
+const MAX_NEW_PACKS = 3; // pack lookups per run (each is a separate small call)
+
+const IMG = /\.(png|webp|gif)(\?|#|$)/i;
+const QUILCAST_STICKER = /^https:\/\/quilcast\.com\/st\/([A-Za-z0-9_-]{4,32})\/[0-9a-f]{8,64}\.webp(?:[?#].*)?$/;
+const OWN_STICKER = /^https:\/\/(?:www\.)?tabbycats?\.party\/stickers\/([a-z0-9-]+)\/[a-z0-9-]+\.(?:png|webp|gif)(?:[?#].*)?$/i;
+const base = (u) => u.split('#')[0];
+
+const fragment = (u) => {
+  const i = u.indexOf('#');
+  return i < 0 ? null : new URLSearchParams(u.slice(i + 1));
+};
+// The pack a sticker link names itself (marker with pack=, Quilcast's path, our own), if any
+function namedPack(u) {
+  const q = u.match(QUILCAST_STICKER)?.[1];
+  if (q) return `https://quilcast.com/api/stickers/pack/${q}`;
+  const own = u.match(OWN_STICKER)?.[1];
+  if (own) return `https://tabbycats.party/stickers/${own.toLowerCase()}/pack.json`;
+  const p = fragment(u)?.get('pack');
+  return p && /^https:\/\//.test(p) ? p : null;
+}
+const isSticker = (u, images) => QUILCAST_STICKER.test(u) || OWN_STICKER.test(u) || fragment(u)?.get('sticker') === 'v1' || (IMG.test(u) && !!images[base(u)]);
+
+// A link to a pack itself: its .json, a TabbyCats "add this pack" link, or a Quilcast pack page
+function packLink(u) {
+  try {
+    const url = new URL(u);
+    if (/^(www\.)?tabbycats?\.party$/i.test(url.hostname) && url.searchParams.get('stickers')) return url.searchParams.get('stickers');
+    const q = (/^stickers\.quilcast\.com$/i.test(url.hostname) && url.pathname.match(/^\/([A-Za-z0-9_-]{4,32})\/?$/)) || (/^(www\.)?quilcast\.com$/i.test(url.hostname) && url.pathname.match(/^\/stickers\/([A-Za-z0-9_-]{4,32})\/?$/));
+    if (q) return `https://quilcast.com/api/stickers/pack/${q[1]}`;
+    if (url.protocol === 'https:' && /\.json$/i.test(url.pathname)) return url.href;
+  } catch {
+    /* not a link */
+  }
+  return null;
+}
+
+// Our own endpoints, each called separately so they get their own request budget
+const self = (env, path) =>
+  env.SELF.fetch(`https://tabbycats.party${path}`, { headers: { 'sec-fetch-site': 'same-origin' } })
+    .then((r) => (r.ok ? r.json() : null))
+    .catch(() => null);
+
+async function fidOfName(name) {
+  try {
+    const r = await fetch(`${FARCASTER}/v1/userNameProofByName?name=${encodeURIComponent(name)}`, { signal: AbortSignal.timeout(5000) });
+    const fid = Number((await r.json())?.fid);
+    return Number.isSafeInteger(fid) && fid > 0 ? fid : null;
+  } catch {
+    return null;
+  }
+}
+
+// Look a pack up once: its name, sticker images and maker
+async function describePack(env, manifest, castBy) {
+  const p = await self(env, `/api/stickers/pack?url=${encodeURIComponent(manifest)}`);
+  if (!p?.stickers) return null;
+  const handle = /^@([a-z0-9][a-z0-9.-]{0,40})$/i.exec(p.author?.name ?? '')?.[1];
+  const owner = p.author?.fid ?? (handle ? await fidOfName(handle.toLowerCase()) : null) ?? castBy ?? null;
+  return { n: p.name, i: p.stickers.map((s) => base(s.url)), ...(owner ? { o: owner } : {}) };
+}
+
+export async function countStickers(env) {
+  const [casts, known, packs, record] = await Promise.all([
+    Promise.all([FARCASTER, HYPERSNAP].map((n) => recentCasts(n).catch(() => []))).then((a) => a.flat()),
+    self(env, '/api/stickers/known'),
+    env.FEEDS.get(PACKS, 'json').catch(() => null),
+    env.FEEDS.get(dayKey(today()), 'json').catch(() => null),
+  ]);
+  const register = packs ?? {};
+  const day = record ?? { seen: [], p: {} };
+  const images = { ...(known?.images ?? {}) };
+  for (const [m, p] of Object.entries(register)) for (const i of p.i ?? []) images[i] = m;
+  let registerChanged = false;
+  let lookups = 0;
+
+  // New packs: a cast linking a pack (its first caster may be its maker), or a pack seen in use
+  const learn = async (manifest, castBy) => {
+    const have = register[manifest];
+    if (have?.i && (have.o || !castBy)) return;
+    if (lookups++ >= MAX_NEW_PACKS) return;
+    const d = await describePack(env, manifest, castBy);
+    if (!d) return;
+    register[manifest] = { ...d, ...(have?.o ? { o: have.o } : {}) };
+    for (const i of d.i) images[i] = manifest;
+    registerChanged = true;
+  };
+  const seen = new Set(day.seen);
+  const fresh = casts.filter((c) => !seen.has(c.hash)).sort((a, b) => a.ts - b.ts);
+  for (const c of fresh) {
+    const links = [...c.embeds, ...(c.text.match(/https:\/\/\S+/g) ?? [])];
+    for (const l of links) {
+      const m = packLink(l);
+      if (m) await learn(m, c.fid);
+    }
+  }
+
+  let counted = false;
+  for (const c of fresh) {
+    const used = c.embeds.filter((u) => isSticker(u, images));
+    if (!used.length) continue;
+    for (const u of used) {
+      const manifest = namedPack(u) ?? images[base(u)];
+      if (!manifest) continue;
+      if (!register[manifest]) await learn(manifest, null);
+      const p = (day.p[manifest] ??= { n: 0, s: {}, u: [], c: [] });
+      p.n++;
+      p.s[base(u)] = (p.s[base(u)] ?? 0) + 1;
+      if (!p.u.includes(c.fid) && p.u.length < MAX_USERS) p.u.push(c.fid);
+      if (!p.c.some((x) => x[1] === c.hash)) p.c = [[c.fid, c.hash, c.ts], ...p.c].slice(0, MAX_CASTS);
+      p.t = Math.max(p.t ?? 0, c.ts);
+      counted = true;
+    }
+    day.seen.push(c.hash);
+  }
+  // Only casts that used a sticker need remembering (so an overlapping run doesn't count them twice)
+  if (counted) await env.FEEDS.put(dayKey(today()), JSON.stringify(day), { expirationTtl: 9 * 86400 });
+  if (registerChanged) await env.FEEDS.put(PACKS, JSON.stringify(register));
+  console.log('sticker count', JSON.stringify({ casts: fresh.length, counted, packs: Object.keys(register).length }));
+}
+
+const json = (body, maxAge) => new Response(JSON.stringify(body), { headers: { 'content-type': 'application/json', 'cache-control': `public, max-age=${maxAge}` } });
+const lastDays = (n) => [...Array(n)].map((_, i) => new Date(Date.now() - i * 86400_000).toISOString().slice(0, 10));
+
+/** GET /api/stickers/week: uses per pack over the last 7 days (for the pack page) */
+export async function stickerWeek(env, ctx) {
+  const key = new Request('https://tabbycats.party/__stickers/week');
+  const hit = await caches.default.match(key);
+  if (hit) return hit;
+  const days = await Promise.all(lastDays(7).map((d) => env.FEEDS.get(dayKey(d), 'json').catch(() => null)));
+  const packs = {};
+  for (const d of days) for (const [m, p] of Object.entries(d?.p ?? {})) packs[m] = (packs[m] ?? 0) + p.n;
+  const res = json({ packs }, 600);
+  ctx.waitUntil(caches.default.put(key, res.clone()));
+  return res;
+}
+
+/** GET /api/stickers/mine?fid=: today's uses of the packs this account made (for its Notifications) */
+export async function stickerMine(env, fid) {
+  if (!Number.isSafeInteger(fid) || fid <= 0) return json({ owner: false, packs: [] }, 60);
+  const [register, day] = await Promise.all([env.FEEDS.get(PACKS, 'json').catch(() => null), env.FEEDS.get(dayKey(today()), 'json').catch(() => null)]);
+  const owned = Object.entries(register ?? {}).filter(([, p]) => p.o === fid);
+  const packs = owned
+    .map(([m, p]) => ({ manifest: m, name: p.n, ...(day?.p?.[m] ?? { n: 0, s: {}, u: [], c: [] }) }))
+    .filter((p) => p.n > 0);
+  return json({ owner: owned.length > 0, packs }, 120);
+}

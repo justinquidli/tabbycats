@@ -34,8 +34,8 @@ async function getJson(url) {
   return r.json();
 }
 
-// Cast adds with photos in the last few minutes on one node
-async function recentPhotoCasts(node, lookBack) {
+// Cast adds with links or pictures in the last few minutes on one node (also used to count stickers)
+export async function recentCasts(node, lookBack = LOOK_BACK_BLOCKS) {
   const info = await getJson(`${node}/v1/info`);
   const out = [];
   for (const s of info.shardInfos ?? []) {
@@ -47,10 +47,11 @@ async function recentPhotoCasts(node, lookBack) {
       for (const e of events) {
         const data = e.mergeMessageBody?.message?.data;
         if (e.type !== 'HUB_EVENT_TYPE_MERGE_MESSAGE' || data?.type !== 'MESSAGE_TYPE_CAST_ADD') continue;
-        const urls = (data.castAddBody?.embeds ?? []).map((x) => x.url).filter((u) => typeof u === 'string' && (IMG.test(u) || u.includes('imagedelivery.net')));
+        const embeds = (data.castAddBody?.embeds ?? []).map((x) => x.url).filter((u) => typeof u === 'string');
+        const text = typeof data.castAddBody?.text === 'string' ? data.castAddBody.text : '';
         const hash = e.mergeMessageBody.message.hash;
         const fid = Number(data.fid);
-        if (urls.length && Number.isSafeInteger(fid) && typeof hash === 'string') out.push({ fid, hash, ts: (FC_EPOCH + data.timestamp) * 1000, urls });
+        if ((embeds.length || text.includes('https://')) && Number.isSafeInteger(fid) && typeof hash === 'string') out.push({ fid, hash, ts: (FC_EPOCH + data.timestamp) * 1000, embeds, text });
       }
       if (events.length < 1000) break;
       from = Number(events[events.length - 1].id) + 1;
@@ -76,7 +77,10 @@ async function checkBatch(env, urls) {
 
 /** Every 2 minutes: check the photos posted in the last ~2 minutes for cats, and keep the cat ones. */
 export async function scanCatPhotos(env) {
-  const found = (await Promise.all([FARCASTER, HYPERSNAP].map((n) => recentPhotoCasts(n, LOOK_BACK_BLOCKS).catch(() => [])))).flat();
+  const found = (await Promise.all([FARCASTER, HYPERSNAP].map((n) => recentCasts(n).catch(() => []))))
+    .flat()
+    .map((c) => ({ ...c, urls: c.embeds.filter((u) => (IMG.test(u) || u.includes('imagedelivery.net')) && !u.includes('sticker=v1')) }))
+    .filter((c) => c.urls.length);
   const kept = (await env.FEEDS.get(PHOTOS, 'json').catch(() => null)) ?? [];
   const known = new Set(kept.map((c) => c.hash));
   const fresh = [...new Map(found.filter((c) => !known.has(c.hash)).map((c) => [c.hash, c])).values()].slice(0, MAX_PHOTOS_PER_RUN);

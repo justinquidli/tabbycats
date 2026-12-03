@@ -8,6 +8,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Window } from './Window';
 import { ProfileHover } from './ProfileCard';
 import { resolveHandle } from './api';
+import { usePackWeek } from './stickeruse';
 
 const STORE = 'tabbycats:stickers';
 // Our own pack: the one pack that comes installed (removable like any other). Served from this
@@ -132,6 +133,12 @@ export function useSharedPack(urls: string[]): { url: string; name: string } | n
   return direct ? { url: direct, name: '' } : found;
 }
 
+// "· used 214 times this week", counted across both networks and every app
+function WeekUses({ manifestUrl }: { manifestUrl: string }) {
+  const n = usePackWeek(manifestUrl);
+  return n > 0 ? <>{` · used ${n.toLocaleString()} ${n === 1 ? 'time' : 'times'} this week`}</> : null;
+}
+
 export const openStickerPack = (manifestUrl: string) => window.dispatchEvent(new CustomEvent('tabbycats:stickerpack', { detail: manifestUrl }));
 
 export function StickerPackModal({ manifestUrl, onClose }: { manifestUrl: string; onClose: () => void }) {
@@ -162,6 +169,7 @@ export function StickerPackModal({ manifestUrl, onClose }: { manifestUrl: string
                   <PackAuthor author={pack.author} />
                 </>
               )}
+              <WeekUses manifestUrl={manifestUrl} />
             </p>
             {pack.description && <p className="shared-description">{pack.description}</p>}
             <div className="sticker-grid pack-preview">

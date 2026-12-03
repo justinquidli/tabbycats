@@ -38,7 +38,9 @@ export interface Column {
   by?: Credit; // who first made this feed, when it came from someone else's share link (kept through edits and re-shares)
   live?: { id: string; token?: string }; // a synced shared feed: with token you curate it, without you follow it
   hideReplies?: boolean;
-  threadReplies?: boolean; // Notifications: also replies deeper in threads you started
+  threadReplies?: boolean;
+  stickerUses?: boolean; // notifications: the daily count of your stickers used (on unless turned off)
+  packOwner?: boolean; // notifications: this account made a sticker pack (shows that setting) // Notifications: also replies deeper in threads you started
   hideVia?: { fid: number; name: string }[]; // apps whose casts this tab hides ("via Terminus")
   shareMode?: 'copy' | 'live'; // how this tab is shared: their own copy, or synced with yours (remembered once picked)
   strays?: { day: string; fids: number[] }; // strays: today's picks (reshuffled daily or on demand)

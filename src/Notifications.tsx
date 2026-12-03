@@ -22,6 +22,7 @@ import { ProfileHover } from './ProfileCard';
 import { openThread } from './ThreadView';
 import { watchAccount } from './firehose';
 import { FIRST_NATIVE_FID, type Source, mergeByHash, useCombinedFirehose } from './sources';
+import { type PackUses, useMyStickerUses } from './stickeruse';
 
 const OWN_CASTS = 25; // how many of your latest casts to check for likes and replies
 const PAGE = 40;
@@ -42,7 +43,8 @@ type Item =
   | { type: 'reactions'; key: string; ts: number; target: CastId; cast?: Cast; likes: Actor[]; recasts: Actor[] }
   | { type: 'follows'; key: string; ts: number; actors: Actor[] }
   | { type: 'cast'; key: string; ts: number; cast: Cast; why: Why }
-  | { type: 'treat'; key: string; ts: number; treat: ReceivedTreat };
+  | { type: 'treat'; key: string; ts: number; treat: ReceivedTreat }
+  | { type: 'stickers'; key: string; ts: number; packs: PackUses[] };
 
 interface Backlog {
   own: Cast[];
@@ -244,6 +246,71 @@ function TreatItem({ treat: t, fid }: { treat: ReceivedTreat; fid: number }) {
   );
 }
 
+// "🐾 Your stickers were used 18 times today": one card a day for accounts that made a sticker pack.
+// Tap to see the casts; "Don't show these" turns it off right there (and back on in the tab's settings).
+const netOf = (fid: number): Network => (fid >= FIRST_NATIVE_FID ? 'hypersnap' : 'farcaster');
+function StickersItem({ packs, off, onOff, onMute }: { packs: PackUses[]; off: boolean; onOff: () => void; onMute: (fid: number, username?: string) => void }) {
+  const [open, setOpen] = useState(false);
+  const total = packs.reduce((n, p) => n + p.n, 0);
+  const users = [...new Set(packs.flatMap((p) => p.u))].map((fid) => ({ fid, network: netOf(fid), ts: 0 }));
+  const per = new Map<string, number>();
+  for (const p of packs) for (const [img, n] of Object.entries(p.s)) per.set(img, (per.get(img) ?? 0) + n);
+  const top = [...per].sort((a, b) => b[1] - a[1]).slice(0, 4);
+  const ts = Math.max(...packs.map((p) => p.t ?? 0));
+  if (off)
+    return (
+      <div className="notif">
+        <div className="notif-line">🐾 Turned off. Turn it back on in this tab's settings.</div>
+      </div>
+    );
+  return (
+    <div className="notif">
+      <div className="notif-head">
+        <Faces actors={users} />
+        <time title={new Date(ts).toLocaleString()}>{timeAgo(ts)}</time>
+      </div>
+      <div className="notif-line">
+        🐾 Your stickers were used <b>{total === 1 ? 'once' : `${total} times`}</b> today{users.length > 0 && ', by '}
+        {users.length > 0 && <Who actors={users} verb="" />}
+      </div>
+      <button className="notif-stickers" onClick={() => setOpen(!open)} title={open ? 'Hide the casts' : 'See the casts'}>
+        {top.map(([img, n]) => (
+          <span key={img}>
+            <img src={img} alt="" loading="lazy" referrerPolicy="no-referrer" />×{n}
+          </span>
+        ))}
+      </button>
+      {open && <StickerCasts packs={packs} onMute={onMute} />}
+      <div className="notif-foot">
+        <button className="link" onClick={onOff}>
+          Don't show these
+        </button>
+      </div>
+    </div>
+  );
+}
+function StickerCasts({ packs, onMute }: { packs: PackUses[]; onMute: (fid: number, username?: string) => void }) {
+  const [casts, setCasts] = useState<Cast[] | null>(null);
+  useEffect(() => {
+    let live = true;
+    const ids = packs.flatMap((p) => p.c).sort((a, b) => b[2] - a[2]).slice(0, 10);
+    Promise.all(ids.map(([fid, hash]) => findCast({ fid, hash }, netOf(fid)).catch(() => null))).then((cs) => live && setCasts(cs.filter((c): c is Cast => !!c)));
+    return () => {
+      live = false;
+    };
+  }, [packs]);
+  if (!casts) return <p className="hint">Fetching the casts…</p>;
+  return (
+    <div className="notif-sticker-casts">
+      {casts.map((c) => (
+        <CastBoundary key={c.hash}>
+          <CastCard cast={c} onMute={onMute} />
+        </CastBoundary>
+      ))}
+    </div>
+  );
+}
+
 const WHY_LABEL: Record<Why, string> = { reply: '💬 Replied to you', followup: '💬 Followed up', thread: '🧵 Replied in your thread', quote: '🗨️ Quoted you', mention: '@ Mentioned you' };
 
 export function Notifications({
@@ -252,12 +319,18 @@ export function Notifications({
   muted,
   onMute,
   threads = false,
+  stickers = true,
+  onStickers,
+  onOwner,
 }: {
   source: Source;
   handle: string;
   muted: Set<string>;
   onMute: (fid: number, username?: string) => void;
   threads?: boolean;
+  stickers?: boolean;
+  onStickers?: (on: boolean) => void;
+  onOwner?: () => void;
 }) {
   const fh = useCombinedFirehose();
   const [fid, setFid] = useState<number>();
@@ -265,6 +338,12 @@ export function Notifications({
   const [error, setError] = useState('');
   const [extra, setExtra] = useState<Map<string, Cast>>(new Map()); // your older casts that got a live like
   const [limit, setLimit] = useState(PAGE);
+  const uses = useMyStickerUses(fid);
+  const [justOff, setJustOff] = useState(false);
+  useEffect(() => {
+    if (uses.owner) onOwner?.();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [uses.owner]);
 
   useEffect(() => {
     let live = true;
@@ -381,8 +460,10 @@ export function Notifications({
     }
 
     const treatItems: Item[] = treats.filter((t) => !t.from || !isMuted(t.from.fid)).map((t) => ({ type: 'treat', key: `t:${t.hash ?? t.ts}`, ts: t.ts, treat: t }));
-    return [...groups.values(), ...castItems.values(), ...days.values(), ...treatItems].sort((a, b) => b.ts - a.ts);
-  }, [fid, backlog, liveActions, fh.casts, fh.removed, muted, source, ownByHash, extra, treats, threads]);
+    const stickerItems: Item[] =
+      (stickers || justOff) && uses.packs.length ? [{ type: 'stickers', key: 's:today', ts: Math.max(...uses.packs.map((p) => p.t ?? 0)), packs: uses.packs }] : [];
+    return [...groups.values(), ...castItems.values(), ...days.values(), ...treatItems, ...stickerItems].sort((a, b) => b.ts - a.ts);
+  }, [fid, backlog, liveActions, fh.casts, fh.removed, muted, source, ownByHash, extra, treats, threads, stickers, justOff, uses.packs]);
 
   if (error) return <div className="empty error">{error}</div>;
   if (!backlog) return <div className="empty">Sniffing out who's been talking to you…</div>;
@@ -395,6 +476,16 @@ export function Notifications({
             <ReactionsItem item={it} />
           ) : it.type === 'follows' ? (
             <FollowsItem item={it} />
+          ) : it.type === 'stickers' ? (
+            <StickersItem
+              packs={it.packs}
+              off={!stickers}
+              onMute={onMute}
+              onOff={() => {
+                setJustOff(true);
+                onStickers?.(false);
+              }}
+            />
           ) : it.type === 'treat' ? (
             <TreatItem treat={it.treat} fid={fid!} />
           ) : (
