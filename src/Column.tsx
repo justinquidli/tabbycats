@@ -1160,7 +1160,7 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
               <p>
                 🔒 Synced with {col.by ? <CuratorName by={col.by} /> : 'the curator'}'s list, so it updates whenever they edit it.
               </p>
-              <button className="btn-quiet" onClick={() => confirm(`Make "${col.name}" your own? It stops following the curator's changes, and you can edit it however you like.`) && onChange({ live: undefined, remote: undefined, shareMode: 'live' })}>
+              <button className="btn-quiet" onClick={() => confirm(`Make "${col.name}" your own? It stops following the curator's changes, and you can edit it however you like.`) && onChange({ live: undefined, remote: undefined, from: undefined, shareMode: 'live' })}>
                 ✂️ Make it my own to edit
               </button>
             </div>
