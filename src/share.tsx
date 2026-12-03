@@ -106,7 +106,10 @@ export async function fetchSharedFeedById(id: string): Promise<SharedFeed | null
 // (and is listed under your account for any app: tabbycats.party/api/lists?curator=<fid>). Done again
 // whenever the contents change; quietly, and nothing breaks if it fails.
 const CLAIMED = 'tabbycats:claimed'; // "<id> <contentHash>" already signed
-export async function claimShared(url: string, account: { fid: number; signer: string } | undefined) {
+// After an edit, storage takes up to about a minute to show the new version everywhere: wait that long
+// before signing (`afterEdit`), and if the server still had the old version, try once more a minute later.
+export async function claimShared(url: string, account: { fid: number; signer: string } | undefined, afterEdit = false, retried = false): Promise<void> {
+  if (afterEdit && !retried) await new Promise((r) => setTimeout(r, 65_000));
   const id = sharedFeedId(url);
   if (!id || !account) return;
   try {
@@ -129,6 +132,7 @@ export async function claimShared(url: string, account: { fid: number; signer: s
     const hex = (b: Uint8Array) => '0x' + [...b].map((x) => x.toString(16).padStart(2, '0')).join('');
     const r = await fetch('/api/lists/claim', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id, fid: account.fid, signer: hex(signer.pub), at, contentHash, signature: hex(sig) }) });
     if (r.ok) localStorage.setItem(CLAIMED, JSON.stringify([`${id} ${contentHash}`, ...done].slice(0, 300)));
+    else if (r.status === 409 && !retried) setTimeout(() => void claimShared(url, account, true, true), 60_000); // the list moved on while signing
   } catch {
     /* try again next time */
   }

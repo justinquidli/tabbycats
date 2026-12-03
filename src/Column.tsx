@@ -795,7 +795,7 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
       const ok = await syncLiveFeed(credited);
       if (!ok) setTimeout(() => syncLiveFeed(credited), 20000); // one retry
       // Your list's contents changed: sign the new version, so its proof keeps matching
-      else if (account && credited.by?.fid === account.fid && col.live) void claimShared(`https://tabbycats.party/f/${col.live.id}`, account);
+      else if (account && credited.by?.fid === account.fid && col.live) void claimShared(`https://tabbycats.party/f/${col.live.id}`, account, true);
     }, 4000);
     return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
