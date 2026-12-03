@@ -249,7 +249,7 @@ function TreatItem({ treat: t, fid }: { treat: ReceivedTreat; fid: number }) {
 // "🐾 Your stickers were used 18 times today": one card a day for accounts that made a sticker pack.
 // Tap to see the casts; "Don't show these" turns it off right there (and back on in the tab's settings).
 const netOf = (fid: number): Network => (fid >= FIRST_NATIVE_FID ? 'hypersnap' : 'farcaster');
-function StickersItem({ packs, off, onOff, onMute }: { packs: PackUses[]; off: boolean; onOff: () => void; onMute: (fid: number, username?: string) => void }) {
+function StickersItem({ packs, off, onOff, onMute, pinned, onPin }: { packs: PackUses[]; off: boolean; onOff: () => void; onMute: (fid: number, username?: string) => void; pinned: boolean; onPin?: (on: boolean) => void }) {
   const [open, setOpen] = useState(false);
   const total = packs.reduce((n, p) => n + p.n, 0);
   const per = new Map<string, number>();
@@ -269,7 +269,14 @@ function StickersItem({ packs, off, onOff, onMute }: { packs: PackUses[]; off: b
         <div className="notif-line">
           🐾 Your stickers were used <b>{total === 1 ? 'once' : `${total} times`}</b> today
         </div>
-        <time title={new Date(ts).toLocaleString()}>{timeAgo(ts)}</time>
+        <span className="notif-head-end">
+          <time title={new Date(ts).toLocaleString()}>{timeAgo(ts)}</time>
+          {onPin && (
+            <button className={pinned ? 'notif-pin on' : 'notif-pin'} onClick={() => onPin(!pinned)} title={pinned ? 'Unpin' : 'Pin to the top'} aria-label={pinned ? 'Unpin' : 'Pin to the top'} aria-pressed={pinned}>
+              📌
+            </button>
+          )}
+        </span>
       </div>
       <button className="notif-stickers" onClick={() => setOpen(!open)} title={open ? 'Hide the casts' : 'See the casts'}>
         {top.map(([img, n]) => (
@@ -320,6 +327,7 @@ export function Notifications({
   stickers = true,
   pinStickers = false,
   onStickers,
+  onPinStickers,
   onOwner,
 }: {
   source: Source;
@@ -330,6 +338,7 @@ export function Notifications({
   stickers?: boolean;
   pinStickers?: boolean;
   onStickers?: (on: boolean) => void;
+  onPinStickers?: (on: boolean) => void;
   onOwner?: () => void;
 }) {
   const fh = useCombinedFirehose();
@@ -482,6 +491,8 @@ export function Notifications({
             <StickersItem
               packs={it.packs}
               off={!stickers}
+              pinned={pinStickers}
+              onPin={onPinStickers}
               onMute={onMute}
               onOff={() => {
                 setJustOff(true);
