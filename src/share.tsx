@@ -102,6 +102,33 @@ export async function fetchSharedFeedById(id: string): Promise<SharedFeed | null
   }
 }
 
+// Prove a list you shared is yours (signed with your posting key), so it's listed under your account for
+// any app (tabbycats.party/api/lists?curator=<fid>). Once per list, quietly; nothing changes if it fails.
+const CLAIMED = 'tabbycats:claimed';
+export async function claimShared(url: string, account: { fid: number; signer: string } | undefined) {
+  const id = sharedFeedId(url);
+  if (!id || !account) return;
+  let done: string[] = [];
+  try {
+    done = JSON.parse(localStorage.getItem(CLAIMED) ?? '[]');
+  } catch {
+    /* start over */
+  }
+  if (done.includes(id)) return;
+  try {
+    const { getSigner } = await import('./vault');
+    const signer = await getSigner(account.signer);
+    if (!signer) return;
+    const at = new Date().toISOString();
+    const sig = await signer.sign(new TextEncoder().encode(`TabbyCats: list ${id} is by account ${account.fid} (${at})`));
+    const hex = (b: Uint8Array) => '0x' + [...b].map((x) => x.toString(16).padStart(2, '0')).join('');
+    const r = await fetch('/api/lists/claim', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id, fid: account.fid, signer: hex(signer.pub), at, signature: hex(sig) }) });
+    if (r.ok) localStorage.setItem(CLAIMED, JSON.stringify([id, ...done].slice(0, 300)));
+  } catch {
+    /* try again next time it's shared */
+  }
+}
+
 /** Any list link: a TabbyCats share link, or another app's portable list (its .json, or a page naming it) */
 export async function fetchListByLink(href: string): Promise<SharedFeed | null> {
   const id = sharedFeedId(href.trim());

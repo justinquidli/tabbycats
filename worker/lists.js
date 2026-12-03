@@ -4,6 +4,9 @@
 //  - Any app can host lists on its own domain the same way; TabbyCats adds a list from any such link.
 // See "Portable lists" in the README.
 import { publicUrl } from './unfurl.js';
+import { ed25519 } from '@noble/curves/ed25519.js';
+import { keyActive } from './tips.js';
+import { spendWrites } from './budget.js';
 
 const TYPE = 'application/farcaster-list+json';
 const MAX_BYTES = 256 * 1024;
@@ -25,6 +28,7 @@ export function toPortable(id, f) {
     ...(keywords ? { words: f.w } : {}),
     ...(f.o?.length ? { only: f.o } : {}),
     ...(curator ? { curator } : {}),
+    ...(curator && f.v === curator.fid ? { verified: true } : {}), // the curator proved it's theirs (signed with their key)
     synced: !!f.live, // this address always has the curator's latest version
     url: `https://tabbycats.party/f/${id}`,
   };
@@ -116,4 +120,49 @@ export async function importList(env, raw) {
   } catch (e) {
     return reply({ error: e instanceof SyntaxError ? "That link isn't a list" : (e.message ?? "Couldn't read that list") }, 400);
   }
+}
+
+// ── Lists by curator ───────────────────────────────────────────────────────────────────────────
+// So an account's lists can follow it to any app: sign in anywhere, and that app can ask TabbyCats
+// "what has fid N shared?". A list is only listed under an account that proved it's theirs: the
+// curator signs "this list is mine" with one of their posting keys, the same proof Treats use.
+
+export const CLAIM_MESSAGE = (id, fid, at) => `TabbyCats: list ${id} is by account ${fid} (${at})`;
+const byKey = (fid) => `lists:${fid}`;
+const hexBytes = (h) => Uint8Array.from(h.slice(2).match(/../g).map((b) => parseInt(b, 16)));
+
+/** POST /api/lists/claim { id, fid, signer, at, signature } */
+export async function claimList(request, env) {
+  const reply = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
+  const b = await request.json().catch(() => null);
+  const id = String(b?.id ?? '');
+  const fid = Number(b?.fid);
+  const signer = String(b?.signer ?? '').toLowerCase();
+  const at = String(b?.at ?? '');
+  const sig = String(b?.signature ?? '');
+  if (!/^[A-Za-z0-9]{8}$/.test(id) || !Number.isSafeInteger(fid) || fid <= 0 || !/^0x[0-9a-f]{64}$/.test(signer) || !/^0x[0-9a-f]{128}$/i.test(sig)) return reply({ error: 'Bad request' }, 400);
+  if (!(Math.abs(Date.now() - Date.parse(at)) < 10 * 60 * 1000)) return reply({ error: 'That took too long. Try again.' }, 400);
+  if (!ed25519.verify(hexBytes(sig), new TextEncoder().encode(CLAIM_MESSAGE(id, fid, at)), hexBytes(signer), { zip215: false })) return reply({ error: "That signature didn't check out." }, 403);
+  const raw = await env.FEEDS.get(id);
+  if (!raw) return reply({ error: 'No list here' }, 404);
+  const f = JSON.parse(raw);
+  // Only the credited curator can claim it (someone re-sharing a copy keeps the original curator's credit)
+  if (!Array.isArray(f.by) || Number(f.by[1]) !== fid) return reply({ error: "That list credits someone else." }, 403);
+  if (f.v === fid) return reply({ ok: true });
+  if (!(await keyActive(fid, signer))) return reply({ error: "That key isn't this account's." }, 403);
+  if (!(await spendWrites(request, 2))) return reply({ error: "TabbyCats has hit today's limit for this. Try again tomorrow." }, 429);
+  const ids = JSON.parse((await env.FEEDS.get(byKey(fid))) ?? '[]');
+  await Promise.all([env.FEEDS.put(id, JSON.stringify({ ...f, v: fid })), env.FEEDS.put(byKey(fid), JSON.stringify([id, ...ids.filter((x) => x !== id)].slice(0, 200)))]);
+  return reply({ ok: true });
+}
+
+/** GET /api/lists?curator=<fid>: the lists an account has shared (and proved are theirs), open to any app */
+export async function listsBy(env, fid) {
+  const headers = { 'content-type': 'application/json', 'access-control-allow-origin': '*', 'cache-control': 'public, max-age=60' };
+  if (!Number.isSafeInteger(fid) || fid <= 0) return new Response(JSON.stringify({ error: 'Add ?curator=<fid>' }), { status: 400, headers });
+  const ids = JSON.parse((await env.FEEDS.get(byKey(fid))) ?? '[]');
+  const lists = (await Promise.all(ids.map(async (id) => [id, JSON.parse((await env.FEEDS.get(id)) ?? 'null')])))
+    .filter(([, f]) => f && f.v === fid)
+    .map(([id, f]) => toPortable(id, f));
+  return new Response(JSON.stringify({ curator: fid, lists }), { headers });
 }

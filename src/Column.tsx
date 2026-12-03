@@ -15,7 +15,7 @@ import { useViaFor, viaOf } from './via';
 import { MAX_WORDS, cleanWords, describeWords, keywordMatcher } from './keywords';
 import { notePosts, pickAccounts } from './activity';
 import { Notifications } from './Notifications';
-import { fetchListByLink, fetchLiveFeed, liveShareLink, shareLink, syncLiveFeed } from './share';
+import { claimShared, fetchListByLink, fetchLiveFeed, liveShareLink, shareLink, syncLiveFeed } from './share';
 
 const MAX_HISTORY_FIDS = 300;
 const PAGE = 50;
@@ -765,6 +765,8 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
       setEditing(true); // the error shows in settings
       return;
     }
+    // Your own list: prove it's yours, so other apps can find it under your account
+    if (!channelShare && !col.remote && account && credited.by?.fid === account.fid) void claimShared(url, account);
     try {
       const live = following || mode === 'live';
       if (navigator.share && matchMedia('(pointer: coarse)').matches) {

@@ -7,7 +7,7 @@ import { noteFarcasterSignin, noteSignin, signinRace } from './signins.js';
 import { spendWrites } from './budget.js';
 import { catPics } from './catpics.js';
 import { knownStickers, stickerDirectory, stickerPack } from './stickers.js';
-import { alternateLink, importList, listJson } from './lists.js';
+import { alternateLink, claimList, importList, listJson, listsBy } from './lists.js';
 import { countStickers, stickerMine, stickerUsesPublic, stickerWeek } from './stickeruse.js';
 import { latestLinks, topLinks } from './links.js';
 import { castPreview } from './casts.js';
@@ -524,6 +524,13 @@ export default {
     // Portable lists: any shared list as JSON, open to every app (see worker/lists.js)
     const listLink = url.pathname.match(/^\/f\/([A-Za-z0-9]{8})\.json$/);
     if (request.method === 'GET' && listLink && FEED_ID.test(listLink[1])) return listJson(env, listLink[1]);
+    if (request.method === 'GET' && url.pathname === '/api/lists') return listsBy(env, Number(url.searchParams.get('curator')));
+    if (request.method === 'POST' && url.pathname === '/api/lists/claim') {
+      if (request.headers.get('origin') !== `https://${CANONICAL}`) return json({ error: 'Forbidden' }, 403);
+      const ip = request.headers.get('cf-connecting-ip') ?? 'unknown';
+      if (env.SHARE_LIMIT && !(await env.SHARE_LIMIT.limit({ key: ip })).success) return json({ error: 'Slow down a little' }, 429);
+      return claimList(request, env);
+    }
     if (request.method === 'GET' && url.pathname === '/api/lists/import') {
       if (request.headers.get('sec-fetch-site') !== 'same-origin') return json({ error: 'Forbidden' }, 403);
       const ip = request.headers.get('cf-connecting-ip') ?? 'unknown';

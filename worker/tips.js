@@ -443,7 +443,7 @@ async function recordTreats(env, key, fids, { chainId, units, token, hash, body,
 // The account's own received treats. The page proves it's that account by signing with one of its
 // posting keys, which must be active for the fid on Farcaster or Hypersnap.
 const TREATS_MESSAGE = (fid, at) => `TabbyCats: show the treats sent to account ${fid} (${at})`;
-async function keyActive(fid, signer) {
+export async function keyActive(fid, signer) {
   const checks = [
     // The hub returns every onchain key event for the fid (it ignores a signer filter): the key counts
     // if its latest event is an add (not a later removal)
@@ -471,7 +471,7 @@ export async function receivedTreats(request, env) {
   if (!Number.isSafeInteger(fid) || fid <= 0 || !/^0x[0-9a-f]{64}$/.test(signer) || !/^0x[0-9a-f]{128}$/i.test(sig)) return reply({ error: 'Bad request' }, 400);
   if (!(Math.abs(Date.now() - Date.parse(at)) < 10 * 60 * 1000)) return reply({ error: 'That took too long. Try again.' }, 400);
   const hex = (h) => Uint8Array.from(h.slice(2).match(/../g).map((b) => parseInt(b, 16)));
-  if (!ed25519.verify(hex(sig), new TextEncoder().encode(TREATS_MESSAGE(fid, at)), hex(signer))) return reply({ error: "That signature didn't check out." }, 403);
+  if (!ed25519.verify(hex(sig), new TextEncoder().encode(TREATS_MESSAGE(fid, at)), hex(signer), { zip215: false })) return reply({ error: "That signature didn't check out." }, 403);
   if (!(await keyActive(fid, signer))) return reply({ error: "That key isn't this account's." }, 403);
   const cutoff = Date.now() - TREATS_TTL * 1000;
   const list = JSON.parse((await env.FEEDS.get(`treats:${fid}`)) ?? '[]').filter((t) => t.ts > cutoff);

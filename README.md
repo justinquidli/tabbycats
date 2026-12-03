@@ -116,6 +116,15 @@ Only `format`, `version`, `name` and `accounts` are needed; ignore anything you 
 
 **Adding one in TabbyCats.** Create a new tab → List from a link → paste any list link: a TabbyCats one, another app's page with the tag, or the `.json` itself. The list stays in step with its link, credits its curator (with a Treat), and "Make it my own" turns it into your own copy.
 
+**An account's lists, in any app.** When you share a list from TabbyCats, it's signed with your posting key to prove it's yours (the same proof Treats use), so any app can show your lists when you sign in:
+
+```
+GET https://tabbycats.party/api/lists?curator=<fid>
+→ { "curator": 8004, "lists": [ { "format": "farcaster-list", "verified": true, … }, … ] }
+```
+
+Only lists the account shared and proved are listed; tabs you never shared stay in your browser.
+
 **Sample code** (add a list by link in your app):
 
 ```js
