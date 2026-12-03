@@ -151,6 +151,29 @@ function Mention({ network, fid }: { network: Network; fid: number }) {
   );
 }
 
+// The cast's text with its @mentions put back (they're stored apart from the text, as byte offsets);
+// plain names here, for previews inside buttons and chips
+export function TextWithNames({ cast }: { cast: Cast }) {
+  const parts = useMemo(() => {
+    if (!cast.mentions.length) return [cast.text];
+    const bytes = new TextEncoder().encode(cast.text);
+    const dec = new TextDecoder();
+    const out: (string | number)[] = [];
+    let last = 0;
+    cast.mentionsPositions.forEach((pos, i) => {
+      out.push(dec.decode(bytes.slice(last, pos)), cast.mentions[i]);
+      last = pos;
+    });
+    out.push(dec.decode(bytes.slice(last)));
+    return out;
+  }, [cast]);
+  return <>{parts.map((p, i) => (typeof p === 'number' ? <NameAt key={i} network={cast.network} fid={p} /> : p))}</>;
+}
+function NameAt({ network, fid }: { network: Cast['network']; fid: number }) {
+  const p = useProfile(network, fid);
+  return <>@{p?.username ?? `fid:${fid}`}</>;
+}
+
 export function CastText({ cast, clamp }: { cast: Cast; clamp?: boolean }) {
   // Mentions are stored as UTF-8 byte offsets into the text.
   const segments = useMemo(() => {
@@ -788,7 +811,7 @@ function QuoteChip({ network, id, fallback }: { network: Network; id: { fid: num
       title="Open the quoted cast"
     >
       💬 <b>@{p?.username ?? '…'}</b>
-      <span>{quoted ? quoted.text || 'a cast' : '…'}</span>
+      <span>{quoted ? (quoted.text ? <TextWithNames cast={quoted} /> : 'a cast') : '…'}</span>
     </button>
   );
 }

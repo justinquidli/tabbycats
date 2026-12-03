@@ -16,7 +16,7 @@ import {
   getReplies,
   resolveHandle,
 } from './api';
-import { CastBoundary, CastCard, findCast, timeAgo, useProfile } from './CastCard';
+import { CastBoundary, CastCard, TextWithNames, findCast, timeAgo, useProfile } from './CastCard';
 import { type ReceivedTreat, treatAmount, treatTxLink, useReceivedTreats } from './tips';
 import { ProfileHover } from './ProfileCard';
 import { openThread } from './ThreadView';
@@ -183,7 +183,7 @@ function OwnCast({ cast }: { cast: Cast }) {
   return (
     <>
       {src && <img className={sticker ? 'notif-thumb sticker' : 'notif-thumb'} src={src} alt="" loading="lazy" referrerPolicy="no-referrer" />}
-      {cast.text || (src ? (sticker ? 'Your sticker' : 'Your picture') : cast.embeds.length ? '📎 (a cast with attachments)' : '…')}
+      {cast.text ? <TextWithNames cast={cast} /> : src ? (sticker ? 'Your sticker' : 'Your picture') : cast.embeds.length ? '📎 (a cast with attachments)' : '…'}
     </>
   );
 }
