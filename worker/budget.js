@@ -7,7 +7,7 @@ const PER_IP = 60; // a busy real day: a few shares, sign-ins and treats to a gr
 const PER_LOCATION = 800; // leaves room under 1,000 for the daily channel refresh
 
 const day = () => new Date().toISOString().slice(0, 10);
-const slot = (name) => new Request(`https://tabbycats.party/__writes/${day()}/${encodeURIComponent(name)}`);
+const slot = (name) => new Request(`https://tabbycats.party/__writes2/${day()}/${encodeURIComponent(name)}`); // (2: counters restarted on 2026-12-03 after a day of testing)
 
 async function read(req) {
   const hit = await caches.default.match(req);
