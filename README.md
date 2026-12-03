@@ -91,7 +91,7 @@ Use the pack link exactly as the pack is published (its `.json`, or for Quilcast
 
 ## Portable lists, for any app
 
-**Status: community draft (caster-list v1).** Comments and changes welcome before other apps ship it; once they do, breaking changes get a new version number.
+**Status: community draft (caster-list v1).** Comments and changes welcome before other apps ship it; once they do, breaking changes get a new version number. **Feedback:** open an issue on this repo or reply to [@ahn.eth](https://farcaster.xyz/ahn.eth). **The format itself is public domain ([CC0](https://creativecommons.org/publicdomain/zero/1.0/)):** use it, extend it, no attribution needed.
 
 A list of accounts (or words) that any Farcaster or Hypersnap app can read, host and add, with no key and no sign-up (`worker/lists.js`). The link people already share is the list.
 
