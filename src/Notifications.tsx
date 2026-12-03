@@ -259,7 +259,7 @@ function whereUsed(apps: Map<string, number>, total: number): string {
   if (n / total >= 0.6) return `, mostly in ${top}`;
   const names = named.slice(0, 3).map(([a]) => a);
   const more = named.length > 3 || apps.has('Other');
-  return `, in ${names.length > 1 && !more ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : `${names.join(', ')}${more ? ' and elsewhere' : ''}`}`;
+  return `, in ${names.length > 1 && !more ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}` : `${names.join(', ')}${more ? ' and elsewhere' : ''}`}`;
 }
 
 function StickersItem({ packs, off, onOff, pinned, onPin }: { packs: PackUses[]; off: boolean; onOff: () => void; pinned: boolean; onPin?: (on: boolean) => void }) {
