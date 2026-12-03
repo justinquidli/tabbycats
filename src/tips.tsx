@@ -308,16 +308,16 @@ export function TipHost() {
   return fid === null ? null : createPortal(<TipModal fid={fid} onClose={() => setFid(null)} />, document.body);
 }
 
-export function TipButton({ fid, cast, className = '' }: { fid: number; cast?: Cast; className?: string }) {
+export function TipButton({ fid, cast, className = '', label = '🐟 Treat', onOpen }: { fid: number; cast?: Cast; className?: string; label?: string; onOpen?: () => void }) {
   const [open, setOpen] = useState(false);
   const { accounts } = useWrite();
   if (Object.values(accounts).some((a) => a?.fid === fid)) return null; // not yourself
   return (
     <>
       <button className={className} title="Send a treat" onClick={() => setOpen(true)}>
-        🐟 Treat
+        {label}
       </button>
-      {open && createPortal(<TipModal fid={fid} cast={cast} onClose={() => setOpen(false)} />, document.body)}
+      {open && createPortal(<TipModal fid={fid} cast={cast} onClose={() => (setOpen(false), onOpen?.())} />, document.body)}
     </>
   );
 }

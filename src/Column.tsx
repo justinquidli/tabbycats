@@ -590,9 +590,37 @@ export function about(col: Column): string {
 
 // "Paw-picked by" for feeds from someone else's share link. The name shown is the one the network
 // has for that fid (a link's own name could be made up, and the Tip button pays that fid).
-function Credit({ by }: { by: NonNullable<Column['by']> }) {
+// After a few days with someone's list, once: "Enjoying @x's picks?" with a Treat. Then the usual credit line.
+const ASK_AFTER = 3 * 86400_000;
+function Credit({ by, col, onChange }: { by: NonNullable<Column['by']>; col: Column; onChange: (patch: Partial<Column>) => void }) {
   const p = useProfile(by.network, by.fid);
   const name = p?.username; // never the name saved from the link
+  const { accounts } = useWrite();
+  const mine = Object.values(accounts).some((a) => a?.fid === by.fid);
+  useEffect(() => {
+    if (!col.addedAt) onChange({ addedAt: Date.now() }); // tabs added before this was kept: start counting now
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [col.addedAt]);
+  const ask = !mine && !col.curatorAsked && !!col.addedAt && Date.now() - col.addedAt > ASK_AFTER;
+  const done = () => onChange({ curatorAsked: true });
+  if (ask)
+    return (
+      <div className="col-credit curator-ask">
+        <span className="curator-ask-text">
+          🐾 Enjoying{' '}
+          <ProfileHover network={by.network} fid={by.fid}>
+            <span className="credit-name">@{name ?? `fid:${by.fid}`}</span>
+          </ProfileHover>
+          's picks? A treat says thanks.
+        </span>
+        <span className="curator-ask-actions">
+          <TipButton className="btn small" fid={by.fid} label="🐟 Treat them" onOpen={done} />
+          <button className="link" onClick={done}>
+            Not now
+          </button>
+        </span>
+      </div>
+    );
   return (
     <div className="col-credit">
       🐾 Paw-picked by{' '}
@@ -1044,7 +1072,7 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
         )}
       </header>
 
-      {col.by && !preview && <Credit by={col.by} />}
+      {col.by && !preview && <Credit by={col.by} col={col} onChange={onChange} />}
 
       {editing && !preview && (
         <div className="col-settings">

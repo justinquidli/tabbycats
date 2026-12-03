@@ -547,6 +547,7 @@ export default function App() {
               // credit whoever made it (unless that's you)
               ...(incoming.by && incoming.by.fid !== (accounts[incoming.by.network]?.fid ?? -1) ? { by: incoming.by } : {}),
               ...(incoming.live ? { live: { id: incoming.live } } : {}),
+              addedAt: Date.now(),
             };
             setJustAdded(col.id);
             track('share_added', state.onboarded ? '' : 'new');

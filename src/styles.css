@@ -4376,3 +4376,23 @@ html.black-cat article {
   100% { opacity: 0; visibility: hidden; }
 }
 .make-own { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; margin-top: 8px; }
+/* The one-time "Enjoying @x's picks?" ask, in place of the credit line */
+.col-credit.curator-ask {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 10px;
+  margin: 8px 10px 4px;
+  padding: 9px 12px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--card);
+  box-shadow: 0 1px 0 var(--light-orange);
+  font-size: 13px;
+  color: var(--ink);
+  animation: curator-ask 0.35s ease;
+}
+.curator-ask-actions { display: flex; align-items: center; gap: 10px; margin-left: auto; }
+.curator-ask .link { font-size: 12px; color: var(--dark-orange); }
+@keyframes curator-ask { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }

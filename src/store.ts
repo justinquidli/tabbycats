@@ -41,7 +41,9 @@ export interface Column {
   threadReplies?: boolean;
   stickerUses?: boolean; // notifications: the daily count of your stickers used (on unless turned off)
   stickerPin?: boolean; // notifications: today's sticker count stays on top (pinned unless unpinned)
-  packOwner?: boolean; // notifications: this account made a sticker pack (shows that setting) // Notifications: also replies deeper in threads you started
+  packOwner?: boolean;
+  addedAt?: number; // shared tabs: when it joined this board (for the one-time "treat the curator" ask)
+  curatorAsked?: boolean; // shared tabs: that ask has been shown and answered // notifications: this account made a sticker pack (shows that setting) // Notifications: also replies deeper in threads you started
   hideVia?: { fid: number; name: string }[]; // apps whose casts this tab hides ("via Terminus")
   shareMode?: 'copy' | 'live'; // how this tab is shared: their own copy, or synced with yours (remembered once picked)
   strays?: { day: string; fids: number[] }; // strays: today's picks (reshuffled daily or on demand)
