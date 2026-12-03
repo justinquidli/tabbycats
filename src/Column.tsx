@@ -893,6 +893,7 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
         onMute={onMute}
         threads={!!col.threadReplies}
         stickers={col.stickerUses !== false}
+        pinStickers={!!col.stickerPin}
         onStickers={(on) => onChange({ stickerUses: on })}
         onOwner={() => !col.packOwner && onChange({ packOwner: true })}
       />
@@ -1063,6 +1064,12 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
             <label className="check">
               <input type="checkbox" checked={col.stickerUses !== false} onChange={(e) => onChange({ stickerUses: e.target.checked })} />
               Daily count of your stickers used
+            </label>
+          )}
+          {col.kind === 'notifications' && col.packOwner && col.stickerUses !== false && (
+            <label className="check">
+              <input type="checkbox" checked={!!col.stickerPin} onChange={(e) => onChange({ stickerPin: e.target.checked })} />
+              Keep it on top
             </label>
           )}
           <label className="check">

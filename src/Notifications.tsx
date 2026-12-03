@@ -252,7 +252,6 @@ const netOf = (fid: number): Network => (fid >= FIRST_NATIVE_FID ? 'hypersnap' :
 function StickersItem({ packs, off, onOff, onMute }: { packs: PackUses[]; off: boolean; onOff: () => void; onMute: (fid: number, username?: string) => void }) {
   const [open, setOpen] = useState(false);
   const total = packs.reduce((n, p) => n + p.n, 0);
-  const users = [...new Set(packs.flatMap((p) => p.u))].map((fid) => ({ fid, network: netOf(fid), ts: 0 }));
   const per = new Map<string, number>();
   for (const p of packs) for (const [img, n] of Object.entries(p.s)) per.set(img, (per.get(img) ?? 0) + n);
   const top = [...per].sort((a, b) => b[1] - a[1]).slice(0, 4);
@@ -265,13 +264,12 @@ function StickersItem({ packs, off, onOff, onMute }: { packs: PackUses[]; off: b
     );
   return (
     <div className="notif">
+      {/* No names: a sticker is aimed at someone else, not at its maker (the casts are a tap away) */}
       <div className="notif-head">
-        <Faces actors={users} />
+        <div className="notif-line">
+          🐾 Your stickers were used <b>{total === 1 ? 'once' : `${total} times`}</b> today
+        </div>
         <time title={new Date(ts).toLocaleString()}>{timeAgo(ts)}</time>
-      </div>
-      <div className="notif-line">
-        🐾 Your stickers were used <b>{total === 1 ? 'once' : `${total} times`}</b> today{users.length > 0 && ', by '}
-        {users.length > 0 && <Who actors={users} verb="" />}
       </div>
       <button className="notif-stickers" onClick={() => setOpen(!open)} title={open ? 'Hide the casts' : 'See the casts'}>
         {top.map(([img, n]) => (
@@ -320,6 +318,7 @@ export function Notifications({
   onMute,
   threads = false,
   stickers = true,
+  pinStickers = false,
   onStickers,
   onOwner,
 }: {
@@ -329,6 +328,7 @@ export function Notifications({
   onMute: (fid: number, username?: string) => void;
   threads?: boolean;
   stickers?: boolean;
+  pinStickers?: boolean;
   onStickers?: (on: boolean) => void;
   onOwner?: () => void;
 }) {
@@ -462,9 +462,10 @@ export function Notifications({
     const treatItems: Item[] = treats.filter((t) => !t.from || !isMuted(t.from.fid)).map((t) => ({ type: 'treat', key: `t:${t.hash ?? t.ts}`, ts: t.ts, treat: t }));
     const stickerItems: Item[] =
       (stickers || justOff) && uses.packs.length ? [{ type: 'stickers', key: 's:today', ts: Math.max(...uses.packs.map((p) => p.t ?? 0)), packs: uses.packs }] : [];
-    // Today's sticker card is a summary of the day: it stays on top
-    return [...stickerItems, ...[...groups.values(), ...castItems.values(), ...days.values(), ...treatItems].sort((a, b) => b.ts - a.ts)];
-  }, [fid, backlog, liveActions, fh.casts, fh.removed, muted, source, ownByHash, extra, treats, threads, stickers, justOff, uses.packs]);
+    const rest = [...groups.values(), ...castItems.values(), ...days.values(), ...treatItems];
+    // Today's sticker card sits by its latest use, or on top if the tab is set to keep it there
+    return pinStickers ? [...stickerItems, ...rest.sort((a, b) => b.ts - a.ts)] : [...rest, ...stickerItems].sort((a, b) => b.ts - a.ts);
+  }, [pinStickers, fid, backlog, liveActions, fh.casts, fh.removed, muted, source, ownByHash, extra, treats, threads, stickers, justOff, uses.packs]);
 
   if (error) return <div className="empty error">{error}</div>;
   if (!backlog) return <div className="empty">Sniffing out who's been talking to you…</div>;
