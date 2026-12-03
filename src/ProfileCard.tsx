@@ -101,15 +101,18 @@ function ProfileCard({ network, fid, onMute }: { network: Network; fid: number; 
           {p?.username && <span className="handle">@{p.username}</span>}
           <FollowsYou fid={fid} quiet />
         </div>
-        <FollowButton fid={fid} className="btn small" />
       </div>
       {card === undefined && <p className="hint">…</p>}
       {card?.bio && <p className="profile-card-bio">{card.bio}</p>}
-      {card && (
-        <p className="profile-card-counts">
-          <b>{count(card.following)}</b> following · <b>{count(card.followers)}</b> followers
-        </p>
-      )}
+      {/* Follow sits with the counts, so the name and handle get the card's full width */}
+      <div className="profile-card-follow">
+        {card && (
+          <p className="profile-card-counts">
+            <b>{count(card.following)}</b> following · <b>{count(card.followers)}</b> {card.followers === 1 ? 'follower' : 'followers'}
+          </p>
+        )}
+        <FollowButton fid={fid} className="btn small" />
+      </div>
       <div className="profile-card-links">
         <a
           href={link}
