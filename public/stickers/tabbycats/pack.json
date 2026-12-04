@@ -235,6 +235,68 @@
         "hopping",
         "beach"
       ]
+    },
+    {
+      "id": "nya",
+      "name": "にゃー！",
+      "alt": "A happy cat saying にゃー！ (meow in Japanese) on a red banner",
+      "url": "https://tabbycats.party/stickers/tabbycats/nya.png?v=3",
+      "mimeType": "image/png",
+      "width": 200,
+      "height": 200,
+      "sha256": "cf93c48b1a0cff5031e07449568187fb27b3e58bf092b613e9adfead5639d4a6",
+      "tags": [
+        "nya",
+        "nyaa",
+        "にゃー",
+        "にゃん",
+        "猫",
+        "japan",
+        "japanese",
+        "日本",
+        "meow",
+        "hi"
+      ]
+    },
+    {
+      "id": "yaong",
+      "name": "야옹!",
+      "alt": "A grinning cat saying 야옹! (meow in Korean) on a blue and red banner",
+      "url": "https://tabbycats.party/stickers/tabbycats/yaong.png?v=3",
+      "mimeType": "image/png",
+      "width": 200,
+      "height": 200,
+      "sha256": "d66e9dca84c02470a439418e2509edcea3eccc8b499a0dd630c47a08cf9deee3",
+      "tags": [
+        "yaong",
+        "야옹",
+        "고양이",
+        "korea",
+        "korean",
+        "한국",
+        "meow",
+        "hi"
+      ]
+    },
+    {
+      "id": "miaou",
+      "name": "MIAOU!",
+      "alt": "A cat blowing a kiss, saying MIAOU! (meow in French) on a blue, white and red banner",
+      "url": "https://tabbycats.party/stickers/tabbycats/miaou.png?v=3",
+      "mimeType": "image/png",
+      "width": 200,
+      "height": 200,
+      "sha256": "27cd9c7436dae62218e5131486e45cb27d125ce1a41589869bc50e9b2f6d59a6",
+      "tags": [
+        "miaou",
+        "bisou",
+        "france",
+        "french",
+        "français",
+        "meow",
+        "hi",
+        "kiss"
+      ]
     }
   ]
 }
