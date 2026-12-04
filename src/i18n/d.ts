@@ -49,6 +49,8 @@ export const ja: Record<string, string> = {
   'open the thread': 'スレッドを開く',
   'Show {n} reply ›': '返信を {n} 件見る ›',
   'Show {n} replies ›': '返信を {n} 件見る ›',
+  'Show {n} more reply ›': 'ほかの返信を {n} 件見る ›',
+  'Show {n} more replies ›': 'ほかの返信を {n} 件見る ›',
   // Cast: ··· menu
   More: 'もっと見る',
   Thread: 'スレッド',
@@ -204,6 +206,8 @@ export const ko: Record<string, string> = {
   'open the thread': '스레드 열기',
   'Show {n} reply ›': '답글 {n}개 보기 ›',
   'Show {n} replies ›': '답글 {n}개 보기 ›',
+  'Show {n} more reply ›': '다른 답글 {n}개 보기 ›',
+  'Show {n} more replies ›': '다른 답글 {n}개 보기 ›',
   // Cast: ··· menu
   More: '더 보기',
   Thread: '스레드',

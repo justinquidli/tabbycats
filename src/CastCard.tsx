@@ -1050,6 +1050,7 @@ type CastCardProps = {
   onMute: (fid: number, username?: string) => void;
   linkcast?: boolean; // in the Linkcast feed: the cast's home is its Linkcast page
   inThread?: boolean; // inside the thread view: the conversation is already shown around it
+  shownBelow?: number; // replies of this cast already on screen (a cast above the focus: the next one down)
   branch?: boolean; // in the thread view but not the cast in focus (above it or a reply): if it has replies, offer to open them
 };
 
@@ -1063,7 +1064,7 @@ export const CastCard = memo(function CastCard(props: CastCardProps) {
   );
 });
 
-function CastCardBody({ cast, onMute, linkcast, inThread, branch, cardRef }: CastCardProps & { cardRef: RefObject<HTMLElement> }) {
+function CastCardBody({ cast, onMute, linkcast, inThread, branch, shownBelow = 0, cardRef }: CastCardProps & { cardRef: RefObject<HTMLElement> }) {
   const linkcastUrl = linkcast ? `https://linkcast.xyz/cast/${cast.hash.replace(/^0x/, '')}` : null;
   const p = useProfile(cast.network, cast.fid);
   const [openMenu, setOpenMenu] = useState(false);
@@ -1242,9 +1243,11 @@ function CastCardBody({ cast, onMute, linkcast, inThread, branch, cardRef }: Cas
         )}
         {failed && <div className="error">{failed}</div>}
         {/* In a thread, a cast above or below the focus with replies of its own: open them (Back comes back here) */}
-        {branch && !!counts?.replies && (
+        {branch && (counts?.replies ?? 0) > shownBelow && (
           <button className="link tv-branch" onClick={(e) => (e.stopPropagation(), openThread(cast))}>
-            {t(counts.replies === 1 ? 'Show {n} reply ›' : 'Show {n} replies ›', { n: counts.replies })}
+            {shownBelow
+              ? t(counts!.replies - shownBelow === 1 ? 'Show {n} more reply ›' : 'Show {n} more replies ›', { n: counts!.replies - shownBelow })
+              : t(counts!.replies === 1 ? 'Show {n} reply ›' : 'Show {n} replies ›', { n: counts!.replies })}
           </button>
         )}
         {openMenu && (

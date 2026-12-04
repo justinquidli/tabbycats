@@ -105,7 +105,7 @@ export function ThreadView({
           {missing && <p className="tv-note">{t("An earlier cast in this thread was deleted or can't be found.")}</p>}
           {above.map((c) => (
             <div key={c.hash} className="tv-above">
-              {hidden(c) ? <p className="tv-note">{t('A cast from an account you muted')}</p> : <CastCard cast={c} onMute={onMute} inThread branch />}
+              {hidden(c) ? <p className="tv-note">{t('A cast from an account you muted')}</p> : <CastCard cast={c} onMute={onMute} inThread branch shownBelow={1} />}
             </div>
           ))}
           <div className="tv-focus" ref={focus}>
