@@ -196,7 +196,9 @@ export function CastText({ cast, clamp }: { cast: Cast; clamp?: boolean }) {
   // ":pack:sticker:" codes are shown as the attached sticker, so hide the code itself
   const known = useKnownStickers();
   const hasSticker = cast.embeds.some((e) => e.url && (isStickerUrl(e.url) || known?.images[e.url.split('#')[0]]));
-  const clean = (t: string) => (hasSticker ? t.replace(SHORTCODE, (m, pack: string) => (known?.packs[pack.toLowerCase()] || /^quilcast/i.test(pack) ? '' : m)) : t);
+  const unstick = (t: string) => (hasSticker ? t.replace(SHORTCODE, (m, pack: string) => (known?.packs[pack.toLowerCase()] || /^quilcast/i.test(pack) ? '' : m)) : t);
+  // A bit of bare punctuation ("“%", "—", "(") stays with the word after it, never left alone at a line's end
+  const clean = (t: string) => unstick(t).replace(/(^|[ \t])([^\p{L}\p{N}\s]{1,3}) (?=[\p{L}\p{N}])/gu, '$1$2\u00A0');
   return (
     <p className={clamp ? 'cast-text clamped' : 'cast-text'}>
       {segments.map((s, i) =>
@@ -777,10 +779,12 @@ function Embeds({ cast, depth = 0 }: { cast: Cast; depth?: number }) {
     if (cast.embeds.some((e) => e.url && youtubeId(e.url))) return null;
     return (cast.text.match(/https?:\/\/\S+/g) ?? []).find((u) => youtubeId(u)) ?? null;
   }, [cast.embeds, cast.text]);
+  // Two or more stickers sit side by side too
+  const stickers = cast.embeds.filter((e) => e.url && IMG_RE.test(e.url) && (isStickerUrl(e.url) || known?.images[e.url.split('#')[0]])).length;
   if (!cast.embeds.length && !textYouTube) return null;
   // Two or more photos sit side by side (most casts carry at most two), not stacked
   return (
-    <div className={photos.length >= 2 ? 'embeds photo-pair' : 'embeds'}>
+    <div className={photos.length >= 2 ? 'embeds photo-pair' : stickers >= 2 ? 'embeds sticker-row' : 'embeds'}>
       {viewing !== null && <Lightbox urls={photos} start={viewing} pack={sharedPack} onClose={() => setViewing(null)} />}
       {cast.embeds.map((e, i) => {
         if (e.castId) {

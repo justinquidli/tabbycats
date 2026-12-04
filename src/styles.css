@@ -4724,3 +4724,16 @@ body { text-wrap: pretty; }
   align-self: flex-start;
   margin-bottom: 6px;
 }
+
+/* Two or more stickers in one cast: a row (wrapping), not a stack. Anything else stays full width. */
+.embeds.sticker-row {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: flex-start;
+}
+.embeds.sticker-row > :not(.embed-sticker) {
+  flex-basis: 100%;
+}
+.embeds.sticker-row > .embed-sticker {
+  margin-top: 0;
+}
