@@ -26,6 +26,7 @@ import { useColumnDrag } from './drag';
 // NINE LIVES: only downloaded when unlocked (cast iddqd)
 const NineLives = lazy(() => import('./NineLives'));
 import { Window } from './Window';
+import { appAccount } from './via';
 
 const ALL_NETWORKS = Object.keys(NETWORKS) as Network[];
 
@@ -130,11 +131,12 @@ function YourLists({ lists, open, onLink }: { lists: MyList[]; open: Set<string>
 
 // Tapped an app's name on a cast: offer a tab of everything posted from it (its profile a tap away)
 function ClientModal({ client, onAdd, onClose }: { client: { fid: number; name: string }; onAdd: (icon?: string) => void; onClose: () => void }) {
-  const network: Network = client.fid >= 2 ** 32 ? 'hypersnap' : 'farcaster';
+  const account = appAccount(client.fid);
+  const network: Network = account >= 2 ** 32 ? 'hypersnap' : 'farcaster';
   const [profile, setProfile] = useState<{ pfp?: string; username?: string } | null>(null);
   useEffect(() => {
-    getProfile(network, client.fid).then(setProfile, () => {});
-  }, [network, client.fid]);
+    getProfile(network, account).then(setProfile, () => {});
+  }, [network, account]);
   const icon = profile?.pfp && /^https:\/\//.test(profile.pfp) ? profile.pfp : undefined;
   return (
     <Window label={`A tab for ${client.name}`} className="shared-feed" onClose={onClose}>
@@ -142,7 +144,7 @@ function ClientModal({ client, onAdd, onClose }: { client: { fid: number; name: 
       <h2>{client.name}</h2>
       {profile?.username && (
         <p className="shared-by">
-          <button className="link" onClick={() => window.dispatchEvent(new CustomEvent('tabbycats:profile', { detail: { network, fid: client.fid } }))}>
+          <button className="link" onClick={() => window.dispatchEvent(new CustomEvent('tabbycats:profile', { detail: { network, fid: account } }))}>
             @{profile.username}
           </button>
         </p>
@@ -745,6 +747,15 @@ export default function App() {
     </Window>
   );
 
+  // Client tabs made before an app's current account was known (the Farcaster app's old W): today's picture
+  useEffect(() => {
+    const stale = columns.filter((c) => c.onlyVia && appAccount(c.onlyVia.fid) !== c.onlyVia.fid && c.icon?.includes('3d6fFAI'));
+    for (const c of stale)
+      getProfile('farcaster', appAccount(c.onlyVia!.fid))
+        .then((p) => p.pfp && /^https:\/\//.test(p.pfp) && setColumns((cols) => cols.map((x) => (x.id === c.id ? { ...x, icon: p.pfp } : x))))
+        .catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [columns.length]);
   const addClient = (c: { fid: number; name: string; after?: string }, icon?: string) => {
     const col: Column = { ...presetColumn('combined', 'all'), name: c.name, emoji: '📱', ...(icon ? { icon } : {}), onlyVia: { fid: c.fid, name: c.name } };
     setClient(null);

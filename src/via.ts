@@ -75,3 +75,8 @@ export function useVia(cast: Cast, on: boolean): ViaApp | null {
   }, [on, key]);
   return (key && known.get(key)) || null;
 }
+
+// Apps whose own account is out of date: show (and link) their current one instead.
+// The Farcaster app still signs as @warpcast (fid 9152, the old W picture); @farcaster (fid 1) is today's.
+const CURRENT_ACCOUNT: Record<number, number> = { 9152: 1 };
+export const appAccount = (fid: number): number => CURRENT_ACCOUNT[fid] ?? fid;

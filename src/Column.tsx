@@ -11,7 +11,7 @@ import { FIRST_NATIVE_FID, SOURCES, type Source, mergeByHash, useCombinedFirehos
 import { CAT_CHANNELS, isCatCast, useCatPhotos, useCatTargets } from './cats';
 import { useKnownStickers } from './stickers';
 import { channelLink } from './channels';
-import { useViaFor, viaOf } from './via';
+import { appAccount, useViaFor, viaOf } from './via';
 import { MAX_WORDS, cleanWords, describeWords, keywordMatcher } from './keywords';
 import { notePosts, pickAccounts } from './activity';
 import { Notifications } from './Notifications';
@@ -1175,7 +1175,7 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
       {col.onlyVia && !preview && (
         <div className="col-credit">
           <span>📱 Casts posted from</span>
-          <ProfileHover network={col.onlyVia.fid >= 2 ** 32 ? 'hypersnap' : 'farcaster'} fid={col.onlyVia.fid}>
+          <ProfileHover network={appAccount(col.onlyVia.fid) >= 2 ** 32 ? 'hypersnap' : 'farcaster'} fid={appAccount(col.onlyVia.fid)}>
             <span className="credit-name">{col.onlyVia.name}</span>
           </ProfileHover>
         </div>
