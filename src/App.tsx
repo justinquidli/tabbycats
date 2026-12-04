@@ -35,7 +35,7 @@ function SourcePicker({ value, onChange }: { value: Source; onChange: (s: Source
   return (
     <div className="switch small source-switch" role="radiogroup" aria-label="Which casts">
       {ALL_SOURCES.map((s) => (
-        <button key={s} role="radio" aria-checked={s === value} className={s === value ? 'on' : ''} title={SOURCES[s].about} onClick={() => onChange(s)}>
+        <button key={s} role="radio" aria-checked={s === value} className={s === value ? 'on' : ''} title={t(SOURCES[s].about)} onClick={() => onChange(s)}>
           {t(SOURCES[s].label)}
         </button>
       ))}

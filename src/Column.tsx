@@ -585,27 +585,27 @@ interface Props {
 export function about(col: Column): string {
   switch (col.kind) {
     case 'all':
-      return 'Every new cast, live, as it lands. Starts with the last 30 minutes.';
+      return t('Every new cast, live, as it lands. Starts with the last 30 minutes.');
     case 'following':
-      return 'Casts from accounts you follow. Pick another account to see its follows instead.';
+      return t('Casts from accounts you follow. Pick another account to see its follows instead.');
     case 'notifications':
-      return 'Replies, likes, recasts, quotes, mentions and new followers on your casts.';
+      return t('Replies, likes, recasts, quotes, mentions and new followers on your casts.');
     case 'favorites':
-      return "Casts from the 37 accounts you've liked most in the past 4 weeks. It keeps up as your likes change.";
+      return t("Casts from the 37 accounts you've liked most in the past 4 weeks. It keeps up as your likes change.");
     case 'cats':
-      return 'Casts that mention cats in words or emoji, or have a cat in a photo, plus everything in /cats and /catwalk. New ones show up live.';
+      return t('Casts that mention cats in words or emoji, or have a cat in a photo, plus everything in /cats and /catwalk. New ones show up live.');
     case 'list':
-      return `Casts from accounts you pick${col.only?.length ? `, only when they mention ${describeWords(col.only)}` : ''}. You can share it as a link once it's on your board.`;
+      return col.only?.length ? t("Casts from accounts you pick, only when they mention {words}. You can share it as a link once it's on your board.", { words: describeWords(col.only) }) : t("Casts from accounts you pick. You can share it as a link once it's on your board.");
     case 'channel':
-      return `Everything posted in /${col.channel?.id ?? 'this channel'}.`;
+      return t('Everything posted in /{id}.', { id: col.channel?.id ?? '…' });
     case 'strays':
-      return "Accounts you don't follow yet, mostly ones the accounts you follow have liked lately. Never one already in your tabs, or the handful of accounts that fill every feed. New faces each day, or tap 🧶 to shuffle.";
+      return t("Accounts you don't follow yet, mostly ones the accounts you follow have liked lately. Never one already in your tabs, or the handful of accounts that fill every feed. New faces each day, or tap 🧶 to shuffle.");
     case 'links':
-      return "Links being shared, from Linkcast: the last 24 hours' top links first, then new ones from Linkcast's trusted sharers as they come in.";
+      return t("Links being shared, from Linkcast: the last 24 hours' top links first, then new ones from Linkcast's trusted sharers as they come in.");
     case 'keywords':
       return col.words?.length
-        ? `Casts that mention ${describeWords(col.words)}. New ones show up as they're posted.`
-        : "Casts with words or hashtags you pick. New ones show up as they're posted.";
+        ? t("Casts that mention {words}. New ones show up as they're posted.", { words: describeWords(col.words) })
+        : t("Casts with words or hashtags you pick. New ones show up as they're posted.");
   }
 }
 
@@ -1258,13 +1258,13 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
           {col.kind === 'notifications' && (
             <label className="check">
               <input type="checkbox" checked={!!col.threadReplies} onChange={(e) => onChange({ threadReplies: e.target.checked })} />
-              Replies anywhere in threads you started
+              {t('Replies anywhere in threads you started')}
             </label>
           )}
           {col.kind === 'notifications' && col.packOwner && (
             <label className="check">
               <input type="checkbox" checked={col.stickerUses !== false} onChange={(e) => onChange({ stickerUses: e.target.checked })} />
-              Daily count of your stickers used
+              {t('Daily count of your stickers used')}
             </label>
           )}
           <label className="check">
@@ -1322,7 +1322,7 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
             <label>{t('Show')}</label>
             <div className="switch small source-switch" role="radiogroup" aria-label="Which casts">
               {(['combined', 'farcaster', 'hypersnap'] as Source[]).map((s) => (
-                <button key={s} role="radio" aria-checked={s === source} className={s === source ? 'on' : ''} title={SOURCES[s].about} onClick={() => onChange({ source: s })}>
+                <button key={s} role="radio" aria-checked={s === source} className={s === source ? 'on' : ''} title={t(SOURCES[s].about)} onClick={() => onChange({ source: s })}>
                   {t(SOURCES[s].label)}
                 </button>
               ))}

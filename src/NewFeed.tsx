@@ -2,6 +2,7 @@
 // (what's in it first, then how it looks), and a live preview of the feed is on the right, so
 // you see exactly what you'll get. On phones the preview sits under the form.
 import { useEffect, useRef, useState } from 'react';
+import { locale, t } from './i18n';
 import { useWrite } from './account';
 import { ColumnView, EmojiField, HandleForm, MemberEditor, OnlyWords, WordsEditor, about, graphNetwork } from './Column';
 import { SOURCES, type Source } from './sources';
@@ -51,11 +52,11 @@ export function NewFeed({ initial, muted, onMute, onCreate, onCancel }: Props) {
 
   const missing =
     col.kind === 'list' && !(col.members ?? []).length
-      ? 'Add at least one account first.'
+      ? t('Add at least one account first.')
       : col.kind === 'keywords' && !(col.words ?? []).length
-        ? 'Add at least one word or hashtag first.'
+        ? t('Add at least one word or hashtag first.')
         : whose && !col.handle && !signedIn
-          ? 'Pick an account first, or sign in to use your own.'
+          ? t('Pick an account first, or sign in to use your own.')
           : '';
   const create = () => {
     if (!missing) return onCreate({ ...col, name: col.name.trim() || TITLES[col.kind] });
@@ -67,7 +68,7 @@ export function NewFeed({ initial, muted, onMute, onCreate, onCancel }: Props) {
   // Closing by accident shouldn't lose what you've picked: outside clicks only close an untouched dialog
   const touched = col !== initial;
 
-  const handleLabel = col.kind === 'following' ? 'Whose follows' : col.kind === 'favorites' ? 'Whose likes' : 'Whose notifications';
+  const handleLabel = t(col.kind === 'following' ? 'Whose follows' : col.kind === 'favorites' ? 'Whose likes' : 'Whose notifications');
   return (
     <Window label={`New ${TITLES[col.kind]}`} className="new-feed" onClose={onCancel} closeOnBackdrop={!touched}>
         <header className="nf-head">
@@ -81,7 +82,7 @@ export function NewFeed({ initial, muted, onMute, onCreate, onCancel }: Props) {
             )}
           </span>
           <div>
-            <h2>New tab · {col.kind === 'channel' ? `/${col.channel?.id}` : TITLES[col.kind]}</h2>
+            <h2>{t('New tab')} · {col.kind === 'channel' ? `/${col.channel?.id}` : t(TITLES[col.kind])}</h2>
             <p>{about(col)}</p>
           </div>
         </header>
@@ -96,25 +97,25 @@ export function NewFeed({ initial, muted, onMute, onCreate, onCancel }: Props) {
                 {whose && (
                   <div className="field">
                     <label>{handleLabel}</label>
-                    <HandleForm initial={col.handle} label={col.handle ? 'Change' : 'Use'} onSubmit={(h) => change({ handle: h })} network={graphNetwork(col.source)} />
+                    <HandleForm initial={col.handle} label={col.handle ? t('Change') : t('Use')} onSubmit={(h) => change({ handle: h })} network={graphNetwork(col.source)} />
                     <p className="hint">
                       {col.handle ? (
                         <>
-                          Showing @{col.handle}.{' '}
+                          {t('Showing @{handle}.', { handle: col.handle })}{' '}
                           {signedIn && (
                             <button className="link" onClick={() => change({ handle: undefined })}>
-                              Use mine instead
+                              {t('Use mine instead')}
                             </button>
                           )}
                         </>
                       ) : signedIn ? (
-                        'Yours, since you’re signed in. Pick any other account to see theirs.'
+                        t('Yours, since you’re signed in. Pick any other account to see theirs.')
                       ) : (
                         <>
                           <button className="link" onClick={() => signIn(undefined, 'personal')}>
-                            Sign in
+                            {t('Sign in')}
                           </button>{' '}
-                          to use your own, or pick any account.
+                          {t('to use your own, or pick any account.')}
                         </>
                       )}
                     </p>
@@ -125,7 +126,7 @@ export function NewFeed({ initial, muted, onMute, onCreate, onCancel }: Props) {
             )}
 
             <div className="field">
-              <label htmlFor="nf-name">Name</label>
+              <label htmlFor="nf-name">{t('Name')}</label>
               <input
                 id="nf-name"
                 value={col.name}
@@ -139,37 +140,37 @@ export function NewFeed({ initial, muted, onMute, onCreate, onCancel }: Props) {
             <EmojiField value={col.emoji} onChange={(emoji) => change({ emoji })} />
             {(col.kind === 'list' || col.kind === 'keywords') && (
               <div className="field">
-                <label htmlFor="nf-desc">Description</label>
+                <label htmlFor="nf-desc">{t('Description')}</label>
                 <textarea
                   id="nf-desc"
                   className="feed-description"
                   value={col.description ?? ''}
                   maxLength={200}
                   rows={2}
-                  placeholder="What's this feed about? Shown when you share it."
+                  placeholder={t("What's this feed about? Shown when you share it.")}
                   onChange={(e) => change({ description: e.target.value })}
                 />
               </div>
             )}
             <div className="field">
-              <label>Show casts from</label>
+              <label>{locale === 'en' ? 'Show casts from' : t('Networks')}</label>
               <div className="switch small source-switch" role="radiogroup" aria-label="Which casts">
                 {(['combined', 'farcaster', 'hypersnap'] as Source[]).map((s) => (
-                  <button key={s} role="radio" aria-checked={s === col.source} className={s === col.source ? 'on' : ''} title={SOURCES[s].about} onClick={() => change({ source: s })}>
-                    {SOURCES[s].label}
+                  <button key={s} role="radio" aria-checked={s === col.source} className={s === col.source ? 'on' : ''} title={t(SOURCES[s].about)} onClick={() => change({ source: s })}>
+                    {t(SOURCES[s].label)}
                   </button>
                 ))}
               </div>
-              <p className="hint">{SOURCES[col.source].about}</p>
+              <p className="hint">{t(SOURCES[col.source].about)}</p>
             </div>
             <label className="check">
               <input type="checkbox" checked={!!col.hideReplies} onChange={(e) => change({ hideReplies: e.target.checked })} />
-              Hide replies
+              {t('Hide replies')}
             </label>
           </div>
 
           <div className="nf-preview" aria-label="Preview">
-            <div className="nf-preview-label">Preview</div>
+            <div className="nf-preview-label">{t('Preview')}</div>
             <ColumnView
               preview
               col={col}
@@ -187,10 +188,10 @@ export function NewFeed({ initial, muted, onMute, onCreate, onCancel }: Props) {
 
         <footer className="nf-actions">
           <button className="btn-quiet" onClick={onCancel}>
-            Cancel
+            {t('Cancel')}
           </button>
           <button className="btn" onClick={create}>
-            Add to board
+            {t('Add to board')}
           </button>
         </footer>
     </Window>

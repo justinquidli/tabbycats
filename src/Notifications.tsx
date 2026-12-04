@@ -3,6 +3,8 @@
 // Older activity comes from the nodes (recent casts, mentions, followers); new activity arrives
 // live from the same stream every other feed uses.
 import { ipfsRetry, isStickerUrl } from './stickers';
+import { locale, t } from './i18n';
+const tr = t; // (TreatItem's own `t` is the treat)
 import { useEffect, useMemo, useState } from 'react';
 import {
   type Cast,
@@ -136,9 +138,20 @@ function Name({ a }: { a: Actor }) {
     </ProfileHover>
   );
 }
-function Who({ actors, verb }: { actors: Actor[]; verb: string }) {
+// "A, B and 3 others liked" · "A、B ほか3人がいいねしました" · "A, B 외 3명이 좋아요를 눌렀어요"
+// (Japanese and Korean put the verb last, so the sentence is built, not translated word by word)
+function Who({ actors, verb }: { actors: Actor[]; verb: 'liked' | 'recast' | 'followed you' }) {
   const [a, b] = actors;
   const others = actors.length - 2;
+  if (locale === 'ja' || locale === 'ko')
+    return (
+      <span>
+        <Name a={a} />
+        {b && (locale === 'ja' ? '、' : ', ')}
+        {b && <Name a={b} />}
+        {locale === 'ja' ? `${others > 0 ? ` ほか${others}人` : ''}が${t(verb)}` : `${others > 0 ? ` 외 ${others}명이` : ' 님이'} ${t(verb)}`}
+      </span>
+    );
   return (
     <span>
       <Name a={a} />
@@ -179,8 +192,8 @@ function ReactionsItem({ item }: { item: Extract<Item, { type: 'reactions' }> })
         </div>
       )}
       {/* Tap to open your cast's thread (the whole text and its replies) */}
-      <button className="notif-own" onClick={() => item.cast && openThread(item.cast)} title="Open the thread">
-        {item.cast ? <OwnCast cast={item.cast} /> : 'One of your casts'}
+      <button className="notif-own" onClick={() => item.cast && openThread(item.cast)} title={t('Open the thread')}>
+        {item.cast ? <OwnCast cast={item.cast} /> : t('One of your casts')}
       </button>
     </div>
   );
@@ -196,7 +209,7 @@ function OwnCast({ cast }: { cast: Cast }) {
   return (
     <>
       {src && <img className={sticker ? 'notif-thumb sticker' : 'notif-thumb'} src={src} alt="" loading="lazy" referrerPolicy="no-referrer" />}
-      {cast.text ? <TextWithNames cast={cast} /> : src ? (sticker ? 'Your sticker' : 'Your picture') : cast.embeds.length ? '📎 (a cast with attachments)' : '…'}
+      {cast.text ? <TextWithNames cast={cast} /> : src ? (sticker ? t('Your sticker') : t('Your picture')) : cast.embeds.length ? t('📎 (a cast with attachments)') : '…'}
     </>
   );
 }
@@ -231,15 +244,17 @@ function TreatItem({ treat: t, fid }: { treat: ReceivedTreat; fid: number }) {
             <b className="notif-name">@{t.from.username ?? `fid:${t.from.fid}`}</b>
           </ProfileHover>
         ) : (
-          'Someone'
+          tr('Someone')
         )}{' '}
-        sent you {t.decimals === null ? 'a treat' : `${treatAmount(t)} ${t.symbol ?? 'tokens'}`}
-        {t.chain ? ` (on ${t.chain})` : ''} via Quidli Connect
+        {tr('sent you {what}{where} via Quidli Connect', {
+          what: t.decimals === null ? tr('a treat') : `${treatAmount(t)} ${t.symbol ?? tr('tokens')}`,
+          where: t.chain ? tr(' (on {chain})', { chain: t.chain }) : '',
+        })}
         {t.cast && (
           <>
             {' · '}
             <button className="link" onClick={() => findCast({ fid, hash: t.cast! }, 'farcaster').then((c) => c && openThread(c))}>
-              on your cast
+              {tr('on your cast')}
             </button>
           </>
         )}
@@ -247,7 +262,7 @@ function TreatItem({ treat: t, fid }: { treat: ReceivedTreat; fid: number }) {
           <>
             {' · '}
             <a href={tx} target="_blank" rel="noreferrer noopener">
-              transaction ↗
+              {tr('transaction ↗')}
             </a>
           </>
         )}
@@ -262,7 +277,7 @@ function TreatItem({ treat: t, fid }: { treat: ReceivedTreat; fid: number }) {
 const netOf = (fid: number): Network => (fid >= FIRST_NATIVE_FID ? 'hypersnap' : 'farcaster');
 // Where they were used, most first ("Terminus: 3", "Quilcast: 1"…; keys with no app behind them last)
 function breakdown(apps: Map<string, number>): [string, number][] {
-  return [...apps].sort((a, b) => (a[0] === 'Other' ? 1 : b[0] === 'Other' ? -1 : b[1] - a[1])).map(([a, n]) => [a === 'Other' ? 'Elsewhere' : a, n]);
+  return [...apps].sort((a, b) => (a[0] === 'Other' ? 1 : b[0] === 'Other' ? -1 : b[1] - a[1])).map(([a, n]) => [a === 'Other' ? t('Elsewhere') : a, n]);
 }
 
 function StickersItem({ packs, off, onOff, pinned, onPin }: { packs: PackUses[]; off: boolean; onOff: () => void; pinned: boolean; onPin?: (on: boolean) => void }) {
@@ -280,7 +295,7 @@ function StickersItem({ packs, off, onOff, pinned, onPin }: { packs: PackUses[];
   if (off)
     return (
       <div className="notif">
-        <div className="notif-line">🐾 Turned off. Turn it back on in this tab's settings.</div>
+        <div className="notif-line">{t("🐾 Turned off. Turn it back on in this tab's settings.")}</div>
       </div>
     );
   return (
@@ -288,12 +303,20 @@ function StickersItem({ packs, off, onOff, pinned, onPin }: { packs: PackUses[];
       {/* Counts only: a sticker is aimed at someone else, not at its maker, so never who or which casts */}
       <div className="notif-head">
         <div className="notif-line">
-          🐾 Your stickers were used <b>{total === 1 ? 'once' : `${total} times`}</b> today
+          {locale === 'en' ? (
+            <>
+              🐾 Your stickers were used <b>{total === 1 ? 'once' : `${total} times`}</b> today
+            </>
+          ) : (
+            <>
+              {t('🐾 Your stickers were used today:')} <b>{t('{n} times', { n: total })}</b>
+            </>
+          )}
         </div>
         <span className="notif-head-end">
           <time title={new Date(ts).toLocaleString()}>{timeAgo(ts)}</time>
           {onPin && (
-            <button className={pinned ? 'notif-pin on' : 'notif-pin'} onClick={() => onPin(!pinned)} title={pinned ? 'Unpin' : 'Pin to the top'} aria-label={pinned ? 'Unpin' : 'Pin to the top'} aria-pressed={pinned}>
+            <button className={pinned ? 'notif-pin on' : 'notif-pin'} onClick={() => onPin(!pinned)} title={pinned ? t('Unpin') : t('Pin to the top')} aria-label={pinned ? t('Unpin') : t('Pin to the top')} aria-pressed={pinned}>
               📌
             </button>
           )}
@@ -319,7 +342,7 @@ function StickersItem({ packs, off, onOff, pinned, onPin }: { packs: PackUses[];
       )}
       <div className="notif-foot">
         <button className="link" onClick={onOff}>
-          Don't show these
+          {t("Don't show these")}
         </button>
       </div>
     </div>
@@ -327,6 +350,7 @@ function StickersItem({ packs, off, onOff, pinned, onPin }: { packs: PackUses[];
 }
 
 const WHY_LABEL: Record<Why, string> = { reply: '💬 Replied to you', followup: '💬 Followed up', thread: '🧵 Replied in your thread', quote: '🗨️ Quoted you', mention: '@ Mentioned you' };
+const whyLabel = (w: Why) => t(WHY_LABEL[w]);
 
 export function Notifications({
   source,
@@ -387,7 +411,7 @@ export function Notifications({
     setBacklog(null);
     loadBacklog(networksFor(source, fid), fid, threads).then(
       (b) => live && setBacklog(b),
-      () => live && setError("Couldn't load notifications right now."),
+      () => live && setError(t("Couldn't load notifications right now.")),
     );
     return () => {
       live = false;
@@ -489,8 +513,8 @@ export function Notifications({
   }, [pinStickers, fid, backlog, liveActions, fh.casts, fh.removed, muted, source, ownByHash, extra, treats, threads, stickers, justOff, uses.packs]);
 
   if (error) return <div className="empty error">{error}</div>;
-  if (!backlog) return <div className="empty">Sniffing out who's been talking to you…</div>;
-  if (!items.length) return <div className="empty">All quiet. Replies, likes, recasts, quotes and new followers will show up here.</div>;
+  if (!backlog) return <div className="empty">{t("Sniffing out who's been talking to you…")}</div>;
+  if (!items.length) return <div className="empty">{t('All quiet. Replies, likes, recasts, quotes and new followers will show up here.')}</div>;
   return (
     <>
       {items.slice(0, limit).map((it) => (
@@ -514,7 +538,7 @@ export function Notifications({
             <TreatItem treat={it.treat} fid={fid!} />
           ) : (
             <div className="notif-cast">
-              <div className="notif-why">{WHY_LABEL[it.why]}</div>
+              <div className="notif-why">{whyLabel(it.why)}</div>
               <CastCard cast={it.cast} onMute={onMute} />
             </div>
           )}
@@ -522,10 +546,10 @@ export function Notifications({
       ))}
       {items.length > limit && (
         <button className="btn-quiet more" onClick={() => setLimit(limit + PAGE)}>
-          Show more
+          {t('Show more')}
         </button>
       )}
-      <div className="note">Likes and replies on your latest {OWN_CASTS} casts, plus everything new while TabbyCats is open.</div>
+      <div className="note">{t('Likes and replies on your latest {n} casts, plus everything new while TabbyCats is open.', { n: OWN_CASTS })}</div>
     </>
   );
 }

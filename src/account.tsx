@@ -744,8 +744,8 @@ export function Composer({
         </button>
         <button
           className={`emoji-toggle gif-toggle ${gifOpen ? 'on' : ''}`}
-          title="Add a GIF"
-          aria-label="Add a GIF"
+          title={t('Add a GIF')}
+          aria-label={t('Add a GIF')}
           aria-expanded={gifOpen}
           disabled={photos.length >= MAX_PHOTOS}
           onClick={() => {
@@ -759,8 +759,8 @@ export function Composer({
         </button>
         <button
           className={`emoji-toggle gif-toggle ${stickerOpen ? 'on' : ''}`}
-          title="Add a sticker"
-          aria-label="Add a sticker"
+          title={t('Add a sticker')}
+          aria-label={t('Add a sticker')}
           aria-expanded={stickerOpen}
           disabled={photos.length >= MAX_PHOTOS}
           onClick={() => {
@@ -770,13 +770,13 @@ export function Composer({
             setChannelOpen(false);
           }}
         >
-          Sticker
+          {t('Sticker')}
         </button>
         {!parent && !channel && (
           <button
             className={`emoji-toggle gif-toggle ${channelOpen ? 'on' : ''}`}
-            title="Cast in a channel"
-            aria-label="Cast in a channel"
+            title={t('Cast in a channel')}
+            aria-label={t('Cast in a channel')}
             aria-expanded={channelOpen}
             onClick={() => {
               setChannelOpen(!channelOpen);
@@ -785,7 +785,7 @@ export function Composer({
               setEmojiOpen(false);
             }}
           >
-            Channel
+            {t('Channel')}
           </button>
         )}
         <input
@@ -801,7 +801,7 @@ export function Composer({
         />
         {limit - bytes <= 60 && (
           <span className={bytes > limit ? 'error' : 'hint'}>
-            {bytes > limit ? `${bytes - limit} over the limit` : `${limit - bytes} characters left`}
+            {bytes > limit ? t('{n} over the limit', { n: bytes - limit }) : t('{n} characters left', { n: limit - bytes })}
           </span>
         )}
         {error && <span className="error">{error}</span>}

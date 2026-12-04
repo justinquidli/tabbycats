@@ -855,7 +855,8 @@ function ReplyTo({ cast }: { cast: Cast }) {
   // A reply to your own cast says so ("replying to you"): you know what you said, so it stays folded
   const { accounts } = useWrite();
   const toYou = Object.values(accounts).some((a) => a?.fid === cast.parent!.fid);
-  const who = toYou ? t('you') : `@${p?.username ?? '…'}`;
+  const who = `@${p?.username ?? '…'}`;
+  const replyingTo = toYou ? t('↳ replying to you') : t('↳ replying to {who}', { who });
   const [chain, setChain] = useState<Cast[] | null>(null); // nearest first
   const [busy, setBusy] = useState(false);
   const [gone, setGone] = useState(false);
@@ -871,7 +872,7 @@ function ReplyTo({ cast }: { cast: Cast }) {
     <div className="reply-to">
       {chain === null ? (
         <button className="reply-to-toggle" onClick={() => climb(cast.parent!)} title="Show the cast this replies to">
-          {t('↳ replying to {who}', { who })} {busy ? '…' : '▾'}
+          {replyingTo} {busy ? '…' : '▾'}
         </button>
       ) : (
         <>
@@ -886,7 +887,7 @@ function ReplyTo({ cast }: { cast: Cast }) {
             ))}
           </div>
           <button className="reply-to-toggle" onClick={() => setChain(null)}>
-            {t('↳ replying to {who}', { who })} ▴
+            {replyingTo} ▴
           </button>
           <button className="reply-to-toggle reply-to-thread" onClick={() => openThread(cast)}>
             Read the whole thread →

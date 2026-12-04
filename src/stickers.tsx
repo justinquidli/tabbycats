@@ -5,6 +5,7 @@
 // Packs live only in this browser. Accusation stickers (a pack's "charges", like the Network
 // Code pack's) are grouped under their own NSFNS heading: not safe for Network School.
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { t } from './i18n';
 import { Window } from './Window';
 import { ProfileHover } from './ProfileCard';
 import { resolveHandle } from './api';
@@ -136,13 +137,13 @@ export function useSharedPack(urls: string[]): { url: string; name: string } | n
 // "· used 214 times this week", counted across both networks and every app
 function WeekUses({ manifestUrl }: { manifestUrl: string }) {
   const n = usePackWeek(manifestUrl);
-  return n > 0 ? <>{` · used ${n.toLocaleString()} ${n === 1 ? 'time' : 'times'} this week`}</> : null;
+  return n > 0 ? <>{n === 1 ? t(' · used 1 time this week') : t(' · used {n} times this week', { n: n.toLocaleString() })}</> : null;
 }
 
 // "Used 54 times this week", under a pack's name in Browse packs (nothing until it's been used)
 function PackUses({ manifestUrl }: { manifestUrl: string }) {
   const n = usePackWeek(manifestUrl);
-  return n > 0 ? <span className="pack-uses">Used {n.toLocaleString()} {n === 1 ? 'time' : 'times'} this week</span> : null;
+  return n > 0 ? <span className="pack-uses">{n === 1 ? t('Used 1 time this week') : t('Used {n} times this week', { n: n.toLocaleString() })}</span> : null;
 }
 
 // A sticker image on an IPFS gateway that won't load (some private gateways are slow or picky): try the
@@ -174,17 +175,17 @@ export function StickerPackModal({ manifestUrl, onClose }: { manifestUrl: string
     setHave(true);
   };
   return (
-    <Window label="Sticker pack" className="sticker-pack-modal" onClose={onClose}>
-        {!pack && !error && <p className="hint">Loading sticker pack…</p>}
+    <Window label={t('Sticker pack')} className="sticker-pack-modal" onClose={onClose}>
+        {!pack && !error && <p className="hint">{t('Loading sticker pack…')}</p>}
         {error && <p className="error">{error}</p>}
         {pack && (
           <>
             <h2>{pack.name}</h2>
             <p className="hint">
-              {pack.stickers.length} {pack.stickers.length === 1 ? 'sticker' : 'stickers'}
+              {pack.stickers.length === 1 ? t('1 sticker') : t('{n} stickers', { n: pack.stickers.length })}
               {pack.author?.name && (
                 <>
-                  {' by '}
+                  {t(' by ')}
                   <PackAuthor author={pack.author} />
                 </>
               )}
@@ -203,19 +204,19 @@ export function StickerPackModal({ manifestUrl, onClose }: { manifestUrl: string
                 className="btn-quiet"
                 onClick={() => navigator.clipboard.writeText(packShareLink(pack.manifestUrl)).then(() => (setCopied(true), setTimeout(() => setCopied(false), 1500)), () => {})}
               >
-                {copied ? 'Link copied ✓' : '🔗 Copy link'}
+                {copied ? t('Link copied ✓') : t('🔗 Copy link')}
               </button>
               {have ? (
                 <button className="btn" onClick={onClose}>
-                  Added ✓
+                  {t('Added ✓')}
                 </button>
               ) : (
                 <button className="btn" onClick={add}>
-                  Add pack
+                  {t('Add pack')}
                 </button>
               )}
             </div>
-            {have && <p className="hint">It's in your stickers, under the Sticker button when you write a cast.</p>}
+            {have && <p className="hint">{t("It's in your stickers, under the Sticker button when you write a cast.")}</p>}
           </>
         )}
     </Window>
@@ -261,13 +262,13 @@ export function StickerPicker({ onPick, onClose }: { onPick: (sticker: Sticker, 
     <div className="sticker-picker">
       <div className="sticker-tabs">
         <button className={view === 'mine' ? 'on' : ''} onClick={() => setView('mine')}>
-          My stickers
+          {t('My stickers')}
         </button>
         <button className={view === 'browse' ? 'on' : ''} onClick={() => setView('browse')}>
-          Browse packs
+          {t('Browse packs')}
         </button>
         {view === 'mine' && packs.length > 0 && (
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search" aria-label="Search stickers" />
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('Search')} aria-label={t('Search stickers')} />
         )}
         <button className="sticker-close" aria-label="Close stickers" onClick={onClose}>
           ×
@@ -283,10 +284,10 @@ function ShareButton({ url }: { url: string }) {
   return (
     <button
       className="sticker-share"
-      title="Copy a link that adds this pack"
+      title={t('Copy a link that adds this pack')}
       onClick={() => navigator.clipboard.writeText(packShareLink(url)).then(() => (setCopied(true), setTimeout(() => setCopied(false), 1500)), () => {})}
     >
-      {copied ? 'Copied ✓' : 'Share'}
+      {copied ? t('Copied ✓') : t('Share')}
     </button>
   );
 }
@@ -297,9 +298,9 @@ function Mine({ packs, q, onPick, onBrowse }: { packs: Pack[]; q: string; onPick
   if (!packs.length)
     return (
       <div className="sticker-empty">
-        <p>{firstTime() ? 'Loading stickers…' : 'No sticker packs yet.'}</p>
+        <p>{firstTime() ? t('Loading stickers…') : t('No sticker packs yet.')}</p>
         <button className="btn-quiet" onClick={onBrowse}>
-          Browse packs
+          {t('Browse packs')}
         </button>
       </div>
     );
@@ -337,7 +338,7 @@ function Mine({ packs, q, onPick, onBrowse }: { packs: Pack[]; q: string; onPick
           </section>
         );
       })}
-      {!shown && <p className="sticker-empty">No stickers match “{q}”.</p>}
+      {!shown && <p className="sticker-empty">{t('No stickers match “{q}”.', { q })}</p>}
     </div>
   );
 }
@@ -375,23 +376,23 @@ function Browse({ installed, onAdd, onRemove }: { installed: Pack[]; onAdd: (p: 
   const extra = installed.filter((p) => p.manifestUrl !== TABBYCATS_PACK && !dir?.some((d) => d.manifestUrl === p.manifestUrl));
   return (
     <div className="sticker-body">
-      <p className="hint">Packs from the public sticker directory, in its order. Add any you like; they're saved on this device only.</p>
-      {!dir && !error && <p className="hint">Loading packs…</p>}
+      <p className="hint">{t("Packs from the public sticker directory, in its order. Add any you like; they're saved on this device only.")}</p>
+      {!dir && !error && <p className="hint">{t('Loading packs…')}</p>}
       <ul className="sticker-dir">
         {[ours, ...(dir ?? []), ...extra.map((p) => ({ name: p.name, manifestUrl: p.manifestUrl, author: p.author?.name ?? '' }))].map((p) => (
           <li key={p.manifestUrl}>
             <div>
               <b>{p.name}</b>
-              {p.author && <span className="hint"> by {p.author}</span>}
+              {p.author && <span className="hint">{t(' by ')}{p.author}</span>}
               <PackUses manifestUrl={p.manifestUrl} />
             </div>
             {have.has(p.manifestUrl) ? (
               <button className="btn-quiet small" onClick={() => onRemove(p.manifestUrl)}>
-                Remove
+                {t('Remove')}
               </button>
             ) : (
               <button className="btn small" disabled={busy === p.manifestUrl} onClick={() => install(p.manifestUrl)}>
-                {busy === p.manifestUrl ? 'Adding…' : 'Add'}
+                {busy === p.manifestUrl ? t('Adding…') : t('Add')}
               </button>
             )}
           </li>
@@ -404,8 +405,8 @@ function Browse({ installed, onAdd, onRemove }: { installed: Pack[]; onAdd: (p: 
           if (link.trim()) install(link.trim());
         }}
       >
-        <input ref={input} value={link} onChange={(e) => setLink(e.target.value)} placeholder="Or paste a sticker pack link" aria-label="Sticker pack link" />
-        <button className="btn">Add</button>
+        <input ref={input} value={link} onChange={(e) => setLink(e.target.value)} placeholder={t('Or paste a sticker pack link')} aria-label="Sticker pack link" />
+        <button className="btn">{t('Add')}</button>
       </form>
       {error && <p className="error">{error}</p>}
     </div>
