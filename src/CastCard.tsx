@@ -263,33 +263,16 @@ function XPostCard({ url, p, cardRef }: { url: string; p: Preview & { x: NonNull
 // referrer. Nothing loads from X until you press play.
 const attr = (v: string) => v.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
 function XVideo({ video, poster, ratio }: { video: string; poster?: string; ratio?: number }) {
-  const [playing, setPlaying] = useState(false);
   const ok = /^https:\/\/video\.twimg\.com\//.test(video);
   const r = ratio && ratio > 0.2 && ratio < 5 ? ratio : 16 / 9;
   // A tall (phone) video stays at most 520px high: narrower and centered, not a full-width tower
   const style = { aspectRatio: String(r), ...(r < 1 ? { maxWidth: `${Math.round(520 * r)}px`, marginInline: 'auto' } : {}) };
   if (!ok) return null;
-  if (!playing) {
-    return (
-      <button
-        className="x-video x-video-start"
-        style={style}
-        aria-label={t('Play video')}
-        onClick={(e) => {
-          e.preventDefault();
-          e.stopPropagation();
-          setPlaying(true);
-        }}
-      >
-        {poster && <img src={poster} alt="" loading="lazy" referrerPolicy="no-referrer" />}
-        <span aria-hidden="true">▶</span>
-      </button>
-    );
-  }
   const doc =
     '<!doctype html><meta name="referrer" content="no-referrer"><style>html,body{margin:0;height:100%;background:#000}video{width:100%;height:100%;display:block}</style>' +
     `<video src="${attr(video)}"${poster ? ` poster="${attr(poster)}"` : ''} controls autoplay playsinline></video>`;
-  return <iframe className="x-video" style={style} srcDoc={doc} title={t('Video')} allow="autoplay; fullscreen; picture-in-picture" allowFullScreen referrerPolicy="no-referrer" />;
+  const frame = (cls: string, st?: object) => <iframe className={cls} style={st} srcDoc={doc} title={t('Video')} allow="autoplay; fullscreen; picture-in-picture" allowFullScreen referrerPolicy="no-referrer" />;
+  return <FramedVideo style={style} ratio={r} poster={poster} frame={frame} />;
 }
 // YouTube: play inside the cast with YouTube's no-cookie player. Nothing loads from YouTube until
 // you press play (the thumbnail comes from its image host, like any link preview).
@@ -317,29 +300,11 @@ export function youtubeId(url: string): { id: string; start: number; tall: boole
   }
 }
 function YouTubePlayer({ id, start, tall }: { id: string; start: number; tall: boolean }) {
-  const [playing, setPlaying] = useState(false);
   const style = { aspectRatio: tall ? '9 / 16' : '16 / 9', maxHeight: tall ? 560 : undefined };
-  if (!playing) {
-    return (
-      <button
-        className="x-video x-video-start"
-        style={style}
-        aria-label={t('Play video')}
-        onClick={(e) => {
-          e.preventDefault();
-          e.stopPropagation();
-          setPlaying(true);
-        }}
-      >
-        <img src={`https://i.ytimg.com/vi/${id}/hqdefault.jpg`} alt="" loading="lazy" referrerPolicy="no-referrer" />
-        <span aria-hidden="true">▶</span>
-      </button>
-    );
-  }
-  return (
+  const frame = (cls: string, st?: object) => (
     <iframe
-      className="x-video"
-      style={style}
+      className={cls}
+      style={st}
       src={`https://www.youtube-nocookie.com/embed/${id}?autoplay=1&playsinline=1&rel=0${start ? `&start=${start}` : ''}`}
       title={t('YouTube video')}
       allow="autoplay; encrypted-media; fullscreen; picture-in-picture"
@@ -347,6 +312,78 @@ function YouTubePlayer({ id, start, tall }: { id: string; start: number; tall: b
       referrerPolicy="strict-origin-when-cross-origin"
       onClick={(e) => e.stopPropagation()}
     />
+  );
+  return <FramedVideo style={style} ratio={tall ? 9 / 16 : 16 / 9} poster={`https://i.ytimg.com/vi/${id}/hqdefault.jpg`} frame={frame} />;
+}
+
+// A video in an iframe (YouTube, X): pressing play opens it in the bigger view over the page; closing
+// that brings you back to the cast, and from then on it plays in the cast (⤢ opens the bigger view again).
+function FramedVideo({ style, ratio, poster, frame }: { style: object; ratio: number; poster?: string; frame: (cls: string, style?: object) => ReactNode }) {
+  const [mode, setMode] = useState<'idle' | 'big' | 'inline'>('idle');
+  const [stayInline, setStayInline] = useState(false);
+  const start = (e: { preventDefault(): void; stopPropagation(): void }) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setMode(stayInline ? 'inline' : 'big');
+  };
+  return (
+    <div className="embed-video-wrap" onClick={(e) => e.stopPropagation()}>
+      {mode === 'inline' ? (
+        frame('x-video', style)
+      ) : mode === 'big' ? (
+        <div className="x-video embed-video-start" style={style}>
+          <span aria-hidden="true">⤢</span> {t('Playing in the bigger view')}
+        </div>
+      ) : (
+        <button className="x-video x-video-start" style={style} aria-label={t('Play video')} onClick={start}>
+          {poster && <img src={poster} alt="" loading="lazy" referrerPolicy="no-referrer" />}
+          <span aria-hidden="true">▶</span>
+        </button>
+      )}
+      {mode !== 'big' && (
+        <button className="embed-video-big" title={t('Watch bigger')} aria-label={t('Watch bigger')} onClick={(e) => (e.stopPropagation(), setMode('big'))}>
+          ⤢
+        </button>
+      )}
+      {mode === 'big' && (
+        <BigFrame
+          ratio={ratio}
+          onClose={() => {
+            setStayInline(true);
+            setMode('idle');
+          }}
+        >
+          {frame('video-big-player video-big-frame-player')}
+        </BigFrame>
+      )}
+    </div>
+  );
+}
+
+// The bigger view for an iframe video: as large as fits, keeping its shape; Escape, ✕ or a tap outside closes it
+function BigFrame({ ratio, onClose, children }: { ratio: number; onClose: () => void; children: ReactNode }) {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      e.stopImmediatePropagation();
+      onClose();
+    };
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  // Width that fits both 92% of the screen width and 85% of its height at this shape
+  const width = `min(92vw, 1100px, calc(85vh * ${ratio}))`;
+  return createPortal(
+    <div className="video-big" role="dialog" aria-label={t('Video')} onClick={onClose}>
+      <div className="video-big-frame" style={{ width }} onClick={(e) => e.stopPropagation()}>
+        <div style={{ aspectRatio: String(ratio) }}>{children}</div>
+        <button className="video-big-close" aria-label={t('Close')} onClick={onClose}>
+          ✕
+        </button>
+      </div>
+    </div>,
+    document.body,
   );
 }
 
