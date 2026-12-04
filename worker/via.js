@@ -20,6 +20,11 @@ const TABBY_SCOPES = [
 const QUILCAST = 3356316;
 const QUILCAST_SCOPES = 'MESSAGE_TYPE_CAST_ADD,MESSAGE_TYPE_CAST_REMOVE,MESSAGE_TYPE_REACTION_ADD,MESSAGE_TYPE_REACTION_REMOVE,MESSAGE_TYPE_LINK_ADD,MESSAGE_TYPE_LINK_REMOVE,MESSAGE_TYPE_USER_DATA_ADD';
 
+// Terminus's early keys (before it vouched for them as @terminusapp, in early Nov 2026) were approved by the
+// account itself: 90 days with these permissions, frame actions included. Confirmed by a Terminus user.
+const TERMINUS = 3356928;
+const TERMINUS_SCOPES = QUILCAST_SCOPES + ',MESSAGE_TYPE_FRAME_ACTION';
+
 const cacheReq = (path) => new Request(`https://via.tabbycats.party/v1/${path}`);
 async function cached(path, maxAge, make) {
   const hit = await caches.default.match(cacheReq(path));
@@ -43,6 +48,7 @@ async function requestFid(fid, signer) {
       const own = Number(s.requestFid) === Number(fid);
       if (own && Number(s.ttl) === 7776000 && TABBY_SCOPES.includes((s.scopes ?? []).join(','))) return TABBYCATS;
       if (own && Number(s.ttl) === 7776000 && (s.scopes ?? []).join(',') === QUILCAST_SCOPES) return QUILCAST;
+      if (own && Number(s.ttl) === 7776000 && (s.scopes ?? []).join(',') === TERMINUS_SCOPES) return TERMINUS;
       return Number(s.requestFid);
     }
     const meta = s.onChainEvent?.signerEventBody?.metadata; // onchain: SignedKeyRequest metadata (ABI)
@@ -78,7 +84,7 @@ export async function viaApps(url) {
   await Promise.all(
     keys.map(async (k) => {
       const [, fid, signer] = k.match(KEY);
-      const app = await cached(`key3/${fid}/${signer}`, WEEK, () => requestFid(fid, signer)); // key3: since Quilcast's keys are named too
+      const app = await cached(`key4/${fid}/${signer}`, WEEK, () => requestFid(fid, signer)); // key4: since Terminus's early keys are named too
       out[k] = app && app !== Number(fid) ? { fid: app, name: await appName(app) } : null;
     }),
   );
@@ -86,5 +92,5 @@ export async function viaApps(url) {
 }
 
 /** The app (fid) that added this key, cached like the "via" labels: for the weekly streak check */
-export const appOfKey = (fid, signer) => cached(`key3/${fid}/${signer}`, WEEK, () => requestFid(fid, signer));
+export const appOfKey = (fid, signer) => cached(`key4/${fid}/${signer}`, WEEK, () => requestFid(fid, signer));
 export const TABBYCATS_APP = TABBYCATS;
