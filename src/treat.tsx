@@ -31,7 +31,7 @@ export function TipButton({ fid, cast, className = '', label = `🐟 ${t('Treat'
   if (Object.values(accounts).some((a) => a?.fid === fid)) return null; // not yourself
   return (
     <>
-      <button className={className} title="Send a treat" onClick={() => setOpen(true)}>
+      <button className={className} title={t('Send a treat')} onClick={() => setOpen(true)}>
         {label}
       </button>
       {open && portal(<TipModal fid={fid} cast={cast} onClose={() => (setOpen(false), onOpen?.())} />)}
@@ -44,7 +44,7 @@ export function ThankButton({ cast }: { cast: Cast }) {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <button title="Treat the accounts that replied, quoted, recast or liked" onClick={() => setOpen(true)}>
+      <button title={t('Treat the accounts that replied, quoted, recast or liked')} onClick={() => setOpen(true)}>
         🐟 {t('Treat')}
       </button>
       {open && portal(<ThankModal cast={cast} onClose={() => setOpen(false)} />)}
