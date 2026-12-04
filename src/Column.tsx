@@ -12,6 +12,7 @@ import { CAT_CHANNELS, isCatCast, useCatPhotos, useCatTargets } from './cats';
 import { useKnownStickers } from './stickers';
 import { channelLink } from './channels';
 import { appAccount, useViaFor, viaOf } from './via';
+import { LANGS, langOf } from './lang';
 import { MAX_WORDS, cleanWords, describeWords, keywordMatcher } from './keywords';
 import { notePosts, pickAccounts } from './activity';
 import { Notifications } from './Notifications';
@@ -983,17 +984,19 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
   // A client's tab keeps only casts posted from that app (same lookup, the other way round)
   const onlyVia = col.onlyVia;
   const viaVersion = useViaFor(sourced, hideVia.length > 0 || !!onlyVia || editing);
+  const langs = col.langs?.length ? new Set(col.langs) : null;
   const live = useMemo(() => {
-    if (!hideVia.length && !onlyVia) return sourced;
+    const byLang = langs ? sourced.filter((c) => { const l = langOf(c.text); return !!l && langs.has(l); }) : sourced;
+    if (!hideVia.length && !onlyVia) return byLang;
     const hidden = new Set(hideVia.map((a) => a.fid));
-    return sourced.filter((c) => {
+    return byLang.filter((c) => {
       const app = viaOf(c);
       if (app === undefined) return false;
       if (onlyVia) return app?.fid === onlyVia.fid;
       return !(app && hidden.has(app.fid));
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sourced, col.hideVia, onlyVia?.fid, viaVersion]);
+  }, [sourced, col.hideVia, onlyVia?.fid, viaVersion, col.langs?.join()]);
   // The apps seen in this tab (for settings), plus any already hidden
   const appsSeen = useMemo(() => {
     if (!editing) return [];
@@ -1263,6 +1266,31 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
             <input type="checkbox" checked={!!col.hideReplies} onChange={(e) => onChange({ hideReplies: e.target.checked })} />
             Hide replies
           </label>
+          {col.kind !== 'notifications' && (
+            <div className="field via-field">
+              <label>Languages</label>
+              <div className="via-chips">
+                {LANGS.map((l) => {
+                  const on = !!col.langs?.includes(l.id);
+                  const picked = !!col.langs?.length;
+                  return (
+                    <button
+                      key={l.id}
+                      className={`chip via-chip${picked && !on ? ' off' : ''}`}
+                      aria-pressed={on}
+                      onClick={() => {
+                        const next = on ? col.langs!.filter((x) => x !== l.id) : [...(col.langs ?? []), l.id];
+                        onChange({ langs: next.length ? next : undefined });
+                      }}
+                    >
+                      {on ? `✓ ${l.label}` : l.label}
+                    </button>
+                  );
+                })}
+              </div>
+              <p className="hint">{col.langs?.length ? 'Only casts in the languages you picked. Tap again to remove one.' : 'Every language. Pick one or more to show only those.'}</p>
+            </div>
+          )}
           {appsSeen.length > 0 && (
             <div className="field via-field">
               <label>Show casts from</label>
