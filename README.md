@@ -140,7 +140,7 @@ GET https://tabbycats.party/api/lists?curator=<fid>
 
 Only lists the account shared, signed and chose to show are listed (in their current, signed version); tabs you never shared stay in your browser.
 
-**Every app, the same address.** So your lists follow you whichever app you made them in, any app that hosts lists can answer at one well-known path on its own domain:
+<a name="every-app-the-same-address"></a>**Every app, the same address.** So your lists follow you whichever app you made them in, any app that hosts lists can answer at one well-known path on its own domain:
 
 ```
 GET https://<app>/.well-known/caster-lists?curator=<fid>
