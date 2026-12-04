@@ -24,6 +24,10 @@ const QUILCAST_SCOPES = 'MESSAGE_TYPE_CAST_ADD,MESSAGE_TYPE_CAST_REMOVE,MESSAGE_
 // account itself: 90 days with these permissions, frame actions included. Confirmed by a Terminus user.
 const TERMINUS = 3356928;
 const TERMINUS_SCOPES = QUILCAST_SCOPES + ',MESSAGE_TYPE_FRAME_ACTION';
+// …and, from the same days, the same set plus compact follow state (what its vouched 90-day keys carry):
+// only keys made before November, since later self-approved keys like these may be another app's
+const TERMINUS_SCOPES_2 = TERMINUS_SCOPES + ',MESSAGE_TYPE_LINK_COMPACT_STATE';
+const TERMINUS_EARLY = 1793491200; // 2026-11-01
 
 const cacheReq = (path) => new Request(`https://via.tabbycats.party/v1/${path}`);
 async function cached(path, maxAge, make) {
@@ -49,6 +53,7 @@ async function requestFid(fid, signer) {
       if (own && Number(s.ttl) === 7776000 && TABBY_SCOPES.includes((s.scopes ?? []).join(','))) return TABBYCATS;
       if (own && Number(s.ttl) === 7776000 && (s.scopes ?? []).join(',') === QUILCAST_SCOPES) return QUILCAST;
       if (own && Number(s.ttl) === 7776000 && (s.scopes ?? []).join(',') === TERMINUS_SCOPES) return TERMINUS;
+      if (own && Number(s.ttl) === 7776000 && (s.scopes ?? []).join(',') === TERMINUS_SCOPES_2 && Number(s.addedAt) < TERMINUS_EARLY) return TERMINUS;
       return Number(s.requestFid);
     }
     const meta = s.onChainEvent?.signerEventBody?.metadata; // onchain: SignedKeyRequest metadata (ABI)
@@ -84,7 +89,7 @@ export async function viaApps(url) {
   await Promise.all(
     keys.map(async (k) => {
       const [, fid, signer] = k.match(KEY);
-      const app = await cached(`key4/${fid}/${signer}`, WEEK, () => requestFid(fid, signer)); // key4: since Terminus's early keys are named too
+      const app = await cached(`key5/${fid}/${signer}`, WEEK, () => requestFid(fid, signer)); // key5: since Terminus's early keys are named too
       out[k] = app && app !== Number(fid) ? { fid: app, name: await appName(app) } : null;
     }),
   );
@@ -92,5 +97,5 @@ export async function viaApps(url) {
 }
 
 /** The app (fid) that added this key, cached like the "via" labels: for the weekly streak check */
-export const appOfKey = (fid, signer) => cached(`key4/${fid}/${signer}`, WEEK, () => requestFid(fid, signer));
+export const appOfKey = (fid, signer) => cached(`key5/${fid}/${signer}`, WEEK, () => requestFid(fid, signer));
 export const TABBYCATS_APP = TABBYCATS;
