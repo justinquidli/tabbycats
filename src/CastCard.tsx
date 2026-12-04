@@ -4,7 +4,7 @@ import { SHORTCODE, ipfsRetry, isStickerUrl, openStickerPack, packShareLink, sti
 import { ThankButton, TipButton } from './treat';
 import { CASHTAG, HASHTAG, openHashtag } from './keywords';
 import { openChannel, useRealChannels } from './channels';
-import { appLabel, useVia } from './via';
+import { appEmoji, useVia } from './via';
 import { useCounts } from './counts';
 import { type Cast, NETWORKS, type Network, type Profile, castAuthor, getCast, getProfile, peekProfile } from './api';
 import { ProfileHover } from './ProfileCard';
@@ -746,6 +746,7 @@ function OriginNow({ cast }: { cast: Cast }) {
       {app?.name && (
         <button
           className="via"
+          aria-label={app.name ?? undefined}
           onClick={(e) => {
             e.stopPropagation();
             // A tab of everything posted from this app (its profile is a tap away in that tab)
@@ -753,7 +754,7 @@ function OriginNow({ cast }: { cast: Cast }) {
             window.dispatchEvent(new CustomEvent('tabbycats:client', { detail: { fid: app.fid, name: app.name, after } }));
           }}
         >
-          {appLabel(app)}
+          {appEmoji(app.fid) ?? app.name}
         </button>
       )}
     </span>

@@ -84,4 +84,6 @@ export const appAccount = (fid: number): number => CURRENT_ACCOUNT[fid] ?? fid;
 // A few apps get their own mark before their name ("🐈‍⬛ meowdy"): apps run by node operators we rely on.
 // The network sign (⛩️/🫰) stays; this sits beside the app's name.
 const APP_EMOJI: Record<number, string> = { 3356329: '🐈‍⬛' }; // meowdy (@arfonzo)
+/** The app's own mark, if it has one (in a cast's header it stands in for the name) */
+export const appEmoji = (fid: number): string | undefined => APP_EMOJI[fid];
 export const appLabel = (app: { fid: number; name: string | null }): string => (APP_EMOJI[app.fid] ? `${APP_EMOJI[app.fid]} ${app.name ?? ''}`.trim() : app.name ?? '');
