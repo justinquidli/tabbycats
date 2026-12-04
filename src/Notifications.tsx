@@ -149,7 +149,7 @@ function Who({ actors, verb }: { actors: Actor[]; verb: 'liked' | 'recast' | 'fo
         <Name a={a} />
         {b && (locale === 'ja' ? '、' : ', ')}
         {b && <Name a={b} />}
-        {locale === 'ja' ? `${others > 0 ? ` ほか${others}人` : ''}が${t(verb)}` : `${others > 0 ? ` 외 ${others}명이` : ' 님이'} ${t(verb)}`}
+        {locale === 'ja' ? `${others > 0 ? ` ほか${others}人` : ''}が${t(verb)}` : `${others > 0 ? ` 외 ${others}명이` : '님이'} ${t(verb)}`}
       </span>
     );
   return (
@@ -243,7 +243,7 @@ function TreatItem({ treat: t, fid }: { treat: ReceivedTreat; fid: number }) {
           <>
             <ProfileHover network="farcaster" fid={t.from.fid}>
               <b className="notif-name">@{t.from.username ?? `fid:${t.from.fid}`}</b>
-            </ProfileHover>{' '}
+            </ProfileHover>{locale === 'ko' ? '' : ' '}
             {tr('sent you {what}{where} via Quidli Connect', {
               what: t.decimals === null ? tr('a treat') : `${treatAmount(t)} ${t.symbol ?? tr('tokens')}`,
               where: t.chain ? tr(' (on {chain})', { chain: t.chain }) : '',

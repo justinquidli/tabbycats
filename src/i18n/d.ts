@@ -182,7 +182,7 @@ export const ko: Record<string, string> = {
   'Copy link': '링크 복사',
   'Open in…': '다른 앱에서 열기…',
   "Hide this account's casts everywhere on this device": '이 기기에서는 이 계정의 캐스트를 어디서도 보이지 않게 해요',
-  'Mute {who}? Their casts will be hidden in every feed.': '{who} 님을 뮤트할까요? 모든 피드에서 캐스트가 안 보이게 돼요.',
+  'Mute {who}? Their casts will be hidden in every feed.': '{who}님을 뮤트할까요? 모든 피드에서 캐스트가 안 보이게 돼요.',
   Mute: '뮤트',
   'Open this cast in': '이 캐스트를 열 앱',
   'Client list from': '클라이언트 목록 출처:',
@@ -224,7 +224,7 @@ export const ko: Record<string, string> = {
   'Sign out of Hypersnap on this device? Your board stays put.\n\nThis forgets the posting key here. It stops working on its own after 90 days.':
     '이 기기에서 Hypersnap 로그아웃할까요? 탭은 그대로 남아요.\n\n이 기기의 게시 키를 지워요. 키는 90일이 지나면 저절로 만료돼요.',
   'No muted accounts. Use "Mute" on any cast to hide that account everywhere.': '뮤트한 계정이 없어요. 캐스트의 \'뮤트\'로 그 계정을 어디서나 숨길 수 있어요.',
-  'Unmute {who}': '{who} 뮤트 해제',
+  'Unmute {who}': '{who}님 뮤트 해제',
   Unmute: '뮤트 해제',
   // App: sign-in and sending
   'Welcome in, @{name} 🐾': '어서 오세요, @{name} 🐾',
@@ -247,7 +247,7 @@ export const ko: Record<string, string> = {
   following: '팔로잉',
   follower: '팔로워',
   followers: '팔로워',
-  "{name}'s profile": '{name}의 프로필',
+  "{name}'s profile": '{name}님의 프로필',
   Back: '뒤로',
   Casts: '캐스트',
   'Casts & replies': '캐스트와 답글',
