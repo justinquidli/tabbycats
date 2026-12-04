@@ -121,7 +121,7 @@ function YourLists({ lists, open, onLink }: { lists: MyList[]; open: Set<string>
             <span>{l.emoji || '📋'}</span>
             <b>{l.name}</b>
             <small>
-              {already ? t('Already a tab') : opening === l.url ? t('Opening…') : what} · {t('made in {app}', { app: APP_NAMES[l.app] ?? l.app })}
+              {already ? t('Already a tab') : opening === l.url ? t('Opening…') : what} · {APP_NAMES[l.app] ?? l.app}
             </small>
           </button>
         );
