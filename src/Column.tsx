@@ -13,7 +13,7 @@ import { CAT_CHANNELS, isCatCast, useCatPhotos, useCatTargets } from './cats';
 import { useKnownStickers } from './stickers';
 import { channelLink } from './channels';
 import { appAccount, useViaFor, viaOf } from './via';
-import { LANGS, langOf } from './lang';
+import { LANGS, type Lang, langOf, setEveryTabLangs, useEveryTabLangs } from './lang';
 import { MAX_WORDS, cleanWords, describeWords, keywordMatcher } from './keywords';
 import { notePosts, pickAccounts } from './activity';
 import { Notifications } from './Notifications';
@@ -1011,7 +1011,10 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
   // A client's tab keeps only casts posted from that app (same lookup, the other way round)
   const onlyVia = col.onlyVia;
   const viaVersion = useViaFor(sourced, hideVia.length > 0 || !!onlyVia || editing);
-  const langs = col.langs?.length ? new Set(col.langs) : null;
+  // This tab's own languages, else the every-tab choice; Notifications always shows everything aimed at you
+  const everyTab = useEveryTabLangs();
+  const tabLangs = col.kind === 'notifications' ? [] : col.langs?.length ? col.langs : everyTab;
+  const langs = tabLangs.length ? new Set(tabLangs) : null;
   const live = useMemo(() => {
     const byLang = langs ? sourced.filter((c) => { const l = langOf(c.text); return !!l && langs.has(l); }) : sourced;
     if (!hideVia.length && !onlyVia) return byLang;
@@ -1023,7 +1026,7 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
       return !(app && hidden.has(app.fid));
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sourced, col.hideVia, onlyVia?.fid, viaVersion, col.langs?.join()]);
+  }, [sourced, col.hideVia, onlyVia?.fid, viaVersion, tabLangs.join()]);
   // The apps seen in this tab (for settings), plus any already hidden
   const appsSeen = useMemo(() => {
     if (!editing) return [];
@@ -1291,31 +1294,7 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
             <input type="checkbox" checked={!!col.hideReplies} onChange={(e) => onChange({ hideReplies: e.target.checked })} />
             {t('Hide replies')}
           </label>
-          {col.kind !== 'notifications' && (
-            <div className="field via-field">
-              <label>{t('Languages')}</label>
-              <div className="via-chips">
-                {LANGS.map((l) => {
-                  const on = !!col.langs?.includes(l.id);
-                  const picked = !!col.langs?.length;
-                  return (
-                    <button
-                      key={l.id}
-                      className={`chip via-chip${picked && !on ? ' off' : ''}`}
-                      aria-pressed={on}
-                      onClick={() => {
-                        const next = on ? col.langs!.filter((x) => x !== l.id) : [...(col.langs ?? []), l.id];
-                        onChange({ langs: next.length ? next : undefined });
-                      }}
-                    >
-                      {on ? `✓ ${l.label}` : l.label}
-                    </button>
-                  );
-                })}
-              </div>
-              <p className="hint">{col.langs?.length ? t('Only casts in the languages you picked. Tap again to remove one.') : t('Every language. Pick one or more to show only those.')}</p>
-            </div>
-          )}
+          {col.kind !== 'notifications' && <LanguagesField col={col} onChange={onChange} />}
           {appsSeen.length > 0 && (
             <div className="field via-field">
               <label>{t('Show casts from')}</label>
@@ -1500,5 +1479,56 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
         )}
       </div>
     </section>
+  );
+}
+
+// Languages: for every tab (kept on this device) or just this one. A tab with its own choice keeps it;
+// "Every tab" clears it so the tab follows the shared choice again.
+function LanguagesField({ col, onChange }: { col: Column; onChange: (patch: Partial<Column>) => void }) {
+  const everyTab = useEveryTabLangs();
+  const [scope, setScope] = useState<'every' | 'this'>(col.langs?.length ? 'this' : 'every');
+  const picked: Lang[] = scope === 'this' ? ((col.langs ?? []) as Lang[]) : everyTab;
+  const set = (next: Lang[]) => (scope === 'every' ? setEveryTabLangs(next) : onChange({ langs: next.length ? next : undefined }));
+  return (
+    <div className="field via-field">
+      <label>{t('Languages')}</label>
+      <div className="switch small lang-scope" role="radiogroup" aria-label={t('Languages')}>
+        {(['every', 'this'] as const).map((s) => (
+          <button
+            key={s}
+            role="radio"
+            aria-checked={scope === s}
+            className={scope === s ? 'on' : ''}
+            onClick={() => {
+              if (s === scope) return;
+              setScope(s);
+              // Just this tab starts from the every-tab choice; back to every tab drops this tab's own
+              onChange({ langs: s === 'this' && everyTab.length ? [...everyTab] : undefined });
+            }}
+          >
+            {s === 'every' ? t('Every tab') : t('Just this tab')}
+          </button>
+        ))}
+      </div>
+      <div className="via-chips">
+        {LANGS.map((l) => {
+          const on = picked.includes(l.id);
+          return (
+            <button key={l.id} className={`chip via-chip${picked.length && !on ? ' off' : ''}`} aria-pressed={on} onClick={() => set(on ? picked.filter((x) => x !== l.id) : [...picked, l.id])}>
+              {on ? `✓ ${l.label}` : l.label}
+            </button>
+          );
+        })}
+      </div>
+      <p className="hint">
+        {scope === 'every'
+          ? picked.length
+            ? t('Every tab shows only casts in these languages (Notifications shows everything). Tap again to remove one.')
+            : t('Every language. Pick one or more to show only those, in every tab.')
+          : picked.length
+            ? t('Only casts in the languages you picked. Tap again to remove one.')
+            : t('Every language in this tab. Pick one or more to show only those.')}
+      </p>
+    </div>
   );
 }

@@ -4718,3 +4718,9 @@ body { text-wrap: pretty; }
   min-height: 78px;
   align-content: center;
 }
+
+/* Tab settings → Languages: for every tab or just this one */
+.lang-scope {
+  align-self: flex-start;
+  margin-bottom: 6px;
+}

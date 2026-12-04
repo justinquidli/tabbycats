@@ -1,3 +1,4 @@
+import { useSyncExternalStore } from 'react';
 // Which language a cast is in, told by its writing system: instant, no download, and reliable for
 // scripts used by one language family. Languages sharing the Latin alphabet (English, Spanish,
 // Indonesian…) look the same this way, so they're one choice: "latin".
@@ -54,3 +55,37 @@ export function langOf(text: string): Lang | null {
   cache.set(text, out);
   return out;
 }
+
+// ---- "Languages I read": one choice for every tab (except Notifications), kept on this device ----
+// A tab with its own choice (Column.langs) keeps it; every other tab follows this one.
+const PICK = 'tabbycats:langs';
+const read = (): Lang[] => {
+  try {
+    const v = JSON.parse(localStorage.getItem(PICK) ?? '[]');
+    return Array.isArray(v) ? v.filter((x): x is Lang => LANGS.some((l) => l.id === x)) : [];
+  } catch {
+    return [];
+  }
+};
+let everyTab: Lang[] = read();
+const subs = new Set<() => void>();
+const changed = () => subs.forEach((f) => f());
+if (typeof window !== 'undefined')
+  window.addEventListener('storage', (e) => {
+    if (e.key === PICK) (everyTab = read()), changed(); // another TabbyCats window changed it
+  });
+export function setEveryTabLangs(next: Lang[]) {
+  everyTab = next;
+  try {
+    if (next.length) localStorage.setItem(PICK, JSON.stringify(next));
+    else localStorage.removeItem(PICK);
+  } catch {
+    /* private mode: this visit only */
+  }
+  changed();
+}
+export const useEveryTabLangs = () =>
+  useSyncExternalStore(
+    (f) => (subs.add(f), () => subs.delete(f)),
+    () => everyTab,
+  );

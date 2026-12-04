@@ -2,6 +2,12 @@
 // This group: casts (CastCard.tsx), the app shell (App.tsx), profile card and view, thread and channel
 // windows, channel search, GIF search, and the last bits of stickers and notifications.
 export const ja: Record<string, string> = {
+  // Tab settings → Languages, for every tab or just this one
+  'Every tab': 'すべてのタブ',
+  'Just this tab': 'このタブだけ',
+  'Every tab shows only casts in these languages (Notifications shows everything). Tap again to remove one.': 'すべてのタブで、選んだ言語のキャストだけを表示します（通知はすべて表示）。もう一度タップで外せます。',
+  'Every language. Pick one or more to show only those, in every tab.': 'すべての言語を表示中。選ぶと、すべてのタブでその言語だけになります。',
+  'Every language in this tab. Pick one or more to show only those.': 'このタブではすべての言語を表示中。選ぶとその言語だけになります。',
   // Hypersnap sign-in progress
   'Finding your account…': 'アカウントを探しています…',
   'Connecting to your wallet…': 'ウォレットに接続しています…',
@@ -151,6 +157,12 @@ export const ja: Record<string, string> = {
 };
 
 export const ko: Record<string, string> = {
+  // Tab settings → Languages, for every tab or just this one
+  'Every tab': '모든 탭',
+  'Just this tab': '이 탭만',
+  'Every tab shows only casts in these languages (Notifications shows everything). Tap again to remove one.': '모든 탭에서 고른 언어의 캐스트만 보여요(알림은 전부 보여요). 다시 누르면 빠져요.',
+  'Every language. Pick one or more to show only those, in every tab.': '모든 언어를 보여줘요. 언어를 고르면 모든 탭에서 그 언어만 보여요.',
+  'Every language in this tab. Pick one or more to show only those.': '이 탭에서는 모든 언어를 보여줘요. 언어를 고르면 그 언어만 보여요.',
   // Hypersnap sign-in progress
   'Finding your account…': '계정을 찾는 중…',
   'Connecting to your wallet…': '지갑에 연결하는 중…',
