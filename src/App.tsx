@@ -374,6 +374,7 @@ const markNudgeSeen = () => {
 };
 
 export default function App() {
+  const raceBadge = useRaceBadge(); // (the sign-in race, for the logo's hover)
   const [state, setState] = useAppState();
   const [justAdded, setJustAdded] = useState<string | null>(null);
   const [showMuted, setShowMuted] = useState(false);
@@ -895,10 +896,11 @@ export default function App() {
     <WriteContext.Provider value={writeApi}>
     <div className="app">
       <header className="topbar">
-        <button className="brand" onClick={() => setShowAbout(true)} title={t('About TabbyCats')}>
+        {/* Hover anywhere on the logo for the sign-in race (it opens About) */}
+        <button className="brand" onClick={() => setShowAbout(true)} title={raceBadge?.text ?? t('About TabbyCats')}>
           <span className="logo-wrap">
             <Logo className="logo" />
-            <RaceBadge />
+            <RaceBadge badge={raceBadge} />
           </span>
           <span className="wordmark">TabbyCats</span>
         </button>
@@ -1131,23 +1133,21 @@ export default function App() {
 // Easter egg: the logo cat wears the emoji of the network more accounts signed in with
 // (⛩️ Farcaster, 🫰 Hypersnap). Hover it for the score.
 // When Hypersnap leads, the tabby turns black (see race.ts): the logo becomes a black cat too.
-function RaceBadge() {
+// The badge's emoji and its line ("Farcaster leads the sign-ins, 38 to 16"), or null when it's a tie
+function useRaceBadge(): { emoji: string; text: string } | null {
   const { race, black, preview } = useRace();
-  if (preview && black && (!race || race.farcaster >= race.hypersnap)) {
-    const note = t('Preview: this is TabbyCats when Hypersnap leads the sign-ins');
-    return (
-      <span className="logo-badge" title={note} aria-label={note}>
-        🫰
-      </span>
-    );
-  }
+  if (preview && black && (!race || race.farcaster >= race.hypersnap)) return { emoji: '🫰', text: t('Preview: this is TabbyCats when Hypersnap leads the sign-ins') };
   if (!race || race.farcaster === race.hypersnap) return null;
   const fc = race.farcaster > race.hypersnap;
   const [lead, trail] = fc ? [race.farcaster, race.hypersnap] : [race.hypersnap, race.farcaster];
-  const score = t(fc ? '{net} leads the sign-ins, {lead} to {trail}' : '{net} leads the sign-ins, {lead} to {trail}. The tabby has turned black.', { net: fc ? 'Farcaster' : 'Hypersnap', lead, trail });
+  const text = t(fc ? '{net} leads the sign-ins, {lead} to {trail}' : '{net} leads the sign-ins, {lead} to {trail}. The tabby has turned black.', { net: fc ? 'Farcaster' : 'Hypersnap', lead, trail });
+  return { emoji: fc ? '⛩️' : '🫰', text };
+}
+function RaceBadge({ badge }: { badge: { emoji: string; text: string } | null }) {
+  if (!badge) return null;
   return (
-    <span className="logo-badge" title={score} aria-label={score}>
-      {fc ? '⛩️' : '🫰'}
+    <span className="logo-badge" title={badge.text} aria-label={badge.text}>
+      {badge.emoji}
     </span>
   );
 }
