@@ -3,7 +3,8 @@
 // default; any real token on Connect's other chains. The sender's Connect wallet pays the network fee
 // (gas) in the chain's own coin, Base included, so it needs a little of that too.
 // The key stays in this browser. TabbyCats's server only passes it along to Connect.
-import { useEffect, useRef, useState } from 'react';
+import { Fragment, type ReactNode, useEffect, useRef, useState } from 'react';
+import { t } from './i18n';
 import { useProfile } from './CastCard';
 import { type Cast, getProfile, getQuoters, getReactions, getReplies } from './api';
 import { type ReceivedTreat, treatAmount } from './treat';
@@ -50,6 +51,9 @@ const load = (): Saved | null => {
 };
 const save = (s: Saved | null) => (s ? localStorage.setItem(STORE, JSON.stringify(s)) : localStorage.removeItem(STORE));
 const money = (n: number) => (n % 1 ? `$${n.toFixed(2)}` : `$${n}`);
+// A translated sentence with bits of markup in it: {name} blanks are filled with the given parts, so
+// Japanese and Korean can put them where their word order wants them
+const rich = (s: string, parts: Record<string, ReactNode>) => s.split(/\{(\w+)\}/).map((p, i) => (i % 2 ? <Fragment key={i}>{parts[p]}</Fragment> : p));
 
 // A send that failed for sure, so retrying is a new payment: the Worker turned it down with a reason
 // (bad amount, not enough funds, Smart Send off...) before Connect accepted anything. Anything else
@@ -62,7 +66,7 @@ const definitelyNotSent = (e: unknown, accepted: boolean) => {
 async function api<T>(path: string, key: string, body?: unknown): Promise<T> {
   const r = await fetch(`/api/tip/${path}`, { method: 'POST', headers: { 'x-connect-key': key, 'content-type': 'application/json' }, body: JSON.stringify(body ?? {}) });
   const d = await r.json().catch(() => ({}));
-  if (!r.ok) throw Object.assign(new Error(d.error || 'Something went wrong. Try again.'), { status: r.status, clear: !!d.error });
+  if (!r.ok) throw Object.assign(new Error(d.error || t('Something went wrong. Try again.')), { status: r.status, clear: !!d.error });
   if (path === 'send') noteAction();
   return d as T;
 }
@@ -87,7 +91,7 @@ function PoweredBy() {
   return (
     <a className="powered-by" href={CONNECT} target="_blank" rel="noreferrer noopener">
       <img src="/quidli-squid.svg" alt="" width={13} height={13} />
-      Powered by Quidli Connect
+      {t('Powered by Quidli Connect')}
     </a>
   );
 }
@@ -100,11 +104,11 @@ function NotSetUp({ who, cast, onClose }: { who: string; cast?: Cast; onClose: (
   return (
     <>
       <div className="tip-icon">🐟</div>
-      <h2>{who.startsWith('fid ') ? "This account can't receive treats yet" : `${who} can't receive treats yet`}</h2>
-      <p className="hint">Accounts made on Hypersnap connect Quidli once to get treats. Let them know, and send it once they have.</p>
+      <h2>{who.startsWith('fid ') ? t("This account can't receive treats yet") : t("{who} can't receive treats yet", { who })}</h2>
+      <p className="hint">{t('Accounts made on Hypersnap connect Quidli once to get treats. Let them know, and send it once they have.')}</p>
       <div className="tip-actions tip-share">
         <button className="btn-quiet" onClick={onClose}>
-          Close
+          {t('Close')}
         </button>
         <button
           className="btn"
@@ -114,7 +118,7 @@ function NotSetUp({ who, cast, onClose }: { who: string; cast?: Cast; onClose: (
             write.compose(cast, `${cast ? 'I' : `${who} I`} tried to send you a treat on TabbyCats 🐟 set up treats here and I'll send it: ${RECEIVE_LINK}`);
           }}
         >
-          Let them know
+          {t('Let them know')}
         </button>
       </div>
     </>
@@ -140,18 +144,18 @@ function ReceiveFound({ saved, fid }: { saved: Saved; fid: number }) {
   }, [fid, saved.key]);
   return (
     <div className="field tip-receive">
-      <label>Receive treats</label>
+      <label>{t('Receive treats')}</label>
       {wallet === undefined ? (
-        <p className="hint">Checking…</p>
+        <p className="hint">{t('Checking…')}</p>
       ) : wallet ? (
         <p className="tip-ok">
-          ✓ Treats to you arrive at {wallet.slice(0, 6)}…{wallet.slice(-4)}, the wallet Connect uses for your account.{' '}
+          {t('✓ Treats to you arrive at {wallet}, the wallet Connect uses for your account.', { wallet: `${wallet.slice(0, 6)}…${wallet.slice(-4)}` })}{' '}
           <a href={CONNECT} target="_blank" rel="noreferrer noopener">
-            Change it at connect.quid.li ↗
+            {t('Change it at connect.quid.li ↗')}
           </a>
         </p>
       ) : (
-        <p className="hint">Treats reach you through Quidli Connect automatically. Sign in at connect.quid.li to see them.</p>
+        <p className="hint">{t('Treats reach you through Quidli Connect automatically. Sign in at connect.quid.li to see them.')}</p>
       )}
     </div>
   );
@@ -171,7 +175,7 @@ function ReceiveHypersnap({ saved }: { saved: Saved }) {
     setState('working');
     try {
       const signer = await getSigner(hs.signer);
-      if (!signer) throw new Error('Sign in to Hypersnap again, then try this.');
+      if (!signer) throw new Error(t('Sign in to Hypersnap again, then try this.'));
       const at = new Date().toISOString();
       // Same wording and key fingerprint as the Worker checks (worker/tips.js RECEIVE_MESSAGE)
       const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(saved.key.trim())));
@@ -189,14 +193,14 @@ function ReceiveHypersnap({ saved }: { saved: Saved }) {
   };
   return (
     <div className="field tip-receive">
-      <label>Receive treats</label>
+      <label>{t('Receive treats')}</label>
       {state === 'on' ? (
-        <p className="tip-ok">✓ Treats to you go to your Connect wallet{wallet ? ` (${wallet.slice(0, 6)}…${wallet.slice(-4)})` : ''}.</p>
+        <p className="tip-ok">{wallet ? t('✓ Treats to you go to your Connect wallet ({wallet}).', { wallet: `${wallet.slice(0, 6)}…${wallet.slice(-4)}` }) : t('✓ Treats to you go to your Connect wallet.')}</p>
       ) : (
         <>
-          <p className="hint">Your account was made on Hypersnap, so Quidli can't find you by name yet. Send treats for it to your Connect wallet, where you can see and spend them.</p>
+          <p className="hint">{t("Your account was made on Hypersnap, so Quidli can't find you by name yet. Send treats for it to your Connect wallet, where you can see and spend them.")}</p>
           <button className="btn" disabled={state !== 'off'} onClick={register}>
-            {state === 'working' ? 'Confirming…' : state === 'checking' ? 'Checking…' : 'Receive treats at my Connect wallet'}
+            {state === 'working' ? t('Confirming…') : state === 'checking' ? t('Checking…') : t('Receive treats at my Connect wallet')}
           </button>
         </>
       )}
@@ -219,7 +223,7 @@ function Dollars({ value, max, onChange, label }: { value: string; max: number; 
         }}
         onFocus={(e) => e.currentTarget.select()}
         aria-label={label}
-        title={`Up to ${money(max)}`}
+        title={t('Up to {amount}', { amount: money(max) })}
       />
     </div>
   );
@@ -262,9 +266,9 @@ function LastTreat({ saved, fid }: { saved: Saved; fid: number }) {
   const at = new Date(last.ts);
   const days = Math.round((new Date().setHours(0, 0, 0, 0) - new Date(last.ts).setHours(0, 0, 0, 0)) / 86400000);
   const time = at.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
-  const when = days === 0 ? `today, ${time}` : days === 1 ? `yesterday, ${time}` : at.toLocaleDateString([], { month: 'short', day: 'numeric' });
-  const amount = last.decimals === null ? '' : `${treatAmount({ ...last, decimals: last.decimals } as ReceivedTreat)} ${last.symbol ?? 'tokens'}`;
-  return <p className="tip-last">Last treat{amount && ` · ${amount}`} · {when}</p>;
+  const when = days === 0 ? t('today, {time}', { time }) : days === 1 ? t('yesterday, {time}', { time }) : at.toLocaleDateString([], { month: 'short', day: 'numeric' });
+  const amount = last.decimals === null ? '' : `${treatAmount({ ...last, decimals: last.decimals } as ReceivedTreat)} ${last.symbol ?? t('tokens')}`;
+  return <p className="tip-last">{amount ? t('Last treat · {amount} · {when}', { amount, when }) : t('Last treat · {when}', { when })}</p>;
 }
 
 function TreatNote({ value, onChange }: { value: string; onChange: (v: string) => void }) {
@@ -273,8 +277,8 @@ function TreatNote({ value, onChange }: { value: string; onChange: (v: string) =
       className="treat-note"
       value={value}
       maxLength={NOTE_MAX}
-      placeholder="Add a note (optional)"
-      aria-label="Note to send with the treat"
+      placeholder={t('Add a note (optional)')}
+      aria-label={t('Note to send with the treat')}
       onChange={(e) => onChange(e.target.value)}
     />
   );
@@ -317,9 +321,9 @@ export function TipModal({ fid, cast, onClose }: { fid: number; cast?: Cast; onC
 
   const store = (s: Saved | null) => (save(s), setSaved(s));
   return (
-    <Window label="Treat" className="tip-modal" onClose={onClose}>
+    <Window label={t('Treat')} className="tip-modal" onClose={onClose}>
         {canReceive === false && <NotSetUp who={who} cast={cast} onClose={onClose} />}
-        {canReceive === null && <p className="hint">Checking…</p>}
+        {canReceive === null && <p className="hint">{t('Checking…')}</p>}
         {canReceive && view === 'setup' && <Setup onDone={(s, st) => (store(s), setStatus(st), setView('tip'))} onCancel={onClose} />}
         {canReceive && view === 'tip' && saved && <Tip saved={saved} fid={fid} cast={cast} onClose={onClose} who={who} onSpent={(usd) => store({ ...saved, spent: saved.spent + usd, last: usd })} onPay={(pay) => store({ ...(load() ?? saved), pay })} onManage={() => setView('manage')} onReconnect={() => (store(null), setView('setup'))} />}
         {canReceive && view === 'manage' && saved && (
@@ -349,10 +353,10 @@ function Setup({ onDone, onCancel }: { onDone: (s: Saved, st: Status) => void; o
   const madeOnHypersnap = !!accounts.hypersnap && accounts.hypersnap.fid >= 2 ** 32;
   const signIn =
     accounts.farcaster || (accounts.hypersnap && !madeOnHypersnap)
-      ? 'Sign in with Farcaster'
+      ? t('Sign in with Farcaster')
       : madeOnHypersnap
-        ? 'Sign in with any wallet or email'
-        : 'Sign in with Farcaster, or with any wallet or email';
+        ? t('Sign in with any wallet or email')
+        : t('Sign in with Farcaster, or with any wallet or email');
 
   const check = async (k: string) => {
     setStatus(null);
@@ -368,33 +372,33 @@ function Setup({ onDone, onCancel }: { onDone: (s: Saved, st: Status) => void; o
     }
   };
   const finish = () => {
-    if (!status) return setError(key.trim() ? error || 'Checking your key…' : 'Paste your Connect API key first.');
+    if (!status) return setError(key.trim() ? error || t('Checking your key…') : t('Paste your Connect API key first.'));
     onDone({ key: key.trim(), limit, day: today(), spent: 0 }, status);
   };
 
   return (
     <>
       <div className="tip-icon">🐟</div>
-      <h2>Treats with Quidli</h2>
-      <p className="hint">Treats come from your Quidli Connect wallet: USDC on Base by default, or any token on Connect's other chains. Keep a little of the chain's own coin there too (a few cents of ETH on Base) for network fees. Set it up once, then every treat is one tap.</p>
+      <h2>{t('Treats with Quidli')}</h2>
+      <p className="hint">{t("Treats come from your Quidli Connect wallet: USDC on Base by default, or any token on Connect's other chains. Keep a little of the chain's own coin there too (a few cents of ETH on Base) for network fees. Set it up once, then every treat is one tap.")}</p>
       <ol className="tip-steps">
         <li>
           <a className="btn-quiet" href={CONNECT} target="_blank" rel="noreferrer noopener">
-            Open Quidli Connect ↗
+            {t('Open Quidli Connect ↗')}
           </a>
           <span>
-            {signIn}, turn on <b>Smart Send</b>, then copy your <b>API key</b>.
+            {rich(t('{signIn}, turn on {smartSend}, then copy your {apiKey}.'), { signIn, smartSend: <b>Smart Send</b>, apiKey: <b>{t('API key')}</b> })}
           </span>
         </li>
         <li>
-          <label htmlFor="tip-key">Paste your API key</label>
+          <label htmlFor="tip-key">{t('Paste your API key')}</label>
           <input
             id="tip-key"
             type="password"
             value={key}
             autoComplete="off"
             spellCheck={false}
-            placeholder="Your Connect API key"
+            placeholder={t('Your Connect API key')}
             onChange={(e) => setKey(e.target.value)}
             onPaste={(e) => {
               const k = e.clipboardData.getData('text');
@@ -405,17 +409,17 @@ function Setup({ onDone, onCancel }: { onDone: (s: Saved, st: Status) => void; o
             }}
             onBlur={() => !status && check(key)}
           />
-          {checking && <span className="hint">Checking…</span>}
+          {checking && <span className="hint">{t('Checking…')}</span>}
           {status && (
             <span className="tip-ok">
-              ✓ Connected as {status.username ? `@${status.username}` : 'your Connect account'}
+              {status.username ? t('✓ Connected as {name}', { name: `@${status.username}` }) : t('✓ Connected as your Connect account')}
               {status.usdc !== null && ` · ${money(status.usdc)} USDC`}
             </span>
           )}
           {error && <span className="error">{error}</span>}
         </li>
         <li>
-          <label>Daily treat limit</label>
+          <label>{t('Daily treat limit')}</label>
           <div className="switch small">
             {LIMITS.map((l) => (
               <button key={l} className={l === limit ? 'on' : ''} onClick={() => setLimit(l)}>
@@ -427,14 +431,14 @@ function Setup({ onDone, onCancel }: { onDone: (s: Saved, st: Status) => void; o
       </ol>
       {status && <ReceiveTips saved={{ key: key.trim(), limit, day: today(), spent: 0 }} />}
       <p className="tip-fine">
-        Your key stays in this browser and is only passed to Connect when you send a treat. It can spend everything in your Connect wallet, so think of that wallet as a treat jar. Rotate the key at connect.quid.li to cut TabbyCats off anytime, and only ever paste it on tabbycats.party.
+        {t('Your key stays in this browser and is only passed to Connect when you send a treat. It can spend everything in your Connect wallet, so think of that wallet as a treat jar. Rotate the key at connect.quid.li to cut TabbyCats off anytime, and only ever paste it on tabbycats.party.')}
       </p>
       <div className="tip-actions">
         <button className="btn-quiet" onClick={onCancel}>
-          Cancel
+          {t('Cancel')}
         </button>
         <button className="btn" onClick={finish}>
-          Turn on treats
+          {t('Turn on treats')}
         </button>
       </div>
     </>
@@ -540,12 +544,12 @@ function WalletCard({ apiKey, solana }: { apiKey: string; solana: boolean }) {
   return (
     <div className="tip-portfolio" role="tooltip">
       <div className="tip-portfolio-head">
-        <b>In your Connect wallet</b>
+        <b>{t('In your Connect wallet')}</b>
         {data && <span>{money(Math.round(data.total * 100) / 100)}</span>}
       </div>
-      {!data && !error && <p className="hint">Checking {solana ? 'Solana' : 'every chain'}…</p>}
+      {!data && !error && <p className="hint">{solana ? t('Checking Solana…') : t('Checking every chain…')}</p>}
       {error && <p className="error">{error}</p>}
-      {data && !data.chains.length && <p className="hint">Nothing here yet.</p>}
+      {data && !data.chains.length && <p className="hint">{t('Nothing here yet.')}</p>}
       {data?.chains.map((c) => (
         <div key={c.id} className="tip-portfolio-chain">
           <span className="tip-portfolio-name">{c.name}</span>
@@ -559,7 +563,7 @@ function WalletCard({ apiKey, solana }: { apiKey: string; solana: boolean }) {
           ))}
         </div>
       ))}
-      {!!data?.failed.length && <p className="hint">Couldn't check {data.failed.join(', ')} just now.</p>}
+      {!!data?.failed.length && <p className="hint">{t("Couldn't check {chains} just now.", { chains: data.failed.join(', ') })}</p>}
     </div>
   );
 }
@@ -570,25 +574,25 @@ function Deposit({ wallet, what, chain, apiKey }: { wallet: string; what: string
   return (
     <div className="tip-deposit">
       <span>
-        Send {what} on <b>{chain}</b> to your Connect wallet:
+        {rich(t('Send {what} on {chain} to your Connect wallet:'), { what, chain: <b>{chain}</b> })}
       </span>
       <div className="tip-address" onMouseEnter={() => setShowing(true)} onMouseLeave={() => setShowing(false)}>
-        <code tabIndex={0} title="See what's in this wallet" onClick={() => setShowing(!showing)} onFocus={() => setShowing(true)} onBlur={() => setShowing(false)}>
+        <code tabIndex={0} title={t("See what's in this wallet")} onClick={() => setShowing(!showing)} onFocus={() => setShowing(true)} onBlur={() => setShowing(false)}>
           {wallet}
         </code>
         <button
           className="btn-quiet"
           onClick={() => navigator.clipboard.writeText(wallet).then(() => (setCopied(true), setTimeout(() => setCopied(false), 1500)), () => {})}
         >
-          {copied ? 'Copied' : 'Copy'}
+          {copied ? t('Copied') : t('Copy')}
         </button>
         {showing && <WalletCard apiKey={apiKey} solana={chain === 'Solana'} />}
       </div>
       <span className="tip-deposit-warn">
         {chain === 'Solana'
-          ? 'This is your Solana address: send Solana tokens only.'
-          : `The same address works on every EVM chain, so make sure you send on ${chain}: that's where this treat comes from.`}
-        {' '}Hover the address to see your balances.
+          ? t('This is your Solana address: send Solana tokens only.')
+          : t("The same address works on every EVM chain, so make sure you send on {chain}: that's where this treat comes from.", { chain })}
+        {' '}{t('Hover the address to see your balances.')}
       </span>
     </div>
   );
@@ -657,15 +661,15 @@ function Tip({ saved, fid, cast, onClose, who, onSpent, onPay, onManage, onRecon
 
   const send = async () => {
     setError('');
-    if (!asset || !balance) return setError('Pick something to pay with.');
-    if (!sponsored && balance.nativeAmount <= 0) return setError(`You need some ${native} on ${balance.chain.name} to pay the network fee. A few cents' worth is plenty. Add some above.`);
-    if (asset.amount <= 0) return setError(`You don't have any ${asset.symbol} on ${balance.chain.name}. Add some above, or pick another token.`);
-    if (!(tokens > 0)) return setError('Pick an amount.');
-    if (!asset.price) return setError(`Can't price ${asset.symbol} right now, so it can't count toward your daily limit. Pick another token.`);
-    if (!(usd >= 0.01)) return setError(`That's under a cent. Send a little more ${asset.symbol}.`);
-    if (usd > left) return setError(left ? `That's over your daily limit. ${money(left)} left today.` : 'You’ve hit your daily limit. Raise it in Manage, or send more tomorrow.');
-    if (tokens > asset.amount) return setError(`You have ${fmt(asset.amount)} ${asset.symbol} on ${balance.chain.name}. Add more above, or pick another token.`);
-    if (!sponsored && !asset.contract && tokens >= asset.amount * 0.98) return setError(`Leave a little ${native} for the network fee.`);
+    if (!asset || !balance) return setError(t('Pick something to pay with.'));
+    if (!sponsored && balance.nativeAmount <= 0) return setError(t("You need some {native} on {chain} to pay the network fee. A few cents' worth is plenty. Add some above.", { native, chain: balance.chain.name }));
+    if (asset.amount <= 0) return setError(t("You don't have any {symbol} on {chain}. Add some above, or pick another token.", { symbol: asset.symbol, chain: balance.chain.name }));
+    if (!(tokens > 0)) return setError(t('Pick an amount.'));
+    if (!asset.price) return setError(t("Can't price {symbol} right now, so it can't count toward your daily limit. Pick another token.", { symbol: asset.symbol }));
+    if (!(usd >= 0.01)) return setError(t("That's under a cent. Send a little more {symbol}.", { symbol: asset.symbol }));
+    if (usd > left) return setError(left ? t("That's over your daily limit. {left} left today.", { left: money(left) }) : t('You’ve hit your daily limit. Raise it in Manage, or send more tomorrow.'));
+    if (tokens > asset.amount) return setError(t('You have {amount} {symbol} on {chain}. Add more above, or pick another token.', { amount: fmt(asset.amount), symbol: asset.symbol, chain: balance.chain.name }));
+    if (!sponsored && !asset.contract && tokens >= asset.amount * 0.98) return setError(t('Leave a little {native} for the network fee.', { native }));
     setState('sending');
     // Same tip, same id: if an earlier attempt's result was unknown, Connect won't send it twice
     const what = `${fid}:${chainId}:${asset.contract}:${amount}`;
@@ -686,12 +690,12 @@ function Tip({ saved, fid, cast, onClose, who, onSpent, onPay, onManage, onRecon
         }
         await new Promise((res) => setTimeout(res, 2500)); // Connect is still setting up their wallet
       }
-      throw Object.assign(new Error('Still working on it. Check your Connect history in a minute; trying again sends the same treat, not a second one.'), { unknown: true });
+      throw Object.assign(new Error(t('Still working on it. Check your Connect history in a minute; trying again sends the same treat, not a second one.')), { unknown: true });
     } catch (e) {
       setState('idle');
       if (definitelyNotSent(e, accepted)) attempt.current = null; // a clear failure: a retry is a new tip
       const m = (e as Error).message;
-      setError(m === 'smart-send-off' ? 'Smart Send is off. Turn it on at connect.quid.li, then try again.' : m);
+      setError(m === 'smart-send-off' ? t('Smart Send is off. Turn it on at connect.quid.li, then try again.') : m);
     }
   };
 
@@ -700,18 +704,18 @@ function Tip({ saved, fid, cast, onClose, who, onSpent, onPay, onManage, onRecon
     return (
       <>
         <div className="tip-icon">🐟</div>
-        <h2>{who.startsWith('fid ') ? `Sent ${fmt(tokens)} ${asset?.symbol}` : `Sent ${fmt(tokens)} ${asset?.symbol} to ${who}`}</h2>
+        <h2>{who.startsWith('fid ') ? t('Sent {amount} {symbol}', { amount: fmt(tokens), symbol: `${asset?.symbol}` }) : t('Sent {amount} {symbol} to {who}', { amount: fmt(tokens), symbol: `${asset?.symbol}`, who })}</h2>
         <p className="hint">
-          On {balance?.chain.name}{usd ? ` (≈ ${money(usd)})` : ''}, from your Connect wallet.
+          {usd ? t('On {chain} (≈ {usd}), from your Connect wallet.', { chain: `${balance?.chain.name}`, usd: money(usd) }) : t('On {chain}, from your Connect wallet.', { chain: `${balance?.chain.name}` })}
         </p>
         {hash && (
           <a className="hint" href={explorer} target="_blank" rel="noreferrer noopener">
-            View transaction ↗
+            {t('View transaction ↗')}
           </a>
         )}
         <div className="tip-actions tip-share">
           <button className="btn-quiet" onClick={onClose}>
-            Done
+            {t('Done')}
           </button>
           <button
             className="btn"
@@ -724,7 +728,7 @@ function Tip({ saved, fid, cast, onClose, who, onSpent, onPay, onManage, onRecon
               write.compose(cast, hash ? `${text}\n${explorer}` : text);
             }}
           >
-            {cast ? 'Reply about it' : 'Cast about it'}
+            {cast ? t('Reply about it') : t('Cast about it')}
           </button>
         </div>
       </>
@@ -732,34 +736,37 @@ function Tip({ saved, fid, cast, onClose, who, onSpent, onPay, onManage, onRecon
   return (
     <>
       <div className="tip-icon">🐟</div>
-      <h2>{who.startsWith('fid ') ? 'Send a treat' : `Treat ${who}`}</h2>
+      <h2>{who.startsWith('fid ') ? t('Send a treat') : t('Treat {who}', { who })}</h2>
       <LastTreat saved={saved} fid={fid} />
       {left <= 0 ? (
         <p className="tip-limit-hit">
-          You've hit today's {money(saved.limit)} limit.{' '}
-          <button className="link" onClick={onManage}>
-            Raise it
-          </button>{' '}
-          or send more tomorrow.
+          {rich(t("You've hit today's {limit} limit. {raise} or send more tomorrow."), {
+            limit: money(saved.limit),
+            raise: (
+              <button className="link" onClick={onManage}>
+                {t('Raise it')}
+              </button>
+            ),
+          })}
         </p>
       ) : (
         <>
-          <TokenAmount value={amount} symbol={asset?.symbol ?? ''} decimals={asset?.decimals ?? 18} onChange={setAmount} label={`Treat amount in ${asset?.symbol ?? 'tokens'}`} />
+          <TokenAmount value={amount} symbol={asset?.symbol ?? ''} decimals={asset?.decimals ?? 18} onChange={setAmount} label={t('Treat amount in {symbol}', { symbol: asset?.symbol ?? t('tokens') })} />
           <TreatNote value={note} onChange={setNote} />
         </>
       )}
 
       <div className="tip-pay">
-        <span className="tip-pay-label">Pay with</span>
-        <select value={chainId} onChange={(e) => (setChainId(Number(e.target.value)), setPick(undefined))} aria-label="Chain">
+        <span className="tip-pay-label">{t('Pay with')}</span>
+        <select value={chainId} onChange={(e) => (setChainId(Number(e.target.value)), setPick(undefined))} aria-label={t('Chain')}>
           {chains.map((c) => (
             <option key={c.id} value={c.id}>
               {c.name}
             </option>
           ))}
         </select>
-        <select value={asset ? String(asset.contract) : ''} disabled={!assets.length} onChange={(e) => setPick(e.target.value === 'null' ? null : e.target.value)} aria-label="Token">
-          {loading && <option>Loading…</option>}
+        <select value={asset ? String(asset.contract) : ''} disabled={!assets.length} onChange={(e) => setPick(e.target.value === 'null' ? null : e.target.value)} aria-label={t('Token')}>
+          {loading && <option>{t('Loading…')}</option>}
           {assets.map((a) => (
             <option key={String(a.contract)} value={String(a.contract)}>
               {a.symbol} · {fmt(a.amount)}
@@ -770,28 +777,28 @@ function Tip({ saved, fid, cast, onClose, who, onSpent, onPay, onManage, onRecon
       </div>
       <p className="hint tip-pay-note">
         {/* "≈ $1 + ETH gas": the dollar estimate, and gas in the chain's own coin */}
-        {asset?.price && tokens ? `≈ ${money(usd)}` : asset && !asset.price ? `No price for ${asset.symbol} right now` : ''}
-        {balance && !sponsored && (balance.nativeAmount > 0 ? ` + ${native} gas` : ` · add ${native} for gas`)}
-        {chainId === SOLANA && ' The first treat of a token to an account also costs about 0.002 SOL.'}
+        {asset?.price && tokens ? `≈ ${money(usd)}` : asset && !asset.price ? t('No price for {symbol} right now', { symbol: asset.symbol }) : ''}
+        {balance && !sponsored && (balance.nativeAmount > 0 ? t(' + {native} gas', { native }) : t(' · add {native} for gas', { native }))}
+        {chainId === SOLANA && t(' The first treat of a token to an account also costs about 0.002 SOL.')}
       </p>
       {balance?.wallet && asset && (needsGas || short) && (
-        <Deposit apiKey={saved.key} wallet={balance.wallet} chain={balance.chain.name} what={needsGas && short && asset.contract ? `${asset.symbol} and some ${native} for fees` : needsGas ? native : asset.symbol} />
+        <Deposit apiKey={saved.key} wallet={balance.wallet} chain={balance.chain.name} what={needsGas && short && asset.contract ? t('{symbol} and some {native} for fees', { symbol: asset.symbol, native }) : needsGas ? native : asset.symbol} />
       )}
       <p className="hint">
-        {money(left)} of your {money(saved.limit)} daily limit left
+        {t('{left} of your {limit} daily limit left', { left: money(left), limit: money(saved.limit) })}
       </p>
       {error && (
         <p className="error">
-          {error} {/key stopped working/.test(error) && <button className="link" onClick={onReconnect}>Set up again</button>}
+          {error} {/key stopped working/.test(error) && <button className="link" onClick={onReconnect}>{t('Set up again')}</button>}
         </p>
       )}
       <div className="tip-actions">
         <button className="link" onClick={onManage}>
-          Manage
+          {t('Manage')}
         </button>
         {left > 0 && (
           <button className="btn" disabled={state === 'sending'} onClick={send}>
-            {state === 'sending' ? 'Sending…' : `Send ${fmt(tokens)} ${asset?.symbol ?? ''}`.trim()}
+            {state === 'sending' ? t('Sending…') : asset?.symbol ? t('Send {amount} {symbol}', { amount: fmt(tokens), symbol: asset.symbol }) : t('Send {amount}', { amount: fmt(tokens) })}
           </button>
         )}
       </div>
@@ -803,15 +810,15 @@ function Manage({ saved, status, onLimit, onBack, onDisconnect }: { saved: Saved
   return (
     <>
       <div className="tip-icon">🐟</div>
-      <h2>Treats</h2>
+      <h2>{t('Treats')}</h2>
       <p className="hint">
-        Connected as {status?.username ? `@${status.username}` : 'your Connect account'}
+        {status?.username ? t('Connected as {name}', { name: `@${status.username}` }) : t('Connected as your Connect account')}
         {status?.usdc !== null && status?.usdc !== undefined && ` · ${money(status.usdc)} USDC`}
       </p>
-      {status?.wallet && <Deposit apiKey={saved.key} wallet={status.wallet} chain="Base" what="USDC (or any token)" />}
+      {status?.wallet && <Deposit apiKey={saved.key} wallet={status.wallet} chain="Base" what={t('USDC (or any token)')} />}
       <ReceiveTips saved={saved} />
       <div className="field tip-limit">
-        <label>Daily treat limit</label>
+        <label>{t('Daily treat limit')}</label>
         <div className="switch small">
           {LIMITS.map((l) => (
             <button key={l} className={l === saved.limit ? 'on' : ''} onClick={() => onLimit(l)}>
@@ -822,15 +829,15 @@ function Manage({ saved, status, onLimit, onBack, onDisconnect }: { saved: Saved
       </div>
       <p className="hint">
         <a href={CONNECT} target="_blank" rel="noreferrer noopener">
-          Choose where treats to you arrive, see your history, or rotate your key at connect.quid.li ↗
+          {t('Choose where treats to you arrive, see your history, or rotate your key at connect.quid.li ↗')}
         </a>
       </p>
       <div className="tip-actions">
-        <button className="btn-danger" onClick={() => confirm('Turn off treats in this browser?') && onDisconnect()}>
-          Disconnect
+        <button className="btn-danger" onClick={() => confirm(t('Turn off treats in this browser?')) && onDisconnect()}>
+          {t('Disconnect')}
         </button>
         <button className="btn" onClick={onBack}>
-          Back
+          {t('Back')}
         </button>
       </div>
     </>
@@ -860,10 +867,10 @@ const markThanked = (hash: string, fids: number[]) => {
 // (where bots gather) start unticked. Someone who did several things is listed once, under the first.
 type How = 'replied' | 'quoted' | 'recast' | 'liked';
 const HOW: { how: How; label: string; ticked: boolean }[] = [
-  { how: 'replied', label: 'Replied', ticked: true },
-  { how: 'quoted', label: 'Quoted', ticked: true },
-  { how: 'recast', label: 'Recast', ticked: false },
-  { how: 'liked', label: 'Liked', ticked: false },
+  { how: 'replied', label: 'Replied ({n})', ticked: true }, // group headings, e.g. "Replied (3)"; translated where shown
+  { how: 'quoted', label: 'Quoted ({n})', ticked: true },
+  { how: 'recast', label: 'Recast ({n})', ticked: false },
+  { how: 'liked', label: 'Liked ({n})', ticked: false },
 ];
 interface Replier {
   fid: number;
@@ -874,7 +881,7 @@ interface Replier {
 export function ThankModal({ cast, onClose }: { cast: Cast; onClose: () => void }) {
   const [saved, setSaved] = useState(load);
   return (
-    <Window label="Treat every account that engaged" className="tip-modal thank-modal" onClose={onClose}>
+    <Window label={t('Treat every account that engaged')} className="tip-modal thank-modal" onClose={onClose}>
         {saved ? <Thank saved={saved} cast={cast} onClose={onClose} onSpent={(usd) => { const next = { ...(load() ?? saved), spent: (load() ?? saved).spent + usd }; save(next); setSaved(next); }} /> : <Setup onDone={(s) => (save(s), setSaved(s))} onCancel={onClose} />}
         <PoweredBy />
     </Window>
@@ -884,12 +891,12 @@ export function ThankModal({ cast, onClose }: { cast: Cast; onClose: () => void 
 function ReplierRow({ r, checked, disabled, paid, onToggle }: { r: Replier; checked: boolean; disabled?: boolean; paid?: boolean; onToggle: () => void }) {
   const p = useProfile(r.fid >= 2 ** 32 ? 'hypersnap' : 'farcaster', r.fid);
   return (
-    <label className={disabled && !paid ? 'thank-row off' : 'thank-row'} title={disabled && !paid ? "Hasn't set up treats yet (account made on Hypersnap)" : undefined}>
+    <label className={disabled && !paid ? 'thank-row off' : 'thank-row'} title={disabled && !paid ? t("Hasn't set up treats yet (account made on Hypersnap)") : undefined}>
       <input type="checkbox" checked={checked || !!paid} disabled={disabled || paid} onChange={onToggle} />
       {p?.pfp ? <img src={p.pfp} alt="" referrerPolicy="no-referrer" /> : <span className="thank-pfp">🐈</span>}
       <span className="thank-who">
         <b>{p?.username ? `@${p.username}` : p?.display || `fid ${r.fid}`}</b>
-        <span>{paid ? 'Sent ✓' : disabled ? "hasn't set up treats yet" : r.how === 'replied' ? r.text || '(a picture or sticker)' : ''}</span>
+        <span>{paid ? t('Sent ✓') : disabled ? t("hasn't set up treats yet") : r.how === 'replied' ? r.text || t('(a picture or sticker)') : ''}</span>
       </span>
     </label>
   );
@@ -961,13 +968,13 @@ function Thank({ saved, cast, onClose, onSpent }: { saved: Saved; cast: Cast; on
 
   const send = async () => {
     setError('');
-    if (!count) return setError('Tick at least one account.');
-    if (!(perTokens > 0)) return setError('Pick an amount.');
-    if (!asset?.price) return setError('Pick a token to pay with.');
-    if (!(per >= 0.01)) return setError(`That's under a cent each. Send a little more ${asset.symbol}.`);
-    if (total > left) return setError(`That's about ${money(total)}, over your daily limit (${money(left)} left). Pick a smaller amount or fewer accounts.`);
-    if (balance && balance.nativeAmount <= 0) return setError("You need a little ETH on Base for the network fee (a few cents' worth is plenty). Send some to your Connect wallet, then try again.");
-    if (totalTokens > asset.amount) return setError(`You have ${fmt(asset.amount)} ${asset.symbol} on Base. Add more, or pick fewer accounts.`);
+    if (!count) return setError(t('Tick at least one account.'));
+    if (!(perTokens > 0)) return setError(t('Pick an amount.'));
+    if (!asset?.price) return setError(t('Pick a token to pay with.'));
+    if (!(per >= 0.01)) return setError(t("That's under a cent each. Send a little more {symbol}.", { symbol: asset.symbol }));
+    if (total > left) return setError(t("That's about {total}, over your daily limit ({left} left). Pick a smaller amount or fewer accounts.", { total: money(total), left: money(left) }));
+    if (balance && balance.nativeAmount <= 0) return setError(t("You need a little ETH on Base for the network fee (a few cents' worth is plenty). Send some to your Connect wallet, then try again."));
+    if (totalTokens > asset.amount) return setError(t('You have {amount} {symbol} on Base. Add more, or pick fewer accounts.', { amount: fmt(asset.amount), symbol: asset.symbol }));
     setState('sending');
     const done = [...sent.fids];
     const hashes = [...sent.hashes];
@@ -992,7 +999,7 @@ function Thank({ saved, cast, onClose, onSpent }: { saved: Saved; cast: Cast; on
             r = await api('send', saved.key, { fids: b.fids, usd: b.usd, id: b.id, chainId: 8453, token: b.token, amount: b.amount, symbol: asset.symbol, decimals: asset.decimals, cast: cast.hash, note: note.trim() });
             if (r.pending) accepted = true;
           }
-          if (r.pending) throw new Error('Still working on it. Check your Connect history in a minute; trying again sends the same payments, not new ones.');
+          if (r.pending) throw new Error(t('Still working on it. Check your Connect history in a minute; trying again sends the same payments, not new ones.'));
           if (r.hash) hashes.push(r.hash);
         } catch (e) {
           if (definitelyNotSent(e, accepted)) unresolved.current = unresolved.current.filter((x) => x !== b); // never went out
@@ -1009,7 +1016,7 @@ function Thank({ saved, cast, onClose, onSpent }: { saved: Saved; cast: Cast; on
     } catch (e) {
       setState('idle');
       const m = (e as Error).message;
-      setError(m === 'smart-send-off' ? 'Smart Send is off. Turn it on at connect.quid.li, then try again.' : m);
+      setError(m === 'smart-send-off' ? t('Smart Send is off. Turn it on at connect.quid.li, then try again.') : m);
     }
   };
 
@@ -1018,14 +1025,16 @@ function Thank({ saved, cast, onClose, onSpent }: { saved: Saved; cast: Cast; on
       <>
         <div className="tip-icon">🐟</div>
         <h2>
-          Sent {fmt(perTokens)} {sym} each to {sent.fids.length} {sent.fids.length === 1 ? 'account' : 'accounts'}
+          {sent.fids.length === 1
+            ? t('Sent {amount} {symbol} each to 1 account', { amount: fmt(perTokens), symbol: sym })
+            : t('Sent {amount} {symbol} each to {n} accounts', { amount: fmt(perTokens), symbol: sym, n: sent.fids.length })}
         </h2>
         <p className="hint">
-          {fmt(perTokens * sent.fids.length)} {sym} on Base (≈ {money(Math.round(per * sent.fids.length * 100) / 100)}), from your Connect wallet.
+          {t('{amount} {symbol} on Base (≈ {usd}), from your Connect wallet.', { amount: fmt(perTokens * sent.fids.length), symbol: sym, usd: money(Math.round(per * sent.fids.length * 100) / 100) })}
         </p>
         <div className="tip-actions tip-share">
           <button className="btn-quiet" onClick={onClose}>
-            Done
+            {t('Done')}
           </button>
           <ThankReply fids={sent.fids} each={`${fmt(perTokens)} ${sym} (on Base)`} hash={sent.hashes[0]} cast={cast} onClose={onClose} />
         </div>
@@ -1035,9 +1044,9 @@ function Thank({ saved, cast, onClose, onSpent }: { saved: Saved; cast: Cast; on
   return (
     <>
       <div className="tip-icon">🐟</div>
-      <h2>Treat every account that engaged</h2>
-      {!repliers && <p className="hint">Finding who replied, quoted, recast and liked…</p>}
-      {repliers && !repliers.length && <p className="hint">No one else has engaged with this cast yet.</p>}
+      <h2>{t('Treat every account that engaged')}</h2>
+      {!repliers && <p className="hint">{t('Finding who replied, quoted, recast and liked…')}</p>}
+      {repliers && !repliers.length && <p className="hint">{t('No one else has engaged with this cast yet.')}</p>}
       {repliers && repliers.length > 0 && (
         <>
           <div className="thank-list">
@@ -1064,7 +1073,7 @@ function Thank({ saved, cast, onClose, onSpent }: { saved: Saved; cast: Cast; on
                         })
                       }
                     />
-                    {label} ({group.length})
+                    {t(label, { n: group.length })}
                   </label>
                   {group.map((r) => (
               <ReplierRow
@@ -1087,20 +1096,20 @@ function Thank({ saved, cast, onClose, onSpent }: { saved: Saved; cast: Cast; on
               );
             })}
           </div>
-          {thanked.length > 0 && <p className="hint">Accounts you've already treated for this cast start unticked.</p>}
+          {thanked.length > 0 && <p className="hint">{t("Accounts you've already treated for this cast start unticked.")}</p>}
           <div className="thank-per">
-            <TokenAmount value={perText} symbol={sym} decimals={asset?.decimals ?? 18} onChange={setPerText} label={`Amount per account in ${sym || 'tokens'}`} />
-            <span className="hint">each</span>
+            <TokenAmount value={perText} symbol={sym} decimals={asset?.decimals ?? 18} onChange={setPerText} label={t('Amount per account in {symbol}', { symbol: sym || t('tokens') })} />
+            <span className="hint">{t('each')}</span>
           </div>
           <TreatNote value={note} onChange={setNote} />
           <p className="hint">
-            {count} {count === 1 ? 'account' : 'accounts'} × {fmt(perTokens)} {sym} = <b>{fmt(totalTokens)} {sym}</b>
-            {asset?.price ? ` (≈ ${money(total)})` : ''} on Base · {money(left)} of your daily limit left
+            {rich(count === 1 ? t('1 account × {per} = {total}') : t('{n} accounts × {per} = {total}'), { n: count, per: `${fmt(perTokens)} ${sym}`, total: <b>{fmt(totalTokens)} {sym}</b> })}
+            {asset?.price ? t(' (≈ {usd}) on Base · {left} of your daily limit left', { usd: money(total), left: money(left) }) : t(' on Base · {left} of your daily limit left', { left: money(left) })}
           </p>
           {assets.length > 1 && (
             <div className="tip-pay">
-              <span className="tip-pay-label">Pay with</span>
-              <select value={String(asset?.contract)} onChange={(e) => setPick(e.target.value)} aria-label="Token">
+              <span className="tip-pay-label">{t('Pay with')}</span>
+              <select value={String(asset?.contract)} onChange={(e) => setPick(e.target.value)} aria-label={t('Token')}>
                 {assets.map((a) => (
                   <option key={String(a.contract)} value={String(a.contract)}>
                     {a.symbol} · {fmt(a.amount)}
@@ -1113,11 +1122,11 @@ function Thank({ saved, cast, onClose, onSpent }: { saved: Saved; cast: Cast; on
           {error && <p className="error">{error}</p>}
           <div className="tip-actions">
             <button className="btn-quiet" onClick={onClose}>
-              Cancel
+              {t('Cancel')}
             </button>
             {count > 0 && (
               <button className="btn" disabled={state === 'sending'} onClick={send}>
-                {state === 'sending' ? 'Sending…' : `Send ${fmt(totalTokens)} ${sym}`.trim()}
+                {state === 'sending' ? t('Sending…') : sym ? t('Send {amount} {symbol}', { amount: fmt(totalTokens), symbol: sym }) : t('Send {amount}', { amount: fmt(totalTokens) })}
               </button>
             )}
           </div>
@@ -1145,7 +1154,7 @@ function ThankReply({ fids, each, hash, cast, onClose }: { fids: number[]; each:
         write.compose(cast, `🐟 thanks for the love! sent ${each} each to ${who} on @tabbycats via @quidli${hash ? `\nhttps://basescan.org/tx/${hash}` : ''}`);
       }}
     >
-      Reply about it
+      {t('Reply about it')}
     </button>
   );
 }
@@ -1158,21 +1167,21 @@ export function ReceiveModal({ onClose }: { onClose: () => void }) {
   const native = !!hs && hs.fid >= 2 ** 32;
   const farcasterOnly = !native && Object.values(write.accounts).some((a) => a && a.fid < 2 ** 32);
   return (
-    <Window label="Receive treats" className="tip-modal" onClose={onClose}>
+    <Window label={t('Receive treats')} className="tip-modal" onClose={onClose}>
         {farcasterOnly ? (
           <>
             <div className="tip-icon">🐟</div>
-            <h2>You're all set</h2>
-            <p className="hint">Your account is on both Farcaster and Hypersnap, so treats reach you through Quidli Connect automatically. Sign in at connect.quid.li to see them.</p>
+            <h2>{t("You're all set")}</h2>
+            <p className="hint">{t('Your account is on both Farcaster and Hypersnap, so treats reach you through Quidli Connect automatically. Sign in at connect.quid.li to see them.')}</p>
           </>
         ) : !native ? (
           <>
             <div className="tip-icon">🐟</div>
-            <h2>Receive treats</h2>
-            <p className="hint">Sign in to TabbyCats with Hypersnap first, then open this link again.</p>
+            <h2>{t('Receive treats')}</h2>
+            <p className="hint">{t('Sign in to TabbyCats with Hypersnap first, then open this link again.')}</p>
             <div className="tip-actions tip-share">
               <button className="btn" onClick={() => (onClose(), write.signIn('hypersnap'))}>
-                Sign in with Hypersnap
+                {t('Sign in with Hypersnap')}
               </button>
             </div>
           </>
@@ -1181,7 +1190,7 @@ export function ReceiveModal({ onClose }: { onClose: () => void }) {
         ) : (
           <>
             <div className="tip-icon">🐟</div>
-            <h2>Receive treats</h2>
+            <h2>{t('Receive treats')}</h2>
             <ReceiveTips saved={saved} />
           </>
         )}

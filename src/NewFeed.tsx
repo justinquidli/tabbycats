@@ -70,7 +70,7 @@ export function NewFeed({ initial, muted, onMute, onCreate, onCancel }: Props) {
 
   const handleLabel = t(col.kind === 'following' ? 'Whose follows' : col.kind === 'favorites' ? 'Whose likes' : 'Whose notifications');
   return (
-    <Window label={`New ${TITLES[col.kind]}`} className="new-feed" onClose={onCancel} closeOnBackdrop={!touched}>
+    <Window label={t('New {kind}', { kind: t(TITLES[col.kind]) })} className="new-feed" onClose={onCancel} closeOnBackdrop={!touched}>
         <header className="nf-head">
           <span className="nf-icon" aria-hidden>
             {col.kind === 'channel' && col.channel?.image ? (
@@ -154,7 +154,7 @@ export function NewFeed({ initial, muted, onMute, onCreate, onCancel }: Props) {
             )}
             <div className="field">
               <label>{locale === 'en' ? 'Show casts from' : t('Networks')}</label>
-              <div className="switch small source-switch" role="radiogroup" aria-label="Which casts">
+              <div className="switch small source-switch" role="radiogroup" aria-label={t('Which casts')}>
                 {(['combined', 'farcaster', 'hypersnap'] as Source[]).map((s) => (
                   <button key={s} role="radio" aria-checked={s === col.source} className={s === col.source ? 'on' : ''} title={t(SOURCES[s].about)} onClick={() => change({ source: s })}>
                     {t(SOURCES[s].label)}
@@ -169,7 +169,7 @@ export function NewFeed({ initial, muted, onMute, onCreate, onCancel }: Props) {
             </label>
           </div>
 
-          <div className="nf-preview" aria-label="Preview">
+          <div className="nf-preview" aria-label={t('Preview')}>
             <div className="nf-preview-label">{t('Preview')}</div>
             <ColumnView
               preview

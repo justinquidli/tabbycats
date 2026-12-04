@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useRef, useState } from 'react';
-import { t } from './i18n';
+import { locale, t } from './i18n';
 import { type Cast, NETWORKS, type Network, getCast, getProfile, keyActive } from './api';
 import { FIRST_NATIVE_FID } from './sources';
 import { CAST_LIMIT, type SignAs, canChooseSigner, castEmbeds, getSignAs, postCast, setSignAs, targetsFor, writerFor } from './write';
@@ -100,13 +100,13 @@ export function AlsoFarcaster({ accounts, onAdd }: { accounts: Accounts; onAdd: 
     setOffer(false);
   };
   return (
-    <div className="also-farcaster" role="dialog" aria-label="Cast to Farcaster as well">
-      <span>Your account is on Farcaster too. Cast there as well?</span>
+    <div className="also-farcaster" role="dialog" aria-label={t('Cast to Farcaster as well')}>
+      <span>{t('Your account is on Farcaster too. Cast there as well?')}</span>
       <button className="btn small" onClick={() => onAdd({ ...hs })}>
-        Yes
+        {t('Yes')}
       </button>
       <button className="btn small" onClick={no}>
-        No
+        {t('No')}
       </button>
     </div>
   );
@@ -150,29 +150,29 @@ function Modal({ label, onClose, className = '', children }: { label: string; on
 // Pick a network to sign in to.
 // What the chooser says it's for, so a sign-in that pops up after tapping Like doesn't feel like an error
 const CHOOSER_TITLE: Partial<Record<Why, string>> = {
-  like: 'Sign in to like this cast',
-  recast: 'Sign in to recast this',
-  reply: 'Sign in to reply',
-  quote: 'Sign in to quote this cast',
-  follow: 'Sign in to follow',
-  personal: 'Sign in to use your own',
+  like: t('Sign in to like this cast'),
+  recast: t('Sign in to recast this'),
+  reply: t('Sign in to reply'),
+  quote: t('Sign in to quote this cast'),
+  follow: t('Sign in to follow'),
+  personal: t('Sign in to use your own'),
 };
 
 export function SignInChooser({ accounts, why = '', onPick, onClose }: { accounts: Accounts; why?: Why | ''; onPick: (n: Network) => void; onClose: () => void }) {
   return (
-    <Modal label="Sign in" onClose={onClose} className="chooser">
-      <h2>{(why && CHOOSER_TITLE[why]) || 'Sign in to cast'}</h2>
-      <p className="hint">Pick where your casts go. Each gives TabbyCats its own posting key.</p>
+    <Modal label={t('Sign in')} onClose={onClose} className="chooser">
+      <h2>{(why && CHOOSER_TITLE[why]) || t('Sign in to cast')}</h2>
+      <p className="hint">{t('Pick where your casts go. Each gives TabbyCats its own posting key.')}</p>
       <div className="choices">
         <button className="choice" disabled={!!accounts.farcaster} onClick={() => onPick('farcaster')}>
           <span className="net net-farcaster">Farcaster</span>
-          <b>{accounts.farcaster ? 'Signed in' : 'Approve with the Farcaster app'}</b>
-          <small>Casts to Farcaster.</small>
+          <b>{accounts.farcaster ? t('Signed in') : t('Approve with the Farcaster app')}</b>
+          <small>{t('Casts to Farcaster.')}</small>
         </button>
         <button className="choice" disabled={!!accounts.hypersnap} onClick={() => onPick('hypersnap')}>
           <span className="net net-hypersnap">Hypersnap</span>
-          <b>{accounts.hypersnap ? 'Signed in' : 'Connect wallet or use your recovery phrase'}</b>
-          <small>Casts to Hypersnap.</small>
+          <b>{accounts.hypersnap ? t('Signed in') : t('Connect wallet or use your recovery phrase')}</b>
+          <small>{t('Casts to Hypersnap.')}</small>
         </button>
       </div>
     </Modal>
@@ -202,7 +202,7 @@ export function FarcasterSignIn({ note, onClose, onDone }: { note?: string; onCl
           headers: { 'content-type': 'application/json' },
           body: JSON.stringify({ key }),
         });
-        if (!res.ok) throw new Error("Couldn't reach Farcaster. Give it a moment and try again.");
+        if (!res.ok) throw new Error(t("Couldn't reach Farcaster. Give it a moment and try again."));
         const { token, deeplinkUrl } = await res.json();
         const QR = (await import('qrcode')).default; // only when a sign-in QR is shown
         const qr = await QR.toDataURL(deeplinkUrl, { margin: 1, width: 240, color: { dark: '#2b1700', light: '#fff8ea' } });
@@ -213,7 +213,7 @@ export function FarcasterSignIn({ note, onClose, onDone }: { note?: string; onCl
         const poll = async () => {
           if (!live) return;
           if (Date.now() - started > 10 * 60 * 1000) {
-            setStep({ kind: 'error', message: 'This request wandered off. Try again.' });
+            setStep({ kind: 'error', message: t('This request wandered off. Try again.') });
             return;
           }
           try {
@@ -244,29 +244,28 @@ export function FarcasterSignIn({ note, onClose, onDone }: { note?: string; onCl
   }, [attempt]);
 
   return (
-    <Modal label="Sign in with Farcaster" onClose={onClose}>
-      <h2>Sign in with Farcaster</h2>
+    <Modal label={t('Sign in with Farcaster')} onClose={onClose}>
+      <h2>{t('Sign in with Farcaster')}</h2>
       {note && <p className="signin-note">{note}</p>}
-      {step.kind === 'starting' && <p className="hint">Stretching… preparing your request</p>}
+      {step.kind === 'starting' && <p className="hint">{t('Stretching… preparing your request')}</p>}
       {step.kind === 'waiting' && (
         <>
-          <p>Scan with your phone's camera and approve TabbyCats in the Farcaster app.</p>
-          <img className="qr" src={step.qr} alt="QR code to approve TabbyCats in Farcaster" />
+          <p>{t("Scan with your phone's camera and approve TabbyCats in the Farcaster app.")}</p>
+          <img className="qr" src={step.qr} alt={t('QR code to approve TabbyCats in Farcaster')} />
           <a className="btn" href={step.link}>
-            On your phone? Open Farcaster
+            {t('On your phone? Open Farcaster')}
           </a>
           <p className="hint">
-            TabbyCats gets a key that can cast as you. It can't move your account or funds, and you can remove it any time in
-            Farcaster's settings under Connected apps.
+            {t("TabbyCats gets a key that can cast as you. It can't move your account or funds, and you can remove it any time in Farcaster's settings under Connected apps.")}
           </p>
         </>
       )}
-      {step.kind === 'approved' && <p>Approved! Purring along while Farcaster confirms… just a few seconds.</p>}
+      {step.kind === 'approved' && <p>{t('Approved! Purring along while Farcaster confirms… just a few seconds.')}</p>}
       {step.kind === 'error' && (
         <>
           <p className="error">{step.message}</p>
           <button className="btn" onClick={() => setAttempt(attempt + 1)}>
-            Try again
+            {t('Try again')}
           </button>
         </>
       )}
@@ -296,7 +295,7 @@ export function HypersnapSignIn({ note, onClose, onDone }: { note?: string; onCl
   const connect = async () => {
     if (busy) return;
     setError('');
-    setBusy('Connecting…');
+    setBusy(t('Connecting…'));
     try {
       const { connectWalletHypersnap } = await import('./hypersnap');
       await finish(await connectWalletHypersnap(setBusy));
@@ -309,11 +308,11 @@ export function HypersnapSignIn({ note, onClose, onDone }: { note?: string; onCl
   const unlock = async () => {
     if (busy) return;
     if (!rightLength) {
-      setError(`Recovery phrases are 12 or 24 words. This has ${words}.`);
+      setError(t('Recovery phrases are 12 or 24 words. This has {n}.', { n: words }));
       return;
     }
     setError('');
-    setBusy('Checking your phrase…');
+    setBusy(t('Checking your phrase…'));
     try {
       const { unlockHypersnap } = await import('./hypersnap');
       await finish(await unlockHypersnap(phrase, setBusy, () => setPhrase(''))); // forgotten as soon as it's been used
@@ -324,46 +323,46 @@ export function HypersnapSignIn({ note, onClose, onDone }: { note?: string; onCl
   };
 
   return (
-    <Modal label="Sign in to Hypersnap" onClose={onClose} className="unlock">
-      <h2>Sign in to Hypersnap</h2>
+    <Modal label={t('Sign in to Hypersnap')} onClose={onClose} className="unlock">
+      <h2>{t('Sign in to Hypersnap')}</h2>
       {note && <p className="signin-note">{note}</p>}
       {!usePhrase ? (
         <>
-          <p>Connect the wallet that owns your account. No gas.</p>
+          <p>{t('Connect the wallet that owns your account. No gas.')}</p>
           <div className="unlock-foot wallet-first">
             <button className="btn" disabled={!!busy} onClick={connect}>
-              {busy || 'Connect wallet'}
+              {busy || t('Connect wallet')}
             </button>
             <button className="link quiet" disabled={!!busy} onClick={() => (setUsePhrase(true), setError(''))}>
-              or use your recovery phrase
+              {t('or use your recovery phrase')}
             </button>
           </div>
-          {!wallet && !busy && <p className="hint">No wallet found in this browser. Open TabbyCats in your wallet app's browser.</p>}
+          {!wallet && !busy && <p className="hint">{t("No wallet found in this browser. Open TabbyCats in your wallet app's browser.")}</p>}
         </>
       ) : (
         <>
-          <p>Enter your account's recovery phrase.</p>
+          <p>{t("Enter your account's recovery phrase.")}</p>
           <textarea
             value={phrase}
             onChange={(e) => setPhrase(e.target.value)}
-            placeholder="12 or 24 words, separated by spaces"
+            placeholder={t('12 or 24 words, separated by spaces')}
             rows={3}
             autoComplete="off"
             autoCorrect="off"
             autoCapitalize="off"
             spellCheck={false}
             disabled={!!busy}
-            aria-label="Recovery phrase"
+            aria-label={t('Recovery phrase')}
           />
           <div className="unlock-foot">
             <span className="hint">
-              {words ? `${words} word${words === 1 ? '' : 's'}${rightLength ? ' ✓' : ''}` : ''}{' '}
+              {words ? `${words === 1 ? t('{n} word', { n: words }) : t('{n} words', { n: words })}${rightLength ? ' ✓' : ''}` : ''}{' '}
               <button className="link" disabled={!!busy} onClick={() => (setUsePhrase(false), setPhrase(''), setError(''))}>
-                Connect a wallet instead
+                {t('Connect a wallet instead')}
               </button>
             </span>
             <button className="btn" disabled={!!busy || !words} onClick={unlock}>
-              {busy || 'Unlock'}
+              {busy || t('Unlock')}
             </button>
           </div>
         </>
@@ -371,13 +370,13 @@ export function HypersnapSignIn({ note, onClose, onDone }: { note?: string; onCl
       {error && <p className="error">{error}</p>}
       <ul className="unlock-promises">
         {usePhrase ? (
-          <li>🔒 Used once in this browser, then forgotten. Never saved or sent.</li>
+          <li>{t('🔒 Used once in this browser, then forgotten. Never saved or sent.')}</li>
         ) : (
-          <li>🔒 Your wallet only approves a posting key. TabbyCats never sees its keys.</li>
+          <li>{t('🔒 Your wallet only approves a posting key. TabbyCats never sees its keys.')}</li>
         )}
-        <li>⏳ The key can cast, reply, like, recast and follow for 90 days. Nothing else.</li>
-        <li>📊 We only note your account number and sign-in date.</li>
-        <li>🐾 Open source.</li>
+        <li>{t('⏳ The key can cast, reply, like, recast and follow for 90 days. Nothing else.')}</li>
+        <li>{t('📊 We only note your account number and sign-in date.')}</li>
+        <li>{t('🐾 Open source.')}</li>
       </ul>
     </Modal>
   );
@@ -483,7 +482,7 @@ export function Composer({
     const room = MAX_PHOTOS - photos.length;
     const images = files.filter((f) => f.type.startsWith('image/'));
     if (!images.length) return;
-    if (room <= 0) return setError(`Up to ${MAX_PHOTOS} photos per cast`);
+    if (room <= 0) return setError(t('Up to {n} photos per cast', { n: MAX_PHOTOS }));
     setError('');
     for (const file of images.slice(0, room)) {
       const id = nextPhoto.current++;
@@ -496,13 +495,13 @@ export function Composer({
   };
   // A GIF is attached by its Tenor link: nothing to upload
   const addGif = (g: Gif) => {
-    if (photos.length >= MAX_PHOTOS) return setError(`Up to ${MAX_PHOTOS} photos or GIFs per cast`);
+    if (photos.length >= MAX_PHOTOS) return setError(t('Up to {n} photos or GIFs per cast', { n: MAX_PHOTOS }));
     setPhotos((p) => [...p, { id: nextPhoto.current++, preview: g.preview, url: g.url, host: 'Tenor' }]);
     setGifOpen(false);
   };
   // A sticker is attached by its image link plus the sticker marker: nothing to upload
   const addSticker = (s: Sticker, pack: Pack) => {
-    if (photos.length >= MAX_PHOTOS) return setError(`Up to ${MAX_PHOTOS} photos, GIFs or stickers per cast`);
+    if (photos.length >= MAX_PHOTOS) return setError(t('Up to {n} photos, GIFs or stickers per cast', { n: MAX_PHOTOS }));
     setPhotos((p) => [...p, { id: nextPhoto.current++, preview: s.url, url: stickerEmbed(s, pack), host: pack.name }]);
     setStickerOpen(false);
   };
@@ -518,8 +517,8 @@ export function Composer({
   // Links in the text get a preview card (once you pause typing, so half-typed links don't flash)
   const [settled, setSettled] = useState('');
   useEffect(() => {
-    const t = setTimeout(() => setSettled(text), 700);
-    return () => clearTimeout(t);
+    const id = setTimeout(() => setSettled(text), 700);
+    return () => clearTimeout(id);
   }, [text]);
   const [removedLinks, setRemovedLinks] = useState<Set<string>>(new Set());
   const photoSlots = photos.filter((p) => !p.error).length;
@@ -554,17 +553,17 @@ export function Composer({
 
   const send = async () => {
     if (!canSend) return;
-    if (quote && ready.length > 1) return setError('With a quote, one photo or GIF fits. Remove one to cast.');
+    if (quote && ready.length > 1) return setError(t('With a quote, one photo or GIF fits. Remove one to cast.'));
     setBusy(true);
     setError('');
     try {
       const attached = castEmbeds(text, ready, removedLinks).slice(0, slots);
       const sent = await postCast(targets, text, parent ? { fid: parent.fid, hash: parent.hash } : undefined, quote ? [...attached, { fid: quote.fid, hash: quote.hash }] : attached, channel?.url);
-      const missed = targets.filter((t) => !sent.posted.includes(t.network)).map((t) => NETWORKS[t.network].label);
+      const missed = targets.filter((tg) => !sent.posted.includes(tg.network)).map((tg) => NETWORKS[tg.network].label);
       // An old cheat code, cast from TabbyCats, unlocks NINE LIVES for one session 😼
       // the word anywhere in the cast, any case ("iddqd 😼", "trying IDDQD"), but not inside other words or links
       if (/(^|[^\p{L}\p{N}_/.])iddqd(?![\p{L}\p{N}_])/iu.test(text)) window.dispatchEvent(new Event('tabbycats:iddqd'));
-      onSent(missed.length ? `Sent, but not to ${missed.join(' or ')} this time` : undefined);
+      onSent(missed.length ? t('Sent, but not to {networks} this time', { networks: missed.join(t(' or ')) }) : undefined);
       onClose();
     } catch (e) {
       setError((e as Error).message);
@@ -573,8 +572,8 @@ export function Composer({
   };
 
   return (
-    <Modal label={parent ? 'Reply' : quote ? 'Quote cast' : 'New cast'} onClose={onClose} className="composer">
-      <h2>{parent ? `Reply to @${parentName ?? parent.fid}` : quote ? `Quote ${quoteName ? `@${quoteName}` : 'cast'}` : 'New cast'}</h2>
+    <Modal label={parent ? t('Reply') : quote ? t('Quote cast') : t('New cast')} onClose={onClose} className="composer">
+      <h2>{parent ? t('Reply to @{name}', { name: parentName ?? parent.fid }) : quote ? (quoteName ? t('Quote @{name}', { name: quoteName }) : t('Quote cast')) : t('New cast')}</h2>
       {parent && (
         <blockquote className="quote">
           <CastText cast={parent} />
@@ -619,7 +618,7 @@ export function Composer({
           aria-autocomplete="list"
         />
         {showList && (
-          <ul className="mention-list" role="listbox" aria-label={at ? 'Mention suggestions' : 'Channel suggestions'}>
+          <ul className="mention-list" role="listbox" aria-label={at ? t('Mention suggestions') : t('Channel suggestions')}>
             {suggestions.map((s, i) => (
               <li key={s.key}>
                 <button
@@ -645,17 +644,17 @@ export function Composer({
           {photos.map((p) => (
             <figure key={p.id} className={p.error ? 'failed' : p.url ? '' : 'loading'}>
               <img src={p.preview} alt="" />
-              <button className="photo-remove" aria-label="Remove photo" onClick={() => removePhoto(p.id)}>
+              <button className="photo-remove" aria-label={t('Remove photo')} onClick={() => removePhoto(p.id)}>
                 ×
               </button>
-              <figcaption>{p.error ? p.error : p.url ? `via ${p.host}` : 'Uploading…'}</figcaption>
+              <figcaption>{p.error ? p.error : p.url ? t('via {host}', { host: p.host ?? '' }) : t('Uploading…')}</figcaption>
             </figure>
           ))}
         </div>
       )}
       {quote && (
         <blockquote className="quote quote-attached">
-          <b>{quoteName ? `@${quoteName}` : 'Quoted cast'}</b>
+          <b>{quoteName ? `@${quoteName}` : t('Quoted cast')}</b>
           <CastText cast={quote} />
         </blockquote>
       )}
@@ -671,7 +670,7 @@ export function Composer({
             return (
               <div key={url} className="composer-link">
                 <LinkCard url={url} host={host} />
-                <button className="photo-remove" aria-label="Remove link preview" onClick={() => setRemovedLinks((r) => new Set(r).add(url))}>
+                <button className="photo-remove" aria-label={t('Remove link preview')} onClick={() => setRemovedLinks((r) => new Set(r).add(url))}>
                   ×
                 </button>
               </div>
@@ -691,10 +690,10 @@ export function Composer({
       )}
       {channel && !parent && (
         <div className="composer-channel">
-          <span className="hint">In</span>
+          <span className="hint">{t('In')}</span>
           {channel.image ? <img src={channel.image} alt="" referrerPolicy="no-referrer" /> : <span>📺</span>}
           <b>/{channel.id}</b>
-          <button aria-label={`Don't cast in /${channel.id}`} title="Remove channel" onClick={() => setChannel(undefined)}>
+          <button aria-label={t("Don't cast in /{id}", { id: channel.id })} title={t('Remove channel')} onClick={() => setChannel(undefined)}>
             ×
           </button>
         </div>
@@ -703,7 +702,7 @@ export function Composer({
       {stickerOpen && <StickerPicker onPick={addSticker} onClose={() => setStickerOpen(false)} />}
       {emojiOpen && (
         <div className="emoji-picker-wrap">
-        <div className="emoji-picker" role="listbox" aria-label="Emoji">
+        <div className="emoji-picker" role="listbox" aria-label={t('Emoji')}>
           {COMPOSER_EMOJI.map((e) => (
             <button
               key={e}
@@ -716,14 +715,14 @@ export function Composer({
             </button>
           ))}
         </div>
-        {systemEmojiShortcut() && <p className="hint emoji-more">More emoji: {systemEmojiShortcut()}</p>}
+        {systemEmojiShortcut() && <p className="hint emoji-more">{t('More emoji: {keys}', { keys: systemEmojiShortcut() ?? '' })}</p>}
         </div>
       )}
       <div className="composer-foot">
         {!isTouch() && <button
           className={`emoji-toggle ${emojiOpen ? 'on' : ''}`}
-          title="Emoji"
-          aria-label="Emoji"
+          title={t('Emoji')}
+          aria-label={t('Emoji')}
           aria-expanded={emojiOpen}
           onMouseDown={(e) => e.preventDefault()}
           onClick={() => {
@@ -735,8 +734,8 @@ export function Composer({
         </button>}
         <button
           className="emoji-toggle"
-          title="Add photo"
-          aria-label="Add photo"
+          title={t('Add photo')}
+          aria-label={t('Add photo')}
           disabled={photos.length >= MAX_PHOTOS}
           onClick={() => picker.current?.click()}
         >
@@ -811,17 +810,17 @@ export function Composer({
       </div>
       {everywhere ? (
         <p className="hint composer-everywhere">
-          Casting to {targets.map((t) => NETWORKS[t.network].label).join(' and ')} as @{account.username ?? account.fid}
+          {t('Casting to {networks} as @{name}', { networks: targets.map((tg) => NETWORKS[tg.network].label).join(t(' and ')), name: account.username ?? account.fid })}
           {canChooseSigner(accounts) && (
-            <span className="sign-as" role="radiogroup" aria-label="Sign casts as">
-              · sign as
+            <span className="sign-as" role="radiogroup" aria-label={t('Sign casts as')}>
+              {t('· sign as')}
               {(['farcaster', 'hypersnap'] as SignAs[]).map((n) => (
                 <button
                   key={n}
                   role="radio"
                   aria-checked={signAs === n}
                   className={signAs === n ? 'on' : ''}
-                  title={n === 'hypersnap' ? 'Sign both copies with your Hypersnap key: your casts show 🫰' : 'Sign each copy with its own network key: your casts show ⛩️ (best reach)'}
+                  title={n === 'hypersnap' ? t('Sign both copies with your Hypersnap key: your casts show 🫰') : t('Sign each copy with its own network key: your casts show ⛩️ (best reach)')}
                   onClick={() => (setSignAs(n), setSignAsState(n))}
                 >
                   {n === 'hypersnap' ? '🫰' : '⛩️'}
@@ -832,28 +831,39 @@ export function Composer({
         </p>
       ) : !parent && available.length > 1 ? (
         <div className="composer-network">
-          <span className="hint">Cast to</span>
-          <div className="switch small" role="radiogroup" aria-label="Network">
+          <span className="hint">{t('Cast to')}</span>
+          <div className="switch small" role="radiogroup" aria-label={t('Network')}>
             {available.map((n) => (
               <button key={n} role="radio" aria-checked={n === network} className={n === network ? 'on' : ''} onClick={() => setNetwork(n)}>
                 {NETWORKS[n].label}
               </button>
             ))}
           </div>
-          <span className="hint">as @{account.username ?? account.fid}</span>
+          <span className="hint">{t('as @{name}', { name: account.username ?? account.fid })}</span>
         </div>
       ) : (
         <p className="hint">
-          Casting to {NETWORKS[network].label} as @{account.username ?? account.fid}
+          {t('Casting to {networks} as @{name}', { networks: NETWORKS[network].label, name: account.username ?? account.fid })}
           {/* A Farcaster sign-in key doesn't carry over to Hypersnap (keys made after the split), so say so,
               for accounts that also exist on Hypersnap: the recovery-phrase key reaches both */}
           {network === 'farcaster' && !accounts.hypersnap && account.fid < 2 ** 32 && (!parent || parentOn.includes('hypersnap')) && (
             <span className="composer-reach">
-              Hypersnap apps like Quilcast won't see this.{' '}
-              <button className="link" onClick={() => signIn('hypersnap')}>
-                Sign in with Hypersnap
-              </button>{' '}
-              to cast on both.
+              {locale === 'en' ? (
+                <>
+                  Hypersnap apps like Quilcast won't see this.{' '}
+                  <button className="link" onClick={() => signIn('hypersnap')}>
+                    Sign in with Hypersnap
+                  </button>{' '}
+                  to cast on both.
+                </>
+              ) : (
+                <>
+                  {t("Hypersnap apps like Quilcast won't see this.")} {t('To cast on both:')}{' '}
+                  <button className="link" onClick={() => signIn('hypersnap')}>
+                    {t('Sign in with Hypersnap')}
+                  </button>
+                </>
+              )}
             </span>
           )}
         </p>

@@ -97,7 +97,7 @@ function Tagged({ text }: { text: string }) {
         <button
           key={h.at}
           className="hashtag channel-mention"
-          title={`Open /${h.channel}`}
+          title={t('Open /{id}', { id: h.channel! })}
           onClick={(e) => {
             e.stopPropagation();
             openChannel(h.channel!);
@@ -109,7 +109,7 @@ function Tagged({ text }: { text: string }) {
         <button
           key={h.at}
           className="hashtag"
-          title={`Open a feed for ${h.tag}`}
+          title={t('Open a feed for {tag}', { tag: h.tag! })}
           onClick={(e) => {
             e.stopPropagation();
             openHashtag(h.tag!);
@@ -147,7 +147,7 @@ function Mention({ network, fid }: { network: Network; fid: number }) {
   const p = useProfile(network, fid);
   return (
     <ProfileHover network={network} fid={fid}>
-      <span className="mention" role="button" tabIndex={0} title="See profile">
+      <span className="mention" role="button" tabIndex={0} title={t('See profile')}>
         @{p?.username ?? `fid:${fid}`}
       </span>
     </ProfileHover>
@@ -252,7 +252,7 @@ function XPostCard({ url, p, cardRef }: { url: string; p: Preview & { x: NonNull
         {x.replies ? <span>💬 {compact(x.replies)}</span> : null}
         {x.reposts ? <span>🔁 {compact(x.reposts)}</span> : null}
         {x.likes ? <span>🤍 {compact(x.likes)}</span> : null}
-        <span className="x-card-open">View on X ↗</span>
+        <span className="x-card-open">{t('View on X ↗')}</span>
       </div>
     </div>
   );
@@ -274,7 +274,7 @@ function XVideo({ video, poster, ratio }: { video: string; poster?: string; rati
       <button
         className="x-video x-video-start"
         style={style}
-        aria-label="Play video"
+        aria-label={t('Play video')}
         onClick={(e) => {
           e.preventDefault();
           e.stopPropagation();
@@ -289,7 +289,7 @@ function XVideo({ video, poster, ratio }: { video: string; poster?: string; rati
   const doc =
     '<!doctype html><meta name="referrer" content="no-referrer"><style>html,body{margin:0;height:100%;background:#000}video{width:100%;height:100%;display:block}</style>' +
     `<video src="${attr(video)}"${poster ? ` poster="${attr(poster)}"` : ''} controls autoplay playsinline></video>`;
-  return <iframe className="x-video" style={style} srcDoc={doc} title="Video" allow="autoplay; fullscreen; picture-in-picture" allowFullScreen referrerPolicy="no-referrer" />;
+  return <iframe className="x-video" style={style} srcDoc={doc} title={t('Video')} allow="autoplay; fullscreen; picture-in-picture" allowFullScreen referrerPolicy="no-referrer" />;
 }
 // YouTube: play inside the cast with YouTube's no-cookie player. Nothing loads from YouTube until
 // you press play (the thumbnail comes from its image host, like any link preview).
@@ -324,7 +324,7 @@ function YouTubePlayer({ id, start, tall }: { id: string; start: number; tall: b
       <button
         className="x-video x-video-start"
         style={style}
-        aria-label="Play video"
+        aria-label={t('Play video')}
         onClick={(e) => {
           e.preventDefault();
           e.stopPropagation();
@@ -341,7 +341,7 @@ function YouTubePlayer({ id, start, tall }: { id: string; start: number; tall: b
       className="x-video"
       style={style}
       src={`https://www.youtube-nocookie.com/embed/${id}?autoplay=1&playsinline=1&rel=0${start ? `&start=${start}` : ''}`}
-      title="YouTube video"
+      title={t('YouTube video')}
       allow="autoplay; encrypted-media; fullscreen; picture-in-picture"
       allowFullScreen
       referrerPolicy="strict-origin-when-cross-origin"
@@ -394,7 +394,7 @@ export function LinkCard({ url, host }: { url: string; host: string }) {
         <YouTubePlayer {...yt} />
         <a ref={ref} className="link-card-text" href={url} target="_blank" rel="noreferrer noopener">
           <span className="link-card-site">YouTube</span>
-          <b>{preview?.title || 'Watch on YouTube'}</b>
+          <b>{preview?.title || t('Watch on YouTube')}</b>
           {preview?.description && <span className="link-card-desc">{preview.description}</span>}
         </a>
       </div>
@@ -451,7 +451,7 @@ function Video({ url }: { url: string }) {
   if (failed) {
     return (
       <a className="embed-link" href={url} target="_blank" rel="noreferrer noopener">
-        🎬 Couldn't play this video here. Open it ↗
+        🎬 {t("Couldn't play this video here. Open it ↗")}
       </a>
     );
   }
@@ -496,7 +496,7 @@ function Video({ url }: { url: string }) {
       {!big && (
         <button
           className="embed-video-big"
-          title="Bigger"
+          title={t('Bigger')}
           aria-label={t('Watch bigger')}
           onClick={() => {
             const v = inline.current;
@@ -586,10 +586,10 @@ function BigVideo({ url, stream, startAt, onClose, onFail }: { url: string; stre
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   return createPortal(
-    <div className="video-big" role="dialog" aria-label="Video" onClick={close}>
+    <div className="video-big" role="dialog" aria-label={t('Video')} onClick={close}>
       <div className="video-big-frame" onClick={(e) => e.stopPropagation()}>
         <Player ref={ref} url={url} stream={stream} startAt={startAt} autoPlay className="video-big-player" onFail={onFail} />
-        <button className="video-big-close" aria-label="Close" onClick={close}>
+        <button className="video-big-close" aria-label={t('Close')} onClick={close}>
           ✕
         </button>
       </div>
@@ -626,7 +626,7 @@ function Lightbox({ urls, start, pack, onClose }: { urls: string[]; start: numbe
       className="lightbox"
       role="dialog"
       aria-modal="true"
-      aria-label="Photo"
+      aria-label={t('Photo')}
       onClick={(e) => {
         e.stopPropagation(); // drawn elsewhere, but clicks still reach the cast holding it: keep them here
         onClose();
@@ -641,11 +641,11 @@ function Lightbox({ urls, start, pack, onClose }: { urls: string[]; start: numbe
       }}
     >
       <img src={urls[i]} alt="" referrerPolicy="no-referrer" onClick={(e) => e.stopPropagation()} />
-      <button className="lightbox-close" aria-label="Close" onClick={onClose}>✕</button>
+      <button className="lightbox-close" aria-label={t('Close')} onClick={onClose}>✕</button>
       {many && (
         <>
-          <button className="lightbox-nav prev" aria-label="Previous photo" onClick={(e) => (e.stopPropagation(), go(-1))}>‹</button>
-          <button className="lightbox-nav next" aria-label="Next photo" onClick={(e) => (e.stopPropagation(), go(1))}>›</button>
+          <button className="lightbox-nav prev" aria-label={t('Previous photo')} onClick={(e) => (e.stopPropagation(), go(-1))}>‹</button>
+          <button className="lightbox-nav next" aria-label={t('Next photo')} onClick={(e) => (e.stopPropagation(), go(1))}>›</button>
           <span className="lightbox-count">{i + 1} / {urls.length}</span>
         </>
       )}
@@ -659,11 +659,11 @@ function Lightbox({ urls, start, pack, onClose }: { urls: string[]; start: numbe
             openStickerPack(pack);
           }}
         >
-          🐾 See the sticker pack
+          🐾 {t('See the sticker pack')}
         </button>
       )}
       <a className="lightbox-open" href={urls[i]} target="_blank" rel="noreferrer noopener" onClick={(e) => e.stopPropagation()}>
-        Open original ↗
+        {t('Open original ↗')}
       </a>
     </div>,
     document.body,
@@ -683,7 +683,7 @@ function OriginNow({ cast }: { cast: Cast }) {
   const origin = useOrigin(cast);
   const app = useVia(cast, true);
   if (!origin && !app?.name) return null;
-  const where = origin ? t('Posted on {net}', { net: NETWORKS[origin].label }) : 'Posted';
+  const where = origin ? t('Posted on {net}', { net: NETWORKS[origin].label }) : t('Posted');
   const title = app?.name && origin ? t('Posted on {net} from {app}. Tap {app} for a tab of its casts.', { net: NETWORKS[origin].label, app: app.name }) : where;
   return (
     <span className="origin" title={title}>
@@ -751,7 +751,7 @@ function Embeds({ cast, depth = 0 }: { cast: Cast; depth?: number }) {
                 findCast(castId, cast.network).then((c) => (c ? openThread(c) : window.open(primaryLink(cast.network, castId), '_blank', 'noopener')));
               }}
             >
-              💬 Quoted cast
+              💬 {t('Quoted cast')}
             </a>
           );
           // One level of cast-in-a-cast is shown in full; anything deeper is a one-line chip
@@ -774,14 +774,14 @@ function Embeds({ cast, depth = 0 }: { cast: Cast; depth?: number }) {
               href={src}
               target="_blank"
               rel="noreferrer noopener"
-              title={pack ? 'Sticker: tap to see its pack' : 'Sticker'}
+              title={pack ? t('Sticker: tap to see its pack') : t('Sticker')}
               onClick={(ev) => {
                 if (!pack || ev.metaKey || ev.ctrlKey || ev.shiftKey) return;
                 ev.preventDefault();
                 openStickerPack(pack);
               }}
             >
-              <img src={src} alt="Sticker" loading="lazy" referrerPolicy="no-referrer" onError={ipfsRetry} />
+              <img src={src} alt={t('Sticker')} loading="lazy" referrerPolicy="no-referrer" onError={ipfsRetry} />
             </a>
           );
         }
@@ -821,7 +821,7 @@ function Embeds({ cast, depth = 0 }: { cast: Cast; depth?: number }) {
                 openStickerPack(url);
               }}
             >
-              🐾 Sticker pack: {pack.name}
+              🐾 {t('Sticker pack: {name}', { name: pack.name })}
             </a>
           );
         }
@@ -871,14 +871,14 @@ function ReplyTo({ cast }: { cast: Cast }) {
   return (
     <div className="reply-to">
       {chain === null ? (
-        <button className="reply-to-toggle" onClick={() => climb(cast.parent!)} title="Show the cast this replies to">
+        <button className="reply-to-toggle" onClick={() => climb(cast.parent!)} title={t('Show the cast this replies to')}>
           {replyingTo} {busy ? '…' : '▾'}
         </button>
       ) : (
         <>
           {top?.parent && chain.length < MAX_THREAD && (
             <button className="reply-to-toggle" disabled={busy} onClick={() => climb(top.parent!)}>
-              {busy ? 'Loading…' : '↑ Show earlier'}
+              {busy ? t('Loading…') : t('↑ Show earlier')}
             </button>
           )}
           <div className="thread">
@@ -890,11 +890,11 @@ function ReplyTo({ cast }: { cast: Cast }) {
             {replyingTo} ▴
           </button>
           <button className="reply-to-toggle reply-to-thread" onClick={() => openThread(cast)}>
-            Read the whole thread →
+            {t('Read the whole thread →')}
           </button>
         </>
       )}
-      {gone && <span className="hint"> (that cast was deleted or can't be found)</span>}
+      {gone && <span className="hint">{t(" (that cast was deleted or can't be found)")}</span>}
     </div>
   );
 }
@@ -907,7 +907,7 @@ function ParentCast({ cast, depth = 0 }: { cast: Cast; depth?: number }) {
   return (
     <div
       className="thread-cast"
-      title="Open this cast"
+      title={t('Open this cast')}
       onClick={(e) => {
         // Links, buttons, players and pictures inside do their own thing; selecting text isn't a tap
         if ((e.target as HTMLElement).closest('a, button, video, iframe, input, .profile-hover')) return;
@@ -955,10 +955,10 @@ function QuoteChip({ network, id, fallback }: { network: Network; id: { fid: num
         e.stopPropagation();
         if (quoted) openThread(quoted);
       }}
-      title="Open the quoted cast"
+      title={t('Open the quoted cast')}
     >
       💬 <b>@{p?.username ?? '…'}</b>
-      <span>{quoted ? (quoted.text ? <TextWithNames cast={quoted} /> : 'a cast') : '…'}</span>
+      <span>{quoted ? (quoted.text ? <TextWithNames cast={quoted} /> : t('a cast')) : '…'}</span>
     </button>
   );
 }
@@ -983,7 +983,7 @@ function QuotedCast({ network, id, fallback }: { network: Network; id: { fid?: n
     };
   }, [network, id.fid, id.hash, near]);
   if (quoted === null) return <>{fallback}</>;
-  if (!quoted) return <div className="quote-cast quote-loading">💬 Loading the quoted cast…</div>;
+  if (!quoted) return <div className="quote-cast quote-loading">💬 {t('Loading the quoted cast…')}</div>;
   return (
     <div className="quote-cast" onClick={(e) => e.stopPropagation()}>
       <ParentCast cast={quoted} depth={1} />
@@ -1101,7 +1101,7 @@ function CastCardBody({ cast, onMute, linkcast, inThread, branch, cardRef }: Cas
           {/* the time opens the conversation, as in most apps */}
           <time
             dateTime={new Date(cast.ts).toISOString()}
-            title={`${new Date(cast.ts).toLocaleString()} · open the thread`}
+            title={`${new Date(cast.ts).toLocaleString()} · ${t('open the thread')}`}
             className={inThread ? undefined : 'time-link'}
             onClick={inThread ? undefined : (e) => (e.stopPropagation(), openThread(cast))}
           >
@@ -1119,7 +1119,7 @@ function CastCardBody({ cast, onMute, linkcast, inThread, branch, cardRef }: Cas
               setMore(true);
             }}
           >
-            Show more
+            {t('Show more')}
           </button>
         )}
         <Embeds cast={cast} />
@@ -1153,33 +1153,33 @@ function CastCardBody({ cast, onMute, linkcast, inThread, branch, cardRef }: Cas
             </button>
             {Object.values(write.accounts).some((a) => a?.fid === cast.fid) ? <ThankButton cast={cast} /> : <TipButton fid={cast.fid} cast={cast} />}
             <span className="more-wrap">
-              <button className={moreMenu || openMenu ? 'open' : ''} onClick={() => setMoreMenu(!moreMenu)} title="More" aria-label="More" aria-expanded={moreMenu}>
+              <button className={moreMenu || openMenu ? 'open' : ''} onClick={() => setMoreMenu(!moreMenu)} title={t('More')} aria-label={t('More')} aria-expanded={moreMenu}>
                 ···
               </button>
               {moreMenu && (
                 <span className="recast-menu more-menu" role="menu">
                   {!inThread && (
                     <button role="menuitem" onClick={() => (setMoreMenu(false), openThread(cast))}>
-                      🧵 Thread
+                      🧵 {t('Thread')}
                     </button>
                   )}
                   <button role="menuitem" onClick={copy}>
-                    🔗 {copied ? 'Copied ✓' : 'Copy link'}
+                    🔗 {copied ? t('Copied ✓') : t('Copy link')}
                   </button>
                   <button role="menuitem" onClick={() => (setMoreMenu(false), setOpenMenu(!openMenu))}>
-                    ↗ Open in…
+                    ↗ {t('Open in…')}
                   </button>
                   <button
                     role="menuitem"
                     className="mute"
-                    title="Hide this account's casts everywhere on this device"
+                    title={t("Hide this account's casts everywhere on this device")}
                     onClick={() => {
                       setMoreMenu(false);
                       const who = p?.username ? `@${p.username}` : `fid ${cast.fid}`;
-                      if (confirm(`Mute ${who}? Their casts will be hidden in every feed.`)) onMute(cast.fid, p?.username);
+                      if (confirm(t('Mute {who}? Their casts will be hidden in every feed.', { who }))) onMute(cast.fid, p?.username);
                     }}
                   >
-                    🔇 Mute
+                    🔇 {t('Mute')}
                   </button>
                 </span>
               )}
@@ -1190,18 +1190,18 @@ function CastCardBody({ cast, onMute, linkcast, inThread, branch, cardRef }: Cas
         {/* In a thread, a reply with replies of its own: open that branch (Back comes back here) */}
         {branch && !!counts?.replies && (
           <button className="link tv-branch" onClick={(e) => (e.stopPropagation(), openThread(cast))}>
-            Show {counts.replies} {counts.replies === 1 ? 'reply' : 'replies'} ›
+            {t(counts.replies === 1 ? 'Show {n} reply ›' : 'Show {n} replies ›', { n: counts.replies })}
           </button>
         )}
         {openMenu && (
-          <nav className="open-menu" aria-label="Open this cast in">
+          <nav className="open-menu" aria-label={t('Open this cast in')}>
             {[...(linkcastUrl ? [{ label: 'Linkcast', href: linkcastUrl }] : []), ...openLinks(cast.network, cast, p?.username)].map((l) => (
               <a key={l.label} href={l.href} target="_blank" rel="noreferrer noopener" onClick={() => setOpenMenu(false)}>
                 {l.label}
               </a>
             ))}
             <span className="open-credit">
-              Client list from{' '}
+              {t('Client list from')}{' '}
               <a href="https://forkcaster.xyz" target="_blank" rel="noreferrer noopener">
                 Forkcaster
               </a>

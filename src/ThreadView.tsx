@@ -6,6 +6,7 @@ import { type Cast, type Network, getReplies } from './api';
 import { CastCard, findCast } from './CastCard';
 import { mergeByHash } from './sources';
 import { Window } from './Window';
+import { t } from './i18n';
 
 export const openThread = (cast: Cast) => window.dispatchEvent(new CustomEvent('tabbycats:thread', { detail: cast }));
 
@@ -85,32 +86,32 @@ export function ThreadView({
   const shownReplies = (replies ?? []).filter((c) => !hidden(c));
 
   return (
-    <Window label="Thread" className="thread-view" onClose={onClose} onBack={onBack} behind={behind} closeButton={false}>
+    <Window label={t('Thread')} className="thread-view" onClose={onClose} onBack={onBack} behind={behind} closeButton={false}>
         <header className="tv-head">
           {onBack ? (
-            <button className="tv-back" onClick={onBack} aria-label={`Back to ${backLabel ?? 'the last window'}`}>
-              ‹ {backLabel ?? 'Back'}
+            <button className="tv-back" onClick={onBack} aria-label={backLabel != null ? t('Back to {where}', { where: backLabel }) : t('Back to the last window')}>
+              ‹ {backLabel ?? t('Back')}
             </button>
           ) : (
             <span />
           )}
-          <h2>Thread</h2>
-          <button className="modal-close" aria-label="Close" onClick={onClose}>
+          <h2>{t('Thread')}</h2>
+          <button className="modal-close" aria-label={t('Close')} onClick={onClose}>
             ×
           </button>
         </header>
         <div className="tv-scroll" ref={scroller} onWheel={() => (moved.current = true)} onTouchMove={() => (moved.current = true)}>
-          {climbing && <p className="tv-note">Finding the start of the conversation…</p>}
-          {missing && <p className="tv-note">An earlier cast in this thread was deleted or can't be found.</p>}
+          {climbing && <p className="tv-note">{t('Finding the start of the conversation…')}</p>}
+          {missing && <p className="tv-note">{t("An earlier cast in this thread was deleted or can't be found.")}</p>}
           {above.map((c) => (
             <div key={c.hash} className="tv-above">
-              {hidden(c) ? <p className="tv-note">A cast from an account you muted</p> : <CastCard cast={c} onMute={onMute} inThread />}
+              {hidden(c) ? <p className="tv-note">{t('A cast from an account you muted')}</p> : <CastCard cast={c} onMute={onMute} inThread />}
             </div>
           ))}
           <div className="tv-focus" ref={focus}>
             <CastCard cast={cast} onMute={onMute} inThread />
           </div>
-          <div className="tv-replies-head">{replies === null ? 'Loading replies…' : shownReplies.length ? `${shownReplies.length} ${shownReplies.length === 1 ? 'reply' : 'replies'}` : 'No replies yet'}</div>
+          <div className="tv-replies-head">{replies === null ? t('Loading replies…') : shownReplies.length ? t(shownReplies.length === 1 ? '{n} reply' : '{n} replies', { n: shownReplies.length }) : t('No replies yet')}</div>
           {shownReplies.map((c) => (
             <CastCard key={c.hash} cast={c} onMute={onMute} inThread branch />
           ))}

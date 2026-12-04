@@ -2,6 +2,7 @@
 // step, with links to the raw data. The same three checks the README describes, so anyone can redo them.
 import { useEffect, useState } from 'react';
 import { getProfile } from './api';
+import { locale, t } from './i18n';
 
 type Step = { ok: boolean | null; title: string; detail: string; link?: { href: string; label: string } };
 const README = 'https://github.com/justinquidli/tabbycats#portable-lists-for-any-app';
@@ -14,14 +15,16 @@ const hexOf = (b: ArrayBuffer) => [...new Uint8Array(b)].map((x) => x.toString(1
 export async function check(L: any): Promise<Step[]> {
   const steps: Step[] = [];
   const p = L?.proof;
-  if (!p) return [{ ok: false, title: 'Not signed', detail: "This list doesn't carry a curator's signature (yet). It may have been edited since it was signed." }];
+  if (!p) return [{ ok: false, title: t('Not signed'), detail: t("This list doesn't carry a curator's signature (yet). It may have been edited since it was signed.") }];
   // 1. the contents' fingerprint
   // (a list with an id also signs its id and revision; lists signed before ids existed don't)
   const canonical = L.id
     ? JSON.stringify(['caster-list', 1, L.id, L.revision, L.name, L.description ?? '', L.emoji ?? '', L.network, L.accounts ?? [], L.words ?? [], L.only ?? []])
     : JSON.stringify(['caster-list', 1, L.name, L.description ?? '', L.emoji ?? '', L.network, L.accounts ?? [], L.words ?? [], L.only ?? []]);
   const hash = hexOf(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(canonical)));
-  steps.push({ ok: `sha256:${hash}` === p.contentHash, title: 'The contents match what was signed', detail: `SHA-256 of the list (${L.id ? `id, revision ${L.revision}, ` : ''}name, description, emoji, network, ${L.accounts?.length ?? 0} accounts, words) is ${hash.slice(0, 16)}…, the hash in the proof is ${String(p.contentHash).slice(7, 23)}…` });
+  steps.push({ ok: `sha256:${hash}` === p.contentHash, title: t('The contents match what was signed'), detail: L.id
+    ? t('SHA-256 of the list (id, revision {rev}, name, description, emoji, network, {n} accounts, words) is {hash}…, the hash in the proof is {proof}…', { rev: L.revision, n: L.accounts?.length ?? 0, hash: hash.slice(0, 16), proof: String(p.contentHash).slice(7, 23) })
+    : t('SHA-256 of the list (name, description, emoji, network, {n} accounts, words) is {hash}…, the hash in the proof is {proof}…', { n: L.accounts?.length ?? 0, hash: hash.slice(0, 16), proof: String(p.contentHash).slice(7, 23) }) });
   // 2. the signature
   const message = `caster-list v1\ncurator fid: ${p.fid}\ncontent: sha256:${hash}\nsigned at: ${p.signedAt}`;
   let sigOk = false;
@@ -31,7 +34,7 @@ export async function check(L: any): Promise<Step[]> {
   } catch {
     sigOk = false;
   }
-  steps.push({ ok: sigOk, title: 'The signature is valid', detail: `Ed25519 signature by key ${String(p.signer).slice(0, 14)}… over the message naming fid ${p.fid}, this hash and ${new Date(p.signedAt).toLocaleString()}.` });
+  steps.push({ ok: sigOk, title: t('The signature is valid'), detail: t('Ed25519 signature by key {key}… over the message naming fid {fid}, this hash and {when}.', { key: String(p.signer).slice(0, 14), fid: p.fid, when: new Date(p.signedAt).toLocaleString() }) });
   // 3. the key belongs to the curator (asked straight from the public nodes, not TabbyCats)
   const curatorOk = L.curator?.fid === p.fid;
   let keyOk = false;
@@ -42,7 +45,7 @@ export async function check(L: any): Promise<Step[]> {
     if (r.ok) {
       let state = null;
       for (const e of (await r.json())?.events ?? []) if (String(e?.signerEventBody?.key ?? '').toLowerCase() === String(p.signer).toLowerCase()) state = e.signerEventBody.eventType;
-      if (state === 'SIGNER_EVENT_TYPE_ADD') (keyOk = true), (where = "Farcaster's onchain key registry"), (link = `${FARCASTER}/v1/onChainSignersByFid?fid=${p.fid}`);
+      if (state === 'SIGNER_EVENT_TYPE_ADD') (keyOk = true), (where = t("Confirmed by Farcaster's onchain key registry, not by TabbyCats.")), (link = `${FARCASTER}/v1/onChainSignersByFid?fid=${p.fid}`);
     }
   } catch {
     /* try Hypersnap */
@@ -50,16 +53,16 @@ export async function check(L: any): Promise<Step[]> {
   if (!keyOk) {
     const url = `${HYPERSNAP}/v1/signer?fid=${p.fid}&signer=${p.signer}`;
     try {
-      if ((await fetch(url)).ok) (keyOk = true), (where = 'a public Hypersnap node'), (link = url);
+      if ((await fetch(url)).ok) (keyOk = true), (where = t('Confirmed by a public Hypersnap node, not by TabbyCats.')), (link = url);
     } catch {
       /* not found */
     }
   }
   steps.push({
     ok: keyOk && curatorOk,
-    title: keyOk ? `The key belongs to fid ${p.fid}` : `The key isn't (or is no longer) fid ${p.fid}'s`,
-    detail: !curatorOk ? `The list credits fid ${L.curator?.fid}, but fid ${p.fid} signed it.` : keyOk ? `Confirmed by ${where}, not by TabbyCats.` : 'Neither Farcaster nor Hypersnap lists this key for the account. It may have been removed since signing.',
-    ...(link ? { link: { href: link, label: 'See the record' } } : {}),
+    title: keyOk ? t('The key belongs to fid {fid}', { fid: p.fid }) : t("The key isn't (or is no longer) fid {fid}'s", { fid: p.fid }),
+    detail: !curatorOk ? t('The list credits fid {credited}, but fid {fid} signed it.', { credited: String(L.curator?.fid), fid: p.fid }) : keyOk ? where : t('Neither Farcaster nor Hypersnap lists this key for the account. It may have been removed since signing.'),
+    ...(link ? { link: { href: link, label: t('See the record') } } : {}),
   });
   return steps;
 }
@@ -96,7 +99,7 @@ export default function VerifyPage() {
       const target = /^[A-Za-z0-9]{8}$/.test(href.trim()) ? `https://tabbycats.party/f/${href.trim()}` : href.trim();
       const r = await fetch(`/api/lists/import?as=published&url=${encodeURIComponent(target)}`, { cache: 'no-store' });
       const d = await r.json();
-      if (!r.ok) throw new Error(d.error || "Couldn't read that list");
+      if (!r.ok) throw new Error(d.error || t("Couldn't read that list"));
       setList({ ...d, _link: target });
       setSteps(await check(d));
     } catch (e) {
@@ -113,8 +116,8 @@ export default function VerifyPage() {
       <a className="verify-home" href="/">
         🐾 TabbyCats
       </a>
-      <h1>Verify a list</h1>
-      <p className="verify-lead">Check who made a list, and that it hasn't been changed since they signed it. The checks run here, in your browser, against the public Farcaster and Hypersnap records.</p>
+      <h1>{t('Verify a list')}</h1>
+      <p className="verify-lead">{t("Check who made a list, and that it hasn't been changed since they signed it. The checks run here, in your browser, against the public Farcaster and Hypersnap records.")}</p>
       <form
         className="verify-form"
         onSubmit={(e) => {
@@ -123,8 +126,8 @@ export default function VerifyPage() {
           void run(link);
         }}
       >
-        <input value={link} onChange={(e) => setLink(e.target.value)} placeholder="Paste a list link" aria-label="List link" autoCapitalize="off" autoCorrect="off" spellCheck={false} />
-        <button className="btn">Verify</button>
+        <input value={link} onChange={(e) => setLink(e.target.value)} placeholder={t('Paste a list link')} aria-label={t('List link')} autoCapitalize="off" autoCorrect="off" spellCheck={false} />
+        <button className="btn">{t('Verify')}</button>
       </form>
       {error && <p className="error">{error}</p>}
       {list && (
@@ -133,10 +136,10 @@ export default function VerifyPage() {
             {list.emoji} {list.name}
           </h2>
           <p className="hint">
-            {list.accounts?.length ?? 0} accounts{list.revision ? ` · revision ${list.revision}` : ''}{list.curator ? ` · by ${curatorName}` : ''}
-            {list.proof?.keyOn ? ` · signed with a ${list.proof.keyOn === 'farcaster' ? '⛩️ Farcaster' : '🫰 Hypersnap'} key` : ''}
+            {t('{n} accounts', { n: list.accounts?.length ?? 0 })}{list.revision ? t(' · revision {n}', { n: list.revision }) : ''}{list.curator ? t(' · by {name}', { name: curatorName }) : ''}
+            {list.proof?.keyOn ? (list.proof.keyOn === 'farcaster' ? t(' · signed with a ⛩️ Farcaster key') : t(' · signed with a 🫰 Hypersnap key')) : ''}
           </p>
-          {all !== null && <p className={all ? 'verify-verdict ok' : 'verify-verdict no'}>{all ? '✓ Verified: signed by its curator, unchanged since' : '✗ Not verified'}</p>}
+          {all !== null && <p className={all ? 'verify-verdict ok' : 'verify-verdict no'}>{all ? t('✓ Verified: signed by its curator, unchanged since') : t('✗ Not verified')}</p>}
           <ol className="verify-steps">
             {(steps ?? []).map((s) => (
               <li key={s.title} className={s.ok ? 'ok' : 'no'}>
@@ -154,13 +157,21 @@ export default function VerifyPage() {
           </ol>
           <p className="verify-raw">
             <a href={list._link?.match(/\.json/) ? list._link : /tabbycats\.party\/f\//.test(list._link) ? `${list._link}.json` : list._link} target="_blank" rel="noreferrer noopener">
-              The list's raw data ↗
+              {t("The list's raw data ↗")}
             </a>
           </p>
         </section>
       )}
       <p className="verify-foot">
-        Don't want to trust this page either? Do the same checks yourself: <a href={README}>how to verify a list</a>.
+        {locale === 'en' ? (
+          <>
+            Don't want to trust this page either? Do the same checks yourself: <a href={README}>how to verify a list</a>.
+          </>
+        ) : (
+          <>
+            {t("Don't want to trust this page either? Do the same checks yourself:")} <a href={README}>{t('how to verify a list')}</a>
+          </>
+        )}
       </p>
     </main>
   );

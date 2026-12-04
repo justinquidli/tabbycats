@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { type Network, signedSince } from './api';
+import { t } from './i18n';
 
 // Earn your stripes: every day you cast, reply, like, recast or send a treat, your week's tabby gets
 // a stripe. Seven days, seven stripes, a full tabby. Days off are cat naps, not failures (cats sleep
@@ -66,8 +67,8 @@ async function backfill(accounts: { network: Network; fid: number; signer: strin
 
 /** Today's first action: what to say about the new stripe */
 export function stripeMessage(count: number) {
-  if (count >= 7) return 'Seventh stripe. Full tabby this week 😼';
-  return `You earned today's stripe 🐾 ${count} of 7 this week`;
+  if (count >= 7) return t('Seventh stripe. Full tabby this week 😼');
+  return t("You earned today's stripe 🐾 {count} of 7 this week", { count });
 }
 
 /** Listen for new stripes (the first action of each day) */
@@ -106,12 +107,12 @@ export function Stripes({ accounts }: { accounts: { network: Network; fid: numbe
   const done = new Set(load());
   const count = week.filter((d) => done.has(d)).length;
   const full = count === 7;
-  const label = full ? 'Full tabby this week' : `${count} of 7 stripes this week`;
+  const label = full ? t('Full tabby this week') : t('{count} of 7 stripes this week', { count });
   const line = full
-    ? 'Seven days, seven stripes. Purrfect week.'
+    ? t('Seven days, seven stripes. Purrfect week.')
     : done.has(today)
-      ? "Today's stripe is in. Come back tomorrow for the next."
-      : 'Cast, reply, like, recast or send a treat today to earn a stripe.';
+      ? t("Today's stripe is in. Come back tomorrow for the next.")
+      : t('Cast, reply, like, recast or send a treat today to earn a stripe.');
 
   return (
     <span className="stripes-wrap" ref={ref}>
@@ -121,18 +122,18 @@ export function Stripes({ accounts }: { accounts: { network: Network; fid: numbe
         ))}
       </button>
       {open && (
-        <div className="stripes-pop" role="dialog" aria-label="Earn your stripes">
-          <strong>{full ? 'Full tabby 😼' : 'Earn your stripes'}</strong>
+        <div className="stripes-pop" role="dialog" aria-label={t('Earn your stripes')}>
+          <strong>{full ? t('Full tabby 😼') : t('Earn your stripes')}</strong>
           <div className="stripes-days">
             {week.map((d, i) => (
               <span key={d} className={d === today ? 'is-today' : ''}>
                 <b>{done.has(d) ? '🐾' : d < today ? '💤' : '·'}</b>
-                {DAYS[i]}
+                {t(DAYS[i])}
               </span>
             ))}
           </div>
           <p>{line}</p>
-          <small>Days off are cat naps. New week, new coat on Monday.</small>
+          <small>{t('Days off are cat naps. New week, new coat on Monday.')}</small>
         </div>
       )}
     </span>

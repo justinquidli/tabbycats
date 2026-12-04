@@ -51,7 +51,7 @@ const savePacks = (packs: Pack[]) => localStorage.setItem(STORE, JSON.stringify(
 async function getJson<T>(path: string): Promise<T> {
   const r = await fetch(path, { cache: 'no-cache' }); // check for a newer copy each time (packs gain stickers)
   const d = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(d.error || 'Something went wrong. Try again.');
+  if (!r.ok) throw new Error(d.error || t('Something went wrong. Try again.'));
   return d as T;
 }
 const fetchPack = async (url: string): Promise<Pack> => {
@@ -125,7 +125,7 @@ export function useSharedPack(urls: string[]): { url: string; name: string } | n
   useEffect(() => {
     if (!json) return;
     let live = true;
-    if (!checkedPacks.has(json)) checkedPacks.set(json, fetchPack(json).then((p) => p.name || 'Sticker pack', () => null));
+    if (!checkedPacks.has(json)) checkedPacks.set(json, fetchPack(json).then((p) => p.name || t('Sticker pack'), () => null));
     checkedPacks.get(json)!.then((name) => live && name && setFound({ url: json, name }));
     return () => {
       live = false;
@@ -270,7 +270,7 @@ export function StickerPicker({ onPick, onClose }: { onPick: (sticker: Sticker, 
         {view === 'mine' && packs.length > 0 && (
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('Search')} aria-label={t('Search stickers')} />
         )}
-        <button className="sticker-close" aria-label="Close stickers" onClick={onClose}>
+        <button className="sticker-close" aria-label={t('Close stickers')} onClick={onClose}>
           ×
         </button>
       </div>
@@ -331,7 +331,7 @@ function Mine({ packs, q, onPick, onBrowse }: { packs: Pack[]; q: string; onPick
             {rest.length > 0 && grid(rest, pack)}
             {charges.length > 0 && (
               <>
-                <h5 title="Not safe for Network School">NSFNS</h5>
+                <h5 title={t('Not safe for Network School')}>NSFNS</h5>
                 {grid(charges, pack)}
               </>
             )}
@@ -405,7 +405,7 @@ function Browse({ installed, onAdd, onRemove }: { installed: Pack[]; onAdd: (p: 
           if (link.trim()) install(link.trim());
         }}
       >
-        <input ref={input} value={link} onChange={(e) => setLink(e.target.value)} placeholder={t('Or paste a sticker pack link')} aria-label="Sticker pack link" />
+        <input ref={input} value={link} onChange={(e) => setLink(e.target.value)} placeholder={t('Or paste a sticker pack link')} aria-label={t('Sticker pack link')} />
         <button className="btn">{t('Add')}</button>
       </form>
       {error && <p className="error">{error}</p>}

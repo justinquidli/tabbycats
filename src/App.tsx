@@ -33,7 +33,7 @@ const ALL_NETWORKS = Object.keys(NETWORKS) as Network[];
 
 function SourcePicker({ value, onChange }: { value: Source; onChange: (s: Source) => void }) {
   return (
-    <div className="switch small source-switch" role="radiogroup" aria-label="Which casts">
+    <div className="switch small source-switch" role="radiogroup" aria-label={t('Which casts')}>
       {ALL_SOURCES.map((s) => (
         <button key={s} role="radio" aria-checked={s === value} className={s === value ? 'on' : ''} title={t(SOURCES[s].about)} onClick={() => onChange(s)}>
           {t(SOURCES[s].label)}
@@ -67,7 +67,7 @@ function ListLink({ onLink }: { onLink: (href: string) => Promise<void> }) {
       }}
     >
       <div className="inline-form">
-        <input autoFocus value={href} onChange={(e) => setHref(e.target.value)} placeholder={t('Paste a list link')} aria-label="List link" autoCapitalize="off" autoCorrect="off" spellCheck={false} inputMode="url" />
+        <input autoFocus value={href} onChange={(e) => setHref(e.target.value)} placeholder={t('Paste a list link')} aria-label={t('List link')} autoCapitalize="off" autoCorrect="off" spellCheck={false} inputMode="url" />
         <button className="btn" disabled={busy}>
           {busy ? t('Opening…') : t('Open')}
         </button>
@@ -140,7 +140,7 @@ function ClientModal({ client, onAdd, onClose }: { client: { fid: number; name: 
   }, [network, account]);
   const icon = profile?.pfp && /^https:\/\//.test(profile.pfp) ? profile.pfp : undefined;
   return (
-    <Window label={`A tab for ${client.name}`} className="shared-feed" onClose={onClose}>
+    <Window label={t('A tab for {name}', { name: client.name })} className="shared-feed" onClose={onClose}>
       <div className="shared-emoji">{icon ? <img className="client-icon" src={icon} alt="" referrerPolicy="no-referrer" /> : '📱'}</div>
       <h2>{client.name}</h2>
       {profile?.username && (
@@ -315,7 +315,7 @@ function Welcome({ onStart }: { onStart: (picks: StarterKey[]) => void }) {
         <Logo className="welcome-logo" alt="TabbyCats" />
         <h1>{t('Welcome to TabbyCats')}</h1>
         <p className="welcome-lead">{t('Curate multiple feeds on Farcaster & Hypersnap as tabs in a single client, meow!')}</p>
-        <div className="welcome-picks" role="group" aria-label="Start with these tabs">
+        <div className="welcome-picks" role="group" aria-label={t('Start with these tabs')}>
           <span className="hint">{t('Start with')}</span>
           {STARTERS.map((s) => (
             <button key={s.key} className={`chip pick${picks.includes(s.key) ? ' on' : ''}`} aria-pressed={picks.includes(s.key)} onClick={() => toggle(s.key)}>
@@ -435,10 +435,10 @@ export default function App() {
   const closePeeks = useCallback(() => setPeeks([]), []);
   const backLabel = (p?: Peek) => {
     if (!p) return undefined;
-    if (p.kind === 'thread') return 'Thread';
+    if (p.kind === 'thread') return t('Thread');
     if (p.kind === 'channel') return `/${p.channel}`;
     const u = peekProfile(p.network, p.fid)?.username;
-    return u ? `@${u}` : 'Profile';
+    return u ? `@${u}` : t('Profile');
   };
   // Casting "iddqd" from TabbyCats opens NINE LIVES for one session (see NineLives.tsx)
   const [playing, setPlaying] = useState(false);
@@ -458,7 +458,7 @@ export default function App() {
     history.replaceState(null, '', '/');
     castAuthor(hash)
       .then((fid) => (fid ? findCast({ fid, hash }, fid >= 2 ** 32 ? 'hypersnap' : 'farcaster') : null))
-      .then((c) => (c ? openThread(c) : flash("That cast can't be found. It may have been deleted.")));
+      .then((c) => (c ? openThread(c) : flash(t("That cast can't be found. It may have been deleted."))));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   useEffect(() => {
@@ -523,7 +523,7 @@ export default function App() {
       const id = a && sharedFeedId(a.href);
       if (!id) return;
       e.preventDefault();
-      fetchSharedFeedById(id).then((f) => (f ? setIncoming(f) : flash("That shared feed isn't available anymore")));
+      fetchSharedFeedById(id).then((f) => (f ? setIncoming(f) : flash(t("That shared feed isn't available anymore"))));
     };
     document.addEventListener('click', onClick, true);
     return () => document.removeEventListener('click', onClick, true);
@@ -539,7 +539,7 @@ export default function App() {
     clearSharedFeedFromUrl();
     setIncoming(null);
     document.getElementById(`col-${have.id}`)?.scrollIntoView({ behavior: 'smooth', inline: 'start', block: 'nearest' });
-    flash(`Already on your board: ${have.name}`);
+    flash(t('Already on your board: {name}', { name: have.name }));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [incoming]);
   const flash = (msg: string) => {
@@ -700,32 +700,39 @@ export default function App() {
   const [signInHere, setSignInHere] = useState<SignedIn[]>([]);
   const stillToSignIn = signInHere.filter((a) => accounts[a.network]?.fid !== a.fid);
   const boardModal = board && (
-    <Window label="Board from another device" className="shared-feed" onClose={() => setBoard(null)}>
+    <Window label={t('Board from another device')} className="shared-feed" onClose={() => setBoard(null)}>
         <div className="shared-emoji">🐾</div>
         {'error' in board ? (
           <>
-            <h2>Link didn't work</h2>
-            <p className="hint">{board.error}. Make a new one on your other device.</p>
+            <h2>{t("Link didn't work")}</h2>
+            <p className="hint">{t('{error}. Make a new one on your other device.', { error: board.error })}</p>
             <div className="shared-actions">
               <button className="btn" onClick={() => setBoard(null)}>
-                OK
+                {t('OK')}
               </button>
             </div>
           </>
         ) : (
           <>
-            <h2>Your board from another device</h2>
+            <h2>{t('Your board from another device')}</h2>
             <p className="shared-description">
               {board.columns.map((c) => `${c.emoji} ${c.name}`).join(' · ')}
             </p>
             <p className="hint">
-              {board.columns.length} {board.columns.length === 1 ? 'tab' : 'tabs'}
-              {board.muted.length > 0 && `, ${board.muted.length} muted ${board.muted.length === 1 ? 'account' : 'accounts'}`}.
-              {state.onboarded && state.columns.length > 0 && ' This replaces the tabs on this device.'}
+              {/* one sentence per count, so each language can order it its own way */}
+              {t(
+                board.muted.length === 0
+                  ? board.columns.length === 1 ? '{n} tab.' : '{n} tabs.'
+                  : board.columns.length === 1
+                    ? board.muted.length === 1 ? '{n} tab, {m} muted account.' : '{n} tab, {m} muted accounts.'
+                    : board.muted.length === 1 ? '{n} tabs, {m} muted account.' : '{n} tabs, {m} muted accounts.',
+                { n: board.columns.length, m: board.muted.length },
+              )}
+              {state.onboarded && state.columns.length > 0 && t(' This replaces the tabs on this device.')}
             </p>
             <div className="shared-actions">
               <button className="btn-quiet" onClick={() => setBoard(null)}>
-                Keep mine
+                {t('Keep mine')}
               </button>
               <button
                 className="btn"
@@ -733,15 +740,15 @@ export default function App() {
                   setState((s) => ({ ...s, onboarded: true, columns: board.columns, muted: board.muted }));
                   setSignInHere(board.signedIn);
                   setBoard(null);
-                  flash('Board moved in 🐾');
+                  flash(t('Board moved in 🐾'));
                 }}
               >
-                {state.onboarded && state.columns.length > 0 ? 'Replace my tabs' : 'Use this board'}
+                {state.onboarded && state.columns.length > 0 ? t('Replace my tabs') : t('Use this board')}
               </button>
             </div>
             <p className="hint">
-              Sign-ins don't move with the board: each device gets its own posting key.
-              {board.signedIn.length > 0 && " You'll be asked to sign in here next."}
+              {t("Sign-ins don't move with the board: each device gets its own posting key.")}
+              {board.signedIn.length > 0 && t(" You'll be asked to sign in here next.")}
             </p>
           </>
         )}
@@ -801,7 +808,7 @@ export default function App() {
             );
             clearSharedFeedFromUrl();
             setIncoming(null);
-            flash(`Added "${incoming.name}" 🐾`);
+            flash(t('Added "{name}" 🐾', { name: incoming.name }));
           }}
         />
       );
@@ -826,7 +833,7 @@ export default function App() {
               setJustAdded(col.id);
               setState((st) => ({ ...st, onboarded: true, columns: [...starterColumns(), col] }));
             } else create(col);
-            flash(`Added ${col.name} as a tab 🐾`);
+            flash(t('Added {name} as a tab 🐾', { name: col.name }));
           }}
           onBack={back}
           backLabel={label}
@@ -856,7 +863,7 @@ export default function App() {
         onAddTab={(col) => {
           closePeeks();
           create(col);
-          flash(`Added ${col.name} as a tab 🐾`);
+          flash(t('Added {name} as a tab 🐾', { name: col.name }));
         }}
         onBack={back}
         backLabel={label}
@@ -888,7 +895,7 @@ export default function App() {
     <WriteContext.Provider value={writeApi}>
     <div className="app">
       <header className="topbar">
-        <button className="brand" onClick={() => setShowAbout(true)} title="About TabbyCats">
+        <button className="brand" onClick={() => setShowAbout(true)} title={t('About TabbyCats')}>
           <span className="logo-wrap">
             <Logo className="logo" />
             <RaceBadge />
@@ -898,7 +905,7 @@ export default function App() {
         <div className="prefs">
           <button
             className="btn-quiet small add-tab-btn"
-            title="Create a new tab"
+            title={t('Create a new tab')}
             onClick={() => {
               const add = document.querySelector<HTMLElement>('.add-column');
               if (!add) return;
@@ -919,19 +926,19 @@ export default function App() {
             </button>
           )}
           {ALL_NETWORKS.filter((n) => accounts[n]).map((n) => (
-            <span key={n} className="chip account-chip" title={`Signed in to ${NETWORKS[n].label}`}>
+            <span key={n} className="chip account-chip" title={t('Signed in to {net}', { net: NETWORKS[n].label })}>
               <AccountPfp network={n} fid={accounts[n]!.fid} />
               @{accounts[n]!.username ?? accounts[n]!.fid}
               <span className={`net net-${n}`}>{NETWORKS[n].label}</span>
               <button
-                title={`Sign out of ${NETWORKS[n].label}`}
-                aria-label={`Sign out of ${NETWORKS[n].label}`}
+                title={t('Sign out of {net}', { net: NETWORKS[n].label })}
+                aria-label={t('Sign out of {net}', { net: NETWORKS[n].label })}
                 onClick={() => {
                   if (
                     confirm(
                       n === 'farcaster'
-                        ? 'Sign out of Farcaster on this device? Your board stays put.\n\nThis forgets the posting key here. To revoke it everywhere, remove TabbyCats in the Farcaster app under Settings → Connected apps.'
-                        : 'Sign out of Hypersnap on this device? Your board stays put.\n\nThis forgets the posting key here. It stops working on its own after 90 days.',
+                        ? t('Sign out of Farcaster on this device? Your board stays put.\n\nThis forgets the posting key here. To revoke it everywhere, remove TabbyCats in the Farcaster app under Settings → Connected apps.')
+                        : t('Sign out of Hypersnap on this device? Your board stays put.\n\nThis forgets the posting key here. It stops working on its own after 90 days.'),
                     )
                   )
                     setAccount(n, null);
@@ -961,15 +968,15 @@ export default function App() {
       {showMuted && state.muted.length > 0 && (
         <div className="muted-panel">
           {state.muted.length === 0 ? (
-            <span className="hint">No muted accounts. Use "Mute" on any cast to hide that account everywhere.</span>
+            <span className="hint">{t('No muted accounts. Use "Mute" on any cast to hide that account everywhere.')}</span>
           ) : (
             <div className="chips">
               {state.muted.map((m) => (
                 <span key={`${m.network}:${m.fid}`} className="chip">
                   @{m.username ?? `fid ${m.fid}`} · {NETWORKS[m.network].label}
                   <button
-                    aria-label={`Unmute ${m.username ?? m.fid}`}
-                    title="Unmute"
+                    aria-label={t('Unmute {who}', { who: m.username ?? m.fid })}
+                    title={t('Unmute')}
                     onClick={() =>
                       setState((s) => ({ ...s, muted: s.muted.filter((x) => !(x.network === m.network && x.fid === m.fid)) }))
                     }
@@ -1010,7 +1017,7 @@ export default function App() {
           openLists={openLists}
           onLink={async (href) => {
             const f = await fetchListByLink(href);
-            if (!f) throw new Error("That list isn't available anymore");
+            if (!f) throw new Error(t("That list isn't available anymore"));
             setIncoming(f);
           }}
         />
@@ -1033,7 +1040,7 @@ export default function App() {
             setAccount('farcaster', a);
             track('farcaster_done', signInWhy.current);
             setSigningIn(null);
-            flash(`Welcome in, @${a.username ?? a.fid} 🐾`);
+            flash(t('Welcome in, @{name} 🐾', { name: a.username ?? a.fid }));
           }}
         />
       )}
@@ -1045,7 +1052,7 @@ export default function App() {
             setAccount('hypersnap', a);
             track('hypersnap_done', signInWhy.current);
             setSigningIn(null);
-            flash(`Hypersnap unlocked, @${a.username ?? a.fid} 🐾`);
+            flash(t('Hypersnap unlocked, @{name} 🐾', { name: a.username ?? a.fid }));
           }}
         />
       )}
@@ -1059,7 +1066,7 @@ export default function App() {
           quote={composing.quote}
           quoteName={composing.quote ? peekProfile(composing.quote.network, composing.quote.fid)?.username : undefined}
           onClose={() => setComposing(null)}
-          onSent={(note) => flash(note ?? (composing.parent ? 'Reply sent 🐾' : composing.quote ? 'Quote sent 🐾' : 'Cast sent 🐾'))}
+          onSent={(note) => flash(note ?? (composing.parent ? t('Reply sent 🐾') : composing.quote ? t('Quote sent 🐾') : t('Cast sent 🐾')))}
         />
       )}
       {showAbout && <AboutModal state={state} onClose={() => setShowAbout(false)} />}
@@ -1067,21 +1074,23 @@ export default function App() {
       {clientModal}
       {boardModal}
       {nudge && !hasAccount && !signingIn && !stillToSignIn.length && (
-        <div className="also-farcaster" role="dialog" aria-label="Sign in">
-          <span>Sign in to cast, like and treat right from your tabs.</span>
+        <div className="also-farcaster" role="dialog" aria-label={t('Sign in')}>
+          <span>{t('Sign in to cast, like and treat right from your tabs.')}</span>
           <button className="btn small" onClick={() => (setNudge(false), setSigningIn('choose', '', 'nudge'))}>
-            Sign in
+            {t('Sign in')}
           </button>
           <button className="btn small" onClick={() => (setNudge(false), track('nudge_dismissed', 'nudge'))}>
-            Not now
+            {t('Not now')}
           </button>
         </div>
       )}
       {stillToSignIn.length > 0 && !signingIn && (
-        <div className="also-farcaster" role="dialog" aria-label="Sign in on this device">
+        <div className="also-farcaster" role="dialog" aria-label={t('Sign in on this device')}>
           <span>
-            On your other device you cast to {stillToSignIn.map((a) => NETWORKS[a.network].label).join(' and ')}
-            {stillToSignIn[0].username ? ` as @${stillToSignIn[0].username}` : ''}. Sign in here too?
+            {t(stillToSignIn[0].username ? 'On your other device you cast to {nets} as @{name}. Sign in here too?' : 'On your other device you cast to {nets}. Sign in here too?', {
+              nets: stillToSignIn.map((a) => NETWORKS[a.network].label).join(t(' and ')),
+              name: stillToSignIn[0].username ?? '',
+            })}
           </span>
           {stillToSignIn.map((a) => (
             <button key={a.network} className="btn small" onClick={() => setSigningIn(a.network)}>
@@ -1089,7 +1098,7 @@ export default function App() {
             </button>
           ))}
           <button className="btn small" onClick={() => setSignInHere([])}>
-            Later
+            {t('Later')}
           </button>
         </div>
       )}
@@ -1098,7 +1107,7 @@ export default function App() {
           accounts={accounts}
           onAdd={(a) => {
             setAccount('farcaster', a);
-            flash('Casting to Farcaster and Hypersnap');
+            flash(t('Casting to Farcaster and Hypersnap'));
           }}
         />
       )}
@@ -1125,7 +1134,7 @@ export default function App() {
 function RaceBadge() {
   const { race, black, preview } = useRace();
   if (preview && black && (!race || race.farcaster >= race.hypersnap)) {
-    const note = 'Preview: this is TabbyCats when Hypersnap leads the sign-ins';
+    const note = t('Preview: this is TabbyCats when Hypersnap leads the sign-ins');
     return (
       <span className="logo-badge" title={note} aria-label={note}>
         🫰
@@ -1135,7 +1144,7 @@ function RaceBadge() {
   if (!race || race.farcaster === race.hypersnap) return null;
   const fc = race.farcaster > race.hypersnap;
   const [lead, trail] = fc ? [race.farcaster, race.hypersnap] : [race.hypersnap, race.farcaster];
-  const score = `${fc ? 'Farcaster' : 'Hypersnap'} leads the sign-ins, ${lead} to ${trail}${fc ? '' : '. The tabby has turned black.'}`;
+  const score = t(fc ? '{net} leads the sign-ins, {lead} to {trail}' : '{net} leads the sign-ins, {lead} to {trail}. The tabby has turned black.', { net: fc ? 'Farcaster' : 'Hypersnap', lead, trail });
   return (
     <span className="logo-badge" title={score} aria-label={score}>
       {fc ? '⛩️' : '🫰'}

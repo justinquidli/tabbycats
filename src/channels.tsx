@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { Channel } from './store';
+import { t } from './i18n';
 
 // ── Channels as places: "/costco" in a cast opens the channel's window (like a profile), the
 // composer suggests channels after "/", and tabbycats.party/ch/costco links open the same window.
@@ -68,7 +69,7 @@ export function useChannelSuggestions(query: string | null): ChannelInfo[] {
   useEffect(() => {
     if (!query) return setList([]);
     let live = true;
-    const t = setTimeout(() => {
+    const timer = setTimeout(() => {
       fetch(`/api/channels?q=${encodeURIComponent(query)}`)
         .then((r) => (r.ok ? r.json() : []))
         .then((l: ChannelInfo[]) => live && setList(l.slice(0, 6)))
@@ -76,7 +77,7 @@ export function useChannelSuggestions(query: string | null): ChannelInfo[] {
     }, 120);
     return () => {
       live = false;
-      clearTimeout(t);
+      clearTimeout(timer);
     };
   }, [query]);
   return list;
@@ -95,7 +96,7 @@ export function ChannelPicker({ onPick }: { onPick: (c: Channel) => void }) {
   const [results, setResults] = useState<Channel[]>([]);
   useEffect(() => {
     let live = true;
-    const t = setTimeout(() => {
+    const timer = setTimeout(() => {
       fetch(`/api/channels?q=${encodeURIComponent(q)}`)
         .then((r) => (r.ok ? r.json() : []))
         .then((list: Channel[]) => live && setResults(list))
@@ -103,12 +104,12 @@ export function ChannelPicker({ onPick }: { onPick: (c: Channel) => void }) {
     }, 200);
     return () => {
       live = false;
-      clearTimeout(t);
+      clearTimeout(timer);
     };
   }, [q]);
   return (
     <div className="channel-picker">
-      <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search channels, e.g. memes" aria-label="Search channels" autoCapitalize="off" autoCorrect="off" spellCheck={false} />
+      <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('Search channels, e.g. memes')} aria-label={t('Search channels')} autoCapitalize="off" autoCorrect="off" spellCheck={false} />
       <ul>
         {results.map((c) => (
           <li key={c.id}>
@@ -119,7 +120,7 @@ export function ChannelPicker({ onPick }: { onPick: (c: Channel) => void }) {
             </button>
           </li>
         ))}
-        {!results.length && <li className="hint">No channels found.</li>}
+        {!results.length && <li className="hint">{t('No channels found.')}</li>}
       </ul>
     </div>
   );

@@ -9,6 +9,7 @@ import { TipButton } from './treat';
 import { type Column, newId } from './store';
 import { FollowButton, FollowsYou } from './follow';
 import { Window } from './Window';
+import { locale, t } from './i18n';
 
 export const openProfile = (network: Network, fid: number) => window.dispatchEvent(new CustomEvent('tabbycats:profile', { detail: { network, fid } }));
 
@@ -62,10 +63,10 @@ export function ProfileView({
   const link = p?.username ? `https://farcaster.xyz/${p.username}` : `https://quilcast.com/u/${fid}`; // same as the profile card
 
   return (
-    <Window label={`${name}'s profile`} className="profile-view" onClose={onClose} onBack={onBack} behind={behind}>
+    <Window label={t("{name}'s profile", { name })} className="profile-view" onClose={onClose} onBack={onBack} behind={behind}>
         {onBack && (
           <button className="pv-back" onClick={onBack}>
-            ‹ {backLabel ?? 'Back'}
+            ‹ {backLabel ?? t('Back')}
           </button>
         )}
         <header className="pv-head">
@@ -75,7 +76,15 @@ export function ProfileView({
             {p?.username && <span className="handle">@{p.username}</span>}
             {card && (
               <p className="pv-counts">
-                <b>{count(card.following)}</b> following · <b>{count(card.followers)}</b> followers
+                {locale === 'ko' ? (
+                  <>
+                    {t('following')} <b>{count(card.following)}</b> · {t('followers')} <b>{count(card.followers)}</b>
+                  </>
+                ) : (
+                  <>
+                    <b>{count(card.following)}</b> {t('following')} · <b>{count(card.followers)}</b> {t('followers')}
+                  </>
+                )}
                 <FollowsYou fid={fid} />
               </p>
             )}
@@ -83,21 +92,21 @@ export function ProfileView({
         </header>
         {card?.bio && <p className="pv-bio">{card.bio}</p>}
         <div className="pv-actions">
-          <div className="switch small" role="radiogroup" aria-label="Show">
+          <div className="switch small" role="radiogroup" aria-label={t('Show')}>
             <button role="radio" aria-checked={!replies} className={replies ? '' : 'on'} onClick={() => setReplies(false)}>
-              Casts
+              {t('Casts')}
             </button>
             <button role="radio" aria-checked={replies} className={replies ? 'on' : ''} onClick={() => setReplies(true)}>
-              Casts & replies
+              {t('Casts & replies')}
             </button>
           </div>
           <FollowButton fid={fid} className="btn small" />
           <TipButton className="btn-quiet small" fid={fid} />
           <a className="btn-quiet small" href={link} target="_blank" rel="noreferrer noopener">
-            Open in another app ↗
+            {t('Open in another app ↗')}
           </a>
           <button className="btn small" disabled={hasTab} onClick={() => onAddTab({ ...col, id: newId() })}>
-            {hasTab ? 'On your board ✓' : 'Add as tab'}
+            {hasTab ? t('On your board ✓') : t('Add as tab')}
           </button>
         </div>
         <div className="pv-feed">

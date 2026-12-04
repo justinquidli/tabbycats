@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { chosenLocale, setLocale, t } from './i18n';
+import { chosenLocale, locale, setLocale, t } from './i18n';
 import { makeBoardLink } from './board';
 import type { AppState } from './store';
 import { HYPERSNAP_NODES, NETWORKS, type Network, switchHypersnapNode } from './api';
@@ -41,11 +41,11 @@ function NodeRow({ network, url }: { network: Network; url: string }) {
       <span className="node-side">
         <span className={`node-status ${status}`}>
           <span className="node-dot" aria-hidden="true" />
-          {status === 'checking' ? 'Checking…' : status === 'live' ? 'Live' : "Can't reach"}
+          {status === 'checking' ? t('Checking…') : status === 'live' ? (locale === 'en' ? 'Live' : t('Online')) : t("Can't reach")}
         </span>
         {!inUse && (
           <button className="btn-quiet node-use" onClick={() => switchHypersnapNode(url)}>
-            Use this
+            {t('Use this')}
           </button>
         )}
       </span>
@@ -74,11 +74,11 @@ function MoveBoard({ state }: { state: AppState }) {
   };
   return (
     <section className="about-section">
-      <h3>Move to another device</h3>
-      <p className="hint">Your board is saved in this browser only. Send your tabs, their order and your mutes to another device with a link that works once, for an hour. Sign-ins stay here, and the new device offers to sign in to the same accounts.</p>
+      <h3>{t('Move to another device')}</h3>
+      <p className="hint">{t('Your board is saved in this browser only. Send your tabs, their order and your mutes to another device with a link that works once, for an hour. Sign-ins stay here, and the new device offers to sign in to the same accounts.')}</p>
       {link ? (
         <div className="move-board">
-          <img className="qr" src={link.qr} alt="QR code with the link to your board" />
+          <img className="qr" src={link.qr} alt={t('QR code with the link to your board')} />
           <button
             className="btn-quiet"
             onClick={async () => {
@@ -87,13 +87,13 @@ function MoveBoard({ state }: { state: AppState }) {
               setTimeout(() => setCopied(false), 2000);
             }}
           >
-            {copied ? 'Link copied ✓' : '🔗 Copy link'}
+            {copied ? t('Link copied ✓') : t('🔗 Copy link')}
           </button>
-          <p className="hint">Scan it with your phone's camera, or send yourself the link.</p>
+          <p className="hint">{t("Scan it with your phone's camera, or send yourself the link.")}</p>
         </div>
       ) : (
         <button className="btn-quiet" disabled={busy || !state.columns.length} onClick={make}>
-          {busy ? 'Making link…' : '📦 Make a link'}
+          {busy ? t('Making link…') : t('📦 Make a link')}
         </button>
       )}
       {error && <div className="error">{error}</div>}
@@ -103,17 +103,17 @@ function MoveBoard({ state }: { state: AppState }) {
 
 export function AboutModal({ state, onClose }: { state: AppState; onClose: () => void }) {
   return (
-    <Window label="About TabbyCats" className="about" onClose={onClose}>
+    <Window label={t('About TabbyCats')} className="about" onClose={onClose}>
         <Logo className="about-logo" />
         <h2>TabbyCats</h2>
-        <p className="about-tagline">Curate multiple feeds on Farcaster &amp; Hypersnap as tabs in a single client, meow! 😺</p>
+        <p className="about-tagline">{t('Curate multiple feeds on Farcaster & Hypersnap as tabs in a single client, meow!')} 😺</p>
 
         {/* two columns on wide screens, so About fits without scrolling */}
         <div className="about-cols">
           <div className="about-col">
             <section className="about-section">
-              <h3>Where your feeds come from</h3>
-              <p className="hint">TabbyCats reads straight from these public nodes. No middleman, no algorithm. If a Hypersnap node is down, switch to another.</p>
+              <h3>{t('Where your feeds come from')}</h3>
+              <p className="hint">{t('TabbyCats reads straight from these public nodes. No middleman, no algorithm. If a Hypersnap node is down, switch to another.')}</p>
               <ul className="node-list">
                 <NodeRow network="farcaster" url={NETWORKS.farcaster.node} />
                 {[NETWORKS.hypersnap.node, ...HYPERSNAP_NODES.filter((u) => u !== NETWORKS.hypersnap.node)].map((u) => (
@@ -125,10 +125,9 @@ export function AboutModal({ state, onClose }: { state: AppState; onClose: () =>
           </div>
           <div className="about-col">
             <section className="about-section">
-              <h3>Your stuff stays with you</h3>
+              <h3>{t('Your stuff stays with you')}</h3>
               <p className="hint">
-                Your feeds, mutes and posting key live in this browser only. There's no TabbyCats account and nothing about you on our
-                servers. Photos you attach go to free public image hosts, cleaned of location data first.
+                {t("Your feeds, mutes and posting key live in this browser only. There's no TabbyCats account and nothing about you on our servers. Photos you attach go to free public image hosts, cleaned of location data first.")}
               </p>
             </section>
 
@@ -153,7 +152,7 @@ export function AboutModal({ state, onClose }: { state: AppState; onClose: () =>
             </section>
 
             <section className="about-section">
-              <h3>Follow along</h3>
+              <h3>{t('Follow along')}</h3>
               <ul className="about-links">
                 {(Object.keys(ACCOUNTS) as Network[]).map((n) => (
                   <li key={n}>
@@ -171,9 +170,9 @@ export function AboutModal({ state, onClose }: { state: AppState; onClose: () =>
 
         <p className="about-foot">
           <a href="https://github.com/justinquidli/tabbycats" target="_blank" rel="noreferrer noopener">
-            Open source on GitHub
+            {t('Open source on GitHub')}
           </a>{' '}
-          · MIT · client list from{' '}
+          · MIT · {t('client list from')}{' '}
           <a href="https://forkcaster.xyz" target="_blank" rel="noreferrer noopener">
             Forkcaster
           </a>

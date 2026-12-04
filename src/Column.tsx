@@ -1,5 +1,5 @@
 import { Fragment, type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
-import { span, t } from './i18n';
+import { locale, span, t } from './i18n';
 import { TipButton } from './treat';
 import { type Cast, type Network, getCast, getCastsByChannel, searchCasts, getCastsByFid, getFollowing, getMostLiked, getProfile, resolveHandle, searchAccounts } from './api';
 import { CastBoundary, CastCard, findCast, useProfile } from './CastCard';
@@ -44,7 +44,7 @@ export const graphNetwork = (source: Source, fid?: number): Network =>
 // Follows for a Combined tab: both networks' lists merged (they're the same up to the Nov 12, 2026 split,
 // then each network keeps its own). Both nodes are asked at once; one that's slow (6s) or down is left out.
 async function followsFromBoth(fid: number): Promise<number[]> {
-  const within = (p: Promise<number[]>) => Promise.race([p, new Promise<never>((_, no) => setTimeout(() => no(new Error('The node took too long to answer. Try again in a moment.')), 6000))]);
+  const within = (p: Promise<number[]>) => Promise.race([p, new Promise<never>((_, no) => setTimeout(() => no(new Error(t('The node took too long to answer. Try again in a moment.'))), 6000))]);
   const got = await Promise.allSettled([within(getFollowing('farcaster', fid)), within(getFollowing('hypersnap', fid))]);
   const lists = got.flatMap((r) => (r.status === 'fulfilled' ? [r.value] : []));
   if (!lists.length) throw (got[0] as PromiseRejectedResult).reason;
@@ -86,7 +86,7 @@ function useColumnFids(source: Source, col: Column): FidState {
         if (col.kind === 'favorites') {
           // Rebuilt from scratch on every visit, so it follows where your attention goes
           fids = (await getMostLiked(net, fid)).map((x) => x.fid);
-          if (!fids.length) throw new Error('No likes in the past 4 weeks yet. Like a few casts and this fills up.');
+          if (!fids.length) throw new Error(t('No likes in the past 4 weeks yet. Like a few casts and this fills up.'));
         } else
           // Combined: follows on either network (a native Hypersnap account only has Hypersnap's)
           fids = source === 'combined' && net === 'farcaster' ? await followsFromBoth(fid) : await getFollowing(net, fid);
@@ -302,7 +302,7 @@ function useKeywordHistory(words: string[] | undefined) {
 }
 
 // Words, phrases, hashtags or emoji to watch for, shown as removable chips (like accounts)
-export function WordsEditor({ words, onChange, autoFocus, label = 'Words or hashtags', hint }: { words: string[]; onChange: (words: string[]) => void; autoFocus?: boolean; label?: string; hint?: string }) {
+export function WordsEditor({ words, onChange, autoFocus, label = t('Words or hashtags'), hint }: { words: string[]; onChange: (words: string[]) => void; autoFocus?: boolean; label?: string; hint?: string }) {
   const [v, setV] = useState('');
   const add = () => {
     if (!v.trim()) return;
@@ -324,26 +324,26 @@ export function WordsEditor({ words, onChange, autoFocus, label = 'Words or hash
           value={v}
           onChange={(e) => setV(e.target.value)}
           onBlur={add}
-          placeholder="e.g. #gm, $ETH, base, 🔥"
-          aria-label="Words or hashtags"
+          placeholder={t('e.g. #gm, $ETH, base, 🔥')}
+          aria-label={t('Words or hashtags')}
           autoFocus={autoFocus && canAutoFocus}
           autoCapitalize="off"
           autoCorrect="off"
           spellCheck={false}
         />
-        <button className="btn">Add</button>
+        <button className="btn">{t('Add')}</button>
       </form>
       <div className="chips">
         {words.map((w) => (
           <span key={w} className="chip">
             {w}
-            <button aria-label={`Remove ${w}`} onClick={() => onChange(words.filter((x) => x !== w))}>
+            <button aria-label={t('Remove {name}', { name: w })} onClick={() => onChange(words.filter((x) => x !== w))}>
               ×
             </button>
           </span>
         ))}
       </div>
-      <p className="hint">{hint ?? `"gm" also catches #gm, while "#gm" catches only the hashtag. Same for $tickers: "eth" catches $ETH too. Emoji work too. Up to ${MAX_WORDS}.`}</p>
+      <p className="hint">{hint ?? t('"gm" also catches #gm, while "#gm" catches only the hashtag. Same for $tickers: "eth" catches $ETH too. Emoji work too. Up to {n}.', { n: MAX_WORDS })}</p>
     </div>
   );
 }
@@ -355,7 +355,7 @@ export function OnlyWords({ col, onChange }: { col: Column; onChange: (patch: Pa
   if (!open)
     return (
       <button className="link only-words-open" onClick={() => setOpen(true)}>
-        + Only casts with certain words
+        {t('+ Only casts with certain words')}
       </button>
     );
   return (
@@ -363,8 +363,8 @@ export function OnlyWords({ col, onChange }: { col: Column; onChange: (patch: Pa
       words={only}
       onChange={(w) => onChange({ only: w.length ? w : undefined })}
       autoFocus={!only.length}
-      label="Only casts with"
-      hint={only.length ? 'Casts from these accounts that mention any of these.' : 'Leave empty for everything they cast.'}
+      label={t('Only casts with')}
+      hint={only.length ? t('Casts from these accounts that mention any of these.') : t('Leave empty for everything they cast.')}
     />
   );
 }
@@ -378,7 +378,7 @@ export function EmojiField({ value, onChange }: { value: string; onChange: (v: s
     <div className="field">
       <label>{t('Icon')}</label>
       <div className="emoji-row">
-        <input className="emoji-input" value={value} maxLength={8} onChange={(e) => onChange(e.target.value)} aria-label="Tab icon" />
+        <input className="emoji-input" value={value} maxLength={8} onChange={(e) => onChange(e.target.value)} aria-label={t('Tab icon')} />
         <span className="hint">{t('Type any emoji, or pick one:')}</span>
       </div>
       <div className="emoji-grid">
@@ -467,8 +467,8 @@ export function HandleForm({
           if (e.key === 'ArrowUp') return e.preventDefault(), setPicked((picked - 1 + suggestions.length) % suggestions.length);
           if (e.key === 'Escape') return e.preventDefault(), setFocused(false); // just close the list, not the dialog around it
         }}
-        placeholder="@handle or fid"
-        aria-label="Handle"
+        placeholder={t('@handle or fid')}
+        aria-label={t('Handle')}
         autoFocus={autoFocus && canAutoFocus}
         autoCapitalize="off"
         autoCorrect="off"
@@ -476,7 +476,7 @@ export function HandleForm({
       />
       <button className="btn">{label}</button>
       {showList && (
-        <ul className="mention-list handle-suggestions" role="listbox" aria-label="Suggestions">
+        <ul className="mention-list handle-suggestions" role="listbox" aria-label={t('Suggestions')}>
           {suggestions.map((s, i) => (
             <li key={s.username}>
               <button
@@ -494,7 +494,7 @@ export function HandleForm({
                 {s.native ? (
                   <>
                     <b>{s.display || `fid ${s.fid}`}</b>
-                    <span>Hypersnap account · fid {s.fid}</span>
+                    <span>{t('Hypersnap account · fid {fid}', { fid: s.fid })}</span>
                   </>
                 ) : (
                   <>
@@ -536,8 +536,8 @@ export function MemberEditor({ source, col, onChange }: { source: Source; col: C
   if ((col.live && !col.live.token) || col.remote) {
     return (
       <div className="field">
-        <label>Accounts in this feed</label>
-        <p className="hint">Kept in sync with the curator's list, so new accounts show up on their own.</p>
+        <label>{t('Accounts in this feed')}</label>
+        <p className="hint">{t("Kept in sync with the curator's list, so new accounts show up on their own.")}</p>
         <div className="chips member-chips">
           {members.map((m) => (
             <span key={m.fid} className="chip" title={memberLabel(m)}>
@@ -550,19 +550,19 @@ export function MemberEditor({ source, col, onChange }: { source: Source; col: C
   }
   return (
     <div className="field">
-      <label>Accounts in this feed</label>
-      <HandleForm label={busy ? 'Adding…' : 'Add'} onSubmit={add} key={members.length} autoFocus={!members.length} network={graphNetwork(source)} />
+      <label>{t('Accounts in this feed')}</label>
+      <HandleForm label={busy ? t('Adding…') : t('Add')} onSubmit={add} key={members.length} autoFocus={!members.length} network={graphNetwork(source)} />
       {error && <div className="error">{error}</div>}
       <div className="chips member-chips">
         {members.map((m) => (
           <span key={m.fid} className="chip" title={memberLabel(m)}>
             <span className="chip-name">{memberLabel(m)}</span>
-            <button aria-label={`Remove ${m.username}`} onClick={() => onChange({ members: members.filter((x) => x.fid !== m.fid) })}>
+            <button aria-label={t('Remove {name}', { name: String(m.username) })} onClick={() => onChange({ members: members.filter((x) => x.fid !== m.fid) })}>
               ×
             </button>
           </span>
         ))}
-        {!members.length && <span className="hint">No accounts yet.</span>}
+        {!members.length && <span className="hint">{t('No accounts yet.')}</span>}
       </div>
     </div>
   );
@@ -643,16 +643,17 @@ function Credit({ by, col, onChange }: { by: NonNullable<Column['by']>; col: Col
     return (
       <div className="col-credit curator-ask">
         <span className="curator-ask-text">
-          🐾 Enjoying{' '}
-          <ProfileHover network={by.network} fid={by.fid}>
-            <span className="credit-name">{label}</span>
-          </ProfileHover>
-          's picks? A treat says thanks.
+          {withName(
+            t("🐾 Enjoying {name}'s picks? A treat says thanks."),
+            <ProfileHover network={by.network} fid={by.fid}>
+              <span className="credit-name">{label}</span>
+            </ProfileHover>,
+          )}
         </span>
         <span className="curator-ask-actions">
-          <TipButton className="btn small" fid={by.fid} label="🐟 Treat them" onOpen={done} />
+          <TipButton className="btn small" fid={by.fid} label={t('🐟 Treat them')} onOpen={done} />
           <button className="link" onClick={done}>
-            Not now
+            {t('Not now')}
           </button>
         </span>
       </div>
@@ -666,11 +667,11 @@ function Credit({ by, col, onChange }: { by: NonNullable<Column['by']>; col: Col
       <Signed id={col.live?.id} remote={col.remote} by={by} label={label} />
       {/* Synced or a copy, at a glance */}
       {(col.live && !col.live.token) || col.remote ? (
-        <span className="credit-kind" title="Synced: the curator's changes show up here on their own">
+        <span className="credit-kind" title={t("Synced: the curator's changes show up here on their own")}>
           {t('· 🔄 Synced')}
         </span>
       ) : col.from ? (
-        <span className="credit-kind" title="Your own copy: the curator's later changes don't reach it">
+        <span className="credit-kind" title={t("Your own copy: the curator's later changes don't reach it")}>
           {t('· Your copy')}
         </span>
       ) : null}
@@ -708,7 +709,7 @@ function Signed({ id, remote, by, label }: { id?: string; remote?: string; by: N
   const who = label;
   const net = keyOn === 'farcaster' ? 'Farcaster' : keyOn === 'hypersnap' ? 'Hypersnap' : '';
   return (
-    <a className="credit-signed" href={`/verify?list=${encodeURIComponent(id ? `https://tabbycats.party/f/${id}` : remote!)}`} target="_blank" rel="noreferrer" title={`Signed with ${who}'s ${net ? `${net} ` : ''}key. Tap to check it yourself.`}>
+    <a className="credit-signed" href={`/verify?list=${encodeURIComponent(id ? `https://tabbycats.party/f/${id}` : remote!)}`} target="_blank" rel="noreferrer" title={net ? t("Signed with {who}'s {net} key. Tap to check it yourself.", { who, net }) : t("Signed with {who}'s key. Tap to check it yourself.", { who })}>
       ✓{net && <span aria-hidden="true">{keyOn === 'farcaster' ? ' ⛩️' : ' 🫰'}</span>}
     </a>
   );
@@ -716,12 +717,33 @@ function Signed({ id, remote, by, label }: { id?: string; remote?: string; by: N
 
 const NET_ICON = { farcaster: '⛩️', hypersnap: '🫰' } as const;
 
+// A translated sentence with a name (or link) in it: the {name} blank is filled with an element, so each
+// language puts the name where its word order wants it
+const withName = (sentence: string, name: ReactNode): ReactNode => {
+  const [before, after = ''] = sentence.split('{name}');
+  return (
+    <>
+      {before}
+      {name}
+      {after}
+    </>
+  );
+};
+
+// "🔗 Synced link copied" and friends, each as a whole sentence
+const sharedNote = (kind: 'channel' | 'live' | 'copy', how: 'copied' | 'shared') =>
+  kind === 'channel'
+    ? how === 'copied' ? t('🔗 Channel link copied') : t('🔗 Channel link shared')
+    : kind === 'live'
+      ? how === 'copied' ? t('🔗 Synced link copied') : t('🔗 Synced link shared')
+      : how === 'copied' ? t('🔗 Link copied') : t('🔗 Link shared');
+
 // The Linkcast tab's first bar credits Linkcast's own account (fid 3356783), with a Treat for them
 const LINKCAST_FID = 3356783;
 function LinkcastCredit() {
   return (
     <>
-      {' '}by{' '}
+      {locale === 'en' ? <>{' '}by{' '}</> : ' · '}
       <ProfileHover network="farcaster" fid={LINKCAST_FID}>
         <span className="credit-name">@linkcast</span>
       </ProfileHover>
@@ -1026,16 +1048,16 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
   const whose = col.kind === 'following' || col.kind === 'favorites' || col.kind === 'notifications';
   let notice: ReactNode = null;
   if (preview && col.kind === 'list' && !(col.members ?? []).length) {
-    notice = <div className="empty">Add a few accounts and their casts will show up here.</div>;
+    notice = <div className="empty">{t('Add a few accounts and their casts will show up here.')}</div>;
   } else if (preview && col.kind === 'keywords' && !(col.words ?? []).length) {
-    notice = <div className="empty">Add some words and matching casts will show up here.</div>;
+    notice = <div className="empty">{t('Add some words and matching casts will show up here.')}</div>;
   } else if (preview && whose && !effective.handle) {
-    notice = <div className="empty">Pick an account, or sign in to use your own.</div>;
+    notice = <div className="empty">{t('Pick an account, or sign in to use your own.')}</div>;
   } else if (col.kind === 'notifications' && !effective.handle) {
     notice = (
       <div className="empty">
-        <p>Sign in to see replies, likes and more on your casts, or pick any account to watch.</p>
-        <HandleForm label="Show" onSubmit={(h) => onChange({ handle: h })} network={graphNetwork(source)} />
+        <p>{t('Sign in to see replies, likes and more on your casts, or pick any account to watch.')}</p>
+        <HandleForm label={t('Show')} onSubmit={(h) => onChange({ handle: h })} network={graphNetwork(source)} />
       </div>
     );
   } else if (col.kind === 'notifications') {
@@ -1056,32 +1078,32 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
   } else if (col.kind === 'favorites' && !effective.handle) {
     notice = (
       <div className="empty">
-        <p>Whose likes should this feed learn from? It shows the 37 accounts they've liked most in the past 4 weeks.</p>
-        <HandleForm label="Show" onSubmit={(h) => onChange({ handle: h })} network={graphNetwork(source)} />
+        <p>{t("Whose likes should this feed learn from? It shows the 37 accounts they've liked most in the past 4 weeks.")}</p>
+        <HandleForm label={t('Show')} onSubmit={(h) => onChange({ handle: h })} network={graphNetwork(source)} />
       </div>
     );
   } else if (col.kind === 'following' && !effective.handle) {
     notice = (
       <div className="empty">
-        <p>Whose follows should this feed keep an eye on?</p>
-        <HandleForm label="Show" onSubmit={(h) => onChange({ handle: h })} network={graphNetwork(source)} />
+        <p>{t('Whose follows should this feed keep an eye on?')}</p>
+        <HandleForm label={t('Show')} onSubmit={(h) => onChange({ handle: h })} network={graphNetwork(source)} />
       </div>
     );
   } else if (col.kind === 'keywords' && !(col.words ?? []).length) {
     notice = (
       <div className="empty">
-        <p>Which words or hashtags should this feed watch for?</p>
+        <p>{t('Which words or hashtags should this feed watch for?')}</p>
         <button className="btn" onClick={() => setEditing(true)}>
-          Add words
+          {t('Add words')}
         </button>
       </div>
     );
   } else if (col.kind === 'list' && !(col.members ?? []).length && !editing) {
     notice = (
       <div className="empty">
-        <p>An empty basket. Add accounts to fill this feed.</p>
+        <p>{t('An empty basket. Add accounts to fill this feed.')}</p>
         <button className="btn" onClick={() => setEditing(true)}>
-          Add accounts
+          {t('Add accounts')}
         </button>
       </div>
     );
@@ -1094,7 +1116,7 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
       </div>
     );
   } else if (col.kind === 'all' && fh.status === 'error') {
-    notice = <div className="empty error">Couldn't reach the network nodes. Circling back… If Hypersnap is down, switch nodes in About.</div>;
+    notice = <div className="empty error">{t("Couldn't reach the network nodes. Circling back… If Hypersnap is down, switch nodes in About.")}</div>;
   }
 
   return (
@@ -1115,29 +1137,29 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
           <span className="col-emoji">{col.emoji || '📋'}</span>
         )}
         <h2 title={col.name} onClick={toTop} className="col-name">
-          {shownName(col) || 'Untitled'}
+          {shownName(col) || t('Untitled')}
         </h2>
         {/* The tab's networks as small icons (⛩️ Farcaster, 🫰 Hypersnap), so the name keeps the room */}
-        <span className="net-icons" title={`${source === 'combined' ? 'Farcaster & Hypersnap' : SOURCES[source].label}: ${SOURCES[source].about}`}>
+        <span className="net-icons" title={`${source === 'combined' ? 'Farcaster & Hypersnap' : SOURCES[source].label}: ${t(SOURCES[source].about)}`}>
           {(source === 'combined' ? (['farcaster', 'hypersnap'] as const) : [source]).map((n) => (
             <span key={n} role="img" aria-label={SOURCES[n].label}>
               {NET_ICON[n]}
             </span>
           ))}
         </span>
-        {col.kind === 'all' && fh.status === 'live' && <span className="live-dot" title="Live" />}
+        {col.kind === 'all' && fh.status === 'live' && <span className="live-dot" title={t('Live')} />}
         {!preview && (
           <>
             <div className="col-tools">
               {col.kind === 'strays' && (
-                <button title={shuffling ? 'Rounding up strays…' : 'Shuffle: new strays'} aria-label="Shuffle strays" disabled={shuffling} className={shuffling ? 'on' : ''} onClick={shuffleStrays}>
+                <button title={shuffling ? t('Rounding up strays…') : t('Shuffle: new strays')} aria-label={t('Shuffle strays')} disabled={shuffling} className={shuffling ? 'on' : ''} onClick={shuffleStrays}>
                   🧶
                 </button>
               )}
               {shareable && (
                 <button
-                  title={shared === 'copied' ? undefined : 'Share this tab'} // the note below says what was shared
-                  aria-label="Copy share link"
+                  title={shared === 'copied' ? undefined : t('Share this tab')} // the note below says what was shared
+                  aria-label={t('Copy share link')}
                   className={shared === 'copied' ? 'on' : ''}
                   disabled={shared === 'making'}
                   onClick={() => share()}
@@ -1154,16 +1176,14 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
                   onMouseEnter={() => clearTimeout(shareTimer.current)}
                   onMouseLeave={() => (shareTimer.current = setTimeout(() => setShared(''), 2500))}
                 >
-                  <b>
-                    🔗 {channelShare ? 'Channel link' : sharedAs.mode === 'live' ? 'Synced link' : 'Link'} {sharedAs.how}
-                  </b>
+                  <b>{sharedNote(channelShare ? 'channel' : sharedAs.mode, sharedAs.how)}</b>
                   {!channelShare && (
                     <span>
                       {following
-                        ? "They'll follow the curator's list, like you."
+                        ? t("They'll follow the curator's list, like you.")
                         : sharedAs.mode === 'live'
-                          ? 'Your later changes reach everyone who adds it.'
-                          : 'Everyone who adds it gets their own copy to tailor.'}
+                          ? t('Your later changes reach everyone who adds it.')
+                          : t('Everyone who adds it gets their own copy to tailor.')}
                     </span>
                   )}
                 </div>
@@ -1197,60 +1217,60 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
             // A synced copy mirrors the curator's list: nothing to edit here until you make it your own
             <div className="field synced-lock">
               <p>
-                🔒 Synced with {col.by ? <CuratorName by={col.by} /> : 'the curator'}'s list, so it updates whenever they edit it.
+                {withName(t("🔒 Synced with {name}'s list, so it updates whenever they edit it."), col.by ? <CuratorName by={col.by} /> : t('the curator'))}
               </p>
-              <button className="btn-quiet" onClick={() => confirm(`Make "${col.name}" your own? It stops following the curator's changes, and you can edit it however you like.`) && onChange({ live: undefined, remote: undefined, from: undefined, shareMode: 'live' })}>
-                ✂️ Make it my own to edit
+              <button className="btn-quiet" onClick={() => confirm(t(`Make "{name}" your own? It stops following the curator's changes, and you can edit it however you like.`, { name: col.name })) && onChange({ live: undefined, remote: undefined, from: undefined, shareMode: 'live' })}>
+                {t('✂️ Make it my own to edit')}
               </button>
             </div>
           ) : (
             <>
               <div className="field">
                 <label>{t('Name')}</label>
-                <input value={col.name} onChange={(e) => onChange({ name: e.target.value })} aria-label="Tab name" />
+                <input value={col.name} onChange={(e) => onChange({ name: e.target.value })} aria-label={t('Tab name')} />
               </div>
               <EmojiField value={col.emoji} onChange={(emoji) => onChange({ emoji, icon: undefined })} /> {/* picking an emoji replaces a picture icon */}
             </>
           )}
           {col.kind === 'following' && (
             <div className="field">
-              <label>Show follows of</label>
-              <HandleForm initial={col.handle} label="Update" onSubmit={(h) => onChange({ handle: h })} network={graphNetwork(source)} />
+              <label>{t('Show follows of')}</label>
+              <HandleForm initial={col.handle} label={t('Update')} onSubmit={(h) => onChange({ handle: h })} network={graphNetwork(source)} />
             </div>
           )}
           {col.kind === 'notifications' && (
             <div className="field">
-              <label>Notifications for</label>
-              <HandleForm initial={col.handle} label="Update" onSubmit={(h) => onChange({ handle: h })} network={graphNetwork(source)} />
-              <p className="hint">Leave empty to use the account you're signed in with.</p>
+              <label>{t('Notifications for')}</label>
+              <HandleForm initial={col.handle} label={t('Update')} onSubmit={(h) => onChange({ handle: h })} network={graphNetwork(source)} />
+              <p className="hint">{t("Leave empty to use the account you're signed in with.")}</p>
             </div>
           )}
           {col.kind === 'favorites' && (
             <div className="field">
-              <label>Most liked by</label>
-              <HandleForm initial={col.handle} label="Update" onSubmit={(h) => onChange({ handle: h })} network={graphNetwork(source)} />
-              <p className="hint">The 37 accounts they've liked most in the past 4 weeks, refreshed every visit. Leave empty to use your own likes.</p>
+              <label>{t('Most liked by')}</label>
+              <HandleForm initial={col.handle} label={t('Update')} onSubmit={(h) => onChange({ handle: h })} network={graphNetwork(source)} />
+              <p className="hint">{t("The 37 accounts they've liked most in the past 4 weeks, refreshed every visit. Leave empty to use your own likes.")}</p>
             </div>
           )}
           {(col.kind === 'list' || col.kind === 'keywords') && !following && (
             <div className="field">
-              <label>Description</label>
+              <label>{t('Description')}</label>
               <textarea
                 className="feed-description"
                 value={col.description ?? ''}
                 maxLength={200}
                 rows={2}
-                placeholder="What's this feed about? Shown when you share it."
+                placeholder={t("What's this feed about? Shown when you share it.")}
                 onChange={(e) => onChange({ description: e.target.value })}
-                aria-label="Feed description"
+                aria-label={t('Feed description')}
               />
             </div>
           )}
           {col.kind === 'keywords' &&
             (following ? (
               <div className="field">
-                <label>Words or hashtags</label>
-                <p className="hint">{describeWords(col.words ?? [])}. Kept in sync with the curator's feed.</p>
+                <label>{t('Words or hashtags')}</label>
+                <p className="hint">{t("{words}. Kept in sync with the curator's feed.", { words: describeWords(col.words ?? []) })}</p>
               </div>
             ) : (
               <WordsEditor words={col.words ?? []} onChange={(words) => onChange({ words })} />
@@ -1307,7 +1327,7 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
                       key={a.fid}
                       className={`chip via-chip${off ? ' off' : ''}`}
                       aria-pressed={!off}
-                      title={off ? `Show casts from ${a.name} again` : `Hide casts from ${a.name} in this tab`}
+                      title={off ? t('Show casts from {name} again', { name: a.name }) : t('Hide casts from {name} in this tab', { name: a.name })}
                       onClick={() => onChange({ hideVia: off ? hideVia.filter((h) => h.fid !== a.fid) : [...hideVia, a] })}
                     >
                       {off ? a.name : `✓ ${a.name}`}
@@ -1320,7 +1340,7 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
           )}
           {!following && <div className="field">
             <label>{t('Show')}</label>
-            <div className="switch small source-switch" role="radiogroup" aria-label="Which casts">
+            <div className="switch small source-switch" role="radiogroup" aria-label={t('Which casts')}>
               {(['combined', 'farcaster', 'hypersnap'] as Source[]).map((s) => (
                 <button key={s} role="radio" aria-checked={s === source} className={s === source ? 'on' : ''} title={t(SOURCES[s].about)} onClick={() => onChange({ source: s })}>
                   {t(SOURCES[s].label)}
@@ -1330,14 +1350,14 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
           </div>}
           {shareable && (
             <div className="field">
-              <label>Share this feed</label>
+              <label>{t('Share this feed')}</label>
               {!following && !channelShare && (
-                <div className="switch small share-mode" role="radiogroup" aria-label="What they get">
+                <div className="switch small share-mode" role="radiogroup" aria-label={t('What they get')}>
                   <button role="radio" aria-checked={shareMode === 'live'} className={shareMode === 'live' ? 'on' : ''} onClick={() => setShareMode('live')}>
-                    Synced with yours
+                    {t('Synced with yours')}
                   </button>
                   <button role="radio" aria-checked={shareMode === 'copy'} className={shareMode === 'copy' ? 'on' : ''} onClick={() => setShareMode('copy')}>
-                    Their own copy
+                    {t('Their own copy')}
                   </button>
                 </div>
               )}
@@ -1346,15 +1366,15 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
                   className="btn-quiet"
                   onClick={() => share()}
                 >
-                  {shared === 'copied' ? 'Link copied ✓' : shared === 'making' ? 'Making link…' : '🔗 Copy share link'}
+                  {shared === 'copied' ? t('Link copied ✓') : shared === 'making' ? t('Making link…') : t('🔗 Copy share link')}
                 </button>
                 {shareError && <span className="error">{shareError}</span>}
                 <span className="hint">
                   {following
-                    ? 'Any account with the link gets this feed, synced with the curator.'
+                    ? t('Any account with the link gets this feed, synced with the curator.')
                     : shareMode === 'live'
-                      ? 'Accounts that add it get your changes as you make them.'
-                      : 'Accounts that add it get their own copy to tailor. Your later changes stay with you.'}
+                      ? t('Accounts that add it get your changes as you make them.')
+                      : t('Accounts that add it get their own copy to tailor. Your later changes stay with you.')}
                 </span>
               </div>
               {/* Your synced list, signed by you: shown on your profile for any app only if you say so */}
@@ -1370,7 +1390,7 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
                     }}
                   />
                   <span>
-                    Show on my profile <span className="hint">· any app can find it</span>
+                    {t('Show on my profile')} <span className="hint">{t('· any app can find it')}</span>
                   </span>
                 </label>
               )}
@@ -1380,7 +1400,7 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
             <button
               className="btn-danger"
               onClick={() => {
-                if (confirm(`Remove the "${col.name}" tab?`)) onRemove();
+                if (confirm(t('Remove the "{name}" tab?', { name: col.name }))) onRemove();
               }}
             >
               {t('Remove')}
@@ -1394,7 +1414,7 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
 
       {col.kind === 'following' && fids.fids && fids.fids.length > MAX_HISTORY_FIDS && (
         <div className="note">
-          Older casts are from {MAX_HISTORY_FIDS} of your {fids.fids.length.toLocaleString()} follows, favoring accounts that have posted lately. New casts from all of them show up as they're posted.
+          {t("Older casts are from {n} of your {total} follows, favoring accounts that have posted lately. New casts from all of them show up as they're posted.", { n: MAX_HISTORY_FIDS, total: fids.fids.length.toLocaleString() })}
         </div>
       )}
 
@@ -1422,7 +1442,7 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
         {notice}
         {!notice && col.kind !== 'links' && col.kind !== 'notifications' && fh.status === 'live' && live.length > 0 && <QuietLine newest={live[0].ts} />}
         {!notice && shown.length === 0 && (
-          <div className="empty">{col.kind === 'keywords' && !loading ? `Watching for ${describeWords(col.words ?? [])}. Matching casts show up here as they're posted.` : loading || checking ? t('Pouncing on the latest casts…') : source === 'hypersnap' ? 'Quiet as a cat nap. Nobody has posted from a Hypersnap app in this window yet.' : 'Quiet as a cat nap. No casts yet.'}</div>
+          <div className="empty">{col.kind === 'keywords' && !loading ? t("Watching for {words}. Matching casts show up here as they're posted.", { words: describeWords(col.words ?? []) }) : loading || checking ? t('Pouncing on the latest casts…') : source === 'hypersnap' ? t('Quiet as a cat nap. Nobody has posted from a Hypersnap app in this window yet.') : t('Quiet as a cat nap. No casts yet.')}</div>
         )}
         {shown.slice(0, limit).map((c, i, all) => {
           // Linkcast: label where new links end and the day's ranking begins
@@ -1432,12 +1452,12 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
               ? null
               : isTop && (i === 0 || !links.topHashes.has(all[i - 1].hash))
                 ? links.period === 'latest'
-                  ? '🔗 Latest'
+                  ? t('🔗 Latest')
                   : links.period === 'yesterday'
-                    ? "🔥 Yesterday's top"
-                    : '🔥 Top of the last 24h'
+                    ? t("🔥 Yesterday's top")
+                    : t('🔥 Top of the last 24h')
                 : !isTop && i === 0
-                  ? 'New since you opened'
+                  ? t('New since you opened')
                   : null;
           return (
             <Fragment key={c.hash}>
@@ -1455,24 +1475,25 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
         })}
         {shown.length > limit && (
           <button className="btn-quiet more" onClick={() => setLimit(limit + PAGE)}>
-            Show more
+            {t('Show more')}
           </button>
         )}
         {shown.length > 0 && shown.length <= limit && col.kind === 'links' && (
           <div className="note">
-            Links from{' '}
-            <a href="https://linkcast.xyz" target="_blank" rel="noreferrer noopener">
-              Linkcast
-            </a>
-            : the day's most liked and recast first, then new ones as they're shared.
+            {withName(
+              t("Links from {name}: the day's most liked and recast first, then new ones as they're shared."),
+              <a href="https://linkcast.xyz" target="_blank" rel="noreferrer noopener">
+                Linkcast
+              </a>,
+            )}
           </div>
         )}
-        {col.kind === 'links' && links.failed && !shown.length && <div className="empty error">😿 Linkcast is napping right now. We'll keep checking; try again in a bit.</div>}
+        {col.kind === 'links' && links.failed && !shown.length && <div className="empty error">{t("😿 Linkcast is napping right now. We'll keep checking; try again in a bit.")}</div>}
         {shown.length > 0 && shown.length <= limit && col.kind === 'keywords' && (
-          <div className="note">Older casts come from Hypersnap's search, which can't look up emoji or see casts made only on Farcaster. Those show up here as they're posted.</div>
+          <div className="note">{t("Older casts come from Hypersnap's search, which can't look up emoji or see casts made only on Farcaster. Those show up here as they're posted.")}</div>
         )}
         {shown.length > 0 && shown.length <= limit && col.kind === 'cats' && (
-          <div className="note">Older casts are from /cats, /catwalk and Hypersnap's search. Casts anywhere that mention cats (cat, kitten, meow, 🐈 and friends) or have a cat in a photo show up here as they're posted.</div>
+          <div className="note">{t("Older casts are from /cats, /catwalk and Hypersnap's search. Casts anywhere that mention cats (cat, kitten, meow, 🐈 and friends) or have a cat in a photo show up here as they're posted.")}</div>
         )}
         {shown.length > 0 && shown.length <= limit && col.kind === 'all' && (
           <div className="note">{t("That's everything since you curled up here, plus the 30 minutes before.")}</div>

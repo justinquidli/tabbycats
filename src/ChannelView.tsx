@@ -6,6 +6,7 @@ import { ColumnView } from './Column';
 import { type ChannelInfo, channelLink, getChannel } from './channels';
 import { type Column, newId } from './store';
 import { Window } from './Window';
+import { locale, t } from './i18n';
 
 const count = (n?: number) => (n === undefined ? '' : n >= 10000 ? `${Math.round(n / 1000)}k` : n >= 1000 ? `${(n / 1000).toFixed(1)}k` : String(n));
 
@@ -60,7 +61,7 @@ export function ChannelView({
     <Window label={`/${id}`} className="profile-view channel-view" onClose={onClose} onBack={onBack} behind={behind}>
         {onBack && (
           <button className="pv-back" onClick={onBack}>
-            ‹ {backLabel ?? 'Back'}
+            ‹ {backLabel ?? t('Back')}
           </button>
         )}
         <header className="pv-head">
@@ -70,31 +71,39 @@ export function ChannelView({
             {info?.name && info.name.toLowerCase() !== id && <span className="handle">{info.name}</span>}
             {!!info?.followers && (
               <p className="pv-counts">
-                <b>{count(info.followers)}</b> followers
+                {locale === 'ko' ? (
+                  <>
+                    {t('followers')} <b>{count(info.followers)}</b>
+                  </>
+                ) : (
+                  <>
+                    <b>{count(info.followers)}</b> {t('followers')}
+                  </>
+                )}
               </p>
             )}
           </div>
         </header>
         {info === null ? (
-          <p className="hint">There's no channel called /{id}.</p>
+          <p className="hint">{t("There's no channel called /{id}.", { id })}</p>
         ) : (
           <>
             <div className="pv-actions">
               <button className="btn-quiet small" onClick={share} disabled={!info}>
-                {copied ? 'Link copied ✓' : 'Share'}
+                {copied ? t('Link copied ✓') : t('Share')}
               </button>
               <a className="btn-quiet small" href={`https://farcaster.xyz/~/channel/${id}`} target="_blank" rel="noreferrer noopener">
-                Open in another app ↗
+                {t('Open in another app ↗')}
               </a>
               <button className="btn small" disabled={!col || onBoard} onClick={() => col && onAddTab({ ...col, id: newId() })}>
-                {onBoard ? 'On your board ✓' : 'Add as tab'}
+                {onBoard ? t('On your board ✓') : t('Add as tab')}
               </button>
             </div>
             <div className="pv-feed">
               {col ? (
                 <ColumnView preview col={col} index={0} count={1} justAdded={false} muted={muted} onMute={onMute} onChange={() => {}} onRemove={() => {}} onMove={() => {}} />
               ) : (
-                <p className="hint">Loading /{id}…</p>
+                <p className="hint">{t('Loading /{id}…', { id })}</p>
               )}
             </div>
           </>

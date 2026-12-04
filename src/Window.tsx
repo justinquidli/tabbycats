@@ -7,6 +7,7 @@
 // - A click on the background closes it, unless the window says not to (e.g. New tab once you've typed).
 import { type ReactNode, useEffect, useRef } from 'react';
 import { useLayer } from './layers';
+import { t } from './i18n';
 
 export function Window({
   label,
@@ -45,7 +46,7 @@ export function Window({
     <div className="modal-backdrop" style={{ zIndex: layer.z, display: behind ? 'none' : undefined }} onClick={closeOnBackdrop ? onClose : undefined}>
       <div className={`modal ${className}`.trim()} role="dialog" aria-modal="true" aria-label={label} onClick={(e) => e.stopPropagation()}>
         {closeButton && (
-          <button className="modal-close" aria-label="Close" onClick={onClose}>
+          <button className="modal-close" aria-label={t('Close')} onClick={onClose}>
             ×
           </button>
         )}

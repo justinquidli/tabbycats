@@ -8,6 +8,7 @@ import { useProfile } from './CastCard';
 import { openTip } from './treat';
 import { useWrite } from './account';
 import { FollowButton, FollowsYou } from './follow';
+import { locale, t } from './i18n';
 
 const canHover = typeof matchMedia === 'function' && matchMedia('(hover: hover) and (pointer: fine)').matches;
 const count = (n: number | null) => (n === null ? '–' : n >= 10000 ? `${Math.round(n / 1000)}k` : n >= 1000 ? `${(n / 1000).toFixed(1)}k` : String(n));
@@ -93,7 +94,7 @@ function ProfileCard({ network, fid, onMute }: { network: Network; fid: number; 
   }, [fid]);
   const link = p?.username ? `https://farcaster.xyz/${p.username}` : `https://quilcast.com/u/${fid}`;
   return (
-    <div className="profile-card" role="dialog" aria-label="Profile" onClick={(e) => e.stopPropagation()}>
+    <div className="profile-card" role="dialog" aria-label={t('Profile')} onClick={(e) => e.stopPropagation()}>
       <div className="profile-card-top">
         {p?.pfp ? <img src={p.pfp} alt="" referrerPolicy="no-referrer" /> : <span className="profile-card-pfp">🐈</span>}
         <div className="profile-card-who">
@@ -108,7 +109,15 @@ function ProfileCard({ network, fid, onMute }: { network: Network; fid: number; 
       <div className="profile-card-follow">
         {card && (
           <p className="profile-card-counts">
-            <b>{count(card.following)}</b> following · <b>{count(card.followers)}</b> {card.followers === 1 ? 'follower' : 'followers'}
+            {locale === 'ko' ? (
+              <>
+                {t('following')} <b>{count(card.following)}</b> · {card.followers === 1 ? t('follower') : t('followers')} <b>{count(card.followers)}</b>
+              </>
+            ) : (
+              <>
+                <b>{count(card.following)}</b> {t('following')} · <b>{count(card.followers)}</b> {card.followers === 1 ? t('follower') : t('followers')}
+              </>
+            )}
           </p>
         )}
         <FollowButton fid={fid} className="btn small" />
@@ -124,18 +133,18 @@ function ProfileCard({ network, fid, onMute }: { network: Network; fid: number; 
             openProfile(network, fid);
           }}
         >
-          Profile
+          {t('Profile')}
         </a>
-        {!me && <button onClick={() => openTip(fid)}>🐟 Treat</button>}
+        {!me && <button onClick={() => openTip(fid)}>🐟 {t('Treat')}</button>}
         {!me && (
           <button
             className="mute-link"
             onClick={() => {
               const who = p?.username ? `@${p.username}` : `fid ${fid}`;
-              if (confirm(`Mute ${who}? Their casts will be hidden in every feed.`)) (onMute ? onMute() : muteAccount(network, fid, p?.username));
+              if (confirm(t('Mute {who}? Their casts will be hidden in every feed.', { who }))) (onMute ? onMute() : muteAccount(network, fid, p?.username));
             }}
           >
-            Mute
+            {t('Mute')}
           </button>
         )}
       </div>

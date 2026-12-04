@@ -6,6 +6,7 @@ import { SOURCES, type Source } from './sources';
 import type { Column, Credit } from './store';
 import { cleanWords, describeWords } from './keywords';
 import { Window } from './Window';
+import { t } from './i18n';
 
 export interface SharedFeed {
   name: string;
@@ -70,7 +71,7 @@ export async function liveShareLink(col: Column): Promise<{ url: string; live: {
     return { url: `${location.origin}/f/${col.live.id}`, live: col.live };
   }
   const res = await fetch('/api/feeds', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...withNames(col), live: true }) });
-  if (!res.ok) throw new Error("Couldn't make a synced link right now");
+  if (!res.ok) throw new Error(t("Couldn't make a synced link right now"));
   const d = await res.json();
   noteSaved(d.id, d);
   return { url: d.url, live: { id: d.id, token: d.token } };
@@ -156,7 +157,7 @@ export async function fetchListByLink(href: string): Promise<SharedFeed | null> 
   const r = await fetch(`/api/lists/import?url=${encodeURIComponent(href.trim())}`);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const d: any = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(d.error || "Couldn't read that list");
+  if (!r.ok) throw new Error(d.error || t("Couldn't read that list"));
   return {
     name: d.name,
     emoji: d.emoji,
@@ -252,37 +253,43 @@ export function SharedFeedModal({
   const more = feed.fids.length - names.length;
 
   return (
-    <Window label="Add shared feed" className="shared-feed" onClose={onClose}>
+    <Window label={t('Add shared feed')} className="shared-feed" onClose={onClose}>
         <div className="shared-emoji">{feed.emoji}</div>
         <h2>{feed.name}</h2>
-        {feed.by && byName && <p className="shared-by">🐾 Paw-picked by {byName}</p>}
+        {feed.by && byName && <p className="shared-by">{t('🐾 Paw-picked by')} {byName}</p>}
         {feed.description && <p className="shared-description">{feed.description}</p>}
         <p className="shared-meta">
-          <span className={`net net-${feed.source}`}>{SOURCES[feed.source].tag}</span>
-          {feed.words ? `Watching for ${describeWords(feed.words)}` : `${feed.fids.length} ${feed.fids.length === 1 ? 'account' : 'accounts'}${feed.only ? `, only casts with ${describeWords(feed.only)}` : ''}`}
+          <span className={`net net-${feed.source}`}>{t(SOURCES[feed.source].tag)}</span>
+          {feed.words
+            ? t('Watching for {words}', { words: describeWords(feed.words) })
+            : feed.only
+              ? t(feed.fids.length === 1 ? '{n} account, only casts with {words}' : '{n} accounts, only casts with {words}', { n: feed.fids.length, words: describeWords(feed.only) })
+              : t(feed.fids.length === 1 ? '{n} account' : '{n} accounts', { n: feed.fids.length })}
         </p>
         {names.length > 0 && (
           <p className="hint">
             {names.join(', ')}
-            {more > 0 && ` and ${more} more`}
+            {more > 0 && t(' and {n} more', { n: more })}
           </p>
         )}
         <div className="shared-actions">
           <button className="btn-quiet" onClick={onClose}>
-            No thanks
+            {t('No thanks')}
           </button>
           <button className="btn" disabled={busy} onClick={add}>
-            {busy ? 'Adding…' : 'Add feed'}
+            {busy ? t('Adding…') : t('Add feed')}
           </button>
         </div>
         <p className="hint">
           {feed.remote
-            ? `It stays in step with the list at ${(() => { try { return new URL(feed.remote).hostname.replace(/^www\./, ''); } catch { return 'its link'; } })()}, so changes there show up here.`
+            ? t('It stays in step with the list at {host}, so changes there show up here.', { host: (() => { try { return new URL(feed.remote).hostname.replace(/^www\./, ''); } catch { return t('its link'); } })() })
             : feed.live
             ? feed.words
-              ? "It stays in sync with the curator's words, so new ones show up on their own."
-              : "It stays in sync with the curator's list, so new accounts show up on their own."
-            : `It becomes your own copy. Edit it however you like${feed.by && byName ? `, and ${byName} stays credited` : ''}.`}
+              ? t("It stays in sync with the curator's words, so new ones show up on their own.")
+              : t("It stays in sync with the curator's list, so new accounts show up on their own.")
+            : feed.by && byName
+              ? t('It becomes your own copy. Edit it however you like, and {name} stays credited.', { name: byName })
+              : t('It becomes your own copy. Edit it however you like.')}
         </p>
     </Window>
   );

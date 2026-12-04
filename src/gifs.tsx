@@ -1,5 +1,6 @@
 // GIF search for the composer. Results are Tenor GIFs, attached by link: nothing is uploaded.
 import { useEffect, useRef, useState } from 'react';
+import { t } from './i18n';
 
 export interface Gif {
   id: string;
@@ -12,7 +13,7 @@ export interface Gif {
 async function searchGifs(q: string, pos = ''): Promise<{ items: Gif[]; next: string }> {
   const res = await fetch(`/api/gifs?${new URLSearchParams({ q, ...(pos ? { pos } : {}) })}`).catch(() => null);
   const data = await res?.json().catch(() => null);
-  if (!res?.ok || !Array.isArray(data?.items)) throw new Error(data?.error ?? "GIFs aren't available right now");
+  if (!res?.ok || !Array.isArray(data?.items)) throw new Error(data?.error ?? t("GIFs aren't available right now"));
   return data;
 }
 
@@ -29,7 +30,7 @@ export function GifPicker({ onPick, onClose }: { onPick: (g: Gif) => void; onClo
   useEffect(() => {
     let live = true;
     setStatus('loading');
-    const t = setTimeout(
+    const timer = setTimeout(
       () =>
         searchGifs(q.trim()).then(
           (d) => {
@@ -44,7 +45,7 @@ export function GifPicker({ onPick, onClose }: { onPick: (g: Gif) => void; onClo
     );
     return () => {
       live = false;
-      clearTimeout(t);
+      clearTimeout(timer);
     };
   }, [q]);
 
@@ -67,8 +68,8 @@ export function GifPicker({ onPick, onClose }: { onPick: (g: Gif) => void; onClo
         type="search"
         value={q}
         onChange={(e) => setQ(e.target.value)}
-        placeholder="Search GIFs"
-        aria-label="Search GIFs"
+        placeholder={t('Search GIFs')}
+        aria-label={t('Search GIFs')}
         maxLength={100}
       />
       {/* The scroll box is separate from the columns: a height limit on the columns themselves
@@ -83,15 +84,15 @@ export function GifPicker({ onPick, onClose }: { onPick: (g: Gif) => void; onClo
         </div>
       </div>
       <div className="gif-foot">
-        {status === 'loading' && <span className="hint">Fetching GIFs…</span>}
+        {status === 'loading' && <span className="hint">{t('Fetching GIFs…')}</span>}
         {status !== 'loading' && status !== 'ready' && <span className="error">{status}</span>}
-        {status === 'ready' && !items.length && <span className="hint">No GIFs for that. Try another word.</span>}
+        {status === 'ready' && !items.length && <span className="hint">{t('No GIFs for that. Try another word.')}</span>}
         {status === 'ready' && next && (
           <button className="chip" onClick={more}>
-            More
+            {t('More')}
           </button>
         )}
-        <span className="hint gif-credit">via Tenor</span>
+        <span className="hint gif-credit">{t('via Tenor')}</span>
       </div>
     </div>
   );
