@@ -504,6 +504,28 @@ export function Composer({
     return () => window.removeEventListener('resize', place);
   }, [popOpen]);
 
+  // A tap anywhere outside the buttons and the panel (the text box included) closes it; so does Escape,
+  // before it would close the window
+  useEffect(() => {
+    if (!popOpen) return;
+    const closeAll = () => (setEmojiOpen(false), setGifOpen(false), setStickerOpen(false), setChannelOpen(false));
+    const onDown = (e: PointerEvent) => {
+      if (!footRef.current?.contains(e.target as Node)) closeAll();
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      e.stopImmediatePropagation();
+      e.preventDefault();
+      closeAll();
+    };
+    document.addEventListener('pointerdown', onDown, true);
+    window.addEventListener('keydown', onKey, true);
+    return () => {
+      document.removeEventListener('pointerdown', onDown, true);
+      window.removeEventListener('keydown', onKey, true);
+    };
+  }, [popOpen]);
+
   const [signAs, setSignAsState] = useState<SignAs>(getSignAs); // re-renders the targets when changed
 
   // Photos upload as soon as they're attached, so Cast is quick
