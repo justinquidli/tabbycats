@@ -101,7 +101,7 @@ export const ja: Record<string, string> = {
   'Casting to Farcaster and Hypersnap': 'Farcaster と Hypersnap にキャストします',
   'Preview: this is TabbyCats when Hypersnap leads the sign-ins': 'プレビュー: Hypersnap のログイン数が上回ったときの TabbyCats です',
   '{net} leads the sign-ins, {lead} to {trail}': 'ログイン数は {net} がリード（{lead} 対 {trail}）',
-  '{net} leads the sign-ins, {lead} to {trail}. The tabby has turned black.': 'ログイン数は {net} がリード（{lead} 対 {trail}）。トラ猫が黒猫になりました。',
+  '{net} leads the sign-ins, {lead} to {trail}. The tabby has turned black.': 'ログイン数は {net} が上回っています（{lead} 対 {trail}）。ロゴが黒猫になりました。',
   // Profile card and profile window
   following: 'フォロー中',
   follower: 'フォロワー',
@@ -242,7 +242,7 @@ export const ko: Record<string, string> = {
   'Casting to Farcaster and Hypersnap': 'Farcaster와 Hypersnap에 캐스트해요',
   'Preview: this is TabbyCats when Hypersnap leads the sign-ins': '미리보기: Hypersnap 로그인이 더 많을 때의 TabbyCats예요',
   '{net} leads the sign-ins, {lead} to {trail}': '로그인 수는 {net} 우세 ({lead} 대 {trail})',
-  '{net} leads the sign-ins, {lead} to {trail}. The tabby has turned black.': '로그인 수는 {net} 우세 ({lead} 대 {trail}). 태비가 까만 고양이가 됐어요.',
+  '{net} leads the sign-ins, {lead} to {trail}. The tabby has turned black.': '로그인 수는 {net}이(가) 앞서요 ({lead} 대 {trail}). 로고가 까만 고양이로 바뀌었어요.',
   // Profile card and profile window (Korean puts the word before the number: 팔로잉 1.5k · 팔로워 106k)
   following: '팔로잉',
   follower: '팔로워',
