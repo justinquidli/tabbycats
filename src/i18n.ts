@@ -42,6 +42,14 @@ export const chosenLocale = (): Locale | 'auto' => {
   }
 };
 
+// Short time spans the way each language writes them: 3m · 3分 · 3분
+const UNITS: Record<Locale, Record<'s' | 'm' | 'h' | 'd', string>> = {
+  en: { s: 's', m: 'm', h: 'h', d: 'd' },
+  ja: { s: '秒', m: '分', h: '時間', d: '日' },
+  ko: { s: '초', m: '분', h: '시간', d: '일' },
+};
+export const span = (n: number, u: 's' | 'm' | 'h' | 'd') => `${n}${UNITS[locale][u]}`;
+
 /** The text in the current language; {name}-style blanks are filled from `vars` */
 export function t(en: string, vars?: Record<string, string | number>): string {
   const s = (locale === 'en' ? undefined : DICT[locale][en]) ?? en;
@@ -53,9 +61,9 @@ const JA: Dict = {
   // Top bar
   '＋ Tab': '＋ タブ',
   '＋ Cast': '＋ キャスト',
-  'Sign in': 'サインイン',
-  '+ Sign in': '+ サインイン',
-  About: 'このアプリ',
+  'Sign in': 'ログイン',
+  '+ Sign in': '+ ログイン',
+  About: 'このアプリについて',
   'Muted ({n})': 'ミュート ({n})',
   // Cast actions
   Reply: '返信',
@@ -78,8 +86,8 @@ const JA: Dict = {
   'Move tab right': 'タブを右へ',
   'Edit tab': 'タブを編集',
   'Copy share link': '共有リンクをコピー',
-  Live: 'ライブ',
-  'Live · last new cast {ago} ago': 'ライブ · 最新のキャストは {ago} 前',
+  Live: 'リアルタイム',
+  'Live · last new cast {ago} ago': 'リアルタイム · 最新のキャストは{ago}前',
   '↑ 1 new cast': '↑ 新しいキャスト 1 件',
   '↑ {n} new casts': '↑ 新しいキャスト {n} 件',
   '↑ Top': '↑ トップ',
@@ -89,7 +97,7 @@ const JA: Dict = {
   '· 🔄 Synced': '· 🔄 同期中',
   '· Your copy': '· あなたのコピー',
   '📱 Casts posted from': '📱 投稿元',
-  'Live. New casts posted from {name} show up here as they land.': 'ライブ中。{name} から投稿された新しいキャストが届きしだいここに表示されます。',
+  'Live. New casts posted from {name} show up here as they land.': 'リアルタイム表示中。{name} から投稿された新しいキャストが届きしだいここに表示されます。',
   // Tab settings
   Name: '名前',
   Icon: 'アイコン',
@@ -111,7 +119,7 @@ const JA: Dict = {
   Accounts: 'アカウント',
   Lists: 'リスト',
   Topics: 'トピック',
-  'Straight from Tap': 'タップから直送',
+  'Straight from Tap': 'すべてのキャスト',
   'Every new cast from {what}, as it lands': '{what}の新しいキャストを届いたそばから',
   'both networks': '両方のネットワーク',
   'Farcaster apps': 'Farcaster アプリ',
@@ -146,11 +154,11 @@ const JA: Dict = {
   '{n} words': '{n} 語',
   '{n} word': '{n} 語',
   // Client and shared-list windows
-  'Every cast posted from {name}, live as it lands.': '{name} から投稿されたすべてのキャストを、届いたそばからライブで。',
+  'Every cast posted from {name}, live as it lands.': '{name} から投稿されたすべてのキャストを、届いたそばからリアルタイムで。',
   'No thanks': '結構です',
   'Add feed': '追加する',
   "It starts with what's been posted from {name} since you opened this page, plus the 30 minutes before.": 'このページを開いてからの {name} の投稿と、その前の 30 分から始まります。',
-  'Already on your board: {name}': 'すでにボードにあります: {name}',
+  'Already on your board: {name}': 'すでに追加済みです: {name}',
   'Added "{name}" 🐾': '「{name}」を追加しました 🐾',
   // Composer
   'Cast': 'キャスト',
@@ -198,8 +206,8 @@ const KO: Dict = {
   'Move tab right': '탭을 오른쪽으로',
   'Edit tab': '탭 편집',
   'Copy share link': '공유 링크 복사',
-  Live: '라이브',
-  'Live · last new cast {ago} ago': '라이브 · 마지막 캐스트 {ago} 전',
+  Live: '실시간',
+  'Live · last new cast {ago} ago': '실시간 · 마지막 캐스트 {ago} 전',
   '↑ 1 new cast': '↑ 새 캐스트 1개',
   '↑ {n} new casts': '↑ 새 캐스트 {n}개',
   '↑ Top': '↑ 맨 위로',
@@ -209,7 +217,7 @@ const KO: Dict = {
   '· 🔄 Synced': '· 🔄 동기화됨',
   '· Your copy': '· 내 사본',
   '📱 Casts posted from': '📱 게시한 앱',
-  'Live. New casts posted from {name} show up here as they land.': '라이브 중. {name}에서 올라온 새 캐스트가 도착하는 대로 여기에 보여요.',
+  'Live. New casts posted from {name} show up here as they land.': '실시간 표시 중. {name}에서 올라온 새 캐스트가 도착하는 대로 여기에 보여요.',
   Name: '이름',
   Icon: '아이콘',
   'Type any emoji, or pick one:': '이모지를 입력하거나 고르세요:',
@@ -229,7 +237,7 @@ const KO: Dict = {
   Accounts: '계정',
   Lists: '리스트',
   Topics: '주제',
-  'Straight from Tap': '탭에서 바로',
+  'Straight from Tap': '모든 캐스트',
   'Every new cast from {what}, as it lands': '{what}의 새 캐스트를 도착하는 대로',
   'both networks': '두 네트워크',
   'Farcaster apps': 'Farcaster 앱',
@@ -263,11 +271,11 @@ const KO: Dict = {
   '{n} account': '계정 {n}개',
   '{n} words': '단어 {n}개',
   '{n} word': '단어 {n}개',
-  'Every cast posted from {name}, live as it lands.': '{name}에서 올라온 모든 캐스트를 도착하는 대로 라이브로.',
+  'Every cast posted from {name}, live as it lands.': '{name}에서 올라온 모든 캐스트를 도착하는 대로 실시간으로.',
   'No thanks': '괜찮아요',
   'Add feed': '추가하기',
   "It starts with what's been posted from {name} since you opened this page, plus the 30 minutes before.": '이 페이지를 연 뒤 {name}에서 올라온 것과, 그 전 30분부터 시작해요.',
-  'Already on your board: {name}': '이미 보드에 있어요: {name}',
+  'Already on your board: {name}': '이미 추가돼 있어요: {name}',
   'Added "{name}" 🐾': '"{name}" 추가함 🐾',
   Cast: '캐스트',
   'Welcome to TabbyCats': 'TabbyCats에 오신 걸 환영해요',

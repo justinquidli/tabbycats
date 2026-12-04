@@ -1,5 +1,5 @@
 import { Fragment, type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
-import { t } from './i18n';
+import { span, t } from './i18n';
 import { TipButton } from './treat';
 import { type Cast, type Network, getCast, getCastsByChannel, searchCasts, getCastsByFid, getFollowing, getMostLiked, getProfile, resolveHandle, searchAccounts } from './api';
 import { CastBoundary, CastCard, findCast, useProfile } from './CastCard';
@@ -740,7 +740,7 @@ function QuietLine({ newest }: { newest: number }) {
   }, []);
   const m = Math.floor((now - newest) / 60_000);
   if (m < 3) return null;
-  const ago = m < 60 ? `${m}m` : m < 48 * 60 ? `${Math.floor(m / 60)}h` : `${Math.floor(m / 1440)}d`;
+  const ago = m < 60 ? span(m, 'm') : m < 48 * 60 ? span(Math.floor(m / 60), 'h') : span(Math.floor(m / 1440), 'd');
   return (
     <div className="quiet-line" role="status">
       <span className="live-dot" /> {t('Live · last new cast {ago} ago', { ago })}

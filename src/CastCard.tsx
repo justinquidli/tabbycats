@@ -1,5 +1,5 @@
 import { Component, type ReactNode, type RefObject, createContext, forwardRef, memo, useContext, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
-import { t } from './i18n';
+import { span, t } from './i18n';
 import { SHORTCODE, ipfsRetry, isStickerUrl, openStickerPack, packShareLink, stickerPackOf, useKnownStickers, useSharedPack } from './stickers';
 import { ThankButton, TipButton } from './treat';
 import { CASHTAG, HASHTAG, openHashtag } from './keywords';
@@ -66,10 +66,10 @@ export function useProfile(network: Network, fid: number): Profile | undefined {
 
 export function timeAgo(ts: number) {
   const s = Math.max(0, Math.round((Date.now() - ts) / 1000));
-  if (s < 60) return `${s}s`;
-  if (s < 3600) return `${Math.floor(s / 60)}m`;
-  if (s < 86400) return `${Math.floor(s / 3600)}h`;
-  if (s < 86400 * 30) return `${Math.floor(s / 86400)}d`;
+  if (s < 60) return span(s, 's');
+  if (s < 3600) return span(Math.floor(s / 60), 'm');
+  if (s < 86400) return span(Math.floor(s / 3600), 'h');
+  if (s < 86400 * 30) return span(Math.floor(s / 86400), 'd');
   return new Date(ts).toLocaleDateString();
 }
 
