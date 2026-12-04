@@ -3022,17 +3022,46 @@ button.link {
 }
 
 /* Create-a-feed menu groups */
-.add-group {
-  margin: 10px 0 0;
+/* "Create a new tab" sections: folded until tapped, one open at a time */
+.add-column > button.add-group {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  row-gap: 2px;
+  margin: 4px 0 0;
+  padding: 8px 4px;
+  background: transparent;
+  border-radius: 8px;
+  color: var(--dark-orange);
+}
+.add-column > button.add-group:hover {
+  background: color-mix(in srgb, var(--peach) 55%, transparent);
+}
+.add-group-name {
   font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: var(--dark-orange);
 }
-
-.add-column h2 + .switch + .add-group {
-  margin-top: 2px;
+.add-column > button.add-group span {
+  grid-row: auto;
+  font-size: inherit;
+}
+.add-group-chev {
+  font-size: 12px;
+  transition: transform 0.15s ease;
+}
+.add-group.open .add-group-chev {
+  transform: rotate(90deg);
+}
+.add-column > button.add-group .add-group-peek {
+  grid-column: 1 / -1;
+  font-size: 13px;
+  color: var(--ink);
+  opacity: 0.75;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .add-icon {

@@ -79,9 +79,8 @@ function ListLink({ onLink }: { onLink: (href: string) => Promise<void> }) {
 // Only lists signed with your own key are found (TabbyCats checks), and a list already open as a tab says so.
 interface MyList { name: string; emoji: string; network: Source; size: number; words: boolean; url: string; app: string; id: string | null }
 const APP_NAMES: Record<string, string> = { 'tabbycats.party': 'TabbyCats', 'quilcast.com': 'Quilcast', 'vibeshift.onchain.cooking': 'Vibeshift' };
-function YourLists({ fids, open, onLink }: { fids: number[]; open: Set<string>; onLink: (href: string) => Promise<void> }) {
+function useMyLists(fids: number[]): MyList[] {
   const [lists, setLists] = useState<MyList[]>([]);
-  const [opening, setOpening] = useState<string | null>(null);
   const key = fids.join(',');
   useEffect(() => {
     if (!key) return setLists([]);
@@ -98,10 +97,12 @@ function YourLists({ fids, open, onLink }: { fids: number[]; open: Set<string>; 
       clearTimeout(t);
     };
   }, [key]);
-  if (!lists.length) return null;
+  return lists;
+}
+function YourLists({ lists, open, onLink }: { lists: MyList[]; open: Set<string>; onLink: (href: string) => Promise<void> }) {
+  const [opening, setOpening] = useState<string | null>(null);
   return (
     <>
-      <h3 className="add-group">Your lists</h3>
       {lists.map((l) => {
         const already = open.has(l.url) || (!!l.id && open.has(l.id));
         const what = `${l.size} ${l.words ? (l.size === 1 ? 'word' : 'words') : l.size === 1 ? 'account' : 'accounts'}`;
@@ -127,6 +128,21 @@ function YourLists({ fids, open, onLink }: { fids: number[]; open: Set<string>; 
   );
 }
 
+// A section of "Create a new tab", folded until tapped: its name, and (folded) what's inside on one line
+type AddSection = 'discover' | 'accounts' | 'lists' | 'topics';
+function AddGroup({ name, peek, unfolded, onFold }: { name: string; peek: string[]; unfolded: boolean; onFold: () => void }) {
+  return (
+    <button className={`add-group${unfolded ? ' open' : ''}`} onClick={onFold} aria-expanded={unfolded}>
+      <span className="add-group-name">{name}</span>
+      <span className="add-group-chev" aria-hidden="true">
+        ▸
+      </span>
+      {!unfolded && <span className="add-group-peek">{peek.join(' · ')}</span>}
+    </button>
+  );
+}
+const ADD_OPEN = 'tabbycats:add-open';
+
 function AddColumn({
   source,
   onSource,
@@ -144,12 +160,24 @@ function AddColumn({
 }) {
   const [pickingChannel, setPickingChannel] = useState(false);
   const [pastingList, setPastingList] = useState(false);
+  const myLists = useMyLists(myFids);
+  // One section open at a time (remembered), so the list stays short
+  const [section, setSection] = useState<AddSection | null>(() => (localStorage.getItem(ADD_OPEN) as AddSection | null) || null);
+  const fold = (s: AddSection) => () =>
+    setSection((was) => {
+      const next = was === s ? null : s;
+      if (next) localStorage.setItem(ADD_OPEN, next);
+      else localStorage.removeItem(ADD_OPEN);
+      return next;
+    });
   const what = source === 'combined' ? 'both networks' : `${source === 'farcaster' ? 'Farcaster' : 'Hypersnap'} apps`;
   return (
     <section className="column add-column">
       <h2>Create a new tab</h2>
       <SourcePicker value={source} onChange={onSource} />
-      <h3 className="add-group">Discover</h3>
+      <AddGroup name="Discover" peek={['Straight from Tap', 'Linkcast', 'Strays']} unfolded={section === 'discover'} onFold={fold('discover')} />
+      {section === 'discover' && (
+        <>
       <button onClick={() => onAdd('all')}>
         <span>🌊</span>
         <b>Straight from Tap</b>
@@ -167,8 +195,12 @@ function AddColumn({
         <b>Strays</b>
         <small>New faces each day, from accounts your follows like</small>
       </button>
+        </>
+      )}
 
-      <h3 className="add-group">Accounts</h3>
+      <AddGroup name="Accounts" peek={['Following', 'Favorites', 'Notifications']} unfolded={section === 'accounts'} onFold={fold('accounts')} />
+      {section === 'accounts' && (
+        <>
       <button onClick={() => onAdd('following')}>
         <span>👥</span>
         <b>Following</b>
@@ -179,25 +211,35 @@ function AddColumn({
         <b>Favorites</b>
         <small>The 37 accounts you've liked most lately</small>
       </button>
-      <button onClick={() => onAdd('list')}>
-        <span>📋</span>
-        <b>List</b>
-        <small>Casts from accounts you pick, newest first</small>
-      </button>
-      <button onClick={() => setPastingList(!pastingList)} aria-expanded={pastingList}>
-        <span>🔗</span>
-        <b>List from a link</b>
-        <small>Someone's list, from TabbyCats or any app</small>
-      </button>
-      {pastingList && <ListLink onLink={onLink} />}
-      <YourLists fids={myFids} open={openLists} onLink={onLink} />
       <button onClick={() => onAdd('notifications')}>
         <span>🔔</span>
         <b>Notifications</b>
         <small>Replies, likes, quotes and follows on your casts</small>
       </button>
+        </>
+      )}
 
-      <h3 className="add-group">Topics</h3>
+      <AddGroup name="Lists" peek={['New list', 'Shared list', ...myLists.map((l) => l.name)]} unfolded={section === 'lists'} onFold={fold('lists')} />
+      {section === 'lists' && (
+        <>
+      <button onClick={() => onAdd('list')}>
+        <span>📋</span>
+        <b>New list</b>
+        <small>Casts from accounts you pick, newest first</small>
+      </button>
+      <button onClick={() => setPastingList(!pastingList)} aria-expanded={pastingList}>
+        <span>🔗</span>
+        <b>Shared list</b>
+        <small>Paste a list's link, from TabbyCats or any app</small>
+      </button>
+      {pastingList && <ListLink onLink={onLink} />}
+      <YourLists lists={myLists} open={openLists} onLink={onLink} />
+        </>
+      )}
+
+      <AddGroup name="Topics" peek={['Keywords', 'Channel', 'Cats']} unfolded={section === 'topics'} onFold={fold('topics')} />
+      {section === 'topics' && (
+        <>
       <button onClick={() => onAdd('keywords')}>
         <span>🔎</span>
         <b>Keywords</b>
@@ -221,6 +263,8 @@ function AddColumn({
         <b>Cats</b>
         <small>Every cast with cats, in words, emoji or photos</small>
       </button>
+        </>
+      )}
     </section>
   );
 }
