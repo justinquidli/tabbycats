@@ -160,13 +160,14 @@ function AddColumn({
 }) {
   const [pickingChannel, setPickingChannel] = useState(false);
   const [pastingList, setPastingList] = useState(false);
-  // One section open at a time (remembered), so the list stays short
-  const [section, setSection] = useState<AddSection | null>(() => (localStorage.getItem(ADD_OPEN) as AddSection | null) || null);
-  const myLists = useMyLists(myFids, section === 'lists');
+  // Each section opens and closes on its own (remembered); opening one never closes another
+  const [opened, setOpened] = useState<AddSection[]>(() => (localStorage.getItem(ADD_OPEN) ?? '').split(',').filter((x): x is AddSection => ['discover', 'accounts', 'lists', 'topics'].includes(x)));
+  const isOpen = (s: AddSection) => opened.includes(s);
+  const myLists = useMyLists(myFids, isOpen('lists'));
   const fold = (s: AddSection) => () =>
-    setSection((was) => {
-      const next = was === s ? null : s;
-      if (next) localStorage.setItem(ADD_OPEN, next);
+    setOpened((was) => {
+      const next = was.includes(s) ? was.filter((x) => x !== s) : [...was, s];
+      if (next.length) localStorage.setItem(ADD_OPEN, next.join(','));
       else localStorage.removeItem(ADD_OPEN);
       return next;
     });
@@ -175,8 +176,8 @@ function AddColumn({
     <section className="column add-column">
       <h2>Create a new tab</h2>
       <SourcePicker value={source} onChange={onSource} />
-      <AddGroup name="Discover" peek={['Straight from Tap', 'Linkcast', 'Strays']} unfolded={section === 'discover'} onFold={fold('discover')} />
-      {section === 'discover' && (
+      <AddGroup name="Discover" peek={['Straight from Tap', 'Linkcast', 'Strays']} unfolded={isOpen('discover')} onFold={fold('discover')} />
+      {isOpen('discover') && (
         <>
       <button onClick={() => onAdd('all')}>
         <span>🌊</span>
@@ -198,8 +199,8 @@ function AddColumn({
         </>
       )}
 
-      <AddGroup name="Accounts" peek={['Following', 'Favorites', 'Notifications']} unfolded={section === 'accounts'} onFold={fold('accounts')} />
-      {section === 'accounts' && (
+      <AddGroup name="Accounts" peek={['Following', 'Favorites', 'Notifications']} unfolded={isOpen('accounts')} onFold={fold('accounts')} />
+      {isOpen('accounts') && (
         <>
       <button onClick={() => onAdd('following')}>
         <span>👥</span>
@@ -219,8 +220,8 @@ function AddColumn({
         </>
       )}
 
-      <AddGroup name="Lists" peek={['New list', 'Shared list', ...myLists.map((l) => l.name)]} unfolded={section === 'lists'} onFold={fold('lists')} />
-      {section === 'lists' && (
+      <AddGroup name="Lists" peek={['New list', 'Shared list', ...myLists.map((l) => l.name)]} unfolded={isOpen('lists')} onFold={fold('lists')} />
+      {isOpen('lists') && (
         <>
       <button onClick={() => onAdd('list')}>
         <span>📋</span>
@@ -237,8 +238,8 @@ function AddColumn({
         </>
       )}
 
-      <AddGroup name="Topics" peek={['Keywords', 'Channel', 'Cats']} unfolded={section === 'topics'} onFold={fold('topics')} />
-      {section === 'topics' && (
+      <AddGroup name="Topics" peek={['Keywords', 'Channel', 'Cats']} unfolded={isOpen('topics')} onFold={fold('topics')} />
+      {isOpen('topics') && (
         <>
       <button onClick={() => onAdd('keywords')}>
         <span>🔎</span>
