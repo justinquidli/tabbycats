@@ -1,4 +1,4 @@
-import { Component, type ReactNode, type RefObject, createContext, memo, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { Component, type ReactNode, type RefObject, createContext, forwardRef, memo, useContext, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import { SHORTCODE, ipfsRetry, isStickerUrl, openStickerPack, packShareLink, stickerPackOf, useKnownStickers, useSharedPack } from './stickers';
 import { ThankButton, TipButton } from './treat';
 import { CASHTAG, HASHTAG, openHashtag } from './keywords';
@@ -435,38 +435,16 @@ const VIDEO_RE = /\.(mp4|webm|mov|m4v|m3u8)(\?|$)/i;
 
 // Videos: plain files play in the browser's own player. Streams (.m3u8, how Farcaster's app hosts
 // video) play natively in Safari; elsewhere a small stream player loads the first time you press play.
+// ⤢ opens a bigger view over the page (not full screen), carrying on from the same moment; closing it
+// puts the video back in the cast where you left off.
 function Video({ url }: { url: string }) {
-  const ref = useRef<HTMLVideoElement>(null);
   const stream = /\.m3u8(\?|$)/i.test(url);
   const [started, setStarted] = useState(!stream);
   const [failed, setFailed] = useState(false);
-  useEffect(() => {
-    const v = ref.current;
-    if (!started || !v || !stream) return;
-    let cancelled = false;
-    let player: { destroy(): void } | undefined;
-    if (v.canPlayType('application/vnd.apple.mpegurl')) {
-      v.src = url;
-      v.play().catch(() => {});
-    } else {
-      import('hls.js/light')
-        .then(({ default: Hls }) => {
-          if (cancelled) return;
-          if (!Hls.isSupported()) return setFailed(true);
-          const hls = new Hls({ enableWorker: false });
-          player = hls;
-          hls.on(Hls.Events.ERROR, (_e, d) => d.fatal && setFailed(true));
-          hls.loadSource(url);
-          hls.attachMedia(v);
-          v.play().catch(() => {});
-        })
-        .catch(() => setFailed(true));
-    }
-    return () => {
-      cancelled = true;
-      player?.destroy();
-    };
-  }, [started, stream, url]);
+  const [big, setBig] = useState<{ at: number } | null>(null);
+  const [resumeAt, setResumeAt] = useState(0);
+  const [inlineKey, setInlineKey] = useState(0);
+  const inline = useRef<HTMLVideoElement>(null);
 
   if (failed) {
     return (
@@ -489,16 +467,115 @@ function Video({ url }: { url: string }) {
     );
   }
   return (
-    <video
-      ref={ref}
-      className="embed-video"
-      controls
-      playsInline
-      preload="metadata"
-      src={stream ? undefined : url}
-      onClick={(e) => e.stopPropagation()}
-      onError={() => !stream && setFailed(true)}
-    />
+    <div className="embed-video-wrap" onClick={(e) => e.stopPropagation()}>
+      {big ? (
+        <div className="embed-video-start">
+          <span aria-hidden="true">⤢</span> Playing in the bigger view
+        </div>
+      ) : (
+        <Player key={inlineKey} ref={inline} url={url} stream={stream} startAt={resumeAt} autoPlay={resumeAt > 0 || stream} className="embed-video" onFail={() => setFailed(true)} />
+      )}
+      {!big && (
+        <button
+          className="embed-video-big"
+          title="Bigger"
+          aria-label="Watch bigger"
+          onClick={() => {
+            const v = inline.current;
+            const at = v?.currentTime ?? 0;
+            v?.pause();
+            setBig({ at });
+          }}
+        >
+          ⤢
+        </button>
+      )}
+      {big && (
+        <BigVideo
+          url={url}
+          stream={stream}
+          startAt={big.at}
+          onClose={(at) => {
+            setResumeAt(at);
+            setInlineKey((k) => k + 1);
+            setBig(null);
+          }}
+          onFail={() => setFailed(true)}
+        />
+      )}
+    </div>
+  );
+}
+
+// One video element: a plain file, or a stream (native in Safari, hls.js elsewhere); starts at `startAt`
+const Player = forwardRef<HTMLVideoElement, { url: string; stream: boolean; startAt: number; autoPlay: boolean; className: string; onFail: () => void }>(function Player(
+  { url, stream, startAt, autoPlay, className, onFail },
+  outer,
+) {
+  const ref = useRef<HTMLVideoElement>(null);
+  useImperativeHandle(outer, () => ref.current!, []);
+  useEffect(() => {
+    const v = ref.current;
+    if (!v) return;
+    let cancelled = false;
+    let player: { destroy(): void } | undefined;
+    const begin = () => {
+      if (startAt > 0) v.currentTime = startAt;
+      if (autoPlay) v.play().catch(() => {});
+    };
+    if (!stream) {
+      v.addEventListener('loadedmetadata', begin, { once: true });
+    } else if (v.canPlayType('application/vnd.apple.mpegurl')) {
+      v.addEventListener('loadedmetadata', begin, { once: true });
+      v.src = url;
+    } else {
+      import('hls.js/light')
+        .then(({ default: Hls }) => {
+          if (cancelled) return;
+          if (!Hls.isSupported()) return onFail();
+          const hls = new Hls({ enableWorker: false, startPosition: startAt > 0 ? startAt : -1 });
+          player = hls;
+          hls.on(Hls.Events.ERROR, (_e, d) => d.fatal && onFail());
+          hls.loadSource(url);
+          hls.attachMedia(v);
+          if (autoPlay) v.play().catch(() => {});
+        })
+        .catch(onFail);
+    }
+    return () => {
+      cancelled = true;
+      v.removeEventListener('loadedmetadata', begin);
+      player?.destroy();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [url, stream]);
+  return <video ref={ref} className={className} controls playsInline preload="metadata" src={stream ? undefined : url} onError={() => !stream && onFail()} />;
+});
+
+// The bigger view: over the page, as large as fits (not full screen); Escape, ✕ or a tap outside closes it
+function BigVideo({ url, stream, startAt, onClose, onFail }: { url: string; stream: boolean; startAt: number; onClose: (at: number) => void; onFail: () => void }) {
+  const ref = useRef<HTMLVideoElement>(null);
+  const close = () => onClose(ref.current?.currentTime ?? startAt);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      e.stopImmediatePropagation();
+      close();
+    };
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  return createPortal(
+    <div className="video-big" role="dialog" aria-label="Video" onClick={close}>
+      <div className="video-big-frame" onClick={(e) => e.stopPropagation()}>
+        <Player ref={ref} url={url} stream={stream} startAt={startAt} autoPlay className="video-big-player" onFail={onFail} />
+        <button className="video-big-close" aria-label="Close" onClick={close}>
+          ✕
+        </button>
+      </div>
+    </div>,
+    document.body,
   );
 }
 

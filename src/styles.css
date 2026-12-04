@@ -4514,3 +4514,60 @@ html.black-cat article {
   display: block;
   margin: 0 auto;
 }
+
+/* A cast's video: ⤢ opens a bigger view over the page (not full screen) */
+.embed-video-wrap {
+  position: relative;
+}
+.embed-video-big {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.55);
+  color: #fff;
+  font-size: 18px;
+  cursor: pointer;
+}
+.embed-video-big:hover {
+  background: var(--burnt-orange);
+}
+.video-big {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: grid;
+  place-items: center;
+  background: rgba(20, 10, 0, 0.78);
+  padding: 24px;
+}
+.video-big-frame {
+  position: relative;
+  width: min(92vw, 1100px);
+}
+.video-big-player {
+  display: block;
+  width: 100%;
+  max-height: 85vh;
+  border-radius: 12px;
+  background: #000;
+}
+.video-big-close {
+  position: absolute;
+  top: -14px;
+  right: -14px;
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--card);
+  color: var(--ink);
+  font-size: 15px;
+  cursor: pointer;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+}
