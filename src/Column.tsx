@@ -980,16 +980,20 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
   const { shown: sourced, checking } = useSourceFilter(merged, source);
   // Apps this tab hides ("via …"): a cast waits until its app is known, so hidden ones never flash in
   const hideVia = col.hideVia ?? [];
-  const viaVersion = useViaFor(sourced, hideVia.length > 0 || editing);
+  // A client's tab keeps only casts posted from that app (same lookup, the other way round)
+  const onlyVia = col.onlyVia;
+  const viaVersion = useViaFor(sourced, hideVia.length > 0 || !!onlyVia || editing);
   const live = useMemo(() => {
-    if (!hideVia.length) return sourced;
+    if (!hideVia.length && !onlyVia) return sourced;
     const hidden = new Set(hideVia.map((a) => a.fid));
     return sourced.filter((c) => {
       const app = viaOf(c);
-      return app !== undefined && !(app && hidden.has(app.fid));
+      if (app === undefined) return false;
+      if (onlyVia) return app?.fid === onlyVia.fid;
+      return !(app && hidden.has(app.fid));
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sourced, col.hideVia, viaVersion]);
+  }, [sourced, col.hideVia, onlyVia?.fid, viaVersion]);
   // The apps seen in this tab (for settings), plus any already hidden
   const appsSeen = useMemo(() => {
     if (!editing) return [];
@@ -1075,6 +1079,12 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
     );
   } else if (fids.error) {
     notice = <div className="empty error">{fids.error}</div>;
+  } else if (col.onlyVia && fh.status === 'live' && !live.length) {
+    notice = (
+      <div className="empty">
+        <p>Live. New casts posted from {col.onlyVia.name} show up here as they land.</p>
+      </div>
+    );
   } else if (col.kind === 'all' && fh.status === 'error') {
     notice = <div className="empty error">Couldn't reach the network nodes. Circling back… If Hypersnap is down, switch nodes in About.</div>;
   }
@@ -1162,6 +1172,14 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
       </header>
 
       {col.by && !preview && <Credit by={col.by} col={col} onChange={onChange} />}
+      {col.onlyVia && !preview && (
+        <div className="col-credit">
+          <span>📱 Casts posted from</span>
+          <ProfileHover network={col.onlyVia.fid >= 2 ** 32 ? 'hypersnap' : 'farcaster'} fid={col.onlyVia.fid}>
+            <span className="credit-name">{col.onlyVia.name}</span>
+          </ProfileHover>
+        </div>
+      )}
 
       {editing && !preview && (
         <div className="col-settings">

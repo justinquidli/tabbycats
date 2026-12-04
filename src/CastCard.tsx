@@ -578,7 +578,7 @@ const isPhoto = (url: string) => IMG_RE.test(url) || url.includes('imagedelivery
 
 // Where a cast came from, at the right end of its header: the network's icon (⛩️ Farcaster, 🫰 Hypersnap)
 // and the app it was posted with, if it was an app ("🫰 Terminus"). The name gets the room; this is the
-// first thing to shorten. Hover for the full sentence; tap the app for its profile.
+// first thing to shorten. Hover for the full sentence; tap the app for a tab of its casts.
 const NET_ICON = { farcaster: '⛩️', hypersnap: '🫰' } as const;
 function Origin({ cast }: { cast: Cast }) {
   return useContext(NearScreen) ? <OriginNow cast={cast} /> : null;
@@ -589,7 +589,7 @@ function OriginNow({ cast }: { cast: Cast }) {
   if (!origin && !app?.name) return null;
   const where = origin ? `Posted on ${NETWORKS[origin].label}` : 'Posted';
   return (
-    <span className="origin" title={app?.name ? `${where} from ${app.name}` : where}>
+    <span className="origin" title={app?.name ? `${where} from ${app.name}. Tap ${app.name} for a tab of its casts.` : where}>
       {origin && (
         <span className="origin-net" role="img" aria-label={NETWORKS[origin].label}>
           {NET_ICON[origin]}
@@ -600,7 +600,8 @@ function OriginNow({ cast }: { cast: Cast }) {
           className="via"
           onClick={(e) => {
             e.stopPropagation();
-            window.dispatchEvent(new CustomEvent('tabbycats:profile', { detail: { network: app.fid >= 2 ** 32 ? 'hypersnap' : 'farcaster', fid: app.fid } }));
+            // A tab of everything posted from this app (its profile is a tap away in that tab)
+            window.dispatchEvent(new CustomEvent('tabbycats:client', { detail: { fid: app.fid, name: app.name } }));
           }}
         >
           {app.name}

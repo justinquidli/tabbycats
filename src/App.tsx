@@ -6,7 +6,7 @@ import { ReceiveModal, TipHost } from './treat';
 import { LINKCAST_ICON } from './store';
 import { StickerPackModal, packFromShareLink } from './stickers';
 import { NewFeed } from './NewFeed';
-import { type Cast, NETWORKS, type Network, castAuthor, getCast, peekProfile } from './api';
+import { type Cast, NETWORKS, type Network, castAuthor, getCast, getProfile, peekProfile } from './api';
 import { react, targetsFor, writerFor } from './write';
 import { AboutModal } from './About';
 import { type Board, type SignedIn, boardIdFromUrl, takeBoard } from './board';
@@ -566,8 +566,29 @@ export default function App() {
   };
 
   // A tapped hashtag: show its feed if there is one, otherwise preview a new one
-  const latest = useRef({ columns: state.columns, add });
-  latest.current = { columns: state.columns, add };
+  const latest = useRef({ columns: state.columns, add, create });
+  latest.current = { columns: state.columns, add, create };
+  // A tapped app name ("🫰 Quilcast"): its tab if you have one, otherwise a new live tab of casts posted from it
+  useEffect(() => {
+    const onClient = (e: Event) => {
+      const { fid, name } = (e as CustomEvent<{ fid: number; name: string }>).detail;
+      const have = latest.current.columns.find((c) => c.onlyVia?.fid === fid);
+      if (have) {
+        document.getElementById(`col-${have.id}`)?.scrollIntoView({ behavior: 'smooth', inline: 'start', block: 'nearest' });
+        flash(`Already on your board: ${have.name}`);
+        return;
+      }
+      const col: Column = { ...presetColumn('combined', 'all'), name, emoji: '📱', onlyVia: { fid, name } };
+      latest.current.create(col);
+      getProfile(fid >= 2 ** 32 ? 'hypersnap' : 'farcaster', fid)
+        .then((p) => p.pfp && /^https:\/\//.test(p.pfp) && setColumns((cols) => cols.map((c) => (c.id === col.id && !c.icon ? { ...c, icon: p.pfp } : c))))
+        .catch(() => {});
+    };
+    window.addEventListener('tabbycats:client', onClient);
+    return () => window.removeEventListener('tabbycats:client', onClient);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   useEffect(() => {
     const onTag = (e: Event) => {
       const tag = (e as CustomEvent<string>).detail;
