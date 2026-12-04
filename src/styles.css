@@ -276,6 +276,9 @@ a:focus-visible {
 
 .col-body {
   overflow-y: auto;
+  /* Cards centered: the scrollbar's room is kept on both sides (nothing when scrollbars only show while scrolling) */
+  scrollbar-gutter: stable both-edges;
+  scrollbar-width: thin;
   padding: 10px;
   display: flex;
   flex-direction: column;
