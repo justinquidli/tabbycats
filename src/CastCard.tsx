@@ -4,7 +4,7 @@ import { SHORTCODE, ipfsRetry, isStickerUrl, openStickerPack, packShareLink, sti
 import { ThankButton, TipButton } from './treat';
 import { CASHTAG, HASHTAG, openHashtag } from './keywords';
 import { openChannel, useRealChannels } from './channels';
-import { useVia } from './via';
+import { appLabel, useVia } from './via';
 import { useCounts } from './counts';
 import { type Cast, NETWORKS, type Network, type Profile, castAuthor, getCast, getProfile, peekProfile } from './api';
 import { ProfileHover } from './ProfileCard';
@@ -751,7 +751,7 @@ function OriginNow({ cast }: { cast: Cast }) {
             window.dispatchEvent(new CustomEvent('tabbycats:client', { detail: { fid: app.fid, name: app.name, after } }));
           }}
         >
-          {app.name}
+          {appLabel(app)}
         </button>
       )}
     </span>

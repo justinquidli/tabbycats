@@ -80,3 +80,8 @@ export function useVia(cast: Cast, on: boolean): ViaApp | null {
 // The Farcaster app still signs as @warpcast (fid 9152, the old W picture); @farcaster (fid 1) is today's.
 const CURRENT_ACCOUNT: Record<number, number> = { 9152: 1 };
 export const appAccount = (fid: number): number => CURRENT_ACCOUNT[fid] ?? fid;
+
+// A few apps get their own mark before their name ("🐈‍⬛ meowdy"): apps run by node operators we rely on.
+// The network sign (⛩️/🫰) stays; this sits beside the app's name.
+const APP_EMOJI: Record<number, string> = { 3356329: '🐈‍⬛' }; // meowdy (@arfonzo)
+export const appLabel = (app: { fid: number; name: string | null }): string => (APP_EMOJI[app.fid] ? `${APP_EMOJI[app.fid]} ${app.name ?? ''}`.trim() : app.name ?? '');

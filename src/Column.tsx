@@ -12,7 +12,7 @@ import { FIRST_NATIVE_FID, SOURCES, type Source, mergeByHash, useCombinedFirehos
 import { CAT_CHANNELS, isCatCast, useCatPhotos, useCatTargets } from './cats';
 import { useKnownStickers } from './stickers';
 import { channelLink } from './channels';
-import { appAccount, useViaFor, viaOf } from './via';
+import { appAccount, appLabel, useViaFor, viaOf } from './via';
 import { LANGS, type Lang, langOf, setEveryTabLangs, useEveryTabLangs } from './lang';
 import { MAX_WORDS, cleanWords, describeWords, keywordMatcher } from './keywords';
 import { notePosts, pickAccounts } from './activity';
@@ -1309,7 +1309,7 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
                       title={off ? t('Show casts from {name} again', { name: a.name }) : t('Hide casts from {name} in this tab', { name: a.name })}
                       onClick={() => onChange({ hideVia: off ? hideVia.filter((h) => h.fid !== a.fid) : [...hideVia, a] })}
                     >
-                      {off ? a.name : `✓ ${a.name}`}
+                      {off ? appLabel(a) : `✓ ${appLabel(a)}`}
                     </button>
                   );
                 })}
