@@ -11,6 +11,27 @@
   "usage": "You may display, share, and mirror these stickers in other clients.",
   "stickers": [
     {
+      "id": "gm",
+      "name": "GM!",
+      "alt": "A happy cat hopping awake, sparkles twinkling: GM!",
+      "url": "https://tabbycats.party/stickers/tabbycats/gm.webp?v=3",
+      "mimeType": "image/webp",
+      "width": 200,
+      "height": 200,
+      "sha256": "73266960400de46fa868af56e0ae25c74b637f0e4c1a8c9621f9f3673b81fd37",
+      "tags": [
+        "gm",
+        "good morning",
+        "morning",
+        "hi",
+        "hello",
+        "おはよう",
+        "좋은 아침",
+        "bonjour",
+        "animated"
+      ]
+    },
+    {
       "id": "meow",
       "name": "MEOW!",
       "alt": "A grinning cat saying MEOW!",
