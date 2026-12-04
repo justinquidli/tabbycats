@@ -444,7 +444,7 @@ const KO: Dict = {
   'Open the thread': '스레드 열기',
   'One of your casts': '내 캐스트',
   'Your sticker': '내 스티커',
-  'Your picture': '내 사진',
+  'Your picture': '내 이미지',
   '📎 (a cast with attachments)': '📎 (첨부가 있는 캐스트)',
   Someone: '누군가',
   'sent you {what}{where} via Quidli Connect': '님이 {what}{where} 선물했어요 · Quidli Connect',
