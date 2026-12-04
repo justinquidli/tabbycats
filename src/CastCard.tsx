@@ -362,21 +362,33 @@ function FramedVideo({ style, ratio, poster, frame }: { style: object; ratio: nu
 
 // The bigger view for an iframe video: as large as fits, keeping its shape; Escape, ✕ or a tap outside closes it
 function BigFrame({ ratio, onClose, children }: { ratio: number; onClose: () => void; children: ReactNode }) {
+  const frame = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return;
       e.stopImmediatePropagation();
       onClose();
     };
+    // Tapping play inside YouTube or X hands them the keyboard, and Escape would never reach us:
+    // take the keyboard straight back (the tap still plays; the video keeps going)
+    const onBlur = () =>
+      setTimeout(() => {
+        const a = document.activeElement;
+        if (a?.tagName === 'IFRAME' && frame.current?.contains(a)) frame.current.focus({ preventScroll: true });
+      }, 0);
     window.addEventListener('keydown', onKey, true);
-    return () => window.removeEventListener('keydown', onKey, true);
+    window.addEventListener('blur', onBlur);
+    return () => {
+      window.removeEventListener('keydown', onKey, true);
+      window.removeEventListener('blur', onBlur);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   // Width that fits both 92% of the screen width and 85% of its height at this shape
   const width = `min(92vw, 1100px, calc(85vh * ${ratio}))`;
   return createPortal(
     <div className="video-big" role="dialog" aria-label={t('Video')} onClick={onClose}>
-      <div className="video-big-frame" style={{ width }} onClick={(e) => e.stopPropagation()}>
+      <div className="video-big-frame" ref={frame} tabIndex={-1} style={{ width, outline: 'none' }} onClick={(e) => e.stopPropagation()}>
         <div style={{ aspectRatio: String(ratio) }}>{children}</div>
         <button className="video-big-close" aria-label={t('Close')} onClick={onClose}>
           ✕
