@@ -4617,3 +4617,17 @@ html.black-cat article {
     overflow-y: auto; /* short screens: keep everything reachable by scrolling */
   }
 }
+
+/* Everything that scrolls keeps its content centered: the scrollbar's room is kept on both sides (nothing
+   when scrollbars only show while scrolling). Threads, profiles, channels, windows, pickers, settings. */
+.tv-scroll,
+.nf-form,
+.nf-body,
+.col-settings,
+.sticker-body,
+.gif-scroll,
+.thank-list,
+.tip-portfolio {
+  scrollbar-gutter: stable both-edges;
+  scrollbar-width: thin;
+}
