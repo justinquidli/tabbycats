@@ -9,6 +9,7 @@ import { catPics } from './catpics.js';
 import { knownStickers, stickerDirectory, stickerPack } from './stickers.js';
 import { alternateLink, claimList, contentHash, importList, listJson, listsBy, listsMine, toSign } from './lists.js';
 import { countStickers, stickerMine, stickerUsesPublic, stickerWeek } from './stickeruse.js';
+import { filledWeek, weeklyRewards } from './weekly.js';
 import { latestLinks, topLinks } from './links.js';
 import { castPreview } from './casts.js';
 import { lastTreat, noteTipOpen, receiveTips, receivedTreats, sendTip, tipBalance, tipDestination, tipPortfolio, tipRecipients, tipStatus } from './tips.js';
@@ -364,6 +365,10 @@ export default {
     ctx.waitUntil(scanCatPhotos(env));
     // Sticker counts run as their own call, with their own request budget
     ctx.waitUntil(env.SELF.fetch('https://tabbycats.party/__internal/stickeruse', { method: 'POST', headers: { 'x-internal-key': env.INTERNAL_KEY ?? '' } }).catch(() => {}));
+    // Mondays from noon UTC (Sunday has ended everywhere), until the week's rewards are paid (weekly.js)
+    const now = new Date(event.scheduledTime ?? Date.now());
+    if ((now.getUTCDay() === 1 && now.getUTCHours() >= 12) || now.getUTCDay() === 2)
+      ctx.waitUntil(env.SELF.fetch('https://tabbycats.party/__internal/weekly', { method: 'POST', headers: { 'x-internal-key': env.INTERNAL_KEY ?? '' } }).catch(() => {}));
   },
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
@@ -395,6 +400,16 @@ export default {
     }
     if (request.method === 'GET' && url.pathname === '/api/race') return signinRace(request, env, ctx);
     if (request.method === 'GET' && url.pathname === '/api/cats') return catsHistory(env, ctx);
+    if (request.method === 'POST' && url.pathname === '/__internal/weekly') {
+      // The Monday streak rewards (weekly.js), one step per call. ?check=<fid>&week=YYYY-MM-DD checks one
+      // account for one week and pays nothing (for testing)
+      if (!env.INTERNAL_KEY || request.headers.get('x-internal-key') !== env.INTERNAL_KEY) return new Response(null, { status: 404 });
+      const check = Number(url.searchParams.get('check'));
+      const week = url.searchParams.get('week') ?? '';
+      if (check) return new Response(JSON.stringify({ fid: check, week, actions: /^\d{4}-\d{2}-\d{2}$/.test(week) ? await filledWeek(check, week) : null }), { headers: { 'content-type': 'application/json' } });
+      const run = await weeklyRewards(env);
+      return new Response(JSON.stringify({ monday: run.monday, status: run.status, left: run.todo?.length, qualified: run.qualified?.length, error: run.error }), { headers: { 'content-type': 'application/json' } });
+    }
     if (request.method === 'POST' && url.pathname === '/__internal/stickeruse') {
       if (!env.INTERNAL_KEY || request.headers.get('x-internal-key') !== env.INTERNAL_KEY) return new Response(null, { status: 404 });
       await countStickers(env);

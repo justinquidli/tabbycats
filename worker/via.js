@@ -82,3 +82,7 @@ export async function viaApps(url) {
   );
   return new Response(JSON.stringify(out), { headers: { 'content-type': 'application/json', 'cache-control': 'public, max-age=3600' } });
 }
+
+/** The app (fid) that added this key, cached like the "via" labels: for the weekly streak check */
+export const appOfKey = (fid, signer) => cached(`key3/${fid}/${signer}`, WEEK, () => requestFid(fid, signer));
+export const TABBYCATS_APP = TABBYCATS;

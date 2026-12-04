@@ -309,7 +309,7 @@ export async function tipDestination(request) {
   return reply({ wallet: d.results?.[0]?.ethWalletAddress ?? null, pending: d.status === 'processing' });
 }
 
-async function registeredWallet(env, fid) {
+export async function registeredWallet(env, fid) {
   const rec = JSON.parse((await env.FEEDS.get(`tipto:${fid}`)) ?? 'null');
   return rec?.wallet ?? null;
 }
