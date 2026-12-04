@@ -1033,7 +1033,7 @@ type CastCardProps = {
   onMute: (fid: number, username?: string) => void;
   linkcast?: boolean; // in the Linkcast feed: the cast's home is its Linkcast page
   inThread?: boolean; // inside the thread view: the conversation is already shown around it
-  branch?: boolean; // a reply in the thread view: if it has replies of its own, offer to open them
+  branch?: boolean; // in the thread view but not the cast in focus (above it or a reply): if it has replies, offer to open them
 };
 
 // The card watches whether it's near the screen; everything inside it loads once it is
@@ -1139,8 +1139,8 @@ function CastCardBody({ cast, onMute, linkcast, inThread, branch, cardRef }: Cas
           <time
             dateTime={new Date(cast.ts).toISOString()}
             title={`${new Date(cast.ts).toLocaleString()} · ${t('open the thread')}`}
-            className={inThread ? undefined : 'time-link'}
-            onClick={inThread ? undefined : (e) => (e.stopPropagation(), openThread(cast))}
+            className={inThread && !branch ? undefined : 'time-link'}
+            onClick={inThread && !branch ? undefined : (e) => (e.stopPropagation(), openThread(cast))}
           >
             {timeAgo(cast.ts)}
           </time>
@@ -1195,7 +1195,7 @@ function CastCardBody({ cast, onMute, linkcast, inThread, branch, cardRef }: Cas
               </button>
               {moreMenu && (
                 <span className="recast-menu more-menu" role="menu">
-                  {!inThread && (
+                  {(!inThread || branch) && (
                     <button role="menuitem" onClick={() => (setMoreMenu(false), openThread(cast))}>
                       🧵 {t('Thread')}
                     </button>
@@ -1224,7 +1224,7 @@ function CastCardBody({ cast, onMute, linkcast, inThread, branch, cardRef }: Cas
           </div>
         )}
         {failed && <div className="error">{failed}</div>}
-        {/* In a thread, a reply with replies of its own: open that branch (Back comes back here) */}
+        {/* In a thread, a cast above or below the focus with replies of its own: open them (Back comes back here) */}
         {branch && !!counts?.replies && (
           <button className="link tv-branch" onClick={(e) => (e.stopPropagation(), openThread(cast))}>
             {t(counts.replies === 1 ? 'Show {n} reply ›' : 'Show {n} replies ›', { n: counts.replies })}
