@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useRef, useState } from 'react';
+import { countSignin } from './signincount';
 import { locale, t } from './i18n';
 import { type Cast, NETWORKS, type Network, getCast, getProfile, keyActive } from './api';
 import { FIRST_NATIVE_FID } from './sources';
@@ -222,7 +223,7 @@ export function FarcasterSignIn({ note, onClose, onDone }: { note?: string; onCl
             if (req?.state === 'completed' && req.userFid) {
               const p = await getProfile('farcaster', req.userFid);
               // counts the sign-in for the sign-in race (fid and date only); never holds anything up
-              fetch('/api/farcaster-signin', { method: 'POST', body: JSON.stringify({ fid: req.userFid, signer: key }) }).catch(() => {});
+              countSignin('/api/farcaster-signin', { fid: req.userFid, signer: key });
               if (live) done.current({ fid: req.userFid, signer: key, username: p.username });
               return;
             }

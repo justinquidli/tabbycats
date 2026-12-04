@@ -2,6 +2,7 @@
 // The phrase is used once and never stored or sent anywhere; only the new posting key is kept.
 // Message formats match Quilcast (quilcast.com), the reference Hypersnap client.
 import { HDKey } from '@scure/bip32';
+import { countSignin } from './signincount';
 import { mnemonicToSeedSync, validateMnemonic } from '@scure/bip39';
 import { wordlist } from '@scure/bip39/wordlists/english';
 import { secp256k1 } from '@noble/curves/secp256k1';
@@ -339,10 +340,7 @@ async function addKey(custody: Custody, onStep: (msg: string) => void): Promise<
     const r = await fetch(`${node()}/v1/signer?fid=${fid}&signer=${toHex(pub)}`);
     if (r.ok) {
       // counts the sign-in (fid and date only); never holds anything up if it fails
-      fetch('/api/hypersnap-signin', {
-        method: 'POST',
-        body: JSON.stringify({ fid, signer: toHex(pub) }),
-      }).catch(() => {});
+      countSignin('/api/hypersnap-signin', { fid, signer: toHex(pub) });
       return { fid, signer: signerHex, expiresAt: Date.now() + KEY_TTL * 1000, follow: true as const };
     }
     await new Promise((res) => setTimeout(res, 2000));
