@@ -512,4 +512,12 @@ const KO: Dict = {
   'Follow my browser': '브라우저 설정 따르기',
 };
 
-const DICT: Record<Exclude<Locale, 'en'>, Dict> = { ja: JA, ko: KO };
+// The rest of the screens, a dictionary per group of files (same rules: keys are the exact English)
+import * as A from './i18n/a';
+import * as B from './i18n/b';
+import * as C from './i18n/c';
+import * as D from './i18n/d';
+const DICT: Record<Exclude<Locale, 'en'>, Dict> = {
+  ja: { ...A.ja, ...B.ja, ...C.ja, ...D.ja, ...JA },
+  ko: { ...A.ko, ...B.ko, ...C.ko, ...D.ko, ...KO },
+};
