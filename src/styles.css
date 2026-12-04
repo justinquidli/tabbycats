@@ -628,8 +628,10 @@ time {
   background: #000;
 }
 
+/* A video that loads when played: plainly a video, with the same round play button as other videos */
 .embed-video-start {
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: 8px;
@@ -638,18 +640,26 @@ time {
   max-height: 320px;
   border: 0;
   border-radius: 10px;
-  background: var(--ink);
-  color: var(--cream);
+  background: #1a0e00;
+  color: #fff;
   font-weight: 700;
-  font-size: 15px;
+  font-size: 14px;
+  cursor: pointer;
 }
 
 .embed-video-start span {
+  width: 56px;
+  height: 56px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.18);
   font-size: 22px;
+  padding-left: 4px; /* the triangle looks centered */
 }
 
-.embed-video-start:hover {
-  background: #4a2a00;
+.embed-video-start:hover span {
+  background: var(--burnt-orange);
 }
 
 .embed-link {
