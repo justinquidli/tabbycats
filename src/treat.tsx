@@ -1,6 +1,7 @@
 // 🐟 The light half of Treats: the buttons, the window host and treats you received. The Treat window
 // itself (tips.tsx: Connect, tokens, prices) loads the first time someone opens it, not on every visit.
 import { Suspense, lazy, useEffect, useState } from 'react';
+import { t } from './i18n';
 import { createPortal } from 'react-dom';
 import type { Cast } from './api';
 import { useWrite } from './account';
@@ -24,7 +25,7 @@ export function TipHost() {
   return fid === null ? null : portal(<TipModal fid={fid} onClose={() => setFid(null)} />);
 }
 
-export function TipButton({ fid, cast, className = '', label = '🐟 Treat', onOpen }: { fid: number; cast?: Cast; className?: string; label?: string; onOpen?: () => void }) {
+export function TipButton({ fid, cast, className = '', label = `🐟 ${t('Treat')}`, onOpen }: { fid: number; cast?: Cast; className?: string; label?: string; onOpen?: () => void }) {
   const [open, setOpen] = useState(false);
   const { accounts } = useWrite();
   if (Object.values(accounts).some((a) => a?.fid === fid)) return null; // not yourself
@@ -44,7 +45,7 @@ export function ThankButton({ cast }: { cast: Cast }) {
   return (
     <>
       <button title="Treat the accounts that replied, quoted, recast or liked" onClick={() => setOpen(true)}>
-        🐟 Treat
+        🐟 {t('Treat')}
       </button>
       {open && portal(<ThankModal cast={cast} onClose={() => setOpen(false)} />)}
     </>

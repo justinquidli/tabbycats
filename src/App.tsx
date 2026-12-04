@@ -1,4 +1,5 @@
 import { ProfileView } from './ProfileView';
+import { t } from './i18n';
 import { ThreadView, openThread } from './ThreadView';
 import { findCast } from './CastCard';
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -35,7 +36,7 @@ function SourcePicker({ value, onChange }: { value: Source; onChange: (s: Source
     <div className="switch small source-switch" role="radiogroup" aria-label="Which casts">
       {ALL_SOURCES.map((s) => (
         <button key={s} role="radio" aria-checked={s === value} className={s === value ? 'on' : ''} title={SOURCES[s].about} onClick={() => onChange(s)}>
-          {SOURCES[s].label}
+          {t(SOURCES[s].label)}
         </button>
       ))}
     </div>
@@ -66,9 +67,9 @@ function ListLink({ onLink }: { onLink: (href: string) => Promise<void> }) {
       }}
     >
       <div className="inline-form">
-        <input autoFocus value={href} onChange={(e) => setHref(e.target.value)} placeholder="Paste a list link" aria-label="List link" autoCapitalize="off" autoCorrect="off" spellCheck={false} inputMode="url" />
+        <input autoFocus value={href} onChange={(e) => setHref(e.target.value)} placeholder={t('Paste a list link')} aria-label="List link" autoCapitalize="off" autoCorrect="off" spellCheck={false} inputMode="url" />
         <button className="btn" disabled={busy}>
-          {busy ? 'Opening…' : 'Open'}
+          {busy ? t('Opening…') : t('Open')}
         </button>
       </div>
       {error && <p className="error">{error}</p>}
@@ -106,7 +107,7 @@ function YourLists({ lists, open, onLink }: { lists: MyList[]; open: Set<string>
     <>
       {lists.map((l) => {
         const already = open.has(l.url) || (!!l.id && open.has(l.id));
-        const what = `${l.size} ${l.words ? (l.size === 1 ? 'word' : 'words') : l.size === 1 ? 'account' : 'accounts'}`;
+        const what = t(`{n} ${l.words ? (l.size === 1 ? 'word' : 'words') : l.size === 1 ? 'account' : 'accounts'}`, { n: l.size });
         return (
           <button
             key={l.url}
@@ -120,7 +121,7 @@ function YourLists({ lists, open, onLink }: { lists: MyList[]; open: Set<string>
             <span>{l.emoji || '📋'}</span>
             <b>{l.name}</b>
             <small>
-              {already ? 'Already a tab' : opening === l.url ? 'Opening…' : what} · made in {APP_NAMES[l.app] ?? l.app}
+              {already ? t('Already a tab') : opening === l.url ? t('Opening…') : what} · {t('made in {app}', { app: APP_NAMES[l.app] ?? l.app })}
             </small>
           </button>
         );
@@ -149,16 +150,16 @@ function ClientModal({ client, onAdd, onClose }: { client: { fid: number; name: 
           </button>
         </p>
       )}
-      <p className="shared-description">Every cast posted from {client.name}, live as it lands.</p>
+      <p className="shared-description">{t('Every cast posted from {name}, live as it lands.', { name: client.name })}</p>
       <div className="shared-actions">
         <button className="btn-quiet" onClick={onClose}>
-          No thanks
+          {t('No thanks')}
         </button>
         <button className="btn" onClick={() => onAdd(icon)}>
-          Add feed
+          {t('Add feed')}
         </button>
       </div>
-      <p className="hint">It starts with what's been posted from {client.name} since you opened this page, plus the 30 minutes before.</p>
+      <p className="hint">{t("It starts with what's been posted from {name} since you opened this page, plus the 30 minutes before.", { name: client.name })}</p>
     </Window>
   );
 }
@@ -206,85 +207,85 @@ function AddColumn({
       else localStorage.removeItem(ADD_OPEN);
       return next;
     });
-  const what = source === 'combined' ? 'both networks' : `${source === 'farcaster' ? 'Farcaster' : 'Hypersnap'} apps`;
+  const what = t(source === 'combined' ? 'both networks' : source === 'farcaster' ? 'Farcaster apps' : 'Hypersnap apps');
   return (
     <section className="column add-column">
-      <h2>Create a new tab</h2>
+      <h2>{t('Create a new tab')}</h2>
       <SourcePicker value={source} onChange={onSource} />
-      <AddGroup name="Discover" peek={['Straight from Tap', 'Linkcast', 'Strays']} unfolded={isOpen('discover')} onFold={fold('discover')} />
+      <AddGroup name={t('Discover')} peek={[t('Straight from Tap'), 'Linkcast', t('Strays')]} unfolded={isOpen('discover')} onFold={fold('discover')} />
       {isOpen('discover') && (
         <>
       <button onClick={() => onAdd('all')}>
         <span>🌊</span>
-        <b>Straight from Tap</b>
-        <small>Every new cast from {what}, as it lands</small>
+        <b>{t('Straight from Tap')}</b>
+        <small>{t('Every new cast from {what}, as it lands', { what })}</small>
       </button>
       <button onClick={() => onAdd('links')}>
         <span>
           <img className="add-icon" src={LINKCAST_ICON} alt="" referrerPolicy="no-referrer" />
         </span>
         <b>Linkcast</b>
-        <small>The day's top links, then new ones as they're shared</small>
+        <small>{t("The day's top links, then new ones as they're shared")}</small>
       </button>
       <button onClick={() => onAdd('strays')}>
         <span>🐈‍⬛</span>
-        <b>Strays</b>
-        <small>New faces each day, from accounts your follows like</small>
+        <b>{t('Strays')}</b>
+        <small>{t('New faces each day, from accounts your follows like')}</small>
       </button>
         </>
       )}
 
-      <AddGroup name="Accounts" peek={['Following', 'Favorites', 'Notifications']} unfolded={isOpen('accounts')} onFold={fold('accounts')} />
+      <AddGroup name={t('Accounts')} peek={[t('Following'), t('Favorites'), t('Notifications')]} unfolded={isOpen('accounts')} onFold={fold('accounts')} />
       {isOpen('accounts') && (
         <>
       <button onClick={() => onAdd('following')}>
         <span>👥</span>
-        <b>Following</b>
-        <small>Casts from the accounts you follow, newest first</small>
+        <b>{t('Following')}</b>
+        <small>{t('Casts from the accounts you follow, newest first')}</small>
       </button>
       <button onClick={() => onAdd('favorites')}>
         <span>💛</span>
-        <b>Favorites</b>
-        <small>The 37 accounts you've liked most lately</small>
+        <b>{t('Favorites')}</b>
+        <small>{t("The 37 accounts you've liked most lately")}</small>
       </button>
       <button onClick={() => onAdd('notifications')}>
         <span>🔔</span>
-        <b>Notifications</b>
-        <small>Replies, likes, quotes and follows on your casts</small>
+        <b>{t('Notifications')}</b>
+        <small>{t('Replies, likes, quotes and follows on your casts')}</small>
       </button>
         </>
       )}
 
-      <AddGroup name="Lists" peek={['New list', 'Shared list', ...myLists.map((l) => l.name)]} unfolded={isOpen('lists')} onFold={fold('lists')} />
+      <AddGroup name={t('Lists')} peek={[t('New list'), t('Shared list'), ...myLists.map((l) => l.name)]} unfolded={isOpen('lists')} onFold={fold('lists')} />
       {isOpen('lists') && (
         <>
       <button onClick={() => onAdd('list')}>
         <span>📋</span>
-        <b>New list</b>
-        <small>Casts from accounts you pick, newest first</small>
+        <b>{t('New list')}</b>
+        <small>{t('Casts from accounts you pick, newest first')}</small>
       </button>
       <button onClick={() => setPastingList(!pastingList)} aria-expanded={pastingList}>
         <span>🔗</span>
-        <b>Shared list</b>
-        <small>Paste a list's link, from TabbyCats or any app</small>
+        <b>{t('Shared list')}</b>
+        <small>{t("Paste a list's link, from TabbyCats or any app")}</small>
       </button>
       {pastingList && <ListLink onLink={onLink} />}
       <YourLists lists={myLists} open={openLists} onLink={onLink} />
         </>
       )}
 
-      <AddGroup name="Topics" peek={['Keywords', 'Channel', 'Cats']} unfolded={isOpen('topics')} onFold={fold('topics')} />
+      <AddGroup name={t('Topics')} peek={[t('Keywords'), t('Channel'), t('Cats')]} unfolded={isOpen('topics')} onFold={fold('topics')} />
       {isOpen('topics') && (
         <>
       <button onClick={() => onAdd('keywords')}>
         <span>🔎</span>
-        <b>Keywords</b>
-        <small>Casts with words, #tags or $tickers you pick</small>
+        <b>{t('Keywords')}</b>
+        <small>{t('Casts with words, #tags or $tickers you pick')}</small>
       </button>
       <button onClick={() => setPickingChannel(!pickingChannel)} aria-expanded={pickingChannel}>
         <span>📺</span>
-        <b>Channel</b>
-        <small>Everything posted in a channel, like /memes</small>
+        <b>{t('Channel')}</b>
+        <small>{t('Everything posted in a channel, like /memes')}</small>
       </button>
       {pickingChannel && (
         <ChannelPicker
@@ -296,8 +297,8 @@ function AddColumn({
       )}
       <button onClick={() => onAdd('cats')}>
         <span>🐈</span>
-        <b>Cats</b>
-        <small>Every cast with cats, in words, emoji or photos</small>
+        <b>{t('Cats')}</b>
+        <small>{t('Every cast with cats, in words, emoji or photos')}</small>
       </button>
         </>
       )}
@@ -312,25 +313,25 @@ function Welcome({ onStart }: { onStart: (picks: StarterKey[]) => void }) {
     <div className="welcome">
       <div className="welcome-card">
         <Logo className="welcome-logo" alt="TabbyCats" />
-        <h1>Welcome to TabbyCats</h1>
-        <p className="welcome-lead">Curate multiple feeds on Farcaster &amp; Hypersnap as tabs in a single client, meow!</p>
+        <h1>{t('Welcome to TabbyCats')}</h1>
+        <p className="welcome-lead">{t('Curate multiple feeds on Farcaster & Hypersnap as tabs in a single client, meow!')}</p>
         <div className="welcome-picks" role="group" aria-label="Start with these tabs">
-          <span className="hint">Start with</span>
+          <span className="hint">{t('Start with')}</span>
           {STARTERS.map((s) => (
             <button key={s.key} className={`chip pick${picks.includes(s.key) ? ' on' : ''}`} aria-pressed={picks.includes(s.key)} onClick={() => toggle(s.key)}>
-              {s.label}
+              {s.label.replace(/^(\S+) (.+)$/, (_m, e, w) => `${e} ${t(w)}`)}
             </button>
           ))}
         </div>
         <div className="welcome-actions">
           <button className="btn" disabled={!picks.length} onClick={() => onStart(picks)}>
-            Start prowling
+            {t('Start prowling')}
           </button>
         </div>
         <div className="welcome-notes">
-        <p className="hint">Add, remove and rearrange tabs any time. No herding required.</p>
+        <p className="hint">{t('Add, remove and rearrange tabs any time. No herding required.')}</p>
         <p className="hint">
-          News and updates: @tabbycats on{' '}
+          {t('News and updates: @tabbycats on')}{' '}
           <a href="https://farcaster.xyz/tabbycats" target="_blank" rel="noreferrer noopener">
             Farcaster
           </a>{' '}
@@ -656,7 +657,7 @@ export default function App() {
       const have = latest.current.columns.find((c) => c.onlyVia?.fid === fid);
       if (have) {
         document.getElementById(`col-${have.id}`)?.scrollIntoView({ behavior: 'smooth', inline: 'start', block: 'nearest' });
-        flash(`Already on your board: ${have.name}`);
+        flash(t('Already on your board: {name}', { name: have.name }));
         return;
       }
       setClient({ fid, name, after });
@@ -764,7 +765,7 @@ export default function App() {
       const i = c.after ? cols.findIndex((x) => x.id === c.after) : -1;
       return i < 0 ? [...cols, col] : [...cols.slice(0, i + 1), col, ...cols.slice(i + 1)];
     });
-    flash(`Added "${c.name}" 🐾`);
+    flash(t('Added "{name}" 🐾', { name: c.name }));
   };
   const clientModal = client && <ClientModal client={client} onAdd={(icon) => addClient(client, icon)} onClose={() => setClient(null)} />;
 
@@ -907,14 +908,14 @@ export default function App() {
               add.classList.add('nudge');
             }}
           >
-            ＋ Tab
+            {t('＋ Tab')}
           </button>
           {hasAccount && (
             <Stripes accounts={ALL_NETWORKS.flatMap((n) => (accounts[n]?.signer ? [{ network: n, fid: accounts[n]!.fid, signer: accounts[n]!.signer }] : []))} />
           )}
           {hasAccount && (
             <button className="btn small" onClick={() => setComposing({})}>
-              ＋ Cast
+              {t('＋ Cast')}
             </button>
           )}
           {ALL_NETWORKS.filter((n) => accounts[n]).map((n) => (
@@ -942,17 +943,17 @@ export default function App() {
           ))}
           {ALL_NETWORKS.some((n) => !accounts[n]) && (
             <button className={hasAccount ? 'btn-quiet small' : 'btn small'} onClick={() => setSigningIn('choose', '', 'topbar')}>
-              {hasAccount ? '+ Sign in' : 'Sign in'}
+              {hasAccount ? t('+ Sign in') : t('Sign in')}
             </button>
           )}
           {/* only once you've muted someone: an empty "Muted (0)" is just clutter */}
           {state.muted.length > 0 && (
             <button className="btn-quiet small" onClick={() => setShowMuted(!showMuted)} aria-expanded={showMuted}>
-              Muted ({state.muted.length})
+              {t('Muted ({n})', { n: state.muted.length })}
             </button>
           )}
           <button className="follow-link" onClick={() => setShowAbout(true)}>
-            About
+            {t('About')}
           </button>
         </div>
       </header>

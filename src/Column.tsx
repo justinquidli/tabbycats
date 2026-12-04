@@ -1,4 +1,5 @@
 import { Fragment, type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
+import { t } from './i18n';
 import { TipButton } from './treat';
 import { type Cast, type Network, getCast, getCastsByChannel, searchCasts, getCastsByFid, getFollowing, getMostLiked, getProfile, resolveHandle, searchAccounts } from './api';
 import { CastBoundary, CastCard, findCast, useProfile } from './CastCard';
@@ -368,13 +369,17 @@ export function OnlyWords({ col, onChange }: { col: Column; onChange: (patch: Pa
   );
 }
 
+// Tabs keep the name they were given; ours (unrenamed) show in your language
+const DEFAULT_NAMES: Partial<Record<Column['kind'], string>> = { all: 'Straight from Tap', cats: 'Cats', following: 'Following', favorites: 'Favorites', notifications: 'Notifications', strays: 'Strays' };
+const shownName = (col: Column) => (col.name && col.name === DEFAULT_NAMES[col.kind] ? t(col.name) : col.name);
+
 export function EmojiField({ value, onChange }: { value: string; onChange: (v: string) => void }) {
   return (
     <div className="field">
-      <label>Icon</label>
+      <label>{t('Icon')}</label>
       <div className="emoji-row">
         <input className="emoji-input" value={value} maxLength={8} onChange={(e) => onChange(e.target.value)} aria-label="Tab icon" />
-        <span className="hint">Type any emoji, or pick one:</span>
+        <span className="hint">{t('Type any emoji, or pick one:')}</span>
       </div>
       <div className="emoji-grid">
         {EMOJI.map((e) => (
@@ -654,7 +659,7 @@ function Credit({ by, col, onChange }: { by: NonNullable<Column['by']>; col: Col
     );
   return (
     <div className="col-credit">
-      <span>🐾 Paw-picked by</span>
+      <span>{t('🐾 Paw-picked by')}</span>
       <ProfileHover network={by.network} fid={by.fid}>
         <span className="credit-name">{label}</span>
       </ProfileHover>
@@ -662,11 +667,11 @@ function Credit({ by, col, onChange }: { by: NonNullable<Column['by']>; col: Col
       {/* Synced or a copy, at a glance */}
       {(col.live && !col.live.token) || col.remote ? (
         <span className="credit-kind" title="Synced: the curator's changes show up here on their own">
-          · 🔄 Synced
+          {t('· 🔄 Synced')}
         </span>
       ) : col.from ? (
         <span className="credit-kind" title="Your own copy: the curator's later changes don't reach it">
-          · Your copy
+          {t('· Your copy')}
         </span>
       ) : null}
       <TipButton className="credit-tip" fid={by.fid} />
@@ -738,7 +743,7 @@ function QuietLine({ newest }: { newest: number }) {
   const ago = m < 60 ? `${m}m` : m < 48 * 60 ? `${Math.floor(m / 60)}h` : `${Math.floor(m / 1440)}d`;
   return (
     <div className="quiet-line" role="status">
-      <span className="live-dot" /> Live · last new cast {ago} ago
+      <span className="live-dot" /> {t('Live · last new cast {ago} ago', { ago })}
     </div>
   );
 }
@@ -1085,7 +1090,7 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
   } else if (col.onlyVia && fh.status === 'live' && !live.length) {
     notice = (
       <div className="empty">
-        <p>Live. New casts posted from {col.onlyVia.name} show up here as they land.</p>
+        <p>{t('Live. New casts posted from {name} show up here as they land.', { name: col.onlyVia.name })}</p>
       </div>
     );
   } else if (col.kind === 'all' && fh.status === 'error') {
@@ -1096,7 +1101,7 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
     <section className={preview ? 'column column-preview' : 'column'} id={preview ? undefined : `col-${col.id}`} ref={section}>
       <header className="col-head">
         {!preview && (
-        <button className="col-move" title="Move left" aria-label="Move tab left" disabled={index === 0} onClick={() => onMove(-1)}>
+        <button className="col-move" title={t('Move tab left')} aria-label={t('Move tab left')} disabled={index === 0} onClick={() => onMove(-1)}>
           ‹
         </button>
         )}
@@ -1110,7 +1115,7 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
           <span className="col-emoji">{col.emoji || '📋'}</span>
         )}
         <h2 title={col.name} onClick={toTop} className="col-name">
-          {col.name || 'Untitled'}
+          {shownName(col) || 'Untitled'}
         </h2>
         {/* The tab's networks as small icons (⛩️ Farcaster, 🫰 Hypersnap), so the name keeps the room */}
         <span className="net-icons" title={`${source === 'combined' ? 'Farcaster & Hypersnap' : SOURCES[source].label}: ${SOURCES[source].about}`}>
@@ -1163,11 +1168,11 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
                   )}
                 </div>
               )}
-              <button title="Edit tab" aria-label="Edit tab" className={editing ? 'on' : ''} onClick={() => setEditing(!editing)}>
+              <button title={t('Edit tab')} aria-label={t('Edit tab')} className={editing ? 'on' : ''} onClick={() => setEditing(!editing)}>
                 ⚙
               </button>
             </div>
-            <button className="col-move" title="Move right" aria-label="Move tab right" disabled={index === count - 1} onClick={() => onMove(1)}>
+            <button className="col-move" title={t('Move tab right')} aria-label={t('Move tab right')} disabled={index === count - 1} onClick={() => onMove(1)}>
               ›
             </button>
           </>
@@ -1177,7 +1182,7 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
       {col.by && !preview && <Credit by={col.by} col={col} onChange={onChange} />}
       {col.onlyVia && !preview && (
         <div className="col-credit">
-          <span>📱 Casts posted from</span>
+          <span>{t('📱 Casts posted from')}</span>
           <ProfileHover network={appAccount(col.onlyVia.fid) >= 2 ** 32 ? 'hypersnap' : 'farcaster'} fid={appAccount(col.onlyVia.fid)}>
             <span className="credit-name">{col.onlyVia.name}</span>
           </ProfileHover>
@@ -1201,7 +1206,7 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
           ) : (
             <>
               <div className="field">
-                <label>Name</label>
+                <label>{t('Name')}</label>
                 <input value={col.name} onChange={(e) => onChange({ name: e.target.value })} aria-label="Tab name" />
               </div>
               <EmojiField value={col.emoji} onChange={(emoji) => onChange({ emoji, icon: undefined })} /> {/* picking an emoji replaces a picture icon */}
@@ -1264,11 +1269,11 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
           )}
           <label className="check">
             <input type="checkbox" checked={!!col.hideReplies} onChange={(e) => onChange({ hideReplies: e.target.checked })} />
-            Hide replies
+            {t('Hide replies')}
           </label>
           {col.kind !== 'notifications' && (
             <div className="field via-field">
-              <label>Languages</label>
+              <label>{t('Languages')}</label>
               <div className="via-chips">
                 {LANGS.map((l) => {
                   const on = !!col.langs?.includes(l.id);
@@ -1288,12 +1293,12 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
                   );
                 })}
               </div>
-              <p className="hint">{col.langs?.length ? 'Only casts in the languages you picked. Tap again to remove one.' : 'Every language. Pick one or more to show only those.'}</p>
+              <p className="hint">{col.langs?.length ? t('Only casts in the languages you picked. Tap again to remove one.') : t('Every language. Pick one or more to show only those.')}</p>
             </div>
           )}
           {appsSeen.length > 0 && (
             <div className="field via-field">
-              <label>Show casts from</label>
+              <label>{t('Show casts from')}</label>
               <div className="via-chips">
                 {appsSeen.map((a) => {
                   const off = hideVia.some((h) => h.fid === a.fid);
@@ -1310,15 +1315,15 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
                   );
                 })}
               </div>
-              <p className="hint">Tap an app to {hideVia.length ? 'hide or bring back' : 'hide'} its casts in this tab.</p>
+              <p className="hint">{hideVia.length ? t('Tap an app to hide or bring back its casts in this tab.') : t('Tap an app to hide its casts in this tab.')}</p>
             </div>
           )}
           {!following && <div className="field">
-            <label>Show</label>
+            <label>{t('Show')}</label>
             <div className="switch small source-switch" role="radiogroup" aria-label="Which casts">
               {(['combined', 'farcaster', 'hypersnap'] as Source[]).map((s) => (
                 <button key={s} role="radio" aria-checked={s === source} className={s === source ? 'on' : ''} title={SOURCES[s].about} onClick={() => onChange({ source: s })}>
-                  {SOURCES[s].label}
+                  {t(SOURCES[s].label)}
                 </button>
               ))}
             </div>
@@ -1378,10 +1383,10 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
                 if (confirm(`Remove the "${col.name}" tab?`)) onRemove();
               }}
             >
-              Remove
+              {t('Remove')}
             </button>
             <button className="btn" onClick={() => setEditing(false)}>
-              Done
+              {t('Done')}
             </button>
           </div>
         </div>
@@ -1395,12 +1400,12 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
 
       {waiting > 0 ? (
         <button className="new-pill" onClick={catchUp}>
-          ↑ {waiting} new {waiting === 1 ? 'cast' : 'casts'}
+          {waiting === 1 ? t('↑ 1 new cast') : t('↑ {n} new casts', { n: waiting })}
         </button>
       ) : (
         far && (
           <button className="new-pill top-pill" onClick={toTop}>
-            ↑ Top
+            {t('↑ Top')}
           </button>
         )
       )}
@@ -1417,7 +1422,7 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
         {notice}
         {!notice && col.kind !== 'links' && col.kind !== 'notifications' && fh.status === 'live' && live.length > 0 && <QuietLine newest={live[0].ts} />}
         {!notice && shown.length === 0 && (
-          <div className="empty">{col.kind === 'keywords' && !loading ? `Watching for ${describeWords(col.words ?? [])}. Matching casts show up here as they're posted.` : loading || checking ? 'Pouncing on the latest casts…' : source === 'hypersnap' ? 'Quiet as a cat nap. Nobody has posted from a Hypersnap app in this window yet.' : 'Quiet as a cat nap. No casts yet.'}</div>
+          <div className="empty">{col.kind === 'keywords' && !loading ? `Watching for ${describeWords(col.words ?? [])}. Matching casts show up here as they're posted.` : loading || checking ? t('Pouncing on the latest casts…') : source === 'hypersnap' ? 'Quiet as a cat nap. Nobody has posted from a Hypersnap app in this window yet.' : 'Quiet as a cat nap. No casts yet.'}</div>
         )}
         {shown.slice(0, limit).map((c, i, all) => {
           // Linkcast: label where new links end and the day's ranking begins
@@ -1470,7 +1475,7 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
           <div className="note">Older casts are from /cats, /catwalk and Hypersnap's search. Casts anywhere that mention cats (cat, kitten, meow, 🐈 and friends) or have a cat in a photo show up here as they're posted.</div>
         )}
         {shown.length > 0 && shown.length <= limit && col.kind === 'all' && (
-          <div className="note">That's everything since you curled up here, plus the 30 minutes before.</div>
+          <div className="note">{t("That's everything since you curled up here, plus the 30 minutes before.")}</div>
         )}
       </div>
     </section>

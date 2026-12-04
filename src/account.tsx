@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useRef, useState } from 'react';
+import { t } from './i18n';
 import { type Cast, NETWORKS, type Network, getCast, getProfile, keyActive } from './api';
 import { FIRST_NATIVE_FID } from './sources';
 import { CAST_LIMIT, type SignAs, canChooseSigner, castEmbeds, getSignAs, postCast, setSignAs, targetsFor, writerFor } from './write';
@@ -613,7 +614,7 @@ export function Composer({
             }
             if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) send();
           }}
-          placeholder={parent ? 'Write your reply…' : quote ? 'Add your take…' : 'What has your whiskers twitching?'}
+          placeholder={parent ? t('Write your reply…') : quote ? t('Add your take…') : t('What has your whiskers twitching?')}
           rows={5}
           aria-autocomplete="list"
         />
@@ -805,7 +806,7 @@ export function Composer({
         )}
         {error && <span className="error">{error}</span>}
         <button className="btn" disabled={!canSend} onClick={send}>
-          {busy ? 'Sending…' : uploading ? 'Uploading…' : parent ? 'Reply' : 'Cast'}
+          {busy ? t('Sending…') : uploading ? t('Uploading…') : parent ? t('Reply') : t('Cast')}
         </button>
       </div>
       {everywhere ? (

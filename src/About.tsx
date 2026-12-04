@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { chosenLocale, setLocale, t } from './i18n';
 import { makeBoardLink } from './board';
 import type { AppState } from './store';
 import { HYPERSNAP_NODES, NETWORKS, type Network, switchHypersnapNode } from './api';
@@ -132,6 +133,24 @@ export function AboutModal({ state, onClose }: { state: AppState; onClose: () =>
             </section>
 
             <MoveBoard state={state} />
+
+            <section className="about-section">
+              <h3>{t('Language')}</h3>
+              <div className="switch small source-switch lang-switch" role="radiogroup" aria-label={t('Language')}>
+                {(
+                  [
+                    ['auto', t('Follow my browser')],
+                    ['en', 'English'],
+                    ['ja', '日本語'],
+                    ['ko', '한국어'],
+                  ] as const
+                ).map(([l, label]) => (
+                  <button key={l} role="radio" aria-checked={chosenLocale() === l} className={chosenLocale() === l ? 'on' : ''} onClick={() => chosenLocale() !== l && setLocale(l)}>
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </section>
 
             <section className="about-section">
               <h3>Follow along</h3>

@@ -1,4 +1,5 @@
 import { Component, type ReactNode, type RefObject, createContext, forwardRef, memo, useContext, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
+import { t } from './i18n';
 import { SHORTCODE, ipfsRetry, isStickerUrl, openStickerPack, packShareLink, stickerPackOf, useKnownStickers, useSharedPack } from './stickers';
 import { ThankButton, TipButton } from './treat';
 import { CASHTAG, HASHTAG, openHashtag } from './keywords';
@@ -464,7 +465,7 @@ function Video({ url }: { url: string }) {
           setBig({ at: 0 });
         }}
       >
-        <span aria-hidden="true">▶</span> Play video
+        <span aria-hidden="true">▶</span> {t('Play video')}
       </button>
     );
   }
@@ -472,7 +473,7 @@ function Video({ url }: { url: string }) {
     <div className="embed-video-wrap" onClick={(e) => e.stopPropagation()}>
       {big ? (
         <div className="embed-video-start">
-          <span aria-hidden="true">⤢</span> Playing in the bigger view
+          <span aria-hidden="true">⤢</span> {t('Playing in the bigger view')}
         </div>
       ) : (
         <Player
@@ -496,7 +497,7 @@ function Video({ url }: { url: string }) {
         <button
           className="embed-video-big"
           title="Bigger"
-          aria-label="Watch bigger"
+          aria-label={t('Watch bigger')}
           onClick={() => {
             const v = inline.current;
             const at = v?.currentTime ?? 0;
@@ -682,9 +683,10 @@ function OriginNow({ cast }: { cast: Cast }) {
   const origin = useOrigin(cast);
   const app = useVia(cast, true);
   if (!origin && !app?.name) return null;
-  const where = origin ? `Posted on ${NETWORKS[origin].label}` : 'Posted';
+  const where = origin ? t('Posted on {net}', { net: NETWORKS[origin].label }) : 'Posted';
+  const title = app?.name && origin ? t('Posted on {net} from {app}. Tap {app} for a tab of its casts.', { net: NETWORKS[origin].label, app: app.name }) : where;
   return (
-    <span className="origin" title={app?.name ? `${where} from ${app.name}. Tap ${app.name} for a tab of its casts.` : where}>
+    <span className="origin" title={title}>
       {origin && (
         <span className="origin-net" role="img" aria-label={NETWORKS[origin].label}>
           {NET_ICON[origin]}
@@ -853,7 +855,7 @@ function ReplyTo({ cast }: { cast: Cast }) {
   // A reply to your own cast says so ("replying to you"): you know what you said, so it stays folded
   const { accounts } = useWrite();
   const toYou = Object.values(accounts).some((a) => a?.fid === cast.parent!.fid);
-  const who = toYou ? 'you' : `@${p?.username ?? '…'}`;
+  const who = toYou ? t('you') : `@${p?.username ?? '…'}`;
   const [chain, setChain] = useState<Cast[] | null>(null); // nearest first
   const [busy, setBusy] = useState(false);
   const [gone, setGone] = useState(false);
@@ -869,7 +871,7 @@ function ReplyTo({ cast }: { cast: Cast }) {
     <div className="reply-to">
       {chain === null ? (
         <button className="reply-to-toggle" onClick={() => climb(cast.parent!)} title="Show the cast this replies to">
-          ↳ replying to {who} {busy ? '…' : '▾'}
+          {t('↳ replying to {who}', { who })} {busy ? '…' : '▾'}
         </button>
       ) : (
         <>
@@ -884,7 +886,7 @@ function ReplyTo({ cast }: { cast: Cast }) {
             ))}
           </div>
           <button className="reply-to-toggle" onClick={() => setChain(null)}>
-            ↳ replying to {who} ▴
+            {t('↳ replying to {who}', { who })} ▴
           </button>
           <button className="reply-to-toggle reply-to-thread" onClick={() => openThread(cast)}>
             Read the whole thread →
@@ -1123,30 +1125,30 @@ function CastCardBody({ cast, onMute, linkcast, inThread, branch, cardRef }: Cas
         {/* signed out: these open sign-in for this cast's network */}
         {(
           <div className="cast-write">
-            <button onClick={() => write.compose(cast)} title="Reply">
-              <span className="ico">💬{num(counts?.replies)}</span> Reply
+            <button onClick={() => write.compose(cast)} title={t('Reply')}>
+              <span className="ico">💬{num(counts?.replies)}</span> {t('Reply')}
             </button>
             <span className="recast-wrap">
-              <button className={recasted ? 'on' : recastMenu ? 'open' : ''} onClick={() => setRecastMenu(!recastMenu)} title="Recast or quote" aria-expanded={recastMenu}>
-                <span className="ico">🔁{num(counts && counts.recasts + plus('recast'))}</span> {recasted ? 'Recasted' : 'Recast'}
+              <button className={recasted ? 'on' : recastMenu ? 'open' : ''} onClick={() => setRecastMenu(!recastMenu)} title={t('Recast or quote')} aria-expanded={recastMenu}>
+                <span className="ico">🔁{num(counts && counts.recasts + plus('recast'))}</span> {recasted ? t('Recasted') : t('Recast')}
               </button>
               {recastMenu && (
                 <span className="recast-menu" role="menu">
                   <button role="menuitem" disabled={recasted} onClick={() => (setRecastMenu(false), doReact('recast'))}>
-                    🔁 {recasted ? 'Recasted' : 'Recast'}
+                    🔁 {recasted ? t('Recasted') : t('Recast')}
                   </button>
                   <button role="menuitem" onClick={() => (setRecastMenu(false), write.quote(cast))}>
-                    💬 Quote
+                    💬 {t('Quote')}
                   </button>
                 </span>
               )}
             </span>
-            <button className={liked ? 'on' : ''} onClick={() => doReact('like')} title="Like">
+            <button className={liked ? 'on' : ''} onClick={() => doReact('like')} title={t('Like')}>
               <span className="ico">
                 {liked ? '❤️' : '🤍'}
                 {num(counts && counts.likes + plus('like'))}
               </span>{' '}
-              {liked ? 'Liked' : 'Like'}
+              {liked ? t('Liked') : t('Like')}
             </button>
             {Object.values(write.accounts).some((a) => a?.fid === cast.fid) ? <ThankButton cast={cast} /> : <TipButton fid={cast.fid} cast={cast} />}
             <span className="more-wrap">

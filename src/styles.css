@@ -4449,6 +4449,8 @@ html.black-cat article {
 /* Counts beside Reply, Recast and Like */
 .cast-write .count { margin-left: 3px; font-weight: 500; opacity: 0.75; font-variant-numeric: tabular-nums; }
 .cast-write .ico { white-space: nowrap; }
+/* Japanese and Korean labels stay whole (返信, not 返 / 信), like English words do */
+.cast-write button, .add-column > button, .col-credit, .new-pill { word-break: keep-all; }
 .tv-branch { display: block; margin: 6px 0 0 2px; font-size: 13px; font-weight: 600; color: var(--burnt-orange); }
 .list-link { margin: -2px 0 8px; } .list-link .error { margin: 6px 0 0; font-size: 13px; }
 /* X posts, drawn like a post */
@@ -4570,4 +4572,8 @@ html.black-cat article {
   font-size: 15px;
   cursor: pointer;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+}
+
+.lang-switch {
+  flex-wrap: wrap;
 }
