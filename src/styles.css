@@ -4624,8 +4624,6 @@ html.black-cat article {
 .nf-form,
 .nf-body,
 .col-settings,
-.sticker-body,
-.gif-scroll,
 .thank-list,
 .tip-portfolio {
   scrollbar-gutter: stable both-edges;
@@ -4660,4 +4658,51 @@ html.black-cat article {
 }
 .composer-pop.below {
   top: calc(100% + 8px);
+}
+
+/* The floating composer panel: one frame, never two scrollbars. The panel itself doesn't scroll;
+   only each picker's own list does, between its fixed top (search, tabs) and bottom (More, credit). */
+.composer-pop {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.composer-pop > .gif-picker,
+.composer-pop > .sticker-picker,
+.composer-pop > .emoji-picker-wrap,
+.composer-pop > .composer-channels {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  border: 0;
+  border-radius: 12px;
+}
+.composer-pop .gif-scroll,
+.composer-pop .sticker-body,
+.composer-pop .channel-picker ul {
+  flex: 1;
+  min-height: 0;
+  max-height: none;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+.composer-pop .channel-picker {
+  flex: 1;
+  min-height: 0;
+}
+.composer-pop .gif-foot,
+.composer-pop .sticker-tabs {
+  flex-shrink: 0;
+}
+/* Emoji in the panel: no inner box; the hint lines up with the emoji, like the GIF footer. */
+.composer-pop .emoji-picker {
+  border: 0;
+  border-radius: 0;
+  padding: 8px;
+}
+.composer-pop .emoji-more {
+  margin: 0 !important;
+  padding: 0 14px 10px;
 }

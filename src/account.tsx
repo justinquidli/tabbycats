@@ -472,6 +472,14 @@ export function Composer({
   const [stickerOpen, setStickerOpen] = useState(false);
   const [channel, setChannel] = useState<Channel>(); // new casts only: replies stay in their thread
   const [channelOpen, setChannelOpen] = useState(false);
+  // One picker at a time: opening one closes the others; tapping the open one closes it
+  const togglePanel = (which: 'emoji' | 'gif' | 'sticker' | 'channel') => {
+    const isOpen = { emoji: emojiOpen, gif: gifOpen, sticker: stickerOpen, channel: channelOpen }[which];
+    setEmojiOpen(which === 'emoji' && !isOpen);
+    setGifOpen(which === 'gif' && !isOpen);
+    setStickerOpen(which === 'sticker' && !isOpen);
+    setChannelOpen(which === 'channel' && !isOpen);
+  };
   // Where the emoji / GIF / sticker / channel panel fits: above the buttons if there's room under the
   // window's title, otherwise below them (over the page), never resizing the window
   const footRef = useRef<HTMLDivElement>(null);
@@ -756,8 +764,7 @@ export function Composer({
           aria-expanded={emojiOpen}
           onMouseDown={(e) => e.preventDefault()}
           onClick={() => {
-            setEmojiOpen(!emojiOpen);
-            setGifOpen(false);
+            togglePanel('emoji');
           }}
         >
           😺
@@ -778,10 +785,7 @@ export function Composer({
           aria-expanded={gifOpen}
           disabled={photos.length >= MAX_PHOTOS}
           onClick={() => {
-            setGifOpen(!gifOpen);
-            setEmojiOpen(false);
-            setChannelOpen(false);
-            setStickerOpen(false);
+            togglePanel('gif');
           }}
         >
           GIF
@@ -793,10 +797,7 @@ export function Composer({
           aria-expanded={stickerOpen}
           disabled={photos.length >= MAX_PHOTOS}
           onClick={() => {
-            setStickerOpen(!stickerOpen);
-            setGifOpen(false);
-            setEmojiOpen(false);
-            setChannelOpen(false);
+            togglePanel('sticker');
           }}
         >
           {t('Sticker')}
@@ -808,10 +809,7 @@ export function Composer({
             aria-label={t('Cast in a channel')}
             aria-expanded={channelOpen}
             onClick={() => {
-              setChannelOpen(!channelOpen);
-              setGifOpen(false);
-              setStickerOpen(false);
-              setEmojiOpen(false);
+              togglePanel('channel');
             }}
           >
             {t('Channel')}
