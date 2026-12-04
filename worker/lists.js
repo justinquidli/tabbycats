@@ -104,6 +104,34 @@ async function fetchCapped(href) {
   throw new Error("Couldn't reach that link");
 }
 
+// Is this list signed by its curator? Steps 1-3 above, on the list exactly as published.
+// Returns the network whose key signed it ('farcaster' or 'hypersnap'), or null.
+async function checkProof(l) {
+  const p = l?.proof;
+  const fid = Number(l?.curator?.fid);
+  if (!p || (p.alg !== undefined && p.alg !== 'ed25519') || !Number.isSafeInteger(fid) || Number(p.fid) !== fid) return null;
+  const signer = String(p.signer ?? '').toLowerCase();
+  const sig = String(p.signature ?? '');
+  if (!/^0x[0-9a-f]{64}$/.test(signer) || !/^0x[0-9a-f]{128}$/i.test(sig) || typeof p.signedAt !== 'string') return null;
+  try {
+    const hash = await sha256hex(canonical(l));
+    if (p.contentHash !== `sha256:${hash}`) return null;
+    if (!ed25519.verify(hexBytes(sig), new TextEncoder().encode(PROOF_MESSAGE(fid, hash, p.signedAt)), hexBytes(signer), { zip215: false })) return null;
+    return (await keyStillActive(fid, signer)) || null;
+  } catch {
+    return null;
+  }
+}
+// Whether a key belongs to an account changes rarely: remember the answer for 10 minutes
+async function keyStillActive(fid, signer) {
+  const cacheKey = new Request(`https://tabbycats.party/__keyon/${fid}/${signer}`);
+  const hit = await caches.default.match(cacheKey).catch(() => null);
+  if (hit) return (await hit.text()) || false;
+  const on = await keyActive(fid, signer);
+  await caches.default.put(cacheKey, new Response(on || '', { headers: { 'cache-control': 'max-age=600' } })).catch(() => {});
+  return on;
+}
+
 // Only the fields a list needs, with sane sizes
 function cleanList(d) {
   if (d?.format !== 'caster-list' || d?.version !== 1) throw new Error("That link isn't a list");
@@ -141,7 +169,7 @@ export async function importList(env, raw, asIs = false) {
       const stored = await env.FEEDS.get(own[1]);
       if (!stored) return reply({ error: "That list isn't available anymore" }, 404);
       const portable = await toPortable(own[1], JSON.parse(stored), await readProof(env, own[1]));
-      return reply(asIs ? portable : { source: raw, ...cleanList(portable) });
+      return reply(asIs ? portable : { source: raw, ...cleanList(portable), ...(portable.verified ? { verified: true, keyOn: portable.proof.keyOn ?? 'yes' } : {}) });
     }
     let got = await fetchCapped(raw);
     if (!/json/i.test(got.type) && /<html|<head|<link/i.test(got.body)) {
@@ -153,7 +181,10 @@ export async function importList(env, raw, asIs = false) {
     }
     const published = JSON.parse(got.body);
     const clean = cleanList(published); // (throws if it isn't a list)
-    return reply(asIs ? published : { source: raw, ...clean });
+    if (asIs) return reply(published);
+    // Another app's list: check its curator's signature the same way we check our own (a ✓ means it held)
+    const keyOn = await checkProof(published);
+    return reply({ source: raw, ...clean, ...(keyOn ? { verified: true, keyOn } : {}) });
   } catch (e) {
     return reply({ error: e instanceof SyntaxError ? "That link isn't a list" : (e.message ?? "Couldn't read that list") }, 400);
   }
@@ -217,10 +248,66 @@ export async function claimList(request, env) {
 export async function listsBy(env, fid) {
   const headers = { 'content-type': 'application/json', 'access-control-allow-origin': '*', 'cache-control': 'no-cache' }; // always current (a new share shows at once)
   if (!Number.isSafeInteger(fid) || fid <= 0) return new Response(JSON.stringify({ error: 'Add ?curator=<fid>' }), { status: 400, headers });
-  const ids = JSON.parse((await env.FEEDS.get(byKey(fid))) ?? '[]');
-  const found = (await Promise.all(ids.map(async (id) => [id, JSON.parse((await env.FEEDS.get(id)) ?? 'null')])))
-    .filter(([, f]) => f);
   // Only lists whose current contents carry the curator's proof
-  const lists = (await Promise.all(found.map(async ([id, f]) => toPortable(id, f, await readProof(env, id))))).filter((l) => l.verified && l.curator?.fid === fid);
-  return new Response(JSON.stringify({ curator: fid, lists }), { headers });
+  return new Response(JSON.stringify({ curator: fid, lists: await ourListsBy(env, fid) }), { headers });
+}
+
+// ── Your lists, from every app ──
+// Apps that publish lists by curator at /.well-known/caster-lists?curator=<fid> (see docs/caster-list.md).
+// TabbyCats asks each, keeps only lists that really are that account's (signed by them), and merges copies.
+const LIST_APPS = ['https://quilcast.com', 'https://vibeshift.onchain.cooking'];
+
+async function ourListsBy(env, fid) {
+  const ids = JSON.parse((await env.FEEDS.get(byKey(fid))) ?? '[]');
+  const found = (await Promise.all(ids.map(async (id) => [id, JSON.parse((await env.FEEDS.get(id)) ?? 'null')]))).filter(([, f]) => f);
+  return (await Promise.all(found.map(async ([id, f]) => toPortable(id, f, await readProof(env, id))))).filter((l) => l.verified && l.curator?.fid === fid);
+}
+
+/** GET /api/lists/mine?fid=<fid>[,<fid>]: lists these accounts curate, in TabbyCats and the other apps above */
+export async function listsMine(env, raw) {
+  const fids = [...new Set(String(raw ?? '').split(',').map(Number).filter((x) => Number.isSafeInteger(x) && x > 0))].slice(0, 2);
+  const headers = { 'content-type': 'application/json', 'cache-control': 'no-store' };
+  if (!fids.length) return new Response(JSON.stringify({ error: 'Add ?fid=' }), { status: 400, headers });
+  const cacheKey = new Request(`https://tabbycats.party/__listsmine/${fids.join(',')}`);
+  const hit = await caches.default.match(cacheKey).catch(() => null);
+  const elsewhere = hit
+    ? await hit.json()
+    : (
+        await Promise.all(
+          fids.flatMap((fid) =>
+            LIST_APPS.map(async (app) => {
+              try {
+                const got = await fetchCapped(`${app}/.well-known/caster-lists?curator=${fid}`);
+                const lists = JSON.parse(got.body)?.lists;
+                if (!Array.isArray(lists)) return [];
+                const ok = await Promise.all(
+                  lists.slice(0, 50).map(async (l) => {
+                    try {
+                      cleanList(l);
+                    } catch {
+                      return null;
+                    }
+                    if (Number(l.curator?.fid) !== fid || typeof l.url !== 'string' || !/^https:\/\//.test(l.url)) return null;
+                    return (await checkProof(l)) ? l : null; // only lists signed by this account
+                  }),
+                );
+                return ok.filter(Boolean).map((l) => ({ ...l, app: new URL(app).hostname }));
+              } catch {
+                return [];
+              }
+            }),
+          ),
+        )
+      ).flat();
+  if (!hit) await caches.default.put(cacheKey, new Response(JSON.stringify(elsewhere), { headers: { 'cache-control': 'max-age=300' } })).catch(() => {});
+  const ours = (await Promise.all(fids.map((fid) => ourListsBy(env, fid)))).flat().map((l) => ({ ...l, app: 'tabbycats.party' }));
+  // One entry per list (the same list can be mirrored in several apps): its highest revision
+  const byId = new Map();
+  for (const l of [...ours, ...elsewhere]) {
+    const k = l.id ?? l.url;
+    const had = byId.get(k);
+    if (!had || (l.revision ?? 0) > (had.revision ?? 0)) byId.set(k, l);
+  }
+  const lists = [...byId.values()].map((l) => ({ name: l.name, emoji: l.emoji ?? '📋', description: l.description ?? '', network: l.network, size: l.accounts?.length || l.words?.length || 0, words: !l.accounts?.length, url: l.url, app: l.app, id: l.id ?? null }));
+  return new Response(JSON.stringify({ lists }), { headers });
 }

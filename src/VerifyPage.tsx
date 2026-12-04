@@ -1,6 +1,7 @@
 // tabbycats.party/verify?list=<any list link>: checks a caster-list's proof in your own browser, step by
 // step, with links to the raw data. The same three checks the README describes, so anyone can redo them.
 import { useEffect, useState } from 'react';
+import { getProfile } from './api';
 
 type Step = { ok: boolean | null; title: string; detail: string; link?: { href: string; label: string } };
 const README = 'https://github.com/justinquidli/tabbycats#portable-lists-for-any-app';
@@ -68,6 +69,21 @@ export default function VerifyPage() {
   const [link, setLink] = useState(given);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const [list, setList] = useState<any>(null);
+  // Some apps' lists name the curator by fid only: look up their username to show
+  const [looked, setLooked] = useState<string | null>(null);
+  const cur = list?.curator;
+  useEffect(() => {
+    setLooked(null);
+    if (!cur?.fid || cur.username) return;
+    let live = true;
+    getProfile(cur.network === 'hypersnap' ? 'hypersnap' : 'farcaster', Number(cur.fid))
+      .then((p) => live && setLooked(p.username ?? null))
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [cur?.fid, cur?.username, cur?.network]);
+  const curatorName = cur ? (cur.username ?? looked ? `@${cur.username ?? looked}` : `fid ${cur.fid}`) : '';
   const [steps, setSteps] = useState<Step[] | null>(null);
   const [error, setError] = useState('');
   const run = async (href: string) => {
@@ -117,7 +133,7 @@ export default function VerifyPage() {
             {list.emoji} {list.name}
           </h2>
           <p className="hint">
-            {list.accounts?.length ?? 0} accounts{list.revision ? ` · revision ${list.revision}` : ''}{list.curator ? ` · by @${list.curator.username ?? `fid ${list.curator.fid}`}` : ''}
+            {list.accounts?.length ?? 0} accounts{list.revision ? ` · revision ${list.revision}` : ''}{list.curator ? ` · by ${curatorName}` : ''}
             {list.proof?.keyOn ? ` · signed with a ${list.proof.keyOn === 'farcaster' ? '⛩️ Farcaster' : '🫰 Hypersnap'} key` : ''}
           </p>
           {all !== null && <p className={all ? 'verify-verdict ok' : 'verify-verdict no'}>{all ? '✓ Verified: signed by its curator, unchanged since' : '✗ Not verified'}</p>}

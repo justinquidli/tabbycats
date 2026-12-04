@@ -140,6 +140,19 @@ GET https://tabbycats.party/api/lists?curator=<fid>
 
 Only lists the account shared, signed and chose to show are listed (in their current, signed version); tabs you never shared stay in your browser.
 
+**Every app, the same address.** So your lists follow you whichever app you made them in, any app that hosts lists can answer at one well-known path on its own domain:
+
+```
+GET https://<app>/.well-known/caster-lists?curator=<fid>
+→ { "curator": 8004, "lists": [ { "format": "caster-list", "url": "https://<app>/…", "proof": { … }, … }, … ] }
+```
+
+- Each list in full, as at its own link, including `url` (its link) and `proof`.
+- Only lists that account curates and chose to show; open to any site (`Access-Control-Allow-Origin: *`).
+- An empty `lists` (or a 404) means none.
+
+Apps reading it should keep only lists whose proof checks out for that fid (steps 1–3 below), so no app can put lists under someone else's name, and treat the same `id` from two apps as one list (the higher `revision` wins). TabbyCats answers at `tabbycats.party/.well-known/caster-lists` (the same as `/api/lists`), and when you sign in it asks the other apps that host lists, then shows yours under **Your lists** in Create a new tab, one tap to add.
+
 **Check it yourself (no need to trust TabbyCats).** The quick way: [tabbycats.party/verify](https://tabbycats.party/verify) runs the three checks below in your browser, against the public Farcaster and Hypersnap records, for any list link (in TabbyCats, tap the ✓ next to a curator). The thorough way is to do them yourself. A verified list carries its curator's signature over its contents:
 
 ```

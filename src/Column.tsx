@@ -657,7 +657,7 @@ function Credit({ by, col, onChange }: { by: NonNullable<Column['by']>; col: Col
       <ProfileHover network={by.network} fid={by.fid}>
         <span className="credit-name">{label}</span>
       </ProfileHover>
-      <Signed id={col.live?.id} by={by} label={label} />
+      <Signed id={col.live?.id} remote={col.remote} by={by} label={label} />
       {/* Synced or a copy, at a glance */}
       {(col.live && !col.live.token) || col.remote ? (
         <span className="credit-kind" title="Synced: the curator's changes show up here on their own">
@@ -675,15 +675,21 @@ function Credit({ by, col, onChange }: { by: NonNullable<Column['by']>; col: Col
 
 // ✓ next to the curator when the list carries their signature (its proof, checked on our side and
 // checkable by anyone: see "Portable lists" in the README), with the network whose key signed it
-function Signed({ id, by, label }: { id?: string; by: NonNullable<Column['by']>; label: string }) {
+// (a list from another app's link is checked by TabbyCats' server the same way, against the list as that app publishes it)
+function Signed({ id, remote, by, label }: { id?: string; remote?: string; by: NonNullable<Column['by']>; label: string }) {
   const [keyOn, setKeyOn] = useState<'farcaster' | 'hypersnap' | 'yes' | null>(null);
   useEffect(() => {
-    if (!id) return setKeyOn(null);
+    if (!id && !remote) return setKeyOn(null);
     let live = true;
+    const pick = (on: unknown) => (on === 'farcaster' || on === 'hypersnap' ? on : 'yes');
     const look = () =>
-      fetch(`/f/${id}.json`, { cache: 'no-cache' })
+      (id ? fetch(`/f/${id}.json`, { cache: 'no-cache' }) : fetch(`/api/lists/import?url=${encodeURIComponent(remote!)}`, { cache: 'no-cache' }))
         .then((r) => (r.ok ? r.json() : null))
-        .then((d) => live && setKeyOn(d?.verified && d.proof?.fid === by.fid ? (d.proof.keyOn === 'farcaster' || d.proof.keyOn === 'hypersnap' ? d.proof.keyOn : 'yes') : null))
+        .then((d) => {
+          if (!live || !d) return;
+          if (id) setKeyOn(d.verified && d.proof?.fid === by.fid ? pick(d.proof.keyOn) : null);
+          else setKeyOn(d.verified && d.curator?.fid === by.fid ? pick(d.keyOn) : null);
+        })
         .catch(() => {});
     look();
     const t = setInterval(look, 5 * 60_000);
@@ -691,12 +697,12 @@ function Signed({ id, by, label }: { id?: string; by: NonNullable<Column['by']>;
       live = false;
       clearInterval(t);
     };
-  }, [id, by.fid]);
+  }, [id, remote, by.fid]);
   if (!keyOn) return null;
   const who = label;
   const net = keyOn === 'farcaster' ? 'Farcaster' : keyOn === 'hypersnap' ? 'Hypersnap' : '';
   return (
-    <a className="credit-signed" href={`/verify?list=${encodeURIComponent(`https://tabbycats.party/f/${id}`)}`} target="_blank" rel="noreferrer" title={`Signed with ${who}'s ${net ? `${net} ` : ''}key. Tap to check it yourself.`}>
+    <a className="credit-signed" href={`/verify?list=${encodeURIComponent(id ? `https://tabbycats.party/f/${id}` : remote!)}`} target="_blank" rel="noreferrer" title={`Signed with ${who}'s ${net ? `${net} ` : ''}key. Tap to check it yourself.`}>
       ✓{net && <span aria-hidden="true">{keyOn === 'farcaster' ? ' ⛩️' : ' 🫰'}</span>}
     </a>
   );

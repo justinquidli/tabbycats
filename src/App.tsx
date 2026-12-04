@@ -75,16 +75,72 @@ function ListLink({ onLink }: { onLink: (href: string) => Promise<void> }) {
   );
 }
 
+// Lists you curate, wherever you made them (TabbyCats, Quilcast, Vibeshift…): one tap to preview and add.
+// Only lists signed with your own key are found (TabbyCats checks), and a list already open as a tab says so.
+interface MyList { name: string; emoji: string; network: Source; size: number; words: boolean; url: string; app: string; id: string | null }
+const APP_NAMES: Record<string, string> = { 'tabbycats.party': 'TabbyCats', 'quilcast.com': 'Quilcast', 'vibeshift.onchain.cooking': 'Vibeshift' };
+function YourLists({ fids, open, onLink }: { fids: number[]; open: Set<string>; onLink: (href: string) => Promise<void> }) {
+  const [lists, setLists] = useState<MyList[]>([]);
+  const [opening, setOpening] = useState<string | null>(null);
+  const key = fids.join(',');
+  useEffect(() => {
+    if (!key) return setLists([]);
+    let live = true;
+    // After the first casts have loaded: this is never what you came for first
+    const t = setTimeout(() => {
+      fetch(`/api/lists/mine?fid=${key}`)
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d) => live && Array.isArray(d?.lists) && setLists(d.lists))
+        .catch(() => {});
+    }, 2500);
+    return () => {
+      live = false;
+      clearTimeout(t);
+    };
+  }, [key]);
+  if (!lists.length) return null;
+  return (
+    <>
+      <h3 className="add-group">Your lists</h3>
+      {lists.map((l) => {
+        const already = open.has(l.url) || (!!l.id && open.has(l.id));
+        const what = `${l.size} ${l.words ? (l.size === 1 ? 'word' : 'words') : l.size === 1 ? 'account' : 'accounts'}`;
+        return (
+          <button
+            key={l.url}
+            disabled={already || opening === l.url}
+            onClick={async () => {
+              setOpening(l.url);
+              await onLink(l.url).catch(() => {});
+              setOpening(null);
+            }}
+          >
+            <span>{l.emoji || '📋'}</span>
+            <b>{l.name}</b>
+            <small>
+              {already ? 'Already a tab' : opening === l.url ? 'Opening…' : what} · made in {APP_NAMES[l.app] ?? l.app}
+            </small>
+          </button>
+        );
+      })}
+    </>
+  );
+}
+
 function AddColumn({
   source,
   onSource,
   onAdd,
   onLink,
+  myFids = [],
+  openLists = new Set(),
 }: {
   source: Source;
   onSource: (s: Source) => void;
   onAdd: (kind: ColumnKind, channel?: Channel) => void;
   onLink: (href: string) => Promise<void>;
+  myFids?: number[];
+  openLists?: Set<string>;
 }) {
   const [pickingChannel, setPickingChannel] = useState(false);
   const [pastingList, setPastingList] = useState(false);
@@ -134,6 +190,7 @@ function AddColumn({
         <small>Someone's list, from TabbyCats or any app</small>
       </button>
       {pastingList && <ListLink onLink={onLink} />}
+      <YourLists fids={myFids} open={openLists} onLink={onLink} />
       <button onClick={() => onAdd('notifications')}>
         <span>🔔</span>
         <b>Notifications</b>
@@ -311,6 +368,7 @@ export default function App() {
   }, []);
   const [composing, setComposing] = useState<{ parent?: Cast; network?: Network; text?: string; quote?: Cast } | null>(null);
   const hasAccount = Object.keys(accounts).length > 0;
+  const myFids = useMemo(() => [...new Set((['farcaster', 'hypersnap'] as Network[]).map((n) => accounts[n]?.fid).filter((f): f is number => !!f))], [accounts]);
   // A cast link (tabbycats.party/c/<hash>): open that cast's thread
   useEffect(() => {
     const m = location.pathname.match(/^\/c\/(?:0x)?([0-9a-fA-F]{40})$/);
@@ -471,6 +529,11 @@ export default function App() {
     [accounts, hasAccount],
   );
   const { columns } = state;
+  // Lists already open as tabs (by link), so "Your lists" doesn't offer them twice
+  const openLists = useMemo(
+    () => new Set(columns.flatMap((c) => [c.remote, c.live?.id && `https://tabbycats.party/f/${c.live.id}`, c.from && `https://tabbycats.party/f/${c.from}`].filter((x): x is string => !!x))),
+    [columns],
+  );
   const mutedSet = useMemo(() => new Set(state.muted.map((m) => `${m.network}:${m.fid}`)), [state.muted]);
   const mute = (network: Network, fid: number, username?: string) => // muting applies on both networks
     setState((s) =>
@@ -822,6 +885,8 @@ export default function App() {
           />
         ))}
         <AddColumn source={state.lastSource} onSource={(src) => setState((s) => ({ ...s, lastSource: src }))} onAdd={add}
+          myFids={myFids}
+          openLists={openLists}
           onLink={async (href) => {
             const f = await fetchListByLink(href);
             if (!f) throw new Error("That list isn't available anymore");
