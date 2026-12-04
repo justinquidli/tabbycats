@@ -332,7 +332,7 @@ export function HypersnapSignIn({ note, onClose, onDone }: { note?: string; onCl
           <p>{t('Connect the wallet that owns your account. No gas.')}</p>
           <div className="unlock-foot wallet-first">
             <button className="btn" disabled={!!busy} onClick={connect}>
-              {busy || t('Connect wallet')}
+              {(busy && t(busy)) || t('Connect wallet')}
             </button>
             <button className="link quiet" disabled={!!busy} onClick={() => (setUsePhrase(true), setError(''))}>
               {t('or use your recovery phrase')}
@@ -363,7 +363,7 @@ export function HypersnapSignIn({ note, onClose, onDone }: { note?: string; onCl
               </button>
             </span>
             <button className="btn" disabled={!!busy || !words} onClick={unlock}>
-              {busy || t('Unlock')}
+              {(busy && t(busy)) || t('Unlock')}
             </button>
           </div>
         </>

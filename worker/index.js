@@ -64,6 +64,27 @@ async function signerRequest(request, env) {
   return json({ token: req.token, deeplinkUrl: req.deeplinkUrl });
 }
 
+// Hypersnap sign-in: TabbyCats vouches for the new key, as it does on Farcaster, so the key says
+// "requested by TabbyCats" in every app. Signed by @tabbycats' native Hypersnap account (the Farcaster
+// account came after the November split, so Hypersnap doesn't know it). Hypersnap checks the signature
+// against that account's owner, and the account's owner still approves the key itself.
+const HYPERSNAP_APP_FID = 4294967372; // @tabbycats on Hypersnap
+const FARCASTER_EPOCH = 1609459200;
+async function hypersnapRequest(request, env) {
+  const { key } = (await request.json().catch(() => null)) ?? {};
+  if (typeof key !== 'string' || !/^0x[0-9a-fA-F]{64}$/.test(key)) return json({ error: 'Invalid key' }, 400);
+  if (!env.HYPERSNAP_APP_KEY) return json({ error: 'Not set up' }, 503);
+  const account = privateKeyToAccount(env.HYPERSNAP_APP_KEY);
+  const deadline = Math.floor(Date.now() / 1000) - FARCASTER_EPOCH + 15 * 60; // Farcaster time, short-lived
+  const signature = await account.signTypedData({
+    domain: { name: 'Farcaster KeyAdd', version: '1', chainId: 1 },
+    types: { SignedKeyRequest: SIGNED_KEY_REQUEST.types.SignedKeyRequest },
+    primaryType: 'SignedKeyRequest',
+    message: { requestFid: BigInt(HYPERSNAP_APP_FID), key: key.toLowerCase(), deadline: BigInt(deadline) },
+  });
+  return json({ requestFid: HYPERSNAP_APP_FID, requestSigner: account.address, signature, deadline });
+}
+
 // Forward a signed message to the Farcaster node (its CORS preflight fails in browsers).
 async function submit(request) {
   const body = await request.arrayBuffer();
@@ -385,6 +406,13 @@ export default {
       if (env.SIGNIN_LIMIT && !(await env.SIGNIN_LIMIT.limit({ key: ip })).success)
         return json({ error: 'Too many sign-in attempts. Try again in a minute.' }, 429);
       return signerRequest(request, env);
+    }
+    if (request.method === 'POST' && url.pathname === '/api/hypersnap-request') {
+      if (request.headers.get('origin') !== `https://${CANONICAL}`) return json({ error: 'Forbidden' }, 403);
+      const ip = request.headers.get('cf-connecting-ip') ?? 'unknown';
+      if (env.SIGNIN_LIMIT && !(await env.SIGNIN_LIMIT.limit({ key: ip })).success)
+        return json({ error: 'Too many sign-in attempts. Try again in a minute.' }, 429);
+      return hypersnapRequest(request, env);
     }
     if (request.method === 'POST' && url.pathname === '/api/hypersnap-signin') {
       if (request.headers.get('origin') !== `https://${CANONICAL}`) return json({ error: 'Forbidden' }, 403);

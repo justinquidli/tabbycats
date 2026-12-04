@@ -9,6 +9,7 @@ const KEY = /^(\d{1,20}):(0x[0-9a-f]{64})$/;
 // TabbyCats' own Hypersnap keys are approved by the account itself (no app vouches for them), but we know
 // exactly how we make them: 90 days, and only these permissions. Same check as the sign-in counter.
 const TABBYCATS = 3359500;
+const TABBYCATS_HYPERSNAP = 4294967372; // the same app's native Hypersnap account, which vouches for its keys there
 const TABBY_SCOPES = [
   'MESSAGE_TYPE_CAST_ADD,MESSAGE_TYPE_CAST_REMOVE,MESSAGE_TYPE_REACTION_ADD,MESSAGE_TYPE_REACTION_REMOVE',
   'MESSAGE_TYPE_CAST_ADD,MESSAGE_TYPE_CAST_REMOVE,MESSAGE_TYPE_REACTION_ADD,MESSAGE_TYPE_REACTION_REMOVE,MESSAGE_TYPE_LINK_ADD,MESSAGE_TYPE_LINK_REMOVE',
@@ -38,6 +39,7 @@ async function requestFid(fid, signer) {
     if (!s) continue;
     if (s.requestFid !== undefined && s.requestFid !== null) {
       // offchain keys
+      if (Number(s.requestFid) === TABBYCATS_HYPERSNAP) return TABBYCATS; // vouched for by TabbyCats' Hypersnap account
       const own = Number(s.requestFid) === Number(fid);
       if (own && Number(s.ttl) === 7776000 && TABBY_SCOPES.includes((s.scopes ?? []).join(','))) return TABBYCATS;
       if (own && Number(s.ttl) === 7776000 && (s.scopes ?? []).join(',') === QUILCAST_SCOPES) return QUILCAST;

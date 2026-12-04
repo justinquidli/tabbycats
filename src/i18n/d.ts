@@ -2,6 +2,14 @@
 // This group: casts (CastCard.tsx), the app shell (App.tsx), profile card and view, thread and channel
 // windows, channel search, GIF search, and the last bits of stickers and notifications.
 export const ja: Record<string, string> = {
+  // Hypersnap sign-in progress
+  'Finding your account…': 'アカウントを探しています…',
+  'Connecting to your wallet…': 'ウォレットに接続しています…',
+  'Creating your posting key…': '投稿用のキーを作っています…',
+  'Approve the signature in your wallet…': 'ウォレットで署名を承認してください…',
+  'Approve 2 signatures in your wallet…': 'ウォレットで2つの署名を承認してください…',
+  'Adding your posting key…': '投稿用のキーを追加しています…',
+  'Waiting for Hypersnap to confirm…': 'Hypersnap の確認を待っています…',
   // Cast: text, links and media
   'Open /{id}': '/{id} を開く',
   'Open a feed for {tag}': '{tag} のフィードを開く',
@@ -143,6 +151,14 @@ export const ja: Record<string, string> = {
 };
 
 export const ko: Record<string, string> = {
+  // Hypersnap sign-in progress
+  'Finding your account…': '계정을 찾는 중…',
+  'Connecting to your wallet…': '지갑에 연결하는 중…',
+  'Creating your posting key…': '캐스트용 키를 만드는 중…',
+  'Approve the signature in your wallet…': '지갑에서 서명을 승인해 주세요…',
+  'Approve 2 signatures in your wallet…': '지갑에서 서명 2개를 승인해 주세요…',
+  'Adding your posting key…': '캐스트용 키를 추가하는 중…',
+  'Waiting for Hypersnap to confirm…': 'Hypersnap 확인을 기다리는 중…',
   // Cast: text, links and media
   'Open /{id}': '/{id} 열기',
   'Open a feed for {tag}': '{tag} 피드 열기',

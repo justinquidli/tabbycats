@@ -262,6 +262,18 @@ async function withCustody(custody: Custody, onStep: (msg: string) => void): Pro
   }
 }
 
+// TabbyCats' signature for a new key ("requested by TabbyCats"), or null to fall back to self-approval
+async function appVouch(key: string): Promise<{ requestFid: number; requestSigner: string; signature: string; deadline: number } | null> {
+  try {
+    const r = await fetch('/api/hypersnap-request', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ key }) });
+    if (!r.ok) return null;
+    const v = await r.json();
+    return typeof v?.signature === 'string' && /^0x[0-9a-f]{130}$/i.test(v.signature) && typeof v.requestSigner === 'string' && Number.isSafeInteger(v.requestFid) && Number.isSafeInteger(v.deadline) ? v : null;
+  } catch {
+    return null;
+  }
+}
+
 async function addKey(custody: Custody, onStep: (msg: string) => void): Promise<HypersnapKey> {
   const fid = await findFid(custody.address);
   const short = `${custody.address.slice(0, 6)}…${custody.address.slice(-4)}`;
@@ -282,10 +294,13 @@ async function addKey(custody: Custody, onStep: (msg: string) => void): Promise<
   const domain = { name: 'Farcaster KeyAdd', version: '1', chainId: 1 };
   const deadline = farcasterNow() + 3600;
   const nonce = Math.floor(Date.now() / 1000);
-  if (custody.via === 'wallet') onStep('Approve 2 signatures in your wallet…');
-  let requestSig: Uint8Array, custodySig: Uint8Array;
+  // TabbyCats vouches for the key (so every app sees "requested by TabbyCats"); if that's unavailable,
+  // the account vouches for itself, as before. Either way only the account's owner can approve it.
+  const vouch = await appVouch(toHex(pub));
+  if (custody.via === 'wallet') onStep(vouch ? 'Approve the signature in your wallet…' : 'Approve 2 signatures in your wallet…');
+  let requestSig: Uint8Array | null = null, custodySig: Uint8Array;
   try {
-    requestSig = await custody.sign(
+    if (!vouch) requestSig = await custody.sign(
       domain,
       'SignedKeyRequest',
       [
@@ -324,7 +339,9 @@ async function addKey(custody: Custody, onStep: (msg: string) => void): Promise<
   custody.wipe(); // done with the phrase's wallet key (also wiped by the caller, in case of errors)
   onStep('Adding your posting key…');
 
-  const metadata = cat(word(32), word(fid), word(BigInt(custody.address)), word(128), word(deadline), word(65), requestSig, new Uint8Array(31));
+  const metadata = vouch
+    ? cat(word(32), word(vouch.requestFid), word(BigInt(vouch.requestSigner)), word(128), word(vouch.deadline), word(65), fromHex(vouch.signature), new Uint8Array(31))
+    : cat(word(32), word(fid), word(BigInt(custody.address)), word(128), word(deadline), word(65), requestSig!, new Uint8Array(31));
   const body = proto([1, pub], [2, 1], [3, custodySig], [4, deadline], [5, nonce], [6, metadata], [7, 1], [9, SCOPES], [10, KEY_TTL]);
   const data = proto([1, 16], [2, fid], [3, farcasterNow()], [4, 1], [19, body]);
   const hash = blake3(data, { dkLen: 20 });

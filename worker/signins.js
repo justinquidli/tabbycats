@@ -14,13 +14,16 @@ const TABBY_SCOPES = [
   'MESSAGE_TYPE_CAST_ADD,MESSAGE_TYPE_CAST_REMOVE,MESSAGE_TYPE_REACTION_ADD,MESSAGE_TYPE_REACTION_REMOVE',
   'MESSAGE_TYPE_CAST_ADD,MESSAGE_TYPE_CAST_REMOVE,MESSAGE_TYPE_REACTION_ADD,MESSAGE_TYPE_REACTION_REMOVE,MESSAGE_TYPE_LINK_ADD,MESSAGE_TYPE_LINK_REMOVE',
 ];
+const TABBY_HYPERSNAP = 4294967372; // @tabbycats on Hypersnap
 async function keyExists(fid, signer) {
   for (const node of HYPERSNAP_NODES) {
     try {
       const r = await fetch(`${node}/v1/signer?fid=${fid}&signer=${signer}`);
       if (r.ok) {
         const k = (await r.json())?.signer;
-        return k?.source === 'SIGNER_SOURCE_OFFCHAIN' && Number(k.requestFid) === fid && Number(k.ttl) === 7776000 && TABBY_SCOPES.includes((k.scopes ?? []).join(','));
+        if (k?.source !== 'SIGNER_SOURCE_OFFCHAIN') return false;
+        if (Number(k.requestFid) === TABBY_HYPERSNAP) return true; // vouched for by TabbyCats (since Dec 2026)
+        return Number(k.requestFid) === fid && Number(k.ttl) === 7776000 && TABBY_SCOPES.includes((k.scopes ?? []).join(','));
       }
       if (r.status < 500) return false;
     } catch {
