@@ -435,8 +435,8 @@ const VIDEO_RE = /\.(mp4|webm|mov|m4v|m3u8)(\?|$)/i;
 
 // Videos: plain files play in the browser's own player. Streams (.m3u8, how Farcaster's app hosts
 // video) play natively in Safari; elsewhere a small stream player loads the first time you press play.
-// ⤢ opens a bigger view over the page (not full screen), carrying on from the same moment; closing it
-// puts the video back in the cast where you left off.
+// Pressing play opens it in a bigger view over the page (not full screen); closing that puts the video
+// back in the cast where you left off, and from then on it plays there (⤢ opens the bigger view again).
 function Video({ url }: { url: string }) {
   const stream = /\.m3u8(\?|$)/i.test(url);
   const [started, setStarted] = useState(!stream);
@@ -444,6 +444,7 @@ function Video({ url }: { url: string }) {
   const [big, setBig] = useState<{ at: number } | null>(null);
   const [resumeAt, setResumeAt] = useState(0);
   const [inlineKey, setInlineKey] = useState(0);
+  const [stayInline, setStayInline] = useState(false); // after the bigger view was closed once
   const inline = useRef<HTMLVideoElement>(null);
 
   if (failed) {
@@ -460,6 +461,7 @@ function Video({ url }: { url: string }) {
         onClick={(e) => {
           e.stopPropagation();
           setStarted(true);
+          setBig({ at: 0 });
         }}
       >
         <span aria-hidden="true">▶</span> Play video
@@ -473,7 +475,22 @@ function Video({ url }: { url: string }) {
           <span aria-hidden="true">⤢</span> Playing in the bigger view
         </div>
       ) : (
-        <Player key={inlineKey} ref={inline} url={url} stream={stream} startAt={resumeAt} autoPlay={resumeAt > 0 || stream} className="embed-video" onFail={() => setFailed(true)} />
+        <Player
+          key={inlineKey}
+          ref={inline}
+          url={url}
+          stream={stream}
+          startAt={resumeAt}
+          autoPlay={resumeAt > 0}
+          className="embed-video"
+          onFail={() => setFailed(true)}
+          onPlay={() => {
+            if (stayInline) return;
+            const v = inline.current;
+            v?.pause();
+            setBig({ at: v?.currentTime ?? 0 });
+          }}
+        />
       )}
       {!big && (
         <button
@@ -496,6 +513,7 @@ function Video({ url }: { url: string }) {
           stream={stream}
           startAt={big.at}
           onClose={(at) => {
+            setStayInline(true);
             setResumeAt(at);
             setInlineKey((k) => k + 1);
             setBig(null);
@@ -508,8 +526,8 @@ function Video({ url }: { url: string }) {
 }
 
 // One video element: a plain file, or a stream (native in Safari, hls.js elsewhere); starts at `startAt`
-const Player = forwardRef<HTMLVideoElement, { url: string; stream: boolean; startAt: number; autoPlay: boolean; className: string; onFail: () => void }>(function Player(
-  { url, stream, startAt, autoPlay, className, onFail },
+const Player = forwardRef<HTMLVideoElement, { url: string; stream: boolean; startAt: number; autoPlay: boolean; className: string; onFail: () => void; onPlay?: () => void }>(function Player(
+  { url, stream, startAt, autoPlay, className, onFail, onPlay },
   outer,
 ) {
   const ref = useRef<HTMLVideoElement>(null);
@@ -549,7 +567,7 @@ const Player = forwardRef<HTMLVideoElement, { url: string; stream: boolean; star
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [url, stream]);
-  return <video ref={ref} className={className} controls playsInline preload="metadata" src={stream ? undefined : url} onError={() => !stream && onFail()} />;
+  return <video ref={ref} className={className} controls playsInline preload="metadata" src={stream ? undefined : url} onPlay={onPlay} onError={() => !stream && onFail()} />;
 });
 
 // The bigger view: over the page, as large as fits (not full screen); Escape, ✕ or a tap outside closes it
