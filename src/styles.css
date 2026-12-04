@@ -4706,3 +4706,8 @@ html.black-cat article {
   margin: 0 !important;
   padding: 0 14px 10px;
 }
+
+/* Korean wraps at spaces, never mid-word ("실시간으 / 로"); a word longer than the line (a link) still
+   breaks where it must. Every language avoids leaving one short word alone on the last line. */
+html:lang(ko) body { word-break: keep-all; overflow-wrap: break-word; }
+body { text-wrap: pretty; }
