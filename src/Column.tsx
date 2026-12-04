@@ -1436,7 +1436,7 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
         )}
         {col.kind === 'links' && links.failed && !shown.length && <div className="empty error">😿 Linkcast is napping right now. We'll keep checking; try again in a bit.</div>}
         {shown.length > 0 && shown.length <= limit && col.kind === 'keywords' && (
-          <div className="note">Older casts come from Hypersnap's search, so emoji and casts only on Farcaster show up from now on.</div>
+          <div className="note">Older casts come from Hypersnap's search, which can't look up emoji or see casts made only on Farcaster. Those show up here as they're posted.</div>
         )}
         {shown.length > 0 && shown.length <= limit && col.kind === 'cats' && (
           <div className="note">Older casts are from /cats, /catwalk and Hypersnap's search. Casts anywhere that mention cats (cat, kitten, meow, 🐈 and friends) or have a cat in a photo show up here as they're posted.</div>
