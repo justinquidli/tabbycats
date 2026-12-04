@@ -128,6 +128,39 @@ function YourLists({ lists, open, onLink }: { lists: MyList[]; open: Set<string>
   );
 }
 
+// Tapped an app's name on a cast: offer a tab of everything posted from it (its profile a tap away)
+function ClientModal({ client, onAdd, onClose }: { client: { fid: number; name: string }; onAdd: (icon?: string) => void; onClose: () => void }) {
+  const network: Network = client.fid >= 2 ** 32 ? 'hypersnap' : 'farcaster';
+  const [profile, setProfile] = useState<{ pfp?: string; username?: string } | null>(null);
+  useEffect(() => {
+    getProfile(network, client.fid).then(setProfile, () => {});
+  }, [network, client.fid]);
+  const icon = profile?.pfp && /^https:\/\//.test(profile.pfp) ? profile.pfp : undefined;
+  return (
+    <Window label={`A tab for ${client.name}`} className="shared-feed" onClose={onClose}>
+      <div className="shared-emoji">{icon ? <img className="client-icon" src={icon} alt="" referrerPolicy="no-referrer" /> : '📱'}</div>
+      <h2>{client.name}</h2>
+      {profile?.username && (
+        <p className="shared-by">
+          <button className="link" onClick={() => window.dispatchEvent(new CustomEvent('tabbycats:profile', { detail: { network, fid: client.fid } }))}>
+            @{profile.username}
+          </button>
+        </p>
+      )}
+      <p className="shared-description">Every cast posted from {client.name}, live as it lands.</p>
+      <div className="shared-actions">
+        <button className="btn-quiet" onClick={onClose}>
+          No thanks
+        </button>
+        <button className="btn" onClick={() => onAdd(icon)}>
+          Add feed
+        </button>
+      </div>
+      <p className="hint">It starts with what's been posted from {client.name} since you opened this page, plus the 30 minutes before.</p>
+    </Window>
+  );
+}
+
 // A section of "Create a new tab", folded until tapped: its name, and (folded) what's inside on one line
 type AddSection = 'discover' | 'accounts' | 'lists' | 'topics';
 function AddGroup({ name, peek, unfolded, onFold }: { name: string; peek: string[]; unfolded: boolean; onFold: () => void }) {
@@ -613,21 +646,18 @@ export default function App() {
   // A tapped hashtag: show its feed if there is one, otherwise preview a new one
   const latest = useRef({ columns: state.columns, add, create });
   latest.current = { columns: state.columns, add, create };
-  // A tapped app name ("🫰 Quilcast"): its tab if you have one, otherwise a new live tab of casts posted from it
+  // A tapped app name ("🫰 Quilcast"): its tab if you have one, otherwise offer one (added next to the tab you tapped in)
+  const [client, setClient] = useState<{ fid: number; name: string; after?: string } | null>(null);
   useEffect(() => {
     const onClient = (e: Event) => {
-      const { fid, name } = (e as CustomEvent<{ fid: number; name: string }>).detail;
+      const { fid, name, after } = (e as CustomEvent<{ fid: number; name: string; after?: string }>).detail;
       const have = latest.current.columns.find((c) => c.onlyVia?.fid === fid);
       if (have) {
         document.getElementById(`col-${have.id}`)?.scrollIntoView({ behavior: 'smooth', inline: 'start', block: 'nearest' });
         flash(`Already on your board: ${have.name}`);
         return;
       }
-      const col: Column = { ...presetColumn('combined', 'all'), name, emoji: '📱', onlyVia: { fid, name } };
-      latest.current.create(col);
-      getProfile(fid >= 2 ** 32 ? 'hypersnap' : 'farcaster', fid)
-        .then((p) => p.pfp && /^https:\/\//.test(p.pfp) && setColumns((cols) => cols.map((c) => (c.id === col.id && !c.icon ? { ...c, icon: p.pfp } : c))))
-        .catch(() => {});
+      setClient({ fid, name, after });
     };
     window.addEventListener('tabbycats:client', onClient);
     return () => window.removeEventListener('tabbycats:client', onClient);
@@ -714,6 +744,18 @@ export default function App() {
         )}
     </Window>
   );
+
+  const addClient = (c: { fid: number; name: string; after?: string }, icon?: string) => {
+    const col: Column = { ...presetColumn('combined', 'all'), name: c.name, emoji: '📱', ...(icon ? { icon } : {}), onlyVia: { fid: c.fid, name: c.name } };
+    setClient(null);
+    setJustAdded(col.id); // scroll to it
+    setColumns((cols) => {
+      const i = c.after ? cols.findIndex((x) => x.id === c.after) : -1;
+      return i < 0 ? [...cols, col] : [...cols.slice(0, i + 1), col, ...cols.slice(i + 1)];
+    });
+    flash(`Added "${c.name}" 🐾`);
+  };
+  const clientModal = client && <ClientModal client={client} onAdd={(icon) => addClient(client, icon)} onClose={() => setClient(null)} />;
 
   const sharedModal = incoming && (
         <SharedFeedModal
@@ -820,6 +862,7 @@ export default function App() {
           }
         />
         {sharedModal}
+        {clientModal}
         {boardModal}
         {stickerPack && <StickerPackModal manifestUrl={stickerPack} onClose={() => setStickerPack(null)} />}
         {receiving && <ReceiveModal onClose={() => setReceiving(false)} />}
@@ -1009,6 +1052,7 @@ export default function App() {
       )}
       {showAbout && <AboutModal state={state} onClose={() => setShowAbout(false)} />}
       {sharedModal}
+      {clientModal}
       {boardModal}
       {nudge && !hasAccount && !signingIn && !stillToSignIn.length && (
         <div className="also-farcaster" role="dialog" aria-label="Sign in">

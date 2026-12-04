@@ -601,7 +601,8 @@ function OriginNow({ cast }: { cast: Cast }) {
           onClick={(e) => {
             e.stopPropagation();
             // A tab of everything posted from this app (its profile is a tap away in that tab)
-            window.dispatchEvent(new CustomEvent('tabbycats:client', { detail: { fid: app.fid, name: app.name } }));
+            const after = (e.currentTarget as HTMLElement).closest('section.column')?.id?.replace(/^col-/, '') || undefined; // the tab it was tapped in
+            window.dispatchEvent(new CustomEvent('tabbycats:client', { detail: { fid: app.fid, name: app.name, after } }));
           }}
         >
           {app.name}
