@@ -309,7 +309,17 @@ function StickersItem({ packs, off, onOff, pinned, onPin }: { packs: PackUses[];
             </>
           ) : (
             <>
-              {t('🐾 Your stickers were used today:')} <b>{t('{n} times', { n: total })}</b>
+              {/* the count sits inside the sentence, where each language puts it */}
+              {(() => {
+                const [before, after] = t('🐾 Your stickers were used {count} today', { count: '\u0000' }).split('\u0000');
+                return (
+                  <>
+                    {before}
+                    <b>{t('{n} times', { n: total })}</b>
+                    {after}
+                  </>
+                );
+              })()}
             </>
           )}
         </div>
