@@ -79,19 +79,19 @@ function ListLink({ onLink }: { onLink: (href: string) => Promise<void> }) {
 // Only lists signed with your own key are found (TabbyCats checks), and a list already open as a tab says so.
 interface MyList { name: string; emoji: string; network: Source; size: number; words: boolean; url: string; app: string; id: string | null }
 const APP_NAMES: Record<string, string> = { 'tabbycats.party': 'TabbyCats', 'quilcast.com': 'Quilcast', 'vibeshift.onchain.cooking': 'Vibeshift' };
-function useMyLists(fids: number[]): MyList[] {
+// Asked only once the Lists section is opened (other apps may not publish lists yet: no lookups for nothing)
+function useMyLists(fids: number[], wanted: boolean): MyList[] {
   const [lists, setLists] = useState<MyList[]>([]);
-  const key = fids.join(',');
+  const key = wanted ? fids.join(',') : '';
   useEffect(() => {
-    if (!key) return setLists([]);
+    if (!key) return;
     let live = true;
-    // After the first casts have loaded: this is never what you came for first
     const t = setTimeout(() => {
       fetch(`/api/lists/mine?fid=${key}`)
         .then((r) => (r.ok ? r.json() : null))
         .then((d) => live && Array.isArray(d?.lists) && setLists(d.lists))
         .catch(() => {});
-    }, 2500);
+    }, 0);
     return () => {
       live = false;
       clearTimeout(t);
@@ -160,9 +160,9 @@ function AddColumn({
 }) {
   const [pickingChannel, setPickingChannel] = useState(false);
   const [pastingList, setPastingList] = useState(false);
-  const myLists = useMyLists(myFids);
   // One section open at a time (remembered), so the list stays short
   const [section, setSection] = useState<AddSection | null>(() => (localStorage.getItem(ADD_OPEN) as AddSection | null) || null);
+  const myLists = useMyLists(myFids, section === 'lists');
   const fold = (s: AddSection) => () =>
     setSection((was) => {
       const next = was === s ? null : s;
