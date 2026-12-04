@@ -4,7 +4,7 @@
 // people add packs from the public directory (in its own order) or by pasting a pack link.
 // Packs live only in this browser. Accusation stickers (a pack's "charges", like the Network
 // Code pack's) are grouped under their own NSFNS heading: not safe for Network School.
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { t } from './i18n';
 import { Window } from './Window';
 import { ProfileHover } from './ProfileCard';
@@ -159,6 +159,18 @@ export function ipfsRetry(e: { currentTarget: HTMLImageElement }) {
   img.src = GATEWAYS[tried] + path;
 }
 
+// A sentence with the pack's maker in it, wherever the language puts the name ("16 stickers by X" · "X가 만든 스티커 16개")
+function withAuthor(sentence: string, author: ReactNode) {
+  const [before, after = ''] = sentence.split('{author}');
+  return (
+    <>
+      {before}
+      {author}
+      {after}
+    </>
+  );
+}
+
 export const openStickerPack = (manifestUrl: string) => window.dispatchEvent(new CustomEvent('tabbycats:stickerpack', { detail: manifestUrl }));
 
 export function StickerPackModal({ manifestUrl, onClose }: { manifestUrl: string; onClose: () => void }) {
@@ -182,13 +194,11 @@ export function StickerPackModal({ manifestUrl, onClose }: { manifestUrl: string
           <>
             <h2>{pack.name}</h2>
             <p className="hint">
-              {pack.stickers.length === 1 ? t('1 sticker') : t('{n} stickers', { n: pack.stickers.length })}
-              {pack.author?.name && (
-                <>
-                  {t(' by ')}
-                  <PackAuthor author={pack.author} />
-                </>
-              )}
+              {pack.author?.name
+                ? withAuthor(pack.stickers.length === 1 ? t('1 sticker by {author}') : t('{n} stickers by {author}', { n: pack.stickers.length }), <PackAuthor author={pack.author} />)
+                : pack.stickers.length === 1
+                  ? t('1 sticker')
+                  : t('{n} stickers', { n: pack.stickers.length })}
               <WeekUses manifestUrl={manifestUrl} />
             </p>
             {pack.description && <p className="shared-description">{pack.description}</p>}
@@ -383,7 +393,7 @@ function Browse({ installed, onAdd, onRemove }: { installed: Pack[]; onAdd: (p: 
           <li key={p.manifestUrl}>
             <div>
               <b>{p.name}</b>
-              {p.author && <span className="hint">{t(' by ')}{p.author}</span>}
+              {p.author && <span className="hint"> {t('by {author}', { author: p.author })}</span>}
               <PackUses manifestUrl={p.manifestUrl} />
             </div>
             {have.has(p.manifestUrl) ? (

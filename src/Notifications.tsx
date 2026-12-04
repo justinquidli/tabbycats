@@ -240,16 +240,21 @@ function TreatItem({ treat: t, fid }: { treat: ReceivedTreat; fid: number }) {
       <div className="notif-line">
         🐟{' '}
         {t.from ? (
-          <ProfileHover network="farcaster" fid={t.from.fid}>
-            <b className="notif-name">@{t.from.username ?? `fid:${t.from.fid}`}</b>
-          </ProfileHover>
+          <>
+            <ProfileHover network="farcaster" fid={t.from.fid}>
+              <b className="notif-name">@{t.from.username ?? `fid:${t.from.fid}`}</b>
+            </ProfileHover>{' '}
+            {tr('sent you {what}{where} via Quidli Connect', {
+              what: t.decimals === null ? tr('a treat') : `${treatAmount(t)} ${t.symbol ?? tr('tokens')}`,
+              where: t.chain ? tr(' (on {chain})', { chain: t.chain }) : '',
+            })}
+          </>
         ) : (
-          tr('Someone')
-        )}{' '}
-        {tr('sent you {what}{where} via Quidli Connect', {
-          what: t.decimals === null ? tr('a treat') : `${treatAmount(t)} ${t.symbol ?? tr('tokens')}`,
-          where: t.chain ? tr(' (on {chain})', { chain: t.chain }) : '',
-        })}
+          tr('Someone sent you {what}{where} via Quidli Connect', {
+            what: t.decimals === null ? tr('a treat') : `${treatAmount(t)} ${t.symbol ?? tr('tokens')}`,
+            where: t.chain ? tr(' (on {chain})', { chain: t.chain }) : '',
+          })
+        )}
         {t.cast && (
           <>
             {' · '}
