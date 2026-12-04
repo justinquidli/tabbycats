@@ -4631,3 +4631,33 @@ html.black-cat article {
   scrollbar-gutter: stable both-edges;
   scrollbar-width: thin;
 }
+
+/* Composer pickers (emoji, GIF, sticker, channel): a panel floating just above the buttons, over the
+   text box, so opening one never changes the window's size */
+.composer .composer-foot {
+  position: relative;
+}
+.composer-pop {
+  position: absolute;
+  left: 0;
+  right: 0;
+  z-index: 30;
+  overflow-y: auto;
+  border-radius: 12px;
+  box-shadow: 0 10px 28px rgba(43, 23, 0, 0.22);
+  background: #fff;
+  text-align: left;
+}
+.composer-pop > * {
+  margin: 0;
+}
+.composer-pop .composer-channels {
+  padding: 8px;
+}
+
+.composer-pop.above {
+  bottom: calc(100% + 8px);
+}
+.composer-pop.below {
+  top: calc(100% + 8px);
+}

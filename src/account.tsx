@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useRef, useState } from 'react';
+import { createContext, useContext, useEffect, useRef, useState, useLayoutEffect } from 'react';
 import { countSignin } from './signincount';
 import { locale, t } from './i18n';
 import { type Cast, NETWORKS, type Network, getCast, getProfile, keyActive } from './api';
@@ -472,6 +472,30 @@ export function Composer({
   const [stickerOpen, setStickerOpen] = useState(false);
   const [channel, setChannel] = useState<Channel>(); // new casts only: replies stay in their thread
   const [channelOpen, setChannelOpen] = useState(false);
+  // Where the emoji / GIF / sticker / channel panel fits: above the buttons if there's room under the
+  // window's title, otherwise below them (over the page), never resizing the window
+  const footRef = useRef<HTMLDivElement>(null);
+  const popRef = useRef<HTMLDivElement>(null);
+  const [popPlace, setPopPlace] = useState<{ below: boolean; max: number }>({ below: false, max: 360 });
+  const popOpen = channelOpen || gifOpen || stickerOpen || emojiOpen;
+  useLayoutEffect(() => {
+    if (!popOpen) return;
+    const place = () => {
+      const foot = footRef.current;
+      const modal = foot?.closest('.modal');
+      if (!foot || !modal) return;
+      const f = foot.getBoundingClientRect();
+      const title = modal.querySelector('h2')?.getBoundingClientRect();
+      const above = f.top - 8 - (title ? title.bottom + 8 : modal.getBoundingClientRect().top + 8);
+      const below = window.innerHeight - f.bottom - 12;
+      const want = 360;
+      setPopPlace(above >= Math.min(want, 260) || above >= below ? { below: false, max: Math.max(160, Math.min(want, above)) } : { below: true, max: Math.max(160, Math.min(want, below)) });
+    };
+    place();
+    window.addEventListener('resize', place);
+    return () => window.removeEventListener('resize', place);
+  }, [popOpen]);
+
   const [signAs, setSignAsState] = useState<SignAs>(getSignAs); // re-renders the targets when changed
 
   // Photos upload as soon as they're attached, so Cast is quick
@@ -679,16 +703,6 @@ export function Composer({
           })}
         </div>
       )}
-      {channelOpen && (
-        <div className="composer-channels">
-          <ChannelPicker
-            onPick={(c) => {
-              setChannel(c);
-              setChannelOpen(false);
-            }}
-          />
-        </div>
-      )}
       {channel && !parent && (
         <div className="composer-channel">
           <span className="hint">{t('In')}</span>
@@ -697,6 +711,20 @@ export function Composer({
           <button aria-label={t("Don't cast in /{id}", { id: channel.id })} title={t('Remove channel')} onClick={() => setChannel(undefined)}>
             ×
           </button>
+        </div>
+      )}
+      <div className="composer-foot" ref={footRef}>
+        {/* Pickers float above the buttons, over the text box, so the window keeps its size */}
+        {(channelOpen || gifOpen || stickerOpen || emojiOpen) && (
+          <div className={`composer-pop ${popPlace.below ? 'below' : 'above'}`} style={{ maxHeight: popPlace.max }} ref={popRef}>
+      {channelOpen && (
+        <div className="composer-channels">
+          <ChannelPicker
+            onPick={(c) => {
+              setChannel(c);
+              setChannelOpen(false);
+            }}
+          />
         </div>
       )}
       {gifOpen && <GifPicker onPick={addGif} onClose={() => setGifOpen(false)} />}
@@ -719,7 +747,8 @@ export function Composer({
         {systemEmojiShortcut() && <p className="hint emoji-more">{t('More emoji: {keys}', { keys: systemEmojiShortcut() ?? '' })}</p>}
         </div>
       )}
-      <div className="composer-foot">
+          </div>
+        )}
         {!isTouch() && <button
           className={`emoji-toggle ${emojiOpen ? 'on' : ''}`}
           title={t('Emoji')}
