@@ -4711,3 +4711,10 @@ html.black-cat article {
    breaks where it must. Every language avoids leaving one short word alone on the last line. */
 html:lang(ko) body { word-break: keep-all; overflow-wrap: break-word; }
 body { text-wrap: pretty; }
+
+/* Every option card in "Create a new tab" is the same height (room for a title and two lines),
+   whether its description takes one line or two */
+.add-column > button:not(.add-group) {
+  min-height: 78px;
+  align-content: center;
+}

@@ -134,7 +134,7 @@ const JA: Dict = {
   Linkcast: 'Linkcast',
   "The day's top links, then new ones as they're shared": '今日の人気リンクと、新しく共有されたリンク',
   Strays: '新しい顔ぶれ',
-  'New faces each day, from accounts your follows like': 'フォロー中のアカウントがいいねした新しいアカウントを毎日',
+  'New faces each day, from accounts your follows like': 'フォロー中のアカウントがいいねした新顔を毎日',
   Following: 'フォロー中',
   'Casts from the accounts you follow, newest first': 'フォロー中のアカウントのキャストを新しい順に',
   Favorites: 'お気に入り',
