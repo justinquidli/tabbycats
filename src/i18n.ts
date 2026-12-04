@@ -389,7 +389,7 @@ const KO: Dict = {
   Cats: '고양이',
   'Every cast with cats, in words, emoji or photos': '글·이모지·사진에 고양이가 나오는 모든 캐스트',
   'Already a tab': '이미 탭에 있어요',
-  'made in {app}': '{app}에서 만들었어요',
+  'made in {app}': '{app}',
   '{n} accounts': '계정 {n}개',
   '{n} account': '계정 {n}개',
   '{n} words': '단어 {n}개',
