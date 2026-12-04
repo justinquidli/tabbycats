@@ -4591,3 +4591,26 @@ html.black-cat article {
   border-radius: 12px;
   background: #000;
 }
+
+/* Composer: the @mention / channel list floats over the window, so the window keeps its size while
+   you pick (it used to push the buttons down and grow the window) */
+.composer .composer-box {
+  position: relative;
+}
+.composer .composer-box .mention-list {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(100% + 2px);
+  margin: 0;
+  z-index: 30;
+  max-height: 240px;
+}
+.modal.composer {
+  overflow: visible; /* let the list spill past the window's edge instead of growing or clipping it */
+}
+@media (max-height: 620px) {
+  .modal.composer {
+    overflow-y: auto; /* short screens: keep everything reachable by scrolling */
+  }
+}
