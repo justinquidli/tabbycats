@@ -3,7 +3,7 @@
   "version": 1,
   "id": "tabbycats",
   "name": "TabbyCats",
-  "description": "Cute, funny cat stickers from TabbyCats. Cat faces from Google Noto Emoji (Apache 2.0).",
+  "description": "Cute, funny cat stickers from TabbyCats. Cat faces and other art from Google Noto Emoji (Apache 2.0).",
   "author": {
     "name": "TabbyCats",
     "url": "https://tabbycats.party/"
@@ -317,6 +317,28 @@
         "meow",
         "hi",
         "kiss"
+      ]
+    },
+    {
+      "id": "team-pineapple",
+      "name": "TEAM PINEAPPLE",
+      "alt": "A heart-eyed cat with a pizza slice and a pineapple: TEAM PINEAPPLE",
+      "url": "https://tabbycats.party/stickers/tabbycats/team-pineapple.png?v=3",
+      "mimeType": "image/png",
+      "width": 200,
+      "height": 200,
+      "sha256": "56b5b995ffe005c4a7fbb3944690bd71bf8ac73719097956f8f46ce87aff3b2f",
+      "tags": [
+        "pineapple",
+        "pizza",
+        "hawaiian",
+        "food",
+        "team pineapple",
+        "ananas",
+        "パイナップル",
+        "ピザ",
+        "파인애플",
+        "피자"
       ]
     }
   ]
