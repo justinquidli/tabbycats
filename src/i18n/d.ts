@@ -158,6 +158,7 @@ export const ja: Record<string, string> = {
   'Close stickers': 'スタンプを閉じる',
   'Not safe for Network School': 'Network School では閲覧注意',
   'Sticker pack link': 'スタンプパックのリンク',
+  'Dismiss': '閉じる',
 };
 
 export const ko: Record<string, string> = {
@@ -317,4 +318,5 @@ export const ko: Record<string, string> = {
   'Close stickers': '스티커 닫기',
   'Not safe for Network School': 'Network School에서 보기 곤란해요',
   'Sticker pack link': '스티커 팩 링크',
+  'Dismiss': '닫기',
 };

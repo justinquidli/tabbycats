@@ -239,10 +239,10 @@ function TreatItem({ treat: t, fid, onUnpin }: { treat: ReceivedTreat; fid: numb
         {t.from ? <Faces actors={[{ fid: t.from.fid, network: 'farcaster', ts: t.ts }]} /> : <span />}
         <span className="notif-head-end">
           <time title={new Date(t.ts).toLocaleString()}>{timeAgo(t.ts)}</time>
-          {/* New treats sit on top: tap the pin once you've seen it, and it goes back to its place by time */}
+          {/* New treats sit on top: dismiss once you've seen it, and it goes back to its place by time */}
           {onUnpin && (
-            <button className="notif-pin on" onClick={onUnpin} title={tr('Unpin')} aria-label={tr('Unpin')} aria-pressed>
-              📌
+            <button className="notif-dismiss" onClick={onUnpin} title={tr('Dismiss')} aria-label={tr('Dismiss')}>
+              ×
             </button>
           )}
         </span>
