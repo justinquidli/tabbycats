@@ -4746,20 +4746,36 @@ body { text-wrap: pretty; }
   margin-top: 0;
 }
 
-/* Shared tab pop-up: peek at the tab's casts before adding it (the same preview as the New tab window) */
-.modal.shared-feed.peeking {
-  max-width: 560px;
-}
-.shared-peek-toggle {
-  font-weight: 700;
-}
-.shared-peek {
-  align-self: stretch;
+/* Shared tab pop-up: the tab's details on the left, its casts live on the right (scroll through them before
+   adding it), like the New tab window. Narrow screens stack them, casts below. */
+.shared-feed .shared-info {
   display: flex;
   flex-direction: column;
-  height: min(50vh, 440px);
-  height: min(50dvh, 440px);
+  align-items: center;
+  gap: 12px;
+}
+.modal.shared-feed.with-peek {
+  max-width: 920px;
+  flex-direction: row;
+  align-items: stretch;
+  gap: 20px;
+  height: min(86vh, 700px);
+  height: min(86dvh, 700px);
+  overflow: hidden;
+  padding-top: 46px; /* room for the × above the casts, not on them */
+}
+.with-peek .shared-info {
+  flex: none;
+  width: 320px;
+  justify-content: center;
+  overflow-y: auto;
+}
+.shared-peek {
+  flex: 1;
+  min-width: 0;
   min-height: 0;
+  display: flex;
+  flex-direction: column;
   background: var(--golden-yellow);
   border-radius: 14px;
   padding: 10px 10px 0;
@@ -4767,4 +4783,18 @@ body { text-wrap: pretty; }
 }
 .shared-peek .column.column-preview {
   border-radius: 12px 12px 0 0;
+}
+@media (max-width: 760px) {
+  .modal.shared-feed.with-peek {
+    flex-direction: column;
+    height: calc(100vh - 32px);
+    height: calc(100dvh - 32px);
+  }
+  .with-peek .shared-info {
+    width: auto;
+    overflow: visible;
+  }
+  .shared-peek {
+    min-height: 280px;
+  }
 }

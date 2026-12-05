@@ -235,7 +235,7 @@ export function SharedFeedModal({
   peek?: () => ReactNode; // the tab's casts, live, before adding it
 }) {
   const [preview, setPreview] = useState<Profile[]>([]);
-  const [peeking, setPeeking] = useState(false);
+  const canPeek = !!peek && (feed.fids.length > 0 || !!feed.words?.length);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
@@ -260,7 +260,8 @@ export function SharedFeedModal({
   const more = feed.fids.length - names.length;
 
   return (
-    <Window label={t('Add shared feed')} className={peeking ? 'shared-feed peeking' : 'shared-feed'} onClose={onClose}>
+    <Window label={t('Add shared feed')} className={canPeek ? 'shared-feed with-peek' : 'shared-feed'} onClose={onClose}>
+      <div className="shared-info">
         <div className="shared-emoji">{feed.emoji}</div>
         <h2>{feed.name}</h2>
         {feed.by && byName && <p className="shared-by">{t('🐾 Paw-picked by')} {byName}</p>}
@@ -279,12 +280,6 @@ export function SharedFeedModal({
             {more > 0 && t(' and {n} more', { n: more })}
           </p>
         )}
-        {peek && (feed.fids.length > 0 || !!feed.words?.length) && (
-          <button className="link shared-peek-toggle" aria-expanded={peeking} onClick={() => setPeeking((v) => !v)}>
-            {peeking ? t('Hide casts') : t('👀 Peek at casts')}
-          </button>
-        )}
-        {peek && peeking && <div className="shared-peek">{peek()}</div>}
         <div className="shared-actions">
           <button className="btn-quiet" onClick={onClose}>
             {t('No thanks')}
@@ -304,6 +299,13 @@ export function SharedFeedModal({
               ? t('It becomes your own copy. Edit it however you like, and {name} stays credited.', { name: byName })
               : t('It becomes your own copy. Edit it however you like.')}
         </p>
+      </div>
+      {/* The tab's casts, live, beside its details: scroll through before adding it */}
+      {canPeek && (
+        <div className="shared-peek" aria-label={t('Preview')}>
+          {peek()}
+        </div>
+      )}
     </Window>
   );
 }
