@@ -9,6 +9,25 @@ import { type ReactNode, useEffect, useRef } from 'react';
 import { useLayer } from './layers';
 import { t } from './i18n';
 
+/** Handlers for a background that closes its pop-up when clicked. Only a click that also *started* on the
+ *  background counts: pressing inside (resizing the composer, selecting text, dragging a video's scrubber)
+ *  and letting go outside isn't a click out. */
+export function backdropHandlers(onClose: () => void, stop = false) {
+  type Ev = { target: EventTarget; currentTarget: EventTarget & HTMLElement; stopPropagation: () => void };
+  return {
+    // remembered on the element itself, so a redraw between press and release doesn't forget it
+    onPointerDown: (e: Ev) => {
+      e.currentTarget.dataset.downHere = e.target === e.currentTarget ? '1' : '';
+    },
+    onClick: (e: Ev) => {
+      if (stop) e.stopPropagation();
+      const ok = e.currentTarget.dataset.downHere === '1' && e.target === e.currentTarget;
+      e.currentTarget.dataset.downHere = '';
+      if (ok) onClose();
+    },
+  };
+}
+
 export function Window({
   label,
   className = '',
@@ -43,7 +62,7 @@ export function Window({
     return () => window.removeEventListener('keydown', onKey);
   }, [layer]);
   return (
-    <div className="modal-backdrop" style={{ zIndex: layer.z, display: behind ? 'none' : undefined }} onClick={closeOnBackdrop ? onClose : undefined}>
+    <div className="modal-backdrop" style={{ zIndex: layer.z, display: behind ? 'none' : undefined }} {...(closeOnBackdrop ? backdropHandlers(onClose) : {})}>
       <div className={`modal ${className}`.trim()} role="dialog" aria-modal="true" aria-label={label} onClick={(e) => e.stopPropagation()}>
         {closeButton && (
           <button className="modal-close" aria-label={t('Close')} onClick={onClose}>

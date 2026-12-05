@@ -4,6 +4,7 @@ import { SHORTCODE, ipfsRetry, isStickerUrl, openStickerPack, packShareLink, sti
 import { ThankButton, TipButton } from './treat';
 import { CASHTAG, HASHTAG, openHashtag } from './keywords';
 import { openChannel, useRealChannels } from './channels';
+import { backdropHandlers } from './Window';
 import { appEmoji, useVia } from './via';
 import { useCounts } from './counts';
 import { type Cast, NETWORKS, type Network, type Profile, castAuthor, getCast, getProfile, peekProfile } from './api';
@@ -389,7 +390,7 @@ function BigFrame({ ratio, onClose, children }: { ratio: number; onClose: () => 
   // Width that fits both 92% of the screen width and 85% of its height at this shape
   const width = `min(92vw, 1100px, calc(85vh * ${ratio}))`;
   return createPortal(
-    <div className="video-big" role="dialog" aria-label={t('Video')} onClick={onClose}>
+    <div className="video-big" role="dialog" aria-label={t('Video')} {...backdropHandlers(onClose)}>
       <div className="video-big-frame" ref={frame} tabIndex={-1} style={{ width, outline: 'none' }} onClick={(e) => e.stopPropagation()}>
         <div style={{ aspectRatio: String(ratio) }}>{children}</div>
         <button className="video-big-close" aria-label={t('Close')} onClick={onClose}>
@@ -678,10 +679,7 @@ function Lightbox({ urls, start, pack, onClose }: { urls: string[]; start: numbe
       role="dialog"
       aria-modal="true"
       aria-label={t('Photo')}
-      onClick={(e) => {
-        e.stopPropagation(); // drawn elsewhere, but clicks still reach the cast holding it: keep them here
-        onClose();
-      }}
+      {...backdropHandlers(onClose, true) /* stop: drawn elsewhere, but clicks still reach the cast holding it */}
       onTouchStart={(e) => (touch.current = e.touches[0].clientX)}
       onTouchEnd={(e) => {
         const from = touch.current;
