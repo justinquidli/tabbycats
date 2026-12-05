@@ -4022,16 +4022,16 @@ main.board > section.column:not(.add-column):nth-of-type(even) .credit-tip {
   border-radius: 8px;
 }
 .quote-chip {
+  /* A plain line, not a third box: one box inside another is as deep as cards go */
   display: flex;
   align-items: baseline;
   gap: 6px;
   width: 100%;
   min-width: 0;
-  padding: 6px 10px;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  background: var(--card);
-  color: var(--ink);
+  padding: 2px 0;
+  border: 0;
+  background: none;
+  color: var(--dark-orange);
   font-size: 13px;
   text-align: left;
   cursor: pointer;
@@ -4045,8 +4045,8 @@ main.board > section.column:not(.add-column):nth-of-type(even) .credit-tip {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.quote-chip:hover {
-  border-color: var(--burnt-orange);
+.quote-chip:hover span {
+  text-decoration: underline;
 }
 
 /* ── Black cat ─────────────────────────────────────────────────────────────────────────────
