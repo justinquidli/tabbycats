@@ -62,6 +62,13 @@ export function isCatCast(c: Cast, known?: Record<string, string>): boolean {
   return !!c.text && (EMOJI.test(c.text) || WORDS.test(c.text) || SCRIPTS.test(c.text));
 }
 
+// The cat animal emoji; the cat faces (😿 😹 😻…) are moods, not someone pointing at a cat
+const ANIMAL_EMOJI = /🐈|🐱/u;
+/** Does this cast actually call something a cat (words, 🐈, 🐱, or posted in a cat channel)? A bare 😿 or a
+ *  cat sticker in reply to a sad screenshot isn't about the picture. */
+export const talksAboutCats = (c: Cast) =>
+  (!!c.parentUrl && CAT_CHANNELS.includes(c.parentUrl)) || (!!c.text && (ANIMAL_EMOJI.test(c.text) || WORDS.test(c.text) || SCRIPTS.test(c.text)));
+
 // ── Photos ──────────────────────────────────────────────────────────────────────────
 // Images in casts that didn't mention cats go to the Worker, which asks an image classifier
 // whether there's a cat in them. Answers are shared by everyone and kept for 30 days there,

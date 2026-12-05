@@ -9,7 +9,7 @@ import { useMentionSuggestions } from './mentions';
 import { pickStrays, today } from './strays';
 import { ProfileHover } from './ProfileCard';
 import { FIRST_NATIVE_FID, SOURCES, type Source, mergeByHash, useCombinedFirehose, useSourceFilter } from './sources';
-import { CAT_CHANNELS, isCatCast, useCatPhotos, useCatTargets } from './cats';
+import { CAT_CHANNELS, isCatCast, talksAboutCats, useCatPhotos, useCatTargets } from './cats';
 import { useKnownStickers } from './stickers';
 import { channelLink } from './channels';
 import { appAccount, appLabel, useViaFor, viaOf } from './via';
@@ -944,8 +944,8 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
   const catHistory = useCatHistory(col.kind === 'cats');
   // Pictures that cat talk replies to or quotes (drawings the photo check misses)
   const catTalk = useMemo(
-    () => (col.kind === 'cats' ? [...catHistory.casts, ...fh.casts].filter((c) => isCatCast(c, knownStickers?.images)) : []),
-    [col.kind, catHistory.casts, fh.casts, knownStickers],
+    () => (col.kind === 'cats' ? [...catHistory.casts, ...fh.casts].filter(talksAboutCats) : []),
+    [col.kind, catHistory.casts, fh.casts],
   );
   const catTargets = useCatTargets(catTalk, col.kind === 'cats', findCast);
   const wordsKey = (col.words ?? []).join('\n');
