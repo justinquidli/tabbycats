@@ -175,6 +175,22 @@ const newToken = () =>
   btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(24)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 
 // A synced feed comes with an edit token for the curator's browser; only its hash is stored.
+// Per-tab add counts are meant to mean something, so an add only counts toward its tab when the tab really
+// exists, once per visitor per tab per day, and within a per-visitor rate limit. The visitor is only a keyed
+// hash in Cloudflare's cache for a day (never stored with the count), so the count stays anonymous.
+async function countableAdd(request, env, id) {
+  const ip = request.headers.get('cf-connecting-ip') ?? 'unknown';
+  const day = new Date().toISOString().slice(0, 10);
+  const mac = await crypto.subtle.importKey('raw', new TextEncoder().encode(env.INTERNAL_KEY || 'tabbycats-adds'), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  const tag = [...new Uint8Array(await crypto.subtle.sign('HMAC', mac, new TextEncoder().encode(`${ip}|${id}|${day}`)))].slice(0, 16).map((b) => b.toString(16).padStart(2, '0')).join('');
+  const seen = new Request(`https://adds.tabbycats.party/v1/${tag}`);
+  if (await caches.default.match(seen)) return '';
+  if (env.SHARE_LIMIT && !(await env.SHARE_LIMIT.limit({ key: `add:${ip}` })).success) return '';
+  if (!(await env.FEEDS.get(id, { cacheTtl: 3600 }))) return '';
+  await caches.default.put(seen, new Response('1', { headers: { 'cache-control': 'max-age=90000' } }));
+  return id;
+}
+
 async function createFeed(request, env) {
   const body = await request.json().catch(() => null);
   const feed = cleanFeed(body);
@@ -517,7 +533,7 @@ export default {
       const steps = ['chooser', 'open_farcaster', 'open_hypersnap', 'fc_qr', 'farcaster_done', 'hypersnap_done', 'nudge_shown', 'nudge_dismissed', 'share_added'];
       const whys = ['', 'topbar', 'like', 'recast', 'reply', 'quote', 'follow', 'treat', 'personal', 'nudge', 'other', 'new'];
       // A tab added from a share link also says which shared tab (its /f/<id>; nothing about who added it)
-      const list = d?.step === 'share_added' && /^[A-Za-z0-9]{8}$/.test(String(d.list ?? '')) ? String(d.list) : '';
+      const list = d?.step === 'share_added' && /^[A-Za-z0-9]{8}$/.test(String(d.list ?? '')) ? await countableAdd(request, env, String(d.list)) : '';
       if (d && steps.includes(d.step) && whys.includes(d.why ?? '')) env.FUNNEL?.writeDataPoint({ blobs: [d.step, d.why ?? '', list], indexes: [d.step] });
       return new Response(null, { status: 204 });
     }
