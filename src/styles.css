@@ -4745,3 +4745,26 @@ body { text-wrap: pretty; }
 .embeds.sticker-row > .embed-sticker {
   margin-top: 0;
 }
+
+/* Shared tab pop-up: peek at the tab's casts before adding it (the same preview as the New tab window) */
+.modal.shared-feed.peeking {
+  max-width: 560px;
+}
+.shared-peek-toggle {
+  font-weight: 700;
+}
+.shared-peek {
+  align-self: stretch;
+  display: flex;
+  flex-direction: column;
+  height: min(50vh, 440px);
+  height: min(50dvh, 440px);
+  min-height: 0;
+  background: var(--golden-yellow);
+  border-radius: 14px;
+  padding: 10px 10px 0;
+  text-align: left;
+}
+.shared-peek .column.column-preview {
+  border-radius: 12px 12px 0 0;
+}

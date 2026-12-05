@@ -787,9 +787,35 @@ export default function App() {
   };
   const clientModal = client && <ClientModal client={client} onAdd={(icon) => addClient(client, icon)} onClose={() => setClient(null)} />;
 
+  // The shared tab as a preview column (one object per tab, so its casts load once)
+  const peekCol = useMemo<Column | null>(
+    () =>
+      incoming && {
+        ...presetColumn(incoming.source, incoming.words ? 'keywords' : 'list'),
+        id: 'peek',
+        name: incoming.name,
+        emoji: incoming.emoji,
+        ...(incoming.words ? { words: incoming.words } : { members: incoming.fids.map((fid) => ({ fid })), ...(incoming.only ? { only: incoming.only } : {}) }),
+      },
+    [incoming],
+  );
   const sharedModal = incoming && (
         <SharedFeedModal
           feed={incoming}
+          peek={() => (
+            <ColumnView
+              preview
+              col={peekCol!}
+              index={0}
+              count={1}
+              justAdded={false}
+              muted={mutedSet}
+              onMute={(fid, username) => mute('farcaster', fid, username)}
+              onChange={() => {}}
+              onRemove={() => {}}
+              onMove={() => {}}
+            />
+          )}
           onClose={() => {
             clearSharedFeedFromUrl();
             setIncoming(null);

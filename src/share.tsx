@@ -1,6 +1,6 @@
 // Share a custom feed as a link: the whole list lives in the URL fragment, so there's no
 // server involved and the list never leaves the people who pass the link around.
-import { useEffect, useState } from 'react';
+import { type ReactNode, useEffect, useState } from 'react';
 import { type Network, type Profile, getProfile } from './api';
 import { SOURCES, type Source } from './sources';
 import type { Column, Credit } from './store';
@@ -227,12 +227,15 @@ export function SharedFeedModal({
   feed,
   onAdd,
   onClose,
+  peek,
 }: {
   feed: SharedFeed;
   onAdd: (members: { fid: number; username?: string }[]) => void;
   onClose: () => void;
+  peek?: () => ReactNode; // the tab's casts, live, before adding it
 }) {
   const [preview, setPreview] = useState<Profile[]>([]);
+  const [peeking, setPeeking] = useState(false);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
@@ -257,7 +260,7 @@ export function SharedFeedModal({
   const more = feed.fids.length - names.length;
 
   return (
-    <Window label={t('Add shared feed')} className="shared-feed" onClose={onClose}>
+    <Window label={t('Add shared feed')} className={peeking ? 'shared-feed peeking' : 'shared-feed'} onClose={onClose}>
         <div className="shared-emoji">{feed.emoji}</div>
         <h2>{feed.name}</h2>
         {feed.by && byName && <p className="shared-by">{t('🐾 Paw-picked by')} {byName}</p>}
@@ -276,6 +279,12 @@ export function SharedFeedModal({
             {more > 0 && t(' and {n} more', { n: more })}
           </p>
         )}
+        {peek && (feed.fids.length > 0 || !!feed.words?.length) && (
+          <button className="link shared-peek-toggle" aria-expanded={peeking} onClick={() => setPeeking((v) => !v)}>
+            {peeking ? t('Hide casts') : t('👀 Peek at casts')}
+          </button>
+        )}
+        {peek && peeking && <div className="shared-peek">{peek()}</div>}
         <div className="shared-actions">
           <button className="btn-quiet" onClick={onClose}>
             {t('No thanks')}
