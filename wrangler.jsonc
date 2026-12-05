@@ -9,6 +9,8 @@
     "not_found_handling": "single-page-application"
   },
   "workers_dev": false,
+  // Workers Logs: errors and console.log lines, kept by Cloudflare for 3 days (free up to 200k a day)
+  "observability": { "enabled": true },
   // every minute: check the newest photos for cats (worker/cats.js)
   "triggers": { "crons": ["*/2 * * * *"] },
   // the Worker calling itself, so each batch of photo checks gets its own request budget
