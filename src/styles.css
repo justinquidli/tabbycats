@@ -382,6 +382,11 @@ a:focus-visible {
   gap: 2px;
 }
 
+/* The right side is tighter only to make room for a remove ×; a chip without one is even on both sides */
+.chip:not(:has(button)) {
+  padding-right: 10px;
+}
+
 .chip button {
   border: 0;
   background: transparent;
