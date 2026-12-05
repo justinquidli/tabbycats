@@ -723,9 +723,10 @@ function Tip({ saved, fid, cast, onClose, who, onSpent, onPay, onManage, onRecon
               // A reply to the cast you tipped (or a new cast, for a feed credit), ready to edit and post
               const what = `${fmt(tokens)} ${asset?.symbol} (on ${balance?.chain.name})`;
               // Credits read as part of the sentence (on @tabbycats via @quidli); the sender can delete them
-              const text = cast ? `🐟 sent you ${what} on @tabbycats via @quidli` : `🐟 sent ${who} ${what} for their feed on @tabbycats via @quidli`;
+              // The reply tells them where to find it (their Notifications, where they can turn on treats)
+              const text = cast ? `🐟 Just sent you ${what} on @tabbycats via @quidli!\n\nSign in to https://tabbycats.party to access.` : `🐟 sent ${who} ${what} for their feed on @tabbycats via @quidli`;
               onClose();
-              write.compose(cast, hash ? `${text}\n${explorer}` : text);
+              write.compose(cast, hash && !cast ? `${text}\n${explorer}` : text);
             }}
           >
             {cast ? t('Reply about it') : t('Cast about it')}
