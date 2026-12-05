@@ -11,7 +11,7 @@ import { type Cast, NETWORKS, type Network, castAuthor, getCast, getProfile, pee
 import { react, targetsFor, writerFor } from './write';
 import { AboutModal } from './About';
 import { type Board, type SignedIn, boardIdFromUrl, takeBoard } from './board';
-import { type SharedFeed, SharedFeedModal, clearSharedFeedFromUrl, fetchListByLink, fetchSharedFeed, fetchSharedFeedById, readSharedFeed, sharedFeedId } from './share';
+import { type SharedFeed, SharedFeedModal, clearSharedFeedFromUrl, fetchListByLink, fetchSharedFeed, fetchSharedFeedById, isOtherAppListLink, readSharedFeed, sharedFeedId } from './share';
 import { useProfile } from './CastCard';
 import { type Account, type Accounts, AlsoFarcaster, Composer, FarcasterSignIn, HypersnapSignIn, SignInChooser, WriteContext, forgetKey, loadAccounts, migrateKeys, saveAccount } from './account';
 import { ColumnView } from './Column';
@@ -520,6 +520,16 @@ export default function App() {
       if (ch) {
         e.preventDefault();
         return openChannel(ch);
+      }
+      // Another app's list (a Quilcast list link): the same preview, kept in step with that link once added.
+      // If it can't be read, the link opens as usual.
+      if (a && isOtherAppListLink(a.href)) {
+        e.preventDefault();
+        const href = a.href;
+        fetchListByLink(href)
+          .then((f) => (f ? setIncoming(f) : Promise.reject()))
+          .catch(() => window.open(href, '_blank', 'noopener'));
+        return;
       }
       const id = a && sharedFeedId(a.href);
       if (!id) return;

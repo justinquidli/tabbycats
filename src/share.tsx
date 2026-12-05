@@ -172,6 +172,10 @@ export async function fetchListByLink(href: string): Promise<SharedFeed | null> 
   };
 }
 
+// Another app's list page we know the shape of (Quilcast's quilcast.com/l/<id>): clicked in a cast, it
+// previews here like a TabbyCats tab link. Add an app's pattern here once it shares lists by link.
+export const isOtherAppListLink = (href: string): boolean => /^https:\/\/(?:www\.)?quilcast\.com\/l\/[A-Za-z0-9-]{6,64}\/?(?:[?#].*)?$/i.test(href);
+
 // A TabbyCats share link (tabbycats.party/f/<id>, any of our domains): its feed id
 export const sharedFeedId = (href: string): string | null =>
   href.match(/^https?:\/\/(?:www\.)?tabbycats?\.party\/f\/([A-Za-z0-9]{8})\/?(?:[?#].*)?$/i)?.[1] ?? null;
