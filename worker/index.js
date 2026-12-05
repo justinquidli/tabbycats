@@ -282,7 +282,9 @@ async function createBoard(request, env) {
   const signedIn = (board.signedIn ?? [])
     .filter((a) => (a?.network === 'farcaster' || a?.network === 'hypersnap') && Number.isSafeInteger(a?.fid) && a.fid > 0)
     .map((a) => ({ network: a.network, fid: a.fid, ...(typeof a.username === 'string' ? { username: a.username.slice(0, 64) } : {}) }));
-  await env.FEEDS.put(`board:${id}`, JSON.stringify({ columns: board.columns, muted: board.muted ?? [], signedIn }), { expirationTtl: 3600 });
+  // Sticker pack links (https only): the new device fetches each pack itself
+  const packs = (Array.isArray(board.packs) ? board.packs : []).filter((u) => typeof u === 'string' && u.length <= 500 && /^https:\/\//i.test(u)).slice(0, 50);
+  await env.FEEDS.put(`board:${id}`, JSON.stringify({ columns: board.columns, muted: board.muted ?? [], signedIn, packs }), { expirationTtl: 3600 });
   return json({ url: `https://${CANONICAL}/b/${id}` });
 }
 

@@ -5,7 +5,7 @@ import { findCast } from './CastCard';
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ReceiveModal, TipHost } from './treat';
 import { LINKCAST_ICON } from './store';
-import { StickerPackModal, packFromShareLink } from './stickers';
+import { StickerPackModal, addPacks, packFromShareLink } from './stickers';
 import { NewFeed } from './NewFeed';
 import { type Cast, NETWORKS, type Network, castAuthor, getCast, getProfile, peekProfile } from './api';
 import { react, targetsFor, writerFor } from './write';
@@ -755,6 +755,7 @@ export default function App() {
                     : board.muted.length === 1 ? '{n} tabs, {m} muted account.' : '{n} tabs, {m} muted accounts.',
                 { n: board.columns.length, m: board.muted.length },
               )}
+              {board.packs.length > 0 && t(board.packs.length === 1 ? ' 1 sticker pack.' : ' {n} sticker packs.', { n: board.packs.length })}
               {state.onboarded && state.columns.length > 0 && t(' This replaces the tabs on this device.')}
             </p>
             <div className="shared-actions">
@@ -766,6 +767,7 @@ export default function App() {
                 onClick={() => {
                   setState((s) => ({ ...s, onboarded: true, columns: board.columns, muted: board.muted }));
                   setSignInHere(board.signedIn);
+                  addPacks(board.packs).catch(() => {}); // added to this device's packs (none removed)
                   setBoard(null);
                   flash(t('Board moved in 🐾'));
                 }}

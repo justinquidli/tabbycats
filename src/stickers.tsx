@@ -61,6 +61,20 @@ const fetchPack = async (url: string): Promise<Pack> => {
 };
 const firstTime = () => localStorage.getItem(STORE) === null;
 
+// Moving a board to another device brings its sticker packs: only their links travel, and each
+// pack is fetched fresh here (through the same checks as pasting a pack link).
+export const packUrls = (): string[] => loadPacks().map((p) => p.manifestUrl);
+export async function addPacks(urls: string[]): Promise<number> {
+  const have = loadPacks();
+  const missing = urls.filter((u) => !have.some((p) => p.manifestUrl === u));
+  const got = (await Promise.all(missing.map((u) => fetchPack(u).catch(() => null)))).filter((p): p is Pack => !!p);
+  if (!got.length) return 0;
+  const byUrl = new Map([...have, ...got].map((p) => [p.manifestUrl, p]));
+  // the other device's order first, then any packs only this device had
+  savePacks([...urls.flatMap((u) => byUrl.get(u) ?? []), ...have.filter((p) => !urls.includes(p.manifestUrl))]);
+  return got.length;
+}
+
 // A pack's own labels say which stickers accuse someone: rule codes other than commendations
 // (G1–G7, AG1–AG3 in the Network Code pack)
 const isCharge = (s: Sticker) => !!s.rule?.code && !/^A?G\d/i.test(s.rule.code);

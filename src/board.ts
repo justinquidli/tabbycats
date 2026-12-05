@@ -7,6 +7,7 @@ import { loadAccounts } from './account';
 import { cleanWords } from './keywords';
 import type { AppState, Column, ColumnKind, Member, MutedAccount } from './store';
 import type { Source } from './sources';
+import { packUrls } from './stickers';
 
 export interface SignedIn {
   network: Network;
@@ -17,6 +18,7 @@ export interface Board {
   columns: Column[];
   muted: MutedAccount[];
   signedIn: SignedIn[];
+  packs: string[]; // sticker pack links
 }
 
 export async function makeBoardLink(state: AppState): Promise<string> {
@@ -27,6 +29,7 @@ export async function makeBoardLink(state: AppState): Promise<string> {
       columns: state.columns,
       muted: state.muted,
       signedIn: Object.entries(loadAccounts()).map(([network, a]) => ({ network, fid: a!.fid, username: a!.username })),
+      packs: packUrls(),
     }),
   }).catch(() => null);
   if (!res?.ok) throw new Error((await res?.json().catch(() => null))?.error ?? "Couldn't make a link right now");
@@ -120,5 +123,6 @@ function cleanBoard(d: any): Board | null {
     .filter((a: SignedIn) => NETS.includes(a?.network) && isFid(a?.fid))
     .slice(0, 2)
     .map((a: SignedIn) => ({ network: a.network, fid: a.fid, username: username(a.username) }));
-  return columns.length ? { columns, muted, signedIn } : null;
+  const packs = [...new Set((Array.isArray(d.packs) ? d.packs : []).map(https).filter((u: string | undefined): u is string => !!u))].slice(0, 50) as string[];
+  return columns.length ? { columns, muted, signedIn, packs } : null;
 }

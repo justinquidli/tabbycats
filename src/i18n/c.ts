@@ -92,8 +92,8 @@ export const ja: Record<string, string> = {
   "Can't reach": '接続できません',
   'Use this': 'これを使う',
   'Move to another device': 'ほかの端末に移す',
-  'Your board is saved in this browser only. Send your tabs, their order and your mutes to another device with a link that works once, for an hour. Sign-ins stay here, and the new device offers to sign in to the same accounts.':
-    'タブはこのブラウザにだけ保存されています。タブとその並び順、ミュートを、1 時間・1 回だけ使えるリンクでほかの端末に送れます。ログイン情報はここに残り、新しい端末では同じアカウントでのログインを案内します。',
+  'Your board is saved in this browser only. Send your tabs, their order, your mutes and your sticker packs to another device with a link that works once, for an hour. Sign-ins stay here, and the new device offers to sign in to the same accounts.':
+    'タブはこのブラウザにだけ保存されています。タブとその並び順、ミュート、ステッカーパックを、1 時間・1 回だけ使えるリンクでほかの端末に送れます。ログイン情報はここに残り、新しい端末では同じアカウントでのログインを案内します。',
   'QR code with the link to your board': 'タブを移すリンクの QR コード',
   "Scan it with your phone's camera, or send yourself the link.": 'スマホのカメラで読み取るか、リンクを自分宛てに送ってください。',
   'Making link…': 'リンクを作っています…',
@@ -247,8 +247,8 @@ export const ko: Record<string, string> = {
   "Can't reach": '연결할 수 없어요',
   'Use this': '이걸로 쓰기',
   'Move to another device': '다른 기기로 옮기기',
-  'Your board is saved in this browser only. Send your tabs, their order and your mutes to another device with a link that works once, for an hour. Sign-ins stay here, and the new device offers to sign in to the same accounts.':
-    '탭은 이 브라우저에만 저장돼요. 탭과 순서, 뮤트를 한 시간 동안 한 번만 쓸 수 있는 링크로 다른 기기에 보낼 수 있어요. 로그인 정보는 여기에 남고, 새 기기에서 같은 계정으로 로그인하도록 안내해요.',
+  'Your board is saved in this browser only. Send your tabs, their order, your mutes and your sticker packs to another device with a link that works once, for an hour. Sign-ins stay here, and the new device offers to sign in to the same accounts.':
+    '탭은 이 브라우저에만 저장돼요. 탭과 순서, 뮤트, 스티커 팩을 한 시간 동안 한 번만 쓸 수 있는 링크로 다른 기기에 보낼 수 있어요. 로그인 정보는 여기에 남고, 새 기기에서 같은 계정으로 로그인하도록 안내해요.',
   'QR code with the link to your board': '탭을 옮기는 링크의 QR 코드',
   "Scan it with your phone's camera, or send yourself the link.": '휴대폰 카메라로 스캔하거나, 링크를 나에게 보내세요.',
   'Making link…': '링크 만드는 중…',
