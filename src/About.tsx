@@ -112,7 +112,7 @@ function MoveBoard({ state }: { state: AppState }) {
 
 export function AboutModal({ state, onClose }: { state: AppState; onClose: () => void }) {
   return (
-    <Window label={t('About TabbyCats')} className="about" onClose={onClose}>
+    <Window label={t('Settings')} className="about" onClose={onClose}>
         <Logo className="about-logo" />
         <h2>TabbyCats</h2>
         <p className="about-tagline">{t('Curate multiple feeds on Farcaster & Hypersnap as tabs in a single client, meow!')} 😺</p>

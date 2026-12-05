@@ -63,7 +63,7 @@ const JA: Dict = {
   '＋ Cast': '＋ キャスト',
   'Sign in': 'ログイン',
   '+ Sign in': '+ ログイン',
-  About: 'このアプリについて',
+  Settings: '設定',
   'Muted ({n})': 'ミュート ({n})',
   // Cast actions
   Reply: '返信',
@@ -299,7 +299,7 @@ const KO: Dict = {
   '＋ Cast': '＋ 캐스트',
   'Sign in': '로그인',
   '+ Sign in': '+ 로그인',
-  About: '소개',
+  Settings: '설정',
   'Muted ({n})': '뮤트 ({n})',
   Reply: '답글',
   Recast: '리캐스트',

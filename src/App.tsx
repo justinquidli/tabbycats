@@ -951,7 +951,7 @@ export default function App() {
     <div className="app">
       <header className="topbar">
         {/* Hover anywhere on the logo for the sign-in race (it opens About) */}
-        <button className="brand" onClick={() => setShowAbout(true)} title={raceBadge?.text ?? t('About TabbyCats')}>
+        <button className="brand" onClick={() => setShowAbout(true)} title={raceBadge?.text ?? t('Settings')}>
           <span className="logo-wrap">
             <Logo className="logo" />
             <RaceBadge badge={raceBadge} />
@@ -1016,7 +1016,7 @@ export default function App() {
             </button>
           )}
           <button className="follow-link" onClick={() => setShowAbout(true)}>
-            {t('About')}
+            {t('Settings')}
           </button>
         </div>
       </header>
