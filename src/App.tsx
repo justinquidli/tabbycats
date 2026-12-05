@@ -854,7 +854,7 @@ export default function App() {
               ...(incoming.revision ? { rev: incoming.revision } : {}),
             };
             setJustAdded(col.id);
-            track('share_added', state.onboarded ? '' : 'new');
+            track('share_added', state.onboarded ? '' : 'new', incoming.from);
             // First visit straight from a share link: start them with the basics plus this feed
             setState((s) =>
               s.onboarded

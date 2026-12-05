@@ -516,7 +516,9 @@ export default {
       const d = await request.json().catch(() => null);
       const steps = ['chooser', 'open_farcaster', 'open_hypersnap', 'fc_qr', 'farcaster_done', 'hypersnap_done', 'nudge_shown', 'nudge_dismissed', 'share_added'];
       const whys = ['', 'topbar', 'like', 'recast', 'reply', 'quote', 'follow', 'treat', 'personal', 'nudge', 'other', 'new'];
-      if (d && steps.includes(d.step) && whys.includes(d.why ?? '')) env.FUNNEL?.writeDataPoint({ blobs: [d.step, d.why ?? ''], indexes: [d.step] });
+      // A tab added from a share link also says which shared tab (its /f/<id>; nothing about who added it)
+      const list = d?.step === 'share_added' && /^[A-Za-z0-9]{8}$/.test(String(d.list ?? '')) ? String(d.list) : '';
+      if (d && steps.includes(d.step) && whys.includes(d.why ?? '')) env.FUNNEL?.writeDataPoint({ blobs: [d.step, d.why ?? '', list], indexes: [d.step] });
       return new Response(null, { status: 204 });
     }
     if (request.method === 'POST' && url.pathname === '/api/catpics') {
