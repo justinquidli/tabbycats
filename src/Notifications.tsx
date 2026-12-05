@@ -239,12 +239,6 @@ function TreatItem({ treat: t, fid, onUnpin }: { treat: ReceivedTreat; fid: numb
         {t.from ? <Faces actors={[{ fid: t.from.fid, network: 'farcaster', ts: t.ts }]} /> : <span />}
         <span className="notif-head-end">
           <time title={new Date(t.ts).toLocaleString()}>{timeAgo(t.ts)}</time>
-          {/* New treats sit on top: dismiss once you've seen it, and it goes back to its place by time */}
-          {onUnpin && (
-            <button className="notif-dismiss" onClick={onUnpin} title={tr('Dismiss')} aria-label={tr('Dismiss')}>
-              ×
-            </button>
-          )}
         </span>
       </div>
       <div className="notif-line">
@@ -283,8 +277,17 @@ function TreatItem({ treat: t, fid, onUnpin }: { treat: ReceivedTreat; fid: numb
         )}
       </div>
       {t.note && <p className="treat-note-shown">“{tr(t.note)}”</p>}
-      {/* Not wired up yet: connect your Connect wallet to TabbyCats, to see it and pass treats on */}
-      <TurnOnTreats className="link treat-spend" />
+      {/* The foot, like the sticker card's: on the left, turn on treats if this browser hasn't (to see it
+          and pass treats on); on the right, dismiss a new treat once you've seen it (it goes back to its
+          place by time). Hidden when there's neither. */}
+      <div className="notif-foot">
+        <TurnOnTreats className="link treat-spend" />
+        {onUnpin && (
+          <button className="link" onClick={onUnpin}>
+            {tr('Dismiss')}
+          </button>
+        )}
+      </div>
     </div>
   );
 }
