@@ -1015,8 +1015,10 @@ export default function App() {
               {t('Muted ({n})', { n: state.muted.length })}
             </button>
           )}
-          <button className="follow-link" onClick={() => setShowAbout(true)}>
-            {t('Settings')}
+          {/* The word on wider screens, a gear on phones (where the bar is short) */}
+          <button className="follow-link settings-link" onClick={() => setShowAbout(true)} aria-label={t('Settings')} title={t('Settings')}>
+            <span className="settings-word">{t('Settings')}</span>
+            <span className="settings-gear" aria-hidden="true">⚙︎</span>
           </button>
         </div>
       </header>

@@ -1033,6 +1033,9 @@ time {
 .follow-link:hover {
   text-decoration: underline;
 }
+.settings-gear {
+  display: none;
+}
 
 .welcome-card .hint + .hint {
   margin-top: 6px;
@@ -3566,8 +3569,8 @@ main.board > section.column:not(.add-column):nth-of-type(even) .credit-tip {
 
 /* Phones */
 @media (max-width: 640px) {
-  /* The top bar in one short row, so the tabs get the screen: the logo opens About, and the bar
-     scrolls sideways if it doesn't fit */
+  /* The top bar in one short row, so the tabs get the screen: Settings is a gear (the logo opens it
+     too), and the bar scrolls sideways if it doesn't fit */
   .topbar {
     flex-wrap: nowrap;
     gap: 8px;
@@ -3575,8 +3578,19 @@ main.board > section.column:not(.add-column):nth-of-type(even) .credit-tip {
   }
   .wordmark,
   .prefs .badge,
-  .prefs .follow-link {
+  .prefs .follow-link:not(.settings-link),
+  .settings-word {
     display: none;
+  }
+  .settings-gear {
+    display: inline;
+    font-size: 20px;
+    line-height: 1;
+    color: var(--ink);
+  }
+  .prefs .settings-link {
+    padding: 4px 2px;
+    text-decoration: none;
   }
   .logo {
     width: 30px;
