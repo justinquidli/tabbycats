@@ -4021,34 +4021,6 @@ main.board > section.column:not(.add-column):nth-of-type(even) .credit-tip {
   object-fit: cover;
   border-radius: 8px;
 }
-.quote-chip {
-  /* A plain line, not a third box: one box inside another is as deep as cards go */
-  display: flex;
-  align-items: baseline;
-  gap: 6px;
-  width: 100%;
-  min-width: 0;
-  padding: 2px 0;
-  border: 0;
-  background: none;
-  color: var(--dark-orange);
-  font-size: 13px;
-  text-align: left;
-  cursor: pointer;
-}
-.quote-chip b {
-  flex: none;
-  color: var(--dark-orange);
-}
-.quote-chip span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.quote-chip:hover span {
-  text-decoration: underline;
-}
-
 /* ── Black cat ─────────────────────────────────────────────────────────────────────────────
    When Hypersnap leads the sign-in race, the tabby turns black: the whole app goes dark (for
    everyone, until Farcaster takes the lead back). Preview: tabbycats.party/?blackcat */

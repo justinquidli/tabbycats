@@ -806,8 +806,10 @@ function Embeds({ cast, depth = 0 }: { cast: Cast; depth?: number }) {
               💬 {t('Quoted cast')}
             </a>
           );
-          // One level of cast-in-a-cast is shown in full; anything deeper is a one-line chip
-          return depth >= 1 ? <QuoteChip key={i} network={cast.network} id={castId} fallback={link} /> : <QuotedCast key={i} network={cast.network} id={e.castId} fallback={link} />;
+          // One level of cast-in-a-cast, shown in full; a quote inside a quoted cast isn't shown (tap the quoted
+          // cast to see it with its own quote). Unless the quoted cast is nothing but that quote: then a plain link.
+          if (depth >= 1) return cast.text?.trim() ? null : link;
+          return <QuotedCast key={i} network={cast.network} id={e.castId} fallback={link} />;
         }
         // Embeds are written by whoever posted the cast: only ever link to web pages,
         // never javascript: or other schemes that could run code on this page.
@@ -983,35 +985,6 @@ function ParentCast({ cast, depth = 0 }: { cast: Cast; depth?: number }) {
         <Embeds cast={cast} depth={depth + 1} />
       </div>
     </div>
-  );
-}
-
-// A cast quoted inside a cast inside a cast: one line ("💬 @kyb: Since Tabbycats used…"), tap to open it
-function QuoteChip({ network, id, fallback }: { network: Network; id: { fid: number; hash: string }; fallback: ReactNode }) {
-  const [quoted, setQuoted] = useState<Cast | null | undefined>(undefined);
-  const near = useContext(NearScreen);
-  const p = useProfile(network, id.fid);
-  useEffect(() => {
-    if (!near) return;
-    let live = true;
-    findCast(id, network).then((c) => live && setQuoted(c));
-    return () => {
-      live = false;
-    };
-  }, [network, id.fid, id.hash, near]);
-  if (quoted === null) return <>{fallback}</>;
-  return (
-    <button
-      className="quote-chip"
-      onClick={(e) => {
-        e.stopPropagation();
-        if (quoted) openThread(quoted);
-      }}
-      title={t('Open the quoted cast')}
-    >
-      💬 <b>@{p?.username ?? '…'}</b>
-      <span>{quoted ? (quoted.text ? <TextWithNames cast={quoted} /> : t('a cast')) : '…'}</span>
-    </button>
   );
 }
 
