@@ -340,6 +340,34 @@
         "파인애플",
         "피자"
       ]
+    },
+    {
+      "id": "maneki-neko",
+      "name": "招き猫",
+      "alt": "A tabby maneki-neko (beckoning lucky cat) with a raised paw, a red collar with a bell and a gold coin: 招き猫",
+      "url": "https://tabbycats.party/stickers/tabbycats/maneki-neko.png?v=3",
+      "mimeType": "image/png",
+      "width": 200,
+      "height": 200,
+      "sha256": "dae70ec14c771fd18250b743c7abe2197d4c960dba5980887dd5f3715f460680",
+      "tags": [
+        "maneki neko",
+        "maneki-neko",
+        "lucky cat",
+        "luck",
+        "lucky",
+        "fortune",
+        "money",
+        "beckoning cat",
+        "招き猫",
+        "まねきねこ",
+        "猫",
+        "japan",
+        "japanese",
+        "日本",
+        "마네키네코",
+        "행운"
+      ]
     }
   ]
 }
