@@ -3496,6 +3496,12 @@ main.board > section.column:not(.add-column):nth-of-type(even) .credit-tip {
   color: var(--ink);
   overflow-wrap: anywhere;
 }
+.notif a.treat-spend {
+  display: inline-block;
+  margin-top: 4px;
+  font-size: 13px;
+  font-weight: 600;
+}
 
 /* Treat windows keep one size while you change things (lines like the add-funds box come and go) */
 .modal.tip-modal {

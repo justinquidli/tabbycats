@@ -5,7 +5,7 @@
 import { ipfsRetry, isStickerUrl } from './stickers';
 import { locale, t } from './i18n';
 const tr = t; // (TreatItem's own `t` is the treat)
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   type Cast,
   type CastId,
@@ -275,6 +275,10 @@ function TreatItem({ treat: t, fid }: { treat: ReceivedTreat; fid: number }) {
         )}
       </div>
       {t.note && <p className="treat-note-shown">“{tr(t.note)}”</p>}
+      {/* Where the treat is: their Connect wallet (made for their account, whether or not they've signed in there) */}
+      <a className="treat-spend" href="https://connect.quid.li" target="_blank" rel="noreferrer noopener">
+        {tr('spend it at Quidli Connect ↗')}
+      </a>
     </div>
   );
 }
@@ -459,6 +463,28 @@ export function Notifications({
   // Only when it's your own account (signed with your key); looked at again whenever something new arrives
   const mine = useMemo(() => (fid ? fh.casts.filter((c) => whyFor(c, fid)).length : 0), [fh.casts, fid]);
   const treats = useReceivedTreats(fid, mine + liveActions.length);
+  // Treats you haven't seen yet sit on top for this visit (a treat from days ago shouldn't be buried under
+  // newer likes); next time they're in their place by time. What counts as seen: what was here last visit.
+  const seenKey = `tabbycats:treats-seen:${fid}`;
+  const seenBefore = useRef<{ fid?: number; keys: Set<string> }>({ keys: new Set() });
+  if (seenBefore.current.fid !== fid) {
+    let keys: string[] = [];
+    try {
+      keys = JSON.parse(localStorage.getItem(seenKey) ?? '[]');
+    } catch {
+      /* storage unavailable: everything counts as new */
+    }
+    seenBefore.current = { fid, keys: new Set(Array.isArray(keys) ? keys : []) };
+  }
+  const treatKey = (t: ReceivedTreat) => `t:${t.hash ?? t.ts}`;
+  useEffect(() => {
+    if (!fid || !treats.length) return;
+    try {
+      localStorage.setItem(seenKey, JSON.stringify(treats.map(treatKey).slice(0, 100)));
+    } catch {
+      /* ignore */
+    }
+  }, [treats, fid, seenKey]);
   const items = useMemo(() => {
     if (!fid || !backlog) return [];
     const isMuted = (f: number) => muted.has(`farcaster:${f}`) || muted.has(`hypersnap:${f}`);
@@ -521,12 +547,14 @@ export function Notifications({
       g.actors.push(f);
     }
 
-    const treatItems: Item[] = treats.filter((t) => !t.from || !isMuted(t.from.fid)).map((t) => ({ type: 'treat', key: `t:${t.hash ?? t.ts}`, ts: t.ts, treat: t }));
+    const treatItems: Item[] = treats.filter((t) => !t.from || !isMuted(t.from.fid)).map((t) => ({ type: 'treat', key: treatKey(t), ts: t.ts, treat: t }));
+    const newTreats = treatItems.filter((it) => !seenBefore.current.keys.has(it.key));
+    const oldTreats = treatItems.filter((it) => seenBefore.current.keys.has(it.key));
     const stickerItems: Item[] =
       (stickers || justOff) && uses.packs.length ? [{ type: 'stickers', key: 's:today', ts: Math.max(...uses.packs.map((p) => p.t ?? 0)), packs: uses.packs }] : [];
-    const rest = [...groups.values(), ...castItems.values(), ...days.values(), ...treatItems];
+    const rest = [...groups.values(), ...castItems.values(), ...days.values(), ...oldTreats];
     // Today's sticker card sits by its latest use, or on top if the tab is set to keep it there
-    return pinStickers ? [...stickerItems, ...rest.sort((a, b) => b.ts - a.ts)] : [...rest, ...stickerItems].sort((a, b) => b.ts - a.ts);
+    return [...newTreats, ...(pinStickers ? [...stickerItems, ...rest.sort((a, b) => b.ts - a.ts)] : [...rest, ...stickerItems].sort((a, b) => b.ts - a.ts))];
   }, [pinStickers, fid, backlog, liveActions, fh.casts, fh.removed, muted, source, ownByHash, extra, treats, threads, stickers, justOff, uses.packs]);
 
   if (error) return <div className="empty error">{error}</div>;
