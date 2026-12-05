@@ -131,7 +131,7 @@ export const ja: Record<string, string> = {
   "Hasn't set up treats yet (account made on Hypersnap)": 'まだおやつを受け取る設定をしていません（Hypersnap で作ったアカウント）',
   'Sent ✓': '送信済み ✓',
   "hasn't set up treats yet": 'まだおやつを受け取る設定をしていません',
-  '(a picture or sticker)': '（画像かスタンプ）',
+  '(a picture or sticker)': '（画像かステッカー）',
   'Tick at least one account.': 'アカウントを 1 つ以上選んでください。',
   'Pick a token to pay with.': '支払いに使うトークンを選んでください。',
   "That's under a cent each. Send a little more {symbol}.": '1アカウントあたり1セント未満です。{symbol} をもう少し増やしてください。',

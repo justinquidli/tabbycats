@@ -54,7 +54,7 @@ export const ja: Record<string, string> = {
   // Composer
   'Up to {n} photos per cast': '1 キャストにつき写真は {n} 枚までです',
   'Up to {n} photos or GIFs per cast': '1 キャストにつき写真・GIF は {n} 個までです',
-  'Up to {n} photos, GIFs or stickers per cast': '1 キャストにつき写真・GIF・スタンプは {n} 個までです',
+  'Up to {n} photos, GIFs or stickers per cast': '1 キャストにつき写真・GIF・ステッカーは {n} 個までです',
   'With a quote, one photo or GIF fits. Remove one to cast.': '引用するときは写真か GIF を 1 つだけ付けられます。1 つ外してからキャストしてください。',
   'Sent, but not to {networks} this time': '送信しましたが、今回は {networks} には届きませんでした',
   ' or ': '・',

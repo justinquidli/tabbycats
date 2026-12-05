@@ -30,12 +30,12 @@ export const ja: Record<string, string> = {
   Photo: '写真',
   'Previous photo': '前の写真',
   'Next photo': '次の写真',
-  'See the sticker pack': 'スタンプパックを見る',
+  'See the sticker pack': 'ステッカーパックを見る',
   'Open original ↗': '元の画像を開く ↗',
   Posted: '投稿',
   'Quoted cast': '引用されたキャスト',
-  'Sticker: tap to see its pack': 'タップしてスタンプパックを見る',
-  'Sticker pack: {name}': 'スタンプパック「{name}」',
+  'Sticker: tap to see its pack': 'タップしてステッカーパックを見る',
+  'Sticker pack: {name}': 'ステッカーパック「{name}」',
   // Cast: replies and threads
   'Show the cast this replies to': '返信先のキャストを見る',
   'Loading…': '読み込み中…',
@@ -155,9 +155,9 @@ export const ja: Record<string, string> = {
   'via Tenor': 'Tenor 提供',
   // Stickers
   'Something went wrong. Try again.': 'うまくいきませんでした。もう一度お試しください。',
-  'Close stickers': 'スタンプを閉じる',
+  'Close stickers': 'ステッカーを閉じる',
   'Not safe for Network School': 'Network School では閲覧注意',
-  'Sticker pack link': 'スタンプパックのリンク',
+  'Sticker pack link': 'ステッカーパックのリンク',
   'Dismiss': '閉じる',
 };
 
