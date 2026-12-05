@@ -14,6 +14,13 @@ window.addEventListener('vite:preloadError', () => {
   }
   window.location.reload();
 });
+// …and so that never happens on a tap: fetch the code behind Treat, posting and photo uploads while the app is
+// idle, so it's already here if a deploy replaces those files later (otherwise the tap would turn into a reload).
+// About 40 KB, after the feeds have loaded.
+const warm = () => {
+  for (const load of [() => import('./tips'), () => import('@noble/curves/ed25519'), () => import('@noble/hashes/blake3'), () => import('@noble/curves/secp256k1')]) load().catch(() => {});
+};
+setTimeout(() => ('requestIdleCallback' in window ? requestIdleCallback(warm, { timeout: 5000 }) : warm()), 4000);
 try {
   setTimeout(() => sessionStorage.removeItem('tabbycats:reloaded'), 10000);
 } catch {
