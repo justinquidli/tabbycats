@@ -36,6 +36,16 @@ const WORDS = new RegExp(
 // Thai, Hindi, Arabic)
 const SCRIPTS = /猫|貓|喵|ねこ|ネコ|にゃん|ニャン|にゃー|ニャー|고양이|야옹|냥이|แมว|बिल्ली|قطة|قطط/u;
 const EMOJI = /🐈|🐱|😺|😸|😹|😻|😼|😽|🙀|😿|😾/u;
+// Cats drawn in text: ᓚᘏᗢ, ᓚ₍ ^. .^₎
+const TEXT_ART = /ᓚᘏᗢ|ᗢᘏᓗ|ᓚ₍/u;
+// Fancy letters back to plain ones before matching: ᵐᵉᵒʷ, ｃａｔ and 𝓬𝓪𝓽 (Unicode's own folding), and
+// small caps ᴍᴇᴏᴡ (which it leaves alone)
+const SMALL_CAPS: Record<string, string> = Object.fromEntries([...'ᴀʙᴄᴅᴇꜰɢʜɪᴊᴋʟᴍɴᴏᴘʀꜱᴛᴜᴠᴡʏᴢ'].map((ch, i) => [ch, 'abcdefghijklmnoprstuvwyz'[i]]));
+const plain = (text: string) => text.normalize('NFKC').replace(/[ᴀʙᴄᴅᴇꜰɢʜɪᴊᴋʟᴍɴᴏᴘʀꜱᴛᴜᴠᴡʏᴢ]/gu, (ch) => SMALL_CAPS[ch] ?? ch);
+const catText = (text: string) => {
+  const t = plain(text);
+  return WORDS.test(t) || SCRIPTS.test(t) || TEXT_ART.test(t);
+};
 
 // TabbyCats' own stickers are all cats
 const TABBYCATS_STICKER = /^https:\/\/(www\.)?tabbycats?\.party\/stickers\/tabbycats\//i;
@@ -59,7 +69,7 @@ const catSticker = (url: string, known?: Record<string, string>) => {
 export function isCatCast(c: Cast, known?: Record<string, string>): boolean {
   if (c.parentUrl && CAT_CHANNELS.includes(c.parentUrl)) return true;
   if (c.embeds.some((e) => e.url && (TABBYCATS_STICKER.test(e.url) || catSticker(e.url, known)))) return true;
-  return !!c.text && (EMOJI.test(c.text) || WORDS.test(c.text) || SCRIPTS.test(c.text));
+  return !!c.text && (EMOJI.test(c.text) || catText(c.text));
 }
 
 // The cat animal emoji; the cat faces (😿 😹 😻…) are moods, not someone pointing at a cat
@@ -67,7 +77,7 @@ const ANIMAL_EMOJI = /🐈|🐱/u;
 /** Does this cast actually call something a cat (words, 🐈, 🐱, or posted in a cat channel)? A bare 😿 or a
  *  cat sticker in reply to a sad screenshot isn't about the picture. */
 export const talksAboutCats = (c: Cast) =>
-  (!!c.parentUrl && CAT_CHANNELS.includes(c.parentUrl)) || (!!c.text && (ANIMAL_EMOJI.test(c.text) || WORDS.test(c.text) || SCRIPTS.test(c.text)));
+  (!!c.parentUrl && CAT_CHANNELS.includes(c.parentUrl)) || (!!c.text && (ANIMAL_EMOJI.test(c.text) || catText(c.text)));
 
 // ── Photos ──────────────────────────────────────────────────────────────────────────
 // Images in casts that didn't mention cats go to the Worker, which asks an image classifier
