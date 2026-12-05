@@ -231,13 +231,21 @@ function FollowsItem({ item }: { item: Extract<Item, { type: 'follows' }> }) {
 }
 
 // "🐟 @x sent you 1 USDC (on Base) via Quidli Connect", from TabbyCats' own record of treats
-function TreatItem({ treat: t, fid }: { treat: ReceivedTreat; fid: number }) {
+function TreatItem({ treat: t, fid, onUnpin }: { treat: ReceivedTreat; fid: number; onUnpin?: () => void }) {
   const tx = treatTxLink(t);
   return (
     <div className="notif">
       <div className="notif-head">
-        {t.from && <Faces actors={[{ fid: t.from.fid, network: 'farcaster', ts: t.ts }]} />}
-        <time title={new Date(t.ts).toLocaleString()}>{timeAgo(t.ts)}</time>
+        {t.from ? <Faces actors={[{ fid: t.from.fid, network: 'farcaster', ts: t.ts }]} /> : <span />}
+        <span className="notif-head-end">
+          <time title={new Date(t.ts).toLocaleString()}>{timeAgo(t.ts)}</time>
+          {/* New treats sit on top: tap the pin once you've seen it, and it goes back to its place by time */}
+          {onUnpin && (
+            <button className="notif-pin on" onClick={onUnpin} title={tr('Unpin')} aria-label={tr('Unpin')} aria-pressed>
+              📌
+            </button>
+          )}
+        </span>
       </div>
       <div className="notif-line">
         🐟{' '}
@@ -269,7 +277,7 @@ function TreatItem({ treat: t, fid }: { treat: ReceivedTreat; fid: number }) {
           <>
             {' · '}
             <a href={tx} target="_blank" rel="noreferrer noopener">
-              {tr('transaction ↗')}
+              {tr('receipt ↗')}
             </a>
           </>
         )}
@@ -475,6 +483,7 @@ export function Notifications({
     seenBefore.current = { fid, keys: new Set(Array.isArray(keys) ? keys : []) };
   }
   const treatKey = (t: ReceivedTreat) => `t:${t.hash ?? t.ts}`;
+  const [unpinned, setUnpinned] = useState<Set<string>>(new Set());
   useEffect(() => {
     if (!fid || !treats.length) return;
     try {
@@ -546,15 +555,17 @@ export function Notifications({
     }
 
     const treatItems: Item[] = treats.filter((t) => !t.from || !isMuted(t.from.fid)).map((t) => ({ type: 'treat', key: treatKey(t), ts: t.ts, treat: t }));
-    const newTreats = treatItems.filter((it) => !seenBefore.current.keys.has(it.key));
-    const oldTreats = treatItems.filter((it) => seenBefore.current.keys.has(it.key));
+    const isNew = (it: Item) => !seenBefore.current.keys.has(it.key) && !unpinned.has(it.key);
+    const newTreats = treatItems.filter(isNew);
+    const oldTreats = treatItems.filter((it) => !isNew(it));
     const stickerItems: Item[] =
       (stickers || justOff) && uses.packs.length ? [{ type: 'stickers', key: 's:today', ts: Math.max(...uses.packs.map((p) => p.t ?? 0)), packs: uses.packs }] : [];
     const rest = [...groups.values(), ...castItems.values(), ...days.values(), ...oldTreats];
     // Today's sticker card sits by its latest use, or on top if the tab is set to keep it there
     return [...newTreats, ...(pinStickers ? [...stickerItems, ...rest.sort((a, b) => b.ts - a.ts)] : [...rest, ...stickerItems].sort((a, b) => b.ts - a.ts))];
-  }, [pinStickers, fid, backlog, liveActions, fh.casts, fh.removed, muted, source, ownByHash, extra, treats, threads, stickers, justOff, uses.packs]);
+  }, [pinStickers, fid, backlog, liveActions, fh.casts, fh.removed, muted, source, ownByHash, extra, treats, unpinned, threads, stickers, justOff, uses.packs]);
 
+  const pinnedTreats = useMemo(() => new Set(items.filter((it) => it.type === 'treat' && !seenBefore.current.keys.has(it.key) && !unpinned.has(it.key)).map((it) => it.key)), [items, unpinned]);
   if (error) return <div className="empty error">{error}</div>;
   if (!backlog) return <div className="empty">{t("Sniffing out who's been talking to you…")}</div>;
   if (!items.length) return <div className="empty">{t('All quiet. Replies, likes, recasts, quotes and new followers will show up here.')}</div>;
@@ -578,7 +589,7 @@ export function Notifications({
               }}
             />
           ) : it.type === 'treat' ? (
-            <TreatItem treat={it.treat} fid={fid!} />
+            <TreatItem treat={it.treat} fid={fid!} onUnpin={pinnedTreats.has(it.key) ? () => setUnpinned((u) => new Set(u).add(it.key)) : undefined} />
           ) : (
             <div className="notif-cast">
               <div className="notif-why">{whyLabel(it.why)}</div>
