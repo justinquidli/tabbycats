@@ -290,7 +290,7 @@ function TreatItem({ treat: t, fid, onUnpin }: { treat: ReceivedTreat; fid: numb
 }
 
 // "🐾 Your stickers were used 18 times today": one card a day for accounts that made a sticker pack.
-// Tap to see the casts; "Don't show these" turns it off right there (and back on in the tab's settings).
+// Tap to see the casts; "Turn off sticker counts" turns it off right there (and back on in the tab's settings).
 const netOf = (fid: number): Network => (fid >= FIRST_NATIVE_FID ? 'hypersnap' : 'farcaster');
 // Where they were used, most first ("Terminus: 3", "Quilcast: 1"…; keys with no app behind them last)
 function breakdown(apps: Map<string, number>): [string, number][] {
@@ -369,7 +369,7 @@ function StickersItem({ packs, off, onOff, pinned, onPin }: { packs: PackUses[];
       )}
       <div className="notif-foot">
         <button className="link" onClick={onOff}>
-          {t("Don't show these")}
+          {t('Turn off sticker counts')}
         </button>
       </div>
     </div>
