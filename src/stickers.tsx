@@ -203,7 +203,7 @@ export function StickerPackModal({ manifestUrl, onClose }: { manifestUrl: string
             </p>
             {pack.description && <p className="shared-description">{pack.description}</p>}
             <div className="sticker-grid pack-preview">
-              {pack.stickers.slice(0, 12).map((s) => (
+              {pack.stickers.map((s) => (
                 <span key={s.id} title={s.name}>
                   <img src={s.url} alt={s.alt} loading="lazy" referrerPolicy="no-referrer" onError={ipfsRetry} />
                 </span>

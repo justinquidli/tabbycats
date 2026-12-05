@@ -2689,6 +2689,11 @@ button.link {
 .pack-preview {
   width: 100%;
   grid-template-columns: repeat(4, minmax(0, 1fr)); /* big sticker images can't stretch a column past the window */
+  /* every sticker in the pack, scrolling inside the window once there are more than about three rows */
+  max-height: min(45vh, 360px);
+  max-height: min(45dvh, 360px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .pack-preview span {
