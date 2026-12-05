@@ -972,6 +972,8 @@ time {
 }
 
 .composer textarea {
+  max-height: 40vh; /* dragging it taller can't push the buttons and Cast off the window */
+  max-height: 40dvh;
   font: inherit;
   border: 1px solid var(--line);
   border-radius: 12px;
@@ -1813,7 +1815,8 @@ button.brand {
 }
 
 .composer-link .link-card img {
-  max-height: 160px;
+  max-height: 240px;
+  object-fit: contain; /* the whole picture, not its middle: link images often have text near the edges */
 }
 
 .composer-link .link-card {
