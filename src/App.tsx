@@ -9,13 +9,13 @@ import { StickerPackModal, packFromShareLink } from './stickers';
 import { NewFeed } from './NewFeed';
 import { type Cast, NETWORKS, type Network, castAuthor, getCast, getProfile, peekProfile } from './api';
 import { react, targetsFor, writerFor } from './write';
-import { AboutModal } from './About';
+import { AboutModal, MoveBoardLink } from './About';
 import { type Board, type SignedIn, boardIdFromUrl, takeBoard } from './board';
 import { type SharedFeed, SharedFeedModal, clearSharedFeedFromUrl, fetchListByLink, fetchSharedFeed, fetchSharedFeedById, isOtherAppListLink, readSharedFeed, sharedFeedId } from './share';
 import { useProfile } from './CastCard';
 import { type Account, type Accounts, AlsoFarcaster, Composer, FarcasterSignIn, HypersnapSignIn, SignInChooser, WriteContext, forgetKey, loadAccounts, migrateKeys, saveAccount } from './account';
 import { ColumnView } from './Column';
-import { type Channel, type Column, type ColumnKind, STARTERS, type StarterKey, presetColumn, starterColumns, useAppState } from './store';
+import { type AppState, type Channel, type Column, type ColumnKind, STARTERS, type StarterKey, presetColumn, starterColumns, useAppState } from './store';
 import { ALL_SOURCES, SOURCES, type Source } from './sources';
 import { Stripes, stripeMessage, useNewStripe } from './stripes';
 import { ChannelPicker, openChannel } from './channels';
@@ -186,7 +186,9 @@ function AddColumn({
   onLink,
   myFids = [],
   openLists = new Set(),
+  board,
 }: {
+  board: AppState;
   source: Source;
   onSource: (s: Source) => void;
   onAdd: (kind: ColumnKind, channel?: Channel) => void;
@@ -196,6 +198,7 @@ function AddColumn({
 }) {
   const [pickingChannel, setPickingChannel] = useState(false);
   const [pastingList, setPastingList] = useState(false);
+  const [moving, setMoving] = useState(false);
   // Each section opens and closes on its own (remembered); opening one never closes another
   const [opened, setOpened] = useState<AddSection[]>(() => (localStorage.getItem(ADD_OPEN) ?? '').split(',').filter((x): x is AddSection => ['discover', 'accounts', 'lists', 'topics'].includes(x)));
   const isOpen = (s: AddSection) => opened.includes(s);
@@ -301,6 +304,19 @@ function AddColumn({
         <small>{t('Every cast with cats, in words, emoji or photos')}</small>
       </button>
         </>
+      )}
+
+      {/* Not a tab, but this is where people look when setting up: the board lives in one browser only */}
+      <button className="add-move" onClick={() => setMoving(!moving)} aria-expanded={moving}>
+        <span>📱</span>
+        <b>{t('Your tabs on another device')}</b>
+        <small>{t('Send them to your phone or laptop with a QR code')}</small>
+      </button>
+      {moving && (
+        <div className="add-move-panel">
+          <p className="hint">{t('The link works once, for an hour. Sign-ins stay here; the other device offers to sign in to the same accounts.')}</p>
+          <MoveBoardLink state={board} />
+        </div>
       )}
     </section>
   );
@@ -1050,7 +1066,7 @@ export default function App() {
             }
           />
         ))}
-        <AddColumn source={state.lastSource} onSource={(src) => setState((s) => ({ ...s, lastSource: src }))} onAdd={add}
+        <AddColumn board={state} source={state.lastSource} onSource={(src) => setState((s) => ({ ...s, lastSource: src }))} onAdd={add}
           myFids={myFids}
           openLists={openLists}
           onLink={async (href) => {

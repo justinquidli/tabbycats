@@ -98,6 +98,10 @@ export const ja: Record<string, string> = {
   "Scan it with your phone's camera, or send yourself the link.": 'スマホのカメラで読み取るか、リンクを自分宛てに送ってください。',
   'Making link…': 'リンクを作っています…',
   '📦 Make a link': '📦 リンクを作る',
+  'Your tabs on another device': 'ほかの端末でもこのタブを使う',
+  'Send them to your phone or laptop with a QR code': 'QR コードでスマホやパソコンに送れます',
+  'The link works once, for an hour. Sign-ins stay here; the other device offers to sign in to the same accounts.':
+    'リンクは 1 時間・1 回だけ使えます。ログイン情報はここに残り、ほかの端末では同じアカウントでのログインを案内します。',
   'About TabbyCats': 'TabbyCats について',
   'Where your feeds come from': 'フィードの読み込み元',
   'TabbyCats reads straight from these public nodes. No middleman, no algorithm. If a Hypersnap node is down, switch to another.':
@@ -249,6 +253,10 @@ export const ko: Record<string, string> = {
   "Scan it with your phone's camera, or send yourself the link.": '휴대폰 카메라로 스캔하거나, 링크를 나에게 보내세요.',
   'Making link…': '링크 만드는 중…',
   '📦 Make a link': '📦 링크 만들기',
+  'Your tabs on another device': '다른 기기에서도 이 탭 쓰기',
+  'Send them to your phone or laptop with a QR code': 'QR 코드로 휴대폰이나 노트북에 보낼 수 있어요',
+  'The link works once, for an hour. Sign-ins stay here; the other device offers to sign in to the same accounts.':
+    '링크는 한 시간 동안 한 번만 쓸 수 있어요. 로그인 정보는 여기에 남고, 다른 기기에서 같은 계정으로 로그인하도록 안내해요.',
   'About TabbyCats': 'TabbyCats 소개',
   'Where your feeds come from': '피드를 가져오는 곳',
   'TabbyCats reads straight from these public nodes. No middleman, no algorithm. If a Hypersnap node is down, switch to another.':

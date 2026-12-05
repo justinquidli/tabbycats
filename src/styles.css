@@ -4803,3 +4803,23 @@ body { text-wrap: pretty; }
     min-height: 280px;
   }
 }
+
+/* "Your tabs on another device" at the foot of Create a new tab: set apart from the tab kinds above */
+.add-column > button.add-move {
+  margin-top: 10px;
+  position: relative;
+}
+.add-column > button.add-move::before {
+  content: '';
+  position: absolute;
+  left: 4px;
+  right: 4px;
+  top: -9px;
+  border-top: 1px solid var(--line);
+}
+.add-move-panel {
+  padding: 2px 4px 4px;
+}
+.add-move-panel .hint {
+  margin: 0 0 8px;
+}

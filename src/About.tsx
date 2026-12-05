@@ -53,7 +53,8 @@ function NodeRow({ network, url }: { network: Network; url: string }) {
   );
 }
 
-function MoveBoard({ state }: { state: AppState }) {
+/** The link-making part of "Move to another device": also offered under "Create a new tab" */
+export function MoveBoardLink({ state }: { state: AppState }) {
   const [link, setLink] = useState<{ url: string; qr: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -73,9 +74,7 @@ function MoveBoard({ state }: { state: AppState }) {
     }
   };
   return (
-    <section className="about-section">
-      <h3>{t('Move to another device')}</h3>
-      <p className="hint">{t('Your board is saved in this browser only. Send your tabs, their order and your mutes to another device with a link that works once, for an hour. Sign-ins stay here, and the new device offers to sign in to the same accounts.')}</p>
+    <>
       {link ? (
         <div className="move-board">
           <img className="qr" src={link.qr} alt={t('QR code with the link to your board')} />
@@ -97,6 +96,16 @@ function MoveBoard({ state }: { state: AppState }) {
         </button>
       )}
       {error && <div className="error">{error}</div>}
+    </>
+  );
+}
+
+function MoveBoard({ state }: { state: AppState }) {
+  return (
+    <section className="about-section">
+      <h3>{t('Move to another device')}</h3>
+      <p className="hint">{t('Your board is saved in this browser only. Send your tabs, their order and your mutes to another device with a link that works once, for an hour. Sign-ins stay here, and the new device offers to sign in to the same accounts.')}</p>
+      <MoveBoardLink state={state} />
     </section>
   );
 }
