@@ -211,7 +211,7 @@ function OwnCast({ cast }: { cast: Cast }) {
   return (
     <>
       {src && <img className={sticker ? 'notif-thumb sticker' : 'notif-thumb'} src={src} alt="" loading="lazy" referrerPolicy="no-referrer" />}
-      {cast.text ? <TextWithNames cast={cast} /> : src ? (sticker ? t('Your sticker') : t('Your picture')) : cast.embeds.length ? t('📎 (a cast with attachments)') : '…'}
+      {cast.text ? <TextWithNames cast={cast} /> : src ? (sticker ? t('Your sticker') : t('Your image')) : cast.embeds.length ? t('📎 (a cast with attachments)') : '…'}
     </>
   );
 }

@@ -897,7 +897,7 @@ function ReplierRow({ r, checked, disabled, paid, onToggle }: { r: Replier; chec
       {p?.pfp ? <img src={p.pfp} alt="" referrerPolicy="no-referrer" /> : <span className="thank-pfp">🐈</span>}
       <span className="thank-who">
         <b>{p?.username ? `@${p.username}` : p?.display || `fid ${r.fid}`}</b>
-        <span>{paid ? t('Sent ✓') : disabled ? t("hasn't set up treats yet") : r.how === 'replied' ? r.text || t('(a picture or sticker)') : ''}</span>
+        <span>{paid ? t('Sent ✓') : disabled ? t("hasn't set up treats yet") : r.how === 'replied' ? r.text || t('(an image or sticker)') : ''}</span>
       </span>
     </label>
   );
