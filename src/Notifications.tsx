@@ -103,12 +103,14 @@ async function loadBacklog(networks: Network[], fid: number, threads: boolean): 
     // Replies, mentions and quotes on any of your casts (not only the latest few), from the node's notifications
     (async () => {
       const ids = await quiet(getNotificationIds(fid), []);
-      const found = await Promise.all(ids.slice(0, 30).map((id) => findCast(id, networks[0]).catch(() => null)));
+      const found = await Promise.all(ids.slice(0, 80).map((id) => findCast(id, networks[0]).catch(() => null)));
       for (const c of found) {
         if (!c) continue;
         const why = whyFor(c, fid);
         if (why) casts.push({ cast: c, why });
       }
+      // A reply to an older cast of yours (past the latest few): the replier's follow-ups under it too
+      await Promise.all(found.filter((c): c is Cast => !!c && whyFor(c, fid) === 'reply').map((c) => followUps(networks[0], c)));
     })(),
     ...networks.map(async (n) => {
       for (const c of await quiet(getMentions(n, fid), [])) {

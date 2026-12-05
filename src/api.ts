@@ -266,12 +266,21 @@ export async function searchCasts(q: string, limit = 25): Promise<Cast[]> {
 
 /** Replies, mentions and quotes aimed at an account, newest first, from the Hypersnap node's notifications
  *  (it covers all of the account's casts, not just the latest few). Ids only; load the casts yourself. */
-export async function getNotificationIds(fid: number, limit = 50): Promise<{ fid: number; hash: string }[]> {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const d = await limited(() => get<{ notifications?: any[] }>('hypersnap', `/v2/farcaster/notifications?fid=${fid}&limit=${limit}`));
-  return (d.notifications ?? [])
-    .filter((n) => ['reply', 'mention', 'quote'].includes(n?.type) && okId(n?.cast?.author?.fid) && typeof n?.cast?.hash === 'string')
-    .map((n) => ({ fid: Number(n.cast.author.fid), hash: n.cast.hash.startsWith('0x') ? n.cast.hash : `0x${n.cast.hash}` }));
+export async function getNotificationIds(fid: number, pages = 4): Promise<{ fid: number; hash: string }[]> {
+  // Likes fill most of the list (an active account's 100 can be two hours), so page back a few times to reach
+  // the replies, mentions and quotes from the last day or so
+  const out: { fid: number; hash: string }[] = [];
+  let cursor = '';
+  for (let i = 0; i < pages; i++) {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const d = await limited(() => get<{ notifications?: any[]; next?: { cursor?: string } }>('hypersnap', `/v2/farcaster/notifications?fid=${fid}&limit=100${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`));
+    for (const n of d.notifications ?? [])
+      if (['reply', 'mention', 'quote'].includes(n?.type) && okId(n?.cast?.author?.fid) && typeof n?.cast?.hash === 'string')
+        out.push({ fid: Number(n.cast.author.fid), hash: n.cast.hash.startsWith('0x') ? n.cast.hash : `0x${n.cast.hash}` });
+    cursor = typeof d.next?.cursor === 'string' ? d.next.cursor : '';
+    if (!cursor || !(d.notifications ?? []).length) break;
+  }
+  return out;
 }
 
 export interface ProfileCard {
