@@ -16,9 +16,9 @@ export const ja: Record<string, string> = {
   'Sign in to cast': 'ログインしてキャスト',
   'Pick where your casts go. Each gives TabbyCats its own posting key.': 'キャストする場所を選んでください。それぞれに TabbyCats 専用の投稿用キーを作ります。',
   'Signed in': 'ログイン済み',
-  'Approve with the Farcaster app': 'Farcaster アプリで承認',
+  'Approve in Farcaster': 'Farcaster で承認',
   'Casts to Farcaster.': 'Farcaster にキャストします。',
-  'Connect wallet or use your recovery phrase': 'ウォレットを接続するか、リカバリーフレーズを使う',
+  'Connect your wallet': 'ウォレットを接続',
   'Casts to Hypersnap.': 'Hypersnap にキャストします。',
   // Farcaster sign-in
   "Couldn't reach Farcaster. Give it a moment and try again.": 'Farcaster に接続できませんでした。少し待ってからもう一度お試しください。',
@@ -171,9 +171,9 @@ export const ko: Record<string, string> = {
   'Sign in to cast': '로그인하고 캐스트하기',
   'Pick where your casts go. Each gives TabbyCats its own posting key.': '캐스트를 올릴 곳을 골라 주세요. 각각 TabbyCats 전용 게시용 키가 따로 만들어져요.',
   'Signed in': '로그인했어요',
-  'Approve with the Farcaster app': 'Farcaster 앱에서 승인하기',
+  'Approve in Farcaster': 'Farcaster에서 승인',
   'Casts to Farcaster.': 'Farcaster에 캐스트해요.',
-  'Connect wallet or use your recovery phrase': '지갑 연결 또는 복구 문구로 로그인',
+  'Connect your wallet': '지갑 연결',
   'Casts to Hypersnap.': 'Hypersnap에 캐스트해요.',
   // Farcaster sign-in
   "Couldn't reach Farcaster. Give it a moment and try again.": 'Farcaster에 연결할 수 없어요. 잠시 후 다시 시도해 주세요.',

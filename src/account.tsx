@@ -167,12 +167,12 @@ export function SignInChooser({ accounts, why = '', onPick, onClose }: { account
       <div className="choices">
         <button className="choice" disabled={!!accounts.farcaster} onClick={() => onPick('farcaster')}>
           <span className="net net-farcaster">Farcaster</span>
-          <b>{accounts.farcaster ? t('Signed in') : t('Approve with the Farcaster app')}</b>
+          <b>{accounts.farcaster ? t('Signed in') : t('Approve in Farcaster')}</b>
           <small>{t('Casts to Farcaster.')}</small>
         </button>
         <button className="choice" disabled={!!accounts.hypersnap} onClick={() => onPick('hypersnap')}>
           <span className="net net-hypersnap">Hypersnap</span>
-          <b>{accounts.hypersnap ? t('Signed in') : t('Connect wallet or use your recovery phrase')}</b>
+          <b>{accounts.hypersnap ? t('Signed in') : t('Connect your wallet')}</b>
           <small>{t('Casts to Hypersnap.')}</small>
         </button>
       </div>
@@ -334,11 +334,12 @@ export function HypersnapSignIn({ note, onClose, onDone }: { note?: string; onCl
             <button className="btn" disabled={!!busy} onClick={connect}>
               {(busy && t(busy)) || t('Connect wallet')}
             </button>
-            <button className="link quiet" disabled={!!busy} onClick={() => (setUsePhrase(true), setError(''))}>
-              {t('or use your recovery phrase')}
-            </button>
           </div>
           {!wallet && !busy && <p className="hint">{t("No wallet found in this browser. Open TabbyCats in your wallet app's browser.")}</p>}
+          {/* the phrase still works, but it's not the way we point people */}
+          <button className="link quiet phrase-alt" disabled={!!busy} onClick={() => (setUsePhrase(true), setError(''))}>
+            {t('or use your recovery phrase')}
+          </button>
         </>
       ) : (
         <>

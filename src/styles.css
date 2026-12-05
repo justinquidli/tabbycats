@@ -4372,9 +4372,9 @@ html.black-cat article {
 .pack-author { cursor: pointer; font-weight: 600; }
 .pack-author:hover, .pack-author:focus-visible { text-decoration: underline; }
 
-/* Hypersnap sign-in: the wallet is the way in; the phrase is a quiet fallback beside it */
+/* Hypersnap sign-in: the wallet is the way in; the phrase is a small fallback underneath */
 .unlock-foot.wallet-first { justify-content: flex-start; gap: 14px; flex-wrap: wrap; }
-.unlock-foot.wallet-first .link.quiet { font-size: 13px; font-weight: 500; color: var(--dark-orange); }
+.unlock .link.quiet.phrase-alt { display: block; align-self: flex-start; margin: 2px auto 0 0; padding: 0; text-align: left; font-size: 12px; font-weight: 500; color: var(--dark-orange); opacity: 0.85; }
 
 /* "Live · last new cast 4m ago" on a quiet tab */
 .quiet-line { display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 12px; color: var(--dark-orange); padding: 8px 0 2px; }
