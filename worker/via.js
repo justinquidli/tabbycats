@@ -38,7 +38,11 @@ async function cached(path, maxAge, make) {
   return value ?? null;
 }
 
-const getJson = (url) => fetch(url, { signal: AbortSignal.timeout(5000) }).then((r) => (r.ok ? r.json() : null), () => null);
+// Any failure (a slow node timing out mid-answer, a body that isn't JSON) is just "no answer"
+const getJson = (url) =>
+  fetch(url, { signal: AbortSignal.timeout(5000) })
+    .then((r) => (r.ok ? r.json() : null))
+    .catch(() => null);
 
 // The app (fid) that added this key, or null if no node knows the key
 async function requestFid(fid, signer) {
@@ -89,8 +93,14 @@ export async function viaApps(url) {
   await Promise.all(
     keys.map(async (k) => {
       const [, fid, signer] = k.match(KEY);
-      const app = await cached(`key5/${fid}/${signer}`, WEEK, () => requestFid(fid, signer)); // key5: since Terminus's early keys are named too
-      out[k] = app && app !== Number(fid) ? { fid: app, name: await appName(app) } : null;
+      try {
+        const app = await cached(`key5/${fid}/${signer}`, WEEK, () => requestFid(fid, signer)); // key5: since Terminus's early keys are named too
+        out[k] = app && app !== Number(fid) ? { fid: app, name: await appName(app) } : null;
+      } catch (e) {
+        // one bad lookup shouldn't sink the batch: this key just goes unlabelled (and isn't remembered)
+        console.log('via failed', k, String(e));
+        out[k] = null;
+      }
     }),
   );
   return new Response(JSON.stringify(out), { headers: { 'content-type': 'application/json', 'cache-control': 'public, max-age=3600' } });

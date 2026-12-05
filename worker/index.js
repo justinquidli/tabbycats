@@ -18,6 +18,8 @@ import { viaApps } from './via.js';
 
 const CANONICAL = 'tabbycats.party';
 const APP_FID = 3359500; // @tabbycats
+// Paths only a scanner asks for: a hidden file or folder (except /.well-known/) or a server/backup file type
+const PROBE = /\/\.(?!well-known\/)|\.(php\d?|asp|aspx|jsp|cgi|sql|bak|env|ya?ml|tfstate|map|gz|tgz|zip|rar|7z|ini|cfg|conf|log|old|orig|swp|DS_Store)$/i;
 const FARCASTER_NODE = 'https://snap.farcaster.xyz:3381';
 const SIGNED_KEY_REQUEST = {
   domain: {
@@ -399,6 +401,9 @@ export default {
       if (url.hostname.endsWith('.party')) url.hostname = CANONICAL;
       return Response.redirect(url.toString(), 301);
     }
+    // Scanners hunting for leaked files (/.env, /.git/config, /backup.sql…): none exist here, but the app's
+    // fallback page would answer 200 and count as a page view. A plain 404 instead.
+    if (PROBE.test(url.pathname)) return new Response('Not found', { status: 404 });
     if (request.method === 'POST' && url.pathname === '/api/signer-request') {
       // Only TabbyCats' own pages may start a sign-in (raises the bar for look-alike sites).
       if (request.headers.get('origin') !== `https://${CANONICAL}`) return json({ error: 'Forbidden' }, 403);
