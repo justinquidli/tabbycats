@@ -1159,6 +1159,26 @@ function ThankReply({ fids, each, hash, cast, onClose }: { fids: number[]; each:
   );
 }
 
+// From a treat in Notifications: wire your Connect wallet up to TabbyCats (paste the key), then see what's in it
+export function TreatsModal({ onClose }: { onClose: () => void }) {
+  const [saved, setSaved] = useState(load);
+  const [status, setStatus] = useState<Status | null>(null);
+  useEffect(() => {
+    if (saved) api<Status>('status', saved.key).then(setStatus, () => setStatus(null));
+  }, [saved?.key]); // eslint-disable-line react-hooks/exhaustive-deps
+  const store = (s: Saved | null) => (save(s), setSaved(s), window.dispatchEvent(new Event('tabbycats:treats')));
+  return (
+    <Window label={t('Treats')} className="tip-modal" onClose={onClose}>
+      {saved ? (
+        <Manage saved={saved} status={status} onLimit={(limit) => store({ ...saved, limit })} onBack={onClose} onDisconnect={() => (store(null), setStatus(null))} />
+      ) : (
+        <Setup onDone={(s, st) => (store(s), setStatus(st))} onCancel={onClose} />
+      )}
+      <PoweredBy />
+    </Window>
+  );
+}
+
 // tabbycats.party/?treats=receive: the link a sender shares with someone who can't receive treats yet
 export function ReceiveModal({ onClose }: { onClose: () => void }) {
   const write = useWrite();

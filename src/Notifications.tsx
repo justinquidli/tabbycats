@@ -20,7 +20,7 @@ import {
   resolveHandle,
 } from './api';
 import { CastBoundary, CastCard, TextWithNames, findCast, timeAgo, useProfile } from './CastCard';
-import { type ReceivedTreat, treatAmount, treatTxLink, useReceivedTreats } from './treat';
+import { type ReceivedTreat, TurnOnTreats, treatAmount, treatTxLink, useReceivedTreats } from './treat';
 import { ProfileHover } from './ProfileCard';
 import { openThread } from './ThreadView';
 import { watchAccount } from './firehose';
@@ -275,10 +275,8 @@ function TreatItem({ treat: t, fid }: { treat: ReceivedTreat; fid: number }) {
         )}
       </div>
       {t.note && <p className="treat-note-shown">“{tr(t.note)}”</p>}
-      {/* Where the treat is: their Connect wallet (made for their account, whether or not they've signed in there) */}
-      <a className="treat-spend" href="https://connect.quid.li" target="_blank" rel="noreferrer noopener">
-        {tr('spend it at Quidli Connect ↗')}
-      </a>
+      {/* Not wired up yet: connect your Connect wallet to TabbyCats, to see it and pass treats on */}
+      <TurnOnTreats className="link treat-spend" />
     </div>
   );
 }

@@ -10,6 +10,39 @@ import { getSigner } from './vault';
 const TipModal = lazy(() => import('./tips').then((m) => ({ default: m.TipModal })));
 const ThankModal = lazy(() => import('./tips').then((m) => ({ default: m.ThankModal })));
 const ReceiveModalLazy = lazy(() => import('./tips').then((m) => ({ default: m.ReceiveModal })));
+const TreatsModalLazy = lazy(() => import('./tips').then((m) => ({ default: m.TreatsModal })));
+
+// Has this browser turned treats on (a Connect key saved)? Read without loading the Treat code.
+const treatsOn = () => {
+  try {
+    return !!localStorage.getItem('tabbycats:tips');
+  } catch {
+    return false;
+  }
+};
+
+// On a treat you received: wire your Connect wallet up to TabbyCats, so you see it here and can pass treats on
+export function TurnOnTreats({ className = '' }: { className?: string }) {
+  const [on, setOn] = useState(treatsOn);
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    const f = () => setOn(treatsOn());
+    window.addEventListener('tabbycats:treats', f);
+    window.addEventListener('storage', f);
+    return () => (window.removeEventListener('tabbycats:treats', f), window.removeEventListener('storage', f));
+  }, []);
+  if (on && !open) return null;
+  return (
+    <>
+      {!on && (
+        <button className={className} onClick={() => setOpen(true)}>
+          🐟 {t('Turn on treats')}
+        </button>
+      )}
+      {open && portal(<TreatsModalLazy onClose={() => setOpen(false)} />)}
+    </>
+  );
+}
 const portal = (node: React.ReactNode) => createPortal(<Suspense fallback={null}>{node}</Suspense>, document.body);
 
 export const openTip = (fid: number) => window.dispatchEvent(new CustomEvent('tabbycats:tip', { detail: fid }));

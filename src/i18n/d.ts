@@ -158,7 +158,6 @@ export const ja: Record<string, string> = {
   'Close stickers': 'スタンプを閉じる',
   'Not safe for Network School': 'Network School では閲覧注意',
   'Sticker pack link': 'スタンプパックのリンク',
-  'spend it at Quidli Connect ↗': 'Quidli Connect で使う ↗',
 };
 
 export const ko: Record<string, string> = {
@@ -318,5 +317,4 @@ export const ko: Record<string, string> = {
   'Close stickers': '스티커 닫기',
   'Not safe for Network School': 'Network School에서 보기 곤란해요',
   'Sticker pack link': '스티커 팩 링크',
-  'spend it at Quidli Connect ↗': 'Quidli Connect에서 쓰기 ↗',
 };

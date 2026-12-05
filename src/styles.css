@@ -3496,7 +3496,7 @@ main.board > section.column:not(.add-column):nth-of-type(even) .credit-tip {
   color: var(--ink);
   overflow-wrap: anywhere;
 }
-.notif a.treat-spend {
+.notif .link.treat-spend {
   display: inline-block;
   margin-top: 4px;
   font-size: 13px;
