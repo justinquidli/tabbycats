@@ -61,7 +61,14 @@ export function ProfileHover({ network, fid, onMute, children }: { network: Netw
   }, [at]);
   useEffect(() => {
     if (!at) return;
-    const close = () => setAt(null); // scrolling moves the name away from the card
+    // Scrolling moves the name away from the card: close it then, but only when the name really moved.
+    // A trackpad keeps sending small scroll events after you stop (momentum, the bounce at the end of a
+    // list), and those used to close a card the moment it opened near the bottom.
+    const close = (e: Event) => {
+      if (card.current?.contains(e.target as Node)) return; // scrolling inside the card itself
+      const r = anchor.current?.getBoundingClientRect();
+      if (!r || Math.abs(r.bottom + 6 - at.top) > 4 || Math.abs(Math.max(8, Math.min(r.left, window.innerWidth - 316)) - at.left) > 4) setAt(null);
+    };
     const outside = (e: PointerEvent) => {
       if (!card.current?.contains(e.target as Node) && !anchor.current?.contains(e.target as Node)) setAt(null);
     };
