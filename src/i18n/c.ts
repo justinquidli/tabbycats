@@ -17,9 +17,9 @@ export const ja: Record<string, string> = {
   'Pick where your casts go. Each gives TabbyCats its own posting key.': 'キャストする場所を選んでください。それぞれに TabbyCats 専用の投稿用キーを作ります。',
   'Signed in': 'ログイン済み',
   'Approve in Farcaster': 'Farcaster で承認',
-  'Casts to Farcaster.': 'Farcaster にキャストします。',
+  "Casts to Farcaster only. Hypersnap apps won't see them.": 'Farcaster にだけキャストします。Hypersnap アプリには表示されません。',
   'Connect your wallet': 'ウォレットを接続',
-  'Casts to Hypersnap.': 'Hypersnap にキャストします。',
+  'Casts to Hypersnap, plus Farcaster for accounts from before Nov 12.': 'Hypersnap にキャストします。11月12日より前のアカウントなら Farcaster にも届きます。',
   // Farcaster sign-in
   "Couldn't reach Farcaster. Give it a moment and try again.": 'Farcaster に接続できませんでした。少し待ってからもう一度お試しください。',
   'This request wandered off. Try again.': 'リクエストの有効期限が切れました。もう一度お試しください。',
@@ -172,9 +172,9 @@ export const ko: Record<string, string> = {
   'Pick where your casts go. Each gives TabbyCats its own posting key.': '캐스트를 올릴 곳을 골라 주세요. 각각 TabbyCats 전용 게시용 키가 따로 만들어져요.',
   'Signed in': '로그인했어요',
   'Approve in Farcaster': 'Farcaster에서 승인',
-  'Casts to Farcaster.': 'Farcaster에 캐스트해요.',
+  "Casts to Farcaster only. Hypersnap apps won't see them.": 'Farcaster에만 캐스트해요. Hypersnap 앱에는 보이지 않아요.',
   'Connect your wallet': '지갑 연결',
-  'Casts to Hypersnap.': 'Hypersnap에 캐스트해요.',
+  'Casts to Hypersnap, plus Farcaster for accounts from before Nov 12.': 'Hypersnap에 캐스트해요. 11월 12일 전에 만든 계정이면 Farcaster에도 가요.',
   // Farcaster sign-in
   "Couldn't reach Farcaster. Give it a moment and try again.": 'Farcaster에 연결할 수 없어요. 잠시 후 다시 시도해 주세요.',
   'This request wandered off. Try again.': '요청이 만료됐어요. 다시 시도해 주세요.',

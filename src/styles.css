@@ -2636,9 +2636,14 @@ button.link {
 }
 
 .composer-reach {
+  /* a soft callout, not a grey aside: Farcaster-only replies skip Hypersnap readers */
   display: block;
-  margin-top: 4px;
-  color: var(--dark-orange);
+  margin-top: 6px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: var(--light-orange);
+  color: var(--ink);
+  font-weight: 500;
 }
 
 .tip-actions.tip-share {

@@ -168,12 +168,14 @@ export function SignInChooser({ accounts, why = '', onPick, onClose }: { account
         <button className="choice" disabled={!!accounts.farcaster} onClick={() => onPick('farcaster')}>
           <span className="net net-farcaster">Farcaster</span>
           <b>{accounts.farcaster ? t('Signed in') : t('Approve in Farcaster')}</b>
-          <small>{t('Casts to Farcaster.')}</small>
+          {/* TabbyCats' Farcaster keys are made after the Nov 12 split, so Hypersnap never sees these casts */}
+          <small>{t("Casts to Farcaster only. Hypersnap apps won't see them.")}</small>
         </button>
         <button className="choice" disabled={!!accounts.hypersnap} onClick={() => onPick('hypersnap')}>
           <span className="net net-hypersnap">Hypersnap</span>
           <b>{accounts.hypersnap ? t('Signed in') : t('Connect your wallet')}</b>
-          <small>{t('Casts to Hypersnap.')}</small>
+          {/* A Hypersnap key also works on Farcaster for accounts from before the split (writerFor in write.ts) */}
+          <small>{t('Casts to Hypersnap, plus Farcaster for accounts from before Nov 12.')}</small>
         </button>
       </div>
     </Modal>
