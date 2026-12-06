@@ -1035,11 +1035,14 @@ export default function App() {
 
       {showMuted && state.muted.length + mutedApps.length > 0 && (
         <div className="muted-panel">
+          {/* Two labelled rows, same shape: what's muted, then where it's from */}
           {state.muted.length > 0 && (
-            <div className="chips">
+            <div className="muted-row">
+              <span className="muted-label">{t('Accounts')}</span>
+              <div className="chips">
               {state.muted.map((m) => (
                 <span key={`${m.network}:${m.fid}`} className="chip">
-                  @{m.username ?? `fid ${m.fid}`} · {NETWORKS[m.network].label}
+                  {m.username ? `@${m.username}` : `fid ${m.fid}`} <span className="chip-site">· {NETWORKS[m.network].label}</span>
                   <button
                     aria-label={t('Unmute {who}', { who: m.username ?? m.fid })}
                     title={t('Unmute')}
@@ -1051,20 +1054,23 @@ export default function App() {
                   </button>
                 </span>
               ))}
+              </div>
             </div>
           )}
           {/* Mini apps muted from a cast's ··· menu: their name and site */}
           {mutedApps.length > 0 && (
-            <div className="chips muted-apps">
+            <div className="muted-row">
               <span className="muted-label">{t('Mini apps')}</span>
+              <div className="chips">
               {mutedApps.map((a) => (
                 <span key={a.keys[0]} className="chip">
-                  🧩 {a.name} <span className="chip-site">· {a.keys[0].replace(/\/miniapps\/.*/, '')}</span>
+                  {a.name} <span className="chip-site">· {a.keys[0].replace(/\/miniapps\/.*/, '')}</span>
                   <button aria-label={t('Unmute {who}', { who: a.name })} title={t('Unmute')} onClick={() => unmuteApp(a)}>
                     ×
                   </button>
                 </span>
               ))}
+              </div>
             </div>
           )}
         </div>

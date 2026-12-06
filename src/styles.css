@@ -4854,11 +4854,14 @@ body { text-wrap: pretty; }
 }
 .translate-error { margin-left: 8px; font-size: 12px; color: var(--dark-orange); }
 
-/* Muted mini apps, under the muted accounts */
-.muted-apps { align-items: center; }
-.muted-apps .muted-label { font-size: 12px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--dark-orange); margin-right: 2px; }
-.chips + .chips.muted-apps { margin-top: 8px; }
-.chip .chip-site { color: var(--dark-orange); font-size: 12px; }
+/* Muted accounts and mini apps: one labelled row each, labels the same width so the chips line up */
+.muted-row { display: grid; grid-template-columns: 6.5em 1fr; align-items: center; column-gap: 8px; }
+.muted-row .muted-label { font-size: 12px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--dark-orange); }
+.muted-row + .muted-row { margin-top: 8px; }
+@media (max-width: 520px) {
+  .muted-row { grid-template-columns: 1fr; row-gap: 6px; } /* phones: the label above its chips */
+}
+.chip .chip-site { color: var(--dark-orange); font-size: 12px; display: inline-block; max-width: 14em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }
 
 /* The TabbyCats badge beside a name (accounts that use TabbyCats; only shown here) */
 .tabby-badge {
