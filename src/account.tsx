@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useRef, useState, useLayoutEffect } from 'react';
+import { noteCasted } from './badges';
 import { countSignin } from './signincount';
 import { locale, t } from './i18n';
 import { type Cast, NETWORKS, type Network, getCast, getProfile, keyActive } from './api';
@@ -621,6 +622,7 @@ export function Composer({
       // An old cheat code, cast from TabbyCats, unlocks NINE LIVES for one session 😼
       // the word anywhere in the cast, any case ("iddqd 😼", "trying IDDQD"), but not inside other words or links
       if (/(^|[^\p{L}\p{N}_/.])iddqd(?![\p{L}\p{N}_])/iu.test(text)) window.dispatchEvent(new Event('tabbycats:iddqd'));
+      noteCasted(targets, sent);
       onSent(missed.length ? t('Sent, but not to {networks} this time', { networks: missed.join(t(' or ')) }) : undefined);
       onClose();
     } catch (e) {

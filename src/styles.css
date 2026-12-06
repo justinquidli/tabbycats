@@ -4245,10 +4245,13 @@ html.black-cat article {
   flex-shrink: 100; /* short of room, the handle (then the name) shortens before the time or the network */
 }
 .cast-head .profile-hover .display {
-  flex: none; /* the name keeps its full width… */
-  max-width: 100%; /* …unless it alone is wider than the space, then it shortens */
+  flex: 0 1 auto; /* the name keeps its full width while the handle gives way, then shortens with "…" */
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+.cast-head .profile-hover .tabby-badge {
+  flex: none; /* the TabbyCats badge never gets cut; the name shortens first */
 }
 .cast-head .profile-hover .handle {
   flex: 1 1 0; /* the handle gets whatever is left, down to nothing */
@@ -4847,12 +4850,13 @@ body { text-wrap: pretty; }
 
 /* The TabbyCats badge beside a name (accounts that use TabbyCats; only shown here) */
 .tabby-badge {
-  /* just the TabbyCats icon, sized to the name beside it (bigger on a profile) */
+  /* a filled tile with a white paw, sized to the name beside it (bigger on a profile) */
   display: inline-block;
-  width: 1.3em;
-  height: 1.3em;
-  margin: 0 1px 0 0.25em;
-  vertical-align: -0.28em;
+  width: 1em;
+  height: 1em;
+  margin: 0 1px 0 0.3em;
+  vertical-align: -0.12em; /* in running text (profile names) */
+  align-self: center; /* in flex rows (cast headers) */
   flex: none;
 }
-.tabby-badge img { width: 100%; height: 100%; border-radius: 24%; display: block; }
+.tabby-badge-mark { width: 100%; height: 100%; display: block; fill: var(--burnt-orange); }

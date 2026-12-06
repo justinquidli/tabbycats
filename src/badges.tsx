@@ -5,6 +5,7 @@ import { useEffect, useState, useSyncExternalStore } from 'react';
 import { t } from './i18n';
 import { getSigner } from './vault';
 import type { Account } from './account';
+import type { Sent, Target } from './write';
 
 let fids = new Set<number>();
 const subs = new Set<() => void>();
@@ -28,11 +29,28 @@ const subscribe = (f: () => void) => {
 };
 export const useHasBadge = (fid?: number) => useSyncExternalStore(subscribe, () => (fid ? fids.has(fid) : false));
 
+// A filled orange tile with a white paw, drawn (not an emoji or a pasted picture), like the badges
+// other apps give their own accounts, so it reads as TabbyCats' mark and not something typed into a name
+export function BadgeMark() {
+  return (
+    <svg className="tabby-badge-mark" viewBox="0 0 20 20" aria-hidden="true">
+      <rect width="20" height="20" rx="5" />
+      <g fill="#fff">
+        <ellipse cx="10" cy="13.3" rx="3.6" ry="3" />
+        <ellipse cx="5.4" cy="9" rx="1.55" ry="1.95" />
+        <ellipse cx="8.3" cy="6.2" rx="1.55" ry="2" />
+        <ellipse cx="11.7" cy="6.2" rx="1.55" ry="2" />
+        <ellipse cx="14.6" cy="9" rx="1.55" ry="1.95" />
+      </g>
+    </svg>
+  );
+}
+
 export function TabbyBadge({ fid }: { fid?: number }) {
   if (!useHasBadge(fid)) return null;
   return (
-    <span className="tabby-badge" title={t('Uses TabbyCats')} aria-label={t('Uses TabbyCats')} role="img">
-      <img src="/favicon.png" alt="" />
+    <span className="tabby-badge" title={t('Casts from TabbyCats')} aria-label={t('Casts from TabbyCats')} role="img">
+      <BadgeMark />
     </span>
   );
 }
@@ -76,9 +94,42 @@ export function BadgeSetting({ account }: { account: Account }) {
     <label className="check">
       <input type="checkbox" checked={!hidden} disabled={busy} onChange={toggle} />
       <span>
-        {t('Show my TabbyCats badge (@{name})', { name: account.username ?? account.fid })} <span className="tabby-badge"><img src="/favicon.png" alt="" /></span>
+        {t('Show my TabbyCats badge (@{name})', { name: account.username ?? account.fid })} <span className="tabby-badge">
+          <BadgeMark />
+        </span>
         {error && <span className="error"> {error}</span>}
       </span>
     </label>
   );
+}
+
+// Your first cast from TabbyCats earns the badge: tell the Worker once per account (it checks the cast
+// on the network itself). Remembered on this device so it's one request, not one per cast.
+const NOTED = 'tabbycats:badge-noted';
+export function noteCasted(targets: Target[], sent: Sent) {
+  let noted: number[] = [];
+  try {
+    noted = JSON.parse(localStorage.getItem(NOTED) ?? '[]');
+  } catch {
+    /* fine */
+  }
+  for (const tg of targets) {
+    if (!sent.posted.includes(tg.network) || noted.includes(tg.account.fid)) continue;
+    const fid = tg.account.fid;
+    fetch('/api/badges/cast', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ fid, network: tg.network, hash: sent.hash }) })
+      .then((r) => {
+        if (!r.ok) return;
+        noted = [...new Set([...noted, fid])];
+        try {
+          localStorage.setItem(NOTED, JSON.stringify(noted));
+        } catch {
+          /* fine */
+        }
+        if (!fids.has(fid)) {
+          fids = new Set([...fids, fid]);
+          subs.forEach((f) => f());
+        }
+      })
+      .catch(() => {});
+  }
 }

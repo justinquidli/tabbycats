@@ -16,7 +16,7 @@ import { lastTreat, noteTipOpen, receiveTips, receivedTreats, sendTip, tipBalanc
 import { unfurl } from './unfurl.js';
 import { viaApps } from './via.js';
 import { translate } from './translate.js';
-import { badgeHidden, badges, setBadge } from './badges.js';
+import { badgeHidden, badges, noteCast, setBadge } from './badges.js';
 
 const CANONICAL = 'tabbycats.party';
 const APP_FID = 3359500; // @tabbycats
@@ -509,6 +509,12 @@ export default {
     }
     if (request.method === 'GET' && url.pathname === '/api/badges') return badges(env, ctx);
     if (request.method === 'GET' && url.pathname === '/api/badges/me') return badgeHidden(env, Number(url.searchParams.get('fid')));
+    if (request.method === 'POST' && url.pathname === '/api/badges/cast') {
+      if (request.headers.get('origin') !== `https://${CANONICAL}`) return json({}, 403);
+      const ip = request.headers.get('cf-connecting-ip') ?? 'unknown';
+      if (env.SHARE_LIMIT && !(await env.SHARE_LIMIT.limit({ key: `cast:${ip}` })).success) return json({}, 429);
+      return noteCast(request, env);
+    }
     if (request.method === 'POST' && url.pathname === '/api/badges/me') {
       if (request.headers.get('origin') !== `https://${CANONICAL}`) return json({ error: 'Forbidden' }, 403);
       const ip = request.headers.get('cf-connecting-ip') ?? 'unknown';

@@ -15,7 +15,7 @@ const TABBY_SCOPES = [
   'MESSAGE_TYPE_CAST_ADD,MESSAGE_TYPE_CAST_REMOVE,MESSAGE_TYPE_REACTION_ADD,MESSAGE_TYPE_REACTION_REMOVE,MESSAGE_TYPE_LINK_ADD,MESSAGE_TYPE_LINK_REMOVE',
 ];
 const TABBY_HYPERSNAP = 4294967372; // @tabbycats on Hypersnap
-async function keyExists(fid, signer) {
+export async function keyExists(fid, signer) {
   for (const node of HYPERSNAP_NODES) {
     try {
       const r = await fetch(`${node}/v1/signer?fid=${fid}&signer=${signer}`);
@@ -64,7 +64,7 @@ export async function noteSignin(request, env) {
 const FARCASTER_NODE = 'https://snap.farcaster.xyz:3381';
 const APP_FID = 3359500;
 
-async function tabbycatsKey(fid, signer) {
+export async function tabbycatsKey(fid, signer) {
   try {
     const r = await fetch(`${FARCASTER_NODE}/v1/signer?fid=${fid}&signer=${signer}`);
     if (!r.ok) return false;
