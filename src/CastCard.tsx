@@ -16,6 +16,7 @@ import { createPortal } from 'react-dom';
 import { openThread } from './ThreadView';
 import { useOrigin } from './sources';
 import { foreign, translateCast } from './translate';
+import { appKey, muteApp } from './mutedApps';
 
 // Casts far down a feed (or in columns scrolled out of view) wait to load profiles, network tags and
 // quoted casts until they come near the screen, so opening a board doesn't fire hundreds of lookups
@@ -249,6 +250,7 @@ interface Preview {
   image?: string;
   video?: string; // X posts: their video, played here
   ratio?: number;
+  app?: { name: string; url: string }; // a Farcaster mini app (it can be muted)
   x?: { name: string; handle: string; avatar?: string; text: string; photos: string[]; date?: string; likes?: number; reposts?: number; replies?: number };
 }
 
@@ -440,7 +442,7 @@ const getPreview = (url: string) => {
   if (!p) {
     // TabbyCats' own links change as we change them: always ask fresh (other sites' cards may be reused)
     const own = /^https:\/\/(www\.)?tabbycats?\.party\//i.test(url);
-    p = fetch(`/api/unfurl?v=3&url=${encodeURIComponent(url)}`, own ? { cache: 'no-cache' } : undefined)
+    p = fetch(`/api/unfurl?v=4&url=${encodeURIComponent(url)}`, own ? { cache: 'no-cache' } : undefined)
       .then((r) => (r.ok ? r.json() : {}))
       .catch(() => ({}));
     previews.set(url, p);
@@ -1096,6 +1098,22 @@ function CastCardBody({ cast, onMute, linkcast, inThread, branch, shownBelow = 0
   }, [recastMenu]);
   // ··· : the less-used actions (Thread, Copy link, Open in…, Mute), so each cast keeps one row of buttons
   const [moreMenu, setMoreMenu] = useState(false);
+  // A mini-app link in this cast: offer "Mute <app>" in the ··· menu (looked up when the menu opens)
+  const [miniApp, setMiniApp] = useState<{ name: string; keys: string[] } | null>(null);
+  useEffect(() => {
+    if (!moreMenu) return;
+    let alive = true;
+    const urls = cast.embeds.map((e) => e.url).filter((u): u is string => !!u && /^https:\/\//i.test(u));
+    Promise.all(urls.map((u) => getPreview(u).then((p) => ({ u, p })))).then((found) => {
+      const hit = found.find(({ p }) => p.app?.name);
+      if (!alive || !hit) return;
+      const keys = [...new Set([appKey(hit.u), hit.p.app!.url ? appKey(hit.p.app!.url) : null].filter((k): k is string => !!k && !/^(farcaster\.xyz|warpcast\.com)$/.test(k)))];
+      if (keys.length) setMiniApp({ name: hit.p.app!.name, keys });
+    });
+    return () => {
+      alive = false;
+    };
+  }, [moreMenu, cast]);
   useEffect(() => {
     if (!moreMenu) return;
     const close = (e: PointerEvent) => !(e.target as Element).closest?.('.more-wrap') && setMoreMenu(false);
@@ -1228,6 +1246,19 @@ function CastCardBody({ cast, onMute, linkcast, inThread, branch, shownBelow = 0
                   <button role="menuitem" onClick={() => (setMoreMenu(false), setOpenMenu(!openMenu))}>
                     ↗ {t('Open in…')}
                   </button>
+                  {miniApp && (
+                    <button
+                      role="menuitem"
+                      className="mute"
+                      title={t('Hide casts with this mini app everywhere on this device')}
+                      onClick={() => {
+                        setMoreMenu(false);
+                        if (confirm(t('Mute {app}? Casts with this mini app will be hidden in every feed.', { app: miniApp.name }))) muteApp(miniApp);
+                      }}
+                    >
+                      🧩 {t('Mute mini app')}
+                    </button>
+                  )}
                   <button
                     role="menuitem"
                     className="mute"

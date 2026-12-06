@@ -4156,6 +4156,9 @@ html.black-cat article {
   right: 0;
   min-width: 150px;
 }
+.more-menu button {
+  white-space: nowrap; /* one line each, in every language */
+}
 .more-menu .mute {
   color: var(--dark-orange);
   opacity: 0.85;
@@ -4830,3 +4833,9 @@ body { text-wrap: pretty; }
   overflow-wrap: anywhere;
 }
 .translate-error { margin-left: 8px; font-size: 12px; color: var(--dark-orange); }
+
+/* Muted mini apps, under the muted accounts */
+.muted-apps { align-items: center; }
+.muted-apps .muted-label { font-size: 12px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--dark-orange); margin-right: 2px; }
+.chips + .chips.muted-apps { margin-top: 8px; }
+.chip .chip-site { color: var(--dark-orange); font-size: 12px; }

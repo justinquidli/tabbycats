@@ -69,6 +69,10 @@ function parse(html, base) {
     description: clean(meta['og:description'] || meta['twitter:description'] || meta.description, 300),
     site: clean(meta['og:site_name'] || mini?.button?.action?.name, 60),
     image: imageUrl,
+    // A Farcaster mini app: its name and where it opens, so a reader can mute it (src/mutedApps.ts)
+    ...(meta['fc:miniapp'] || meta['fc:frame']
+      ? { app: { name: clean(mini?.button?.action?.name || meta['og:title'] || titleTag, 60), url: typeof mini?.button?.action?.url === 'string' && /^https:\/\//.test(mini.button.action.url) ? mini.button.action.url.slice(0, 500) : '' } }
+      : {}),
   };
 }
 
@@ -214,7 +218,7 @@ export async function unfurl(request, env, ctx) {
   }
   const target = publicUrl(asked);
   if (!target) return reply({}, 86400);
-  const cacheKey = new Request(`https://tabbycats.party/api/unfurl?v=3&url=${encodeURIComponent(target.href)}`);
+  const cacheKey = new Request(`https://tabbycats.party/api/unfurl?v=4&url=${encodeURIComponent(target.href)}`);
   const cached = await caches.default.match(cacheKey);
   if (cached) return cached;
   let data = {};

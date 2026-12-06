@@ -17,6 +17,7 @@ import { type Account, type Accounts, AlsoFarcaster, Composer, FarcasterSignIn, 
 import { ColumnView } from './Column';
 import { type AppState, type Channel, type Column, type ColumnKind, STARTERS, type StarterKey, presetColumn, starterColumns, useAppState } from './store';
 import { ALL_SOURCES, SOURCES, type Source } from './sources';
+import { addMutedApps, unmuteApp, useMutedApps } from './mutedApps';
 import { Stripes, stripeMessage, useNewStripe } from './stripes';
 import { ChannelPicker, openChannel } from './channels';
 import { ChannelView } from './ChannelView';
@@ -394,6 +395,7 @@ export default function App() {
   const [state, setState] = useAppState();
   const [justAdded, setJustAdded] = useState<string | null>(null);
   const [showMuted, setShowMuted] = useState(false);
+  const mutedApps = useMutedApps();
   const [accounts, setAccounts] = useState<Accounts>(loadAccounts);
   // 'choose' shows the network picker; a network opens that network's sign-in
   const [signingIn, setSigningInRaw] = useState<Network | 'choose' | null>(null);
@@ -775,6 +777,7 @@ export default function App() {
                   setState((s) => ({ ...s, onboarded: true, columns: board.columns, muted: board.muted }));
                   setSignInHere(board.signedIn);
                   addPacks(board.packs).catch(() => {}); // added to this device's packs (none removed)
+                  addMutedApps(board.apps); // and its muted mini apps
                   setBoard(null);
                   flash(t('Board moved in 🐾'));
                 }}
@@ -1017,9 +1020,9 @@ export default function App() {
             </button>
           )}
           {/* only once you've muted someone: an empty "Muted (0)" is just clutter */}
-          {state.muted.length > 0 && (
+          {state.muted.length + mutedApps.length > 0 && (
             <button className="btn-quiet small" onClick={() => setShowMuted(!showMuted)} aria-expanded={showMuted}>
-              {t('Muted ({n})', { n: state.muted.length })}
+              {t('Muted ({n})', { n: state.muted.length + mutedApps.length })}
             </button>
           )}
           {/* The word on wider screens, a gear on phones (where the bar is short) */}
@@ -1030,11 +1033,9 @@ export default function App() {
         </div>
       </header>
 
-      {showMuted && state.muted.length > 0 && (
+      {showMuted && state.muted.length + mutedApps.length > 0 && (
         <div className="muted-panel">
-          {state.muted.length === 0 ? (
-            <span className="hint">{t('No muted accounts. Use "Mute" on any cast to hide that account everywhere.')}</span>
-          ) : (
+          {state.muted.length > 0 && (
             <div className="chips">
               {state.muted.map((m) => (
                 <span key={`${m.network}:${m.fid}`} className="chip">
@@ -1046,6 +1047,20 @@ export default function App() {
                       setState((s) => ({ ...s, muted: s.muted.filter((x) => !(x.network === m.network && x.fid === m.fid)) }))
                     }
                   >
+                    ×
+                  </button>
+                </span>
+              ))}
+            </div>
+          )}
+          {/* Mini apps muted from a cast's ··· menu: their name and site */}
+          {mutedApps.length > 0 && (
+            <div className="chips muted-apps">
+              <span className="muted-label">{t('Mini apps')}</span>
+              {mutedApps.map((a) => (
+                <span key={a.keys[0]} className="chip">
+                  🧩 {a.name} <span className="chip-site">· {a.keys[0].replace(/\/miniapps\/.*/, '')}</span>
+                  <button aria-label={t('Unmute {who}', { who: a.name })} title={t('Unmute')} onClick={() => unmuteApp(a)}>
                     ×
                   </button>
                 </span>

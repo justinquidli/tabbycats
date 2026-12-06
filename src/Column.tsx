@@ -14,6 +14,7 @@ import { useKnownStickers } from './stickers';
 import { channelLink } from './channels';
 import { appAccount, appLabel, useViaFor, viaOf } from './via';
 import { LANGS, type Lang, langOf, setEveryTabLangs, useEveryTabLangs } from './lang';
+import { hasMutedApp, useMutedApps } from './mutedApps';
 import { MAX_WORDS, cleanWords, describeWords, keywordMatcher, minusWords, plusWords } from './keywords';
 import { notePosts, pickAccounts } from './activity';
 import { Notifications } from './Notifications';
@@ -943,6 +944,7 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
   const catPhotos = useCatPhotos(fh.casts, col.kind === 'cats');
   const knownStickers = useKnownStickers();
   const links = useLinks(col.kind === 'links');
+  const mutedApps = useMutedApps();
   const keywordHistory = useKeywordHistory(col.kind === 'keywords' ? col.words : undefined);
   const catHistory = useCatHistory(col.kind === 'cats');
   // Pictures that cat talk replies to or quotes (drawings the photo check misses)
@@ -991,6 +993,7 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
         !fh.removed.has(c.hash) &&
         !muted.has(`farcaster:${c.fid}`) &&
         !muted.has(`hypersnap:${c.fid}`) &&
+        !hasMutedApp(c.embeds.map((e) => e.url)) &&
         !(col.hideReplies && c.parent) &&
         !(matchOnly && !matchOnly(c)),
     );
@@ -1002,7 +1005,7 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
       per.set(c.fid, n);
       return n <= 3;
     });
-  }, [col.kind, col.channel?.url, col.hideReplies, catPhotos, matchWords, keywordHistory.casts, catHistory, links.list, fh.casts, fh.removed, fids.fids, history.casts, channelHistory.casts, muted, matchOnly, knownStickers, catTargets]);
+  }, [col.kind, col.channel?.url, col.hideReplies, catPhotos, matchWords, keywordHistory.casts, catHistory, links.list, fh.casts, fh.removed, fids.fids, history.casts, channelHistory.casts, muted, mutedApps, matchOnly, knownStickers, catTargets]);
   // Remember who posts in big follow lists and lists, so the next visit loads them first
   const tracksActivity = (col.kind === 'following' || col.kind === 'list') && (fids.fids?.length ?? 0) > MAX_HISTORY_FIDS;
   useEffect(() => {
