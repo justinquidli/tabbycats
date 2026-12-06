@@ -302,7 +302,7 @@ function useKeywordHistory(words: string[] | undefined) {
 }
 
 // Words, phrases, hashtags or emoji to watch for, shown as removable chips (like accounts)
-export function WordsEditor({ words, onChange, autoFocus, label = t('Words or hashtags'), hint }: { words: string[]; onChange: (words: string[]) => void; autoFocus?: boolean; label?: string; hint?: string }) {
+export function WordsEditor({ words, onChange, autoFocus, label = t('Words or hashtags'), hint, placeholder = t('e.g. #gm, $ETH, base, 🔥') }: { words: string[]; onChange: (words: string[]) => void; autoFocus?: boolean; label?: string; hint?: string; placeholder?: string }) {
   const [v, setV] = useState('');
   const add = () => {
     if (!v.trim()) return;
@@ -324,7 +324,7 @@ export function WordsEditor({ words, onChange, autoFocus, label = t('Words or ha
           value={v}
           onChange={(e) => setV(e.target.value)}
           onBlur={add}
-          placeholder={t('e.g. #gm, $ETH, base, 🔥')}
+          placeholder={placeholder}
           aria-label={t('Words or hashtags')}
           autoFocus={autoFocus && canAutoFocus}
           autoCapitalize="off"
@@ -605,7 +605,8 @@ export function about(col: Column): string {
     case 'links':
       return t("Links being shared, from Linkcast: the last 24 hours' top links first, then new ones from Linkcast's trusted sharers as they come in.");
     case 'keywords':
-      return plusWords(col.words).length
+      if (col.words?.length && !plusWords(col.words).length) return t("Everything as it's posted, except casts that mention {words}.", { words: minusWords(col.words).join(', ') });
+      return col.words?.length
         ? t("Casts that mention {words}. New ones show up as they're posted.", { words: describeWords(col.words ?? []) })
         : t("Casts with words or hashtags you pick. New ones show up as they're posted.");
   }
@@ -808,7 +809,7 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
   // Custom and keyword tabs with something in them can be shared (from settings, or the header button)
   // Channel tabs share as tabbycats.party/ch/<id>: the channel itself, no saved copy needed
   const channelShare = col.kind === 'channel' && !!col.channel?.id && /^[a-z0-9][a-z0-9-]{0,31}$/.test(col.channel.id);
-  const shareable = (col.kind === 'list' && (col.members ?? []).length > 0) || (col.kind === 'keywords' && plusWords(col.words).length > 0) || channelShare;
+  const shareable = (col.kind === 'list' && (col.members ?? []).length > 0) || (col.kind === 'keywords' && (col.words ?? []).length > 0) || channelShare;
   const section = useRef<HTMLElement>(null);
   useEffect(() => {
     // New feeds land at the end of the board, often off-screen (always on phones)
@@ -952,7 +953,7 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
   const catTargets = useCatTargets(catTalk, col.kind === 'cats', findCast);
   const wordsKey = (col.words ?? []).join('\n');
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const matchWords = useMemo(() => keywordMatcher(col.kind === 'keywords' ? col.words ?? [] : []), [col.kind, wordsKey]);
+  const matchWords = useMemo(() => keywordMatcher(col.kind === 'keywords' ? col.words ?? [] : [], true), [col.kind, wordsKey]);
   const onlyKey = (col.kind === 'list' ? col.only ?? [] : []).join('\n');
   const matchOnly = useMemo(() => (onlyKey ? keywordMatcher(onlyKey.split('\n'), true) : null), [onlyKey]);
   const merged = useMemo(() => {
@@ -1054,7 +1055,7 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
   let notice: ReactNode = null;
   if (preview && col.kind === 'list' && !(col.members ?? []).length) {
     notice = <div className="empty">{t('Add a few accounts and their casts will show up here.')}</div>;
-  } else if (preview && col.kind === 'keywords' && !plusWords(col.words).length) {
+  } else if (preview && col.kind === 'keywords' && !(col.words ?? []).length) {
     notice = <div className="empty">{t('Add some words and matching casts will show up here.')}</div>;
   } else if (preview && whose && !effective.handle) {
     notice = <div className="empty">{t('Pick an account, or sign in to use your own.')}</div>;
@@ -1094,7 +1095,7 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
         <HandleForm label={t('Show')} onSubmit={(h) => onChange({ handle: h })} network={graphNetwork(source)} />
       </div>
     );
-  } else if (col.kind === 'keywords' && !plusWords(col.words).length) {
+  } else if (col.kind === 'keywords' && !(col.words ?? []).length) {
     notice = (
       <div className="empty">
         <p>{t('Which words or hashtags should this feed watch for?')}</p>
@@ -1292,6 +1293,17 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
               {t('Daily count of your stickers used')}
             </label>
           )}
+          {col.kind === 'all' && (
+            <div className="field">
+              <label>{t('Filter')}</label>
+              <div className="share-row">
+                <button className="btn-quiet" onClick={() => window.dispatchEvent(new CustomEvent('tabbycats:filtered', { detail: source }))}>
+                  {t('🧹 Make a filtered tab')}
+                </button>
+                <span className="hint">{t('Want it without certain words? A filtered tab shows the same casts, minus the ones with words you pick. This one stays as it is.')}</span>
+              </div>
+            </div>
+          )}
           <label className="check">
             <input type="checkbox" checked={!!col.hideReplies} onChange={(e) => onChange({ hideReplies: e.target.checked })} />
             {t('Hide replies')}
@@ -1423,7 +1435,7 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
         {notice}
         {!notice && col.kind !== 'links' && col.kind !== 'notifications' && fh.status === 'live' && live.length > 0 && <QuietLine newest={live[0].ts} />}
         {!notice && shown.length === 0 && (
-          <div className="empty">{col.kind === 'keywords' && !loading ? t("Watching for {words}. Matching casts show up here as they're posted.", { words: describeWords(col.words ?? []) }) : loading || checking ? t('Pouncing on the latest casts…') : source === 'hypersnap' ? t('Quiet as a cat nap. Nobody has posted from a Hypersnap app in this window yet.') : t('Quiet as a cat nap. No casts yet.')}</div>
+          <div className="empty">{col.kind === 'keywords' && !loading ? (plusWords(col.words).length ? t("Watching for {words}. Matching casts show up here as they're posted.", { words: describeWords(col.words ?? []) }) : t("Everything as it's posted, except casts that mention {words}.", { words: minusWords(col.words).join(', ') })) : loading || checking ? t('Pouncing on the latest casts…') : source === 'hypersnap' ? t('Quiet as a cat nap. Nobody has posted from a Hypersnap app in this window yet.') : t('Quiet as a cat nap. No casts yet.')}</div>
         )}
         {shown.slice(0, limit).map((c, i, all) => {
           // Linkcast: label where new links end and the day's ranking begins

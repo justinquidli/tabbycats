@@ -701,8 +701,15 @@ export default function App() {
       if (have) document.getElementById(`col-${have.id}`)?.scrollIntoView({ behavior: 'smooth', inline: 'start', block: 'nearest' });
       else latest.current.add('keywords', undefined, { name: tag.startsWith('$') ? tag.toUpperCase() : tag, emoji: tag.startsWith('$') ? '🪙' : '#️⃣', words: [tag], source: 'combined' });
     };
+    // "Make a filtered tab" from Straight from Tap: a keyword tab for minus words, same network
+    const onFiltered = (e: Event) =>
+      latest.current.add('keywords', undefined, { name: t('Filtered'), emoji: '🧹', source: (e as CustomEvent<Source>).detail ?? 'combined' });
     window.addEventListener('tabbycats:hashtag', onTag);
-    return () => window.removeEventListener('tabbycats:hashtag', onTag);
+    window.addEventListener('tabbycats:filtered', onFiltered);
+    return () => {
+      window.removeEventListener('tabbycats:hashtag', onTag);
+      window.removeEventListener('tabbycats:filtered', onFiltered);
+    };
   }, []);
 
   // A board sent from another device (/b/<id>)

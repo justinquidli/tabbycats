@@ -4,7 +4,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { locale, t } from './i18n';
 import { useWrite } from './account';
-import { plusWords } from './keywords';
+import { minusWords, plusWords } from './keywords';
 import { ColumnView, EmojiField, HandleForm, MemberEditor, OnlyWords, WordsEditor, about, graphNetwork } from './Column';
 import { SOURCES, type Source } from './sources';
 import { type Column, LINKCAST_ICON } from './store';
@@ -23,7 +23,8 @@ const TITLES: Record<Column['kind'], string> = {
   strays: 'Strays',
 };
 
-const autoName = (words: string[]) => plusWords(words).join(', ').slice(0, 60) || 'Keywords';
+const autoName = (words: string[]) =>
+  (plusWords(words).join(', ') || (minusWords(words).length ? t('Without {words}', { words: minusWords(words).join(', ') }) : '')).slice(0, 60) || 'Keywords';
 
 interface Props {
   initial: Column;
@@ -54,7 +55,7 @@ export function NewFeed({ initial, muted, onMute, onCreate, onCancel }: Props) {
   const missing =
     col.kind === 'list' && !(col.members ?? []).length
       ? t('Add at least one account first.')
-      : col.kind === 'keywords' && !plusWords(col.words).length
+      : col.kind === 'keywords' && !(col.words ?? []).length
         ? t('Add at least one word or hashtag first.')
         : whose && !col.handle && !signedIn
           ? t('Pick an account first, or sign in to use your own.')
@@ -94,7 +95,8 @@ export function NewFeed({ initial, muted, onMute, onCreate, onCancel }: Props) {
               <section className={problem ? 'nf-what nf-needs' : 'nf-what'} ref={what}>
                 {col.kind === 'list' && <MemberEditor source={col.source} col={col} onChange={change} />}
                 {col.kind === 'list' && <OnlyWords col={col} onChange={change} />}
-                {col.kind === 'keywords' && <WordsEditor words={col.words ?? []} onChange={(words) => change({ words })} autoFocus={!col.words?.length} />}
+                {/* from Straight from Tap's "Make a filtered tab" (🧹): suggest minus words */}
+                {col.kind === 'keywords' && <WordsEditor words={col.words ?? []} onChange={(words) => change({ words })} autoFocus={!col.words?.length} placeholder={initial.emoji === '🧹' ? t('e.g. -airdrop, -claim') : undefined} />}
                 {whose && (
                   <div className="field">
                     <label>{handleLabel}</label>

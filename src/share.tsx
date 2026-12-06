@@ -79,7 +79,7 @@ export async function liveShareLink(col: Column): Promise<{ url: string; live: {
 
 /** Push the curator's current list to everyone following it. */
 export async function syncLiveFeed(col: Column): Promise<boolean> {
-  if (!col.live?.token || !((col.members ?? []).length || (col.kind === 'keywords' && plusWords(col.words).length))) return false;
+  if (!col.live?.token || !((col.members ?? []).length || (col.kind === 'keywords' && (col.words ?? []).length))) return false;
   const res = await fetch(`/api/feeds/${col.live.id}`, {
     method: 'PUT',
     headers: { 'content-type': 'application/json', authorization: `Bearer ${col.live.token}` },
@@ -198,7 +198,7 @@ function parseFeed(d: any, id?: string): SharedFeed | null {
     const fids = Array.isArray(d.m)
       ? [...new Set<number>(d.m.filter((x: unknown) => Number.isInteger(x) && (x as number) > 0))].slice(0, MAX_MEMBERS)
       : [];
-    if (words ? !plusWords(words).length : !fids.length) return null;
+    if (words ? !words.length : !fids.length) return null;
     const by =
       Array.isArray(d.by) && Number.isInteger(d.by[1])
         ? {
@@ -268,7 +268,9 @@ export function SharedFeedModal({
         {feed.description && <p className="shared-description">{feed.description}</p>}
         <p className="shared-meta">
           <span className={`net net-${feed.source}`}>{t(SOURCES[feed.source].tag)}</span>
-          {feed.words
+          {feed.words && !plusWords(feed.words).length
+            ? t('Everything except casts with {words}', { words: minusWords(feed.words).join(', ') })
+            : feed.words
             ? t('Watching for {words}', { words: describeWords(feed.words) })
             : feed.only && !plusWords(feed.only).length
               ? t(feed.fids.length === 1 ? '{n} account, except casts with {words}' : '{n} accounts, except casts with {words}', { n: feed.fids.length, words: minusWords(feed.only).join(', ') })

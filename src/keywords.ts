@@ -37,8 +37,8 @@ function wordsRegex(words: string[]): RegExp {
   return new RegExp(parts.join('|'), 'iu');
 }
 
-// Casts with any of the words and none of the minus words. With no plain words, nothing matches
-// (or, for a list's filter, everything but the minus words).
+// Casts with any of the words and none of the minus words. With only minus words: everything else
+// (a filtered Straight from Tap), when allIfNoWords.
 export function keywordMatcher(words: string[], allIfNoWords = false): (c: Cast) => boolean {
   const plus = plusWords(words);
   const minus = minusWords(words);
@@ -57,6 +57,7 @@ export function keywordMatcher(words: string[], allIfNoWords = false): (c: Cast)
 export const describeWords = (all: string[]) => {
   const words = plusWords(all);
   const minus = minusWords(all);
+  if (!words.length) return !minus.length ? '' : locale === 'ja' ? `${minus.join('・')}を除く` : locale === 'ko' ? `${minus.join(', ')} 제외` : `not ${minus.join(', ')}`;
   const not = !minus.length ? '' : locale === 'ja' ? `（${minus.join('・')}を除く）` : locale === 'ko' ? ` (${minus.join(', ')} 제외)` : ` (not ${minus.join(', ')})`;
   return listWords(words) + not;
 };
