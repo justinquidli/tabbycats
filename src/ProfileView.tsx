@@ -1,6 +1,7 @@
 // A person's profile inside TabbyCats: their header, then their casts (or casts and replies) as a
 // feed you can scroll and engage with, and a button to keep them as a tab, with their picture as
 // the tab's icon. Opened from Profile on a profile card.
+import { TabbyBadge } from './badges';
 import { useEffect, useMemo, useState } from 'react';
 import { type Network, type ProfileCard as Card, getProfileCard } from './api';
 import { useProfile } from './CastCard';
@@ -72,7 +73,10 @@ export function ProfileView({
         <header className="pv-head">
           {p?.pfp ? <img className="pv-pfp" src={p.pfp} alt="" referrerPolicy="no-referrer" /> : <span className="pv-pfp">🐈</span>}
           <div className="pv-who">
-            <h2>{name}</h2>
+            <h2>
+              {name}
+              <TabbyBadge fid={fid} />
+            </h2>
             {p?.username && <span className="handle">@{p.username}</span>}
             {card && (
               <p className="pv-counts">

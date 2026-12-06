@@ -4847,15 +4847,12 @@ body { text-wrap: pretty; }
 
 /* The TabbyCats badge beside a name (accounts that use TabbyCats; only shown here) */
 .tabby-badge {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 18px;
-  height: 18px;
-  margin: 0 2px 0 5px;
-  border-radius: 5px;
-  background: var(--burnt-orange);
-  vertical-align: -3px;
+  /* just the TabbyCats icon, sized to the name beside it (bigger on a profile) */
+  display: inline-block;
+  width: 1.3em;
+  height: 1.3em;
+  margin: 0 1px 0 0.25em;
+  vertical-align: -0.28em;
   flex: none;
 }
-.tabby-badge img { width: 14px; height: 14px; border-radius: 3px; display: block; }
+.tabby-badge img { width: 100%; height: 100%; border-radius: 24%; display: block; }
