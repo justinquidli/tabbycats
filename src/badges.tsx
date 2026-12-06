@@ -103,13 +103,15 @@ export function BadgeSetting({ account }: { account: Account }) {
   );
 }
 
-// Your first cast from TabbyCats earns the badge: tell the Worker once per account (it checks the cast
-// on the network itself). Remembered on this device so it's one request, not one per cast.
-const NOTED = 'tabbycats:badge-noted';
+// A cast from TabbyCats keeps the badge going for 30 days: tell the Worker once a day per account (it
+// checks the cast on the network itself). Remembered on this device so it's one request a day, not one per cast.
+const NOTED = 'tabbycats:badge-noted-day';
 export function noteCasted(targets: Target[], sent: Sent) {
+  const today = new Date().toISOString().slice(0, 10);
   let noted: number[] = [];
   try {
-    noted = JSON.parse(localStorage.getItem(NOTED) ?? '[]');
+    const d = JSON.parse(localStorage.getItem(NOTED) ?? '{}');
+    if (d.day === today && Array.isArray(d.fids)) noted = d.fids;
   } catch {
     /* fine */
   }
@@ -121,7 +123,7 @@ export function noteCasted(targets: Target[], sent: Sent) {
         if (!r.ok) return;
         noted = [...new Set([...noted, fid])];
         try {
-          localStorage.setItem(NOTED, JSON.stringify(noted));
+          localStorage.setItem(NOTED, JSON.stringify({ day: today, fids: noted }));
         } catch {
           /* fine */
         }

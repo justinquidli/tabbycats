@@ -150,7 +150,7 @@ export function AboutModal({ state, onClose }: { state: AppState; onClose: () =>
             {signedIn.length > 0 && (
               <section className="about-section">
                 <h3>{t('Your badge')}</h3>
-                <p className="hint">{t('Accounts that cast from TabbyCats get a small paw beside their name, seen only in TabbyCats.')}</p>
+                <p className="hint">{t('Accounts that have cast from TabbyCats in the last 30 days get a small paw beside their name, seen only in TabbyCats.')}</p>
                 {signedIn.map((a) => (
                   <BadgeSetting key={a.fid} account={a} />
                 ))}

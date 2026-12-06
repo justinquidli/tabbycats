@@ -1,6 +1,8 @@
-// The TabbyCats badge: accounts that have cast from TabbyCats (KV cast:<fid>, written the first time one
-// of their casts signed with a TabbyCats key is confirmed on a node) get a small TabbyCats mark beside
-// their name, shown only in TabbyCats. Signing in alone doesn't earn it.
+// The TabbyCats badge: accounts that have cast from TabbyCats in the last 30 days get a small TabbyCats
+// paw beside their name, shown only in TabbyCats. KV cast:<fid> holds the day of the latest confirmed
+// cast signed with a TabbyCats key (as metadata too, so one list reads every date). Signing in alone
+// doesn't earn it, and it lapses after 30 days without a TabbyCats cast.
+const DAYS = 30;
 // It's public anyway (Farcaster sign-in keys name TabbyCats' app account onchain); an account can hide
 // its own badge (nobadge:<fid>), asked with a message signed by one of its posting keys.
 import { ed25519 } from '@noble/curves/ed25519.js';
@@ -8,16 +10,16 @@ import { keyActive } from './tips.js';
 import { spendWrites } from './budget.js';
 import { keyExists, tabbycatsKey } from './signins.js';
 
-const CACHE = new Request('https://badges.tabbycats.party/v2'); // v2: casters only
+const CACHE = new Request('https://badges.tabbycats.party/v3'); // v3: cast in the last 30 days
 const reply = (data, status = 200, maxAge = 0) =>
   new Response(JSON.stringify(data), { status, headers: { 'content-type': 'application/json', 'cache-control': maxAge ? `public, max-age=${maxAge}` : 'no-store' } });
 
-async function keys(env, prefix) {
+async function keys(env, prefix, keep = () => true) {
   const out = [];
   let cursor;
   do {
     const page = await env.FEEDS.list({ prefix, cursor });
-    out.push(...page.keys.map((k) => k.name.slice(prefix.length)));
+    out.push(...page.keys.filter(keep).map((k) => k.name.slice(prefix.length)));
     cursor = page.list_complete ? undefined : page.cursor;
   } while (cursor);
   return out;
@@ -27,7 +29,9 @@ async function keys(env, prefix) {
 export async function badges(env, ctx) {
   const hit = await caches.default.match(CACHE);
   if (hit) return hit;
-  const [casters, hidden] = await Promise.all([keys(env, 'cast:'), keys(env, 'nobadge:')]);
+  const since = new Date(Date.now() - DAYS * 86400000).toISOString().slice(0, 10);
+  const recent = (k) => typeof k.metadata?.d === 'string' && k.metadata.d >= since;
+  const [casters, hidden] = await Promise.all([keys(env, 'cast:', recent), keys(env, 'nobadge:')]);
   const off = new Set(hidden);
   const fids = casters.filter((f) => !off.has(f)).map(Number).filter((n) => Number.isSafeInteger(n) && n > 0);
   const res = reply({ fids }, 200, 1800);
@@ -66,7 +70,7 @@ export async function badgeHidden(env, fid) {
 }
 
 // POST /api/badges/cast {fid, network, hash}: the page says it just cast. Counted only if that cast is on
-// the network and signed with a TabbyCats key (same checks as the sign-in count), once per account ever.
+// the network and signed with a TabbyCats key (same checks as the sign-in count), at most once a day.
 const FARCASTER_NODE = 'https://snap.farcaster.xyz:3381';
 const HYPERSNAP_NODE = 'https://haatz.quilibrium.com';
 export async function noteCast(request, env) {
@@ -75,14 +79,15 @@ export async function noteCast(request, env) {
   const network = body?.network === 'hypersnap' ? 'hypersnap' : 'farcaster';
   const hash = String(body?.hash ?? '').toLowerCase();
   if (!Number.isSafeInteger(fid) || fid <= 0 || !/^0x[0-9a-f]{40}$/.test(hash)) return reply({}, 400);
-  if (await env.FEEDS.get(`cast:${fid}`)) return reply({ ok: true }); // already counted: no write
+  const today = new Date().toISOString().slice(0, 10);
+  if ((await env.FEEDS.get(`cast:${fid}`)) === today) return reply({ ok: true }); // already counted today: no write
   const node = network === 'hypersnap' ? HYPERSNAP_NODE : FARCASTER_NODE;
   const m = await fetch(`${node}/v1/castById?fid=${fid}&hash=${hash}`).then((r) => (r.ok ? r.json() : null), () => null);
   const signer = String(m?.signer ?? '').toLowerCase();
   if (!m?.data?.castAddBody || !/^0x[0-9a-f]{64}$/.test(signer)) return reply({}, 404);
   if (!((await tabbycatsKey(fid, signer)) || (await keyExists(fid, signer)))) return reply({}, 404);
   if (!(await spendWrites(request))) return reply({}, 429);
-  await env.FEEDS.put(`cast:${fid}`, new Date().toISOString().slice(0, 10));
+  await env.FEEDS.put(`cast:${fid}`, today, { metadata: { d: today } });
   await caches.default.delete(CACHE);
   return reply({ ok: true });
 }
