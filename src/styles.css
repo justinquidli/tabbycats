@@ -4816,3 +4816,17 @@ body { text-wrap: pretty; }
 .add-move-panel .hint {
   margin: 0 0 8px;
 }
+
+/* "Translate" under a cast in another language: small and quiet; the translation sits under the original */
+.translate { margin: 2px 0 0; }
+/* the same size and colour as "↳ replying to" */
+.translate .translate-link { padding: 0; border: 0; background: none; font: inherit; font-size: 12px; font-weight: 400; color: var(--dark-orange); text-decoration: none; cursor: pointer; }
+.translate .translate-link:hover { color: var(--burnt-orange); }
+.translation {
+  margin: 6px 0 2px;
+  padding-left: 10px;
+  border-left: 3px solid var(--line);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.translate-error { margin-left: 8px; font-size: 12px; color: var(--dark-orange); }

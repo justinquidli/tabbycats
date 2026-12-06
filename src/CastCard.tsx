@@ -15,6 +15,7 @@ import { useWrite } from './account';
 import { createPortal } from 'react-dom';
 import { openThread } from './ThreadView';
 import { useOrigin } from './sources';
+import { foreign, translateCast } from './translate';
 
 // Casts far down a feed (or in columns scrolled out of view) wait to load profiles, network tags and
 // quoted casts until they come near the screen, so opening a board doesn't fire hundreds of lookups
@@ -206,6 +207,37 @@ export function CastText({ cast, clamp }: { cast: Cast; clamp?: boolean }) {
         s.fid !== undefined ? <Mention key={i} network={cast.network} fid={s.fid} /> : <Linkified key={i} text={clean(s.text!).replace(/\s+$/, i === segments.length - 1 ? '' : '$&')} />,
       )}
     </p>
+  );
+}
+
+// "Translate" under a cast in another language: quiet until tapped, then the translation shows below
+// the original (which stays as written)
+function Translate({ cast }: { cast: Cast }) {
+  const from = useMemo(() => (cast.text.length <= 1500 ? foreign(cast.text) : null), [cast.text]);
+  const [state, setState] = useState<{ text?: string; busy?: boolean; error?: string; open?: boolean }>({});
+  if (!from) return null;
+  const toggle = (e: { stopPropagation: () => void }) => {
+    e.stopPropagation();
+    if (state.text) return setState((s) => ({ ...s, open: !s.open }));
+    if (state.busy) return;
+    setState({ busy: true });
+    translateCast(cast, from).then(
+      (text) => setState({ text, open: true }),
+      (err) => setState({ error: err instanceof Error && err.message === 'busy' ? t('Lots of translating going on. Try again in a little while.') : t("Couldn't translate right now. Try again in a moment.") }),
+    );
+  };
+  return (
+    <div className="translate" onClick={(e) => e.stopPropagation()}>
+      {state.open && state.text && (
+        <p className="translation">
+          <Linkified text={state.text} />
+        </p>
+      )}
+      <button className="link translate-link" onClick={toggle}>
+        {state.busy ? t('Translating…') : state.open ? t('Hide translation') : t('Translate')}
+      </button>
+      {state.error && <span className="translate-error">{state.error}</span>}
+    </div>
   );
 }
 
@@ -1148,6 +1180,7 @@ function CastCardBody({ cast, onMute, linkcast, inThread, branch, shownBelow = 0
             {t('Show more')}
           </button>
         )}
+        <Translate cast={cast} />
         <Embeds cast={cast} />
         {/* signed out: these open sign-in for this cast's network */}
         {(
