@@ -73,7 +73,9 @@ function whyFor(c: Cast, fid: number, replies?: Set<string>, thread?: Set<string
   return null;
 }
 
-async function loadBacklog(networks: Network[], fid: number, threads: boolean): Promise<Backlog> {
+// onProgress: what's in so far, every 1.5s, so a slow connection shows notifications as they arrive
+// instead of a blank tab until the last of a few hundred lookups is back
+async function loadBacklog(networks: Network[], fid: number, threads: boolean, onProgress?: (b: Backlog) => void): Promise<Backlog> {
   const quiet = <T,>(p: Promise<T>, fallback: T) => p.catch(() => fallback);
   const own = mergeByHash(
     await Promise.all(networks.map(async (n) => ({ network: n, casts: await quiet(getCastsByFid(n, fid, OWN_CASTS), []) }))),
@@ -82,6 +84,7 @@ async function loadBacklog(networks: Network[], fid: number, threads: boolean): 
   const casts: { cast: Cast; why: Why }[] = [];
   const follows: Actor[] = [];
   let checks = 0;
+  const tick = onProgress ? setInterval(() => onProgress({ own, reactions: [...reactions], casts: [...casts], follows: [...follows] }), 1500) : undefined;
   // Follow-ups: the replier's own replies under their reply to you (one level, a few at most)
   const followUps = async (n: Network, reply: Cast) => {
     if (checks++ >= FOLLOWUP_CHECKS) return;
@@ -89,37 +92,41 @@ async function loadBacklog(networks: Network[], fid: number, threads: boolean): 
       if (r.fid === reply.fid) casts.push({ cast: r, why: 'followup' });
       else if (threads && r.fid !== fid) casts.push({ cast: r, why: 'thread' }); // someone else answering them, in your thread
   };
-  await Promise.all([
-    ...own.flatMap((c) =>
-      networks.map(async (n) => {
-        const target = { fid: c.fid, hash: c.hash };
-        const [rs, replies] = await Promise.all([quiet(getReactions(n, target), []), quiet(getReplies(n, target), [])]);
-        for (const r of rs) if (r.fid !== fid) reactions.push({ ...r, network: n, target });
-        const direct = replies.filter((r) => r.fid !== fid);
-        for (const r of direct) casts.push({ cast: r, why: 'reply' });
-        await Promise.all(direct.map((r) => followUps(n, r)));
+  try {
+    await Promise.all([
+      ...own.flatMap((c) =>
+        networks.map(async (n) => {
+          const target = { fid: c.fid, hash: c.hash };
+          const [rs, replies] = await Promise.all([quiet(getReactions(n, target), []), quiet(getReplies(n, target), [])]);
+          for (const r of rs) if (r.fid !== fid) reactions.push({ ...r, network: n, target });
+          const direct = replies.filter((r) => r.fid !== fid);
+          for (const r of direct) casts.push({ cast: r, why: 'reply' });
+          await Promise.all(direct.map((r) => followUps(n, r)));
+        }),
+      ),
+      // Replies, mentions and quotes on any of your casts (not only the latest few), from the node's notifications
+      (async () => {
+        const ids = await quiet(getNotificationIds(fid), []);
+        const found = await Promise.all(ids.slice(0, 80).map((id) => findCast(id, networks[0]).catch(() => null)));
+        for (const c of found) {
+          if (!c) continue;
+          const why = whyFor(c, fid);
+          if (why) casts.push({ cast: c, why });
+        }
+        // A reply to an older cast of yours (past the latest few): the replier's follow-ups under it too
+        await Promise.all(found.filter((c): c is Cast => !!c && whyFor(c, fid) === 'reply').map((c) => followUps(networks[0], c)));
+      })(),
+      ...networks.map(async (n) => {
+        for (const c of await quiet(getMentions(n, fid), [])) {
+          const why = whyFor(c, fid);
+          if (why) casts.push({ cast: c, why });
+        }
+        for (const f of await quiet(getFollowers(n, fid), [])) follows.push({ ...f, network: n });
       }),
-    ),
-    // Replies, mentions and quotes on any of your casts (not only the latest few), from the node's notifications
-    (async () => {
-      const ids = await quiet(getNotificationIds(fid), []);
-      const found = await Promise.all(ids.slice(0, 80).map((id) => findCast(id, networks[0]).catch(() => null)));
-      for (const c of found) {
-        if (!c) continue;
-        const why = whyFor(c, fid);
-        if (why) casts.push({ cast: c, why });
-      }
-      // A reply to an older cast of yours (past the latest few): the replier's follow-ups under it too
-      await Promise.all(found.filter((c): c is Cast => !!c && whyFor(c, fid) === 'reply').map((c) => followUps(networks[0], c)));
-    })(),
-    ...networks.map(async (n) => {
-      for (const c of await quiet(getMentions(n, fid), [])) {
-        const why = whyFor(c, fid);
-        if (why) casts.push({ cast: c, why });
-      }
-      for (const f of await quiet(getFollowers(n, fid), [])) follows.push({ ...f, network: n });
-    }),
-  ]);
+    ]);
+  } finally {
+    clearInterval(tick);
+  }
   return { own, reactions, casts, follows };
 }
 
@@ -408,6 +415,7 @@ export function Notifications({
   const fh = useCombinedFirehose();
   const [fid, setFid] = useState<number>();
   const [backlog, setBacklog] = useState<Backlog | null>(null);
+  const [done, setDone] = useState(false); // the backlog is all in (until then it fills in as it arrives)
   const [error, setError] = useState('');
   const [extra, setExtra] = useState<Map<string, Cast>>(new Map()); // your older casts that got a live like
   const [limit, setLimit] = useState(PAGE);
@@ -439,8 +447,13 @@ export function Notifications({
     const unwatch = watchAccount(fid); // ask the live stream to keep likes and follows aimed at you
     let live = true;
     setBacklog(null);
-    loadBacklog(networksFor(source, fid), fid, threads).then(
-      (b) => live && setBacklog(b),
+    setDone(false);
+    loadBacklog(networksFor(source, fid), fid, threads, (b) => live && setBacklog(b)).then(
+      (b) => {
+        if (!live) return;
+        setBacklog(b);
+        setDone(true);
+      },
       () => live && setError(t("Couldn't load notifications right now.")),
     );
     return () => {
@@ -570,7 +583,7 @@ export function Notifications({
 
   const pinnedTreats = useMemo(() => new Set(items.filter((it) => it.type === 'treat' && !seenBefore.current.keys.has(it.key) && !unpinned.has(it.key)).map((it) => it.key)), [items, unpinned]);
   if (error) return <div className="empty error">{error}</div>;
-  if (!backlog) return <div className="empty">{t("Sniffing out who's been talking to you…")}</div>;
+  if (!backlog || (!done && !items.length)) return <div className="empty">{t("Sniffing out who's been talking to you…")}</div>;
   if (!items.length) return <div className="empty">{t('All quiet. Replies, likes, recasts, quotes and new followers will show up here.')}</div>;
   return (
     <>
@@ -606,7 +619,7 @@ export function Notifications({
           {t('Show more')}
         </button>
       )}
-      <div className="note">{t('Likes and replies on your latest {n} casts, plus everything new while TabbyCats is open.', { n: OWN_CASTS })}</div>
+      <div className="note">{done ? t('Likes and replies on your latest {n} casts, plus everything new while TabbyCats is open.', { n: OWN_CASTS }) : t('Still sniffing out the rest…')}</div>
     </>
   );
 }
