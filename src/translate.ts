@@ -46,7 +46,8 @@ async function onDevice(text: string, from: Lang): Promise<string | null> {
 }
 
 const done = new Map<string, string>();
-export async function translateCast(cast: Cast, from: Lang): Promise<string> {
+// onText: the translation so far, as it streams in from the Worker
+export async function translateCast(cast: Cast, from: Lang, onText?: (text: string) => void): Promise<string> {
   const key = `${locale}:${cast.hash}`;
   const hit = done.get(key);
   if (hit) return hit;
@@ -54,9 +55,25 @@ export async function translateCast(cast: Cast, from: Lang): Promise<string> {
   let out = await onDevice(text, from);
   if (!out) {
     const res = await fetch('/api/translate', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text, to: locale }) });
-    const d = await res.json().catch(() => ({}));
-    if (!res.ok || typeof d.text !== 'string') throw new Error(res.status === 429 ? 'busy' : 'failed');
-    out = d.text as string;
+    if (!res.ok) throw new Error(res.status === 429 ? 'busy' : 'failed');
+    if ((res.headers.get('content-type') ?? '').includes('application/json')) {
+      // already translated (cached): the whole thing at once
+      const d = await res.json().catch(() => ({}));
+      if (typeof d.text !== 'string') throw new Error('failed');
+      out = d.text as string;
+    } else {
+      const reader = res.body!.getReader();
+      const dec = new TextDecoder();
+      out = '';
+      for (;;) {
+        const { done: end, value } = await reader.read();
+        if (end) break;
+        out += dec.decode(value, { stream: true });
+        onText?.(out.replace(/<\/?post>/gi, '').trimStart());
+      }
+      out = out.replace(/<\/?post>/gi, '').trim();
+      if (!out) throw new Error('failed');
+    }
   }
   done.set(key, out);
   return out;

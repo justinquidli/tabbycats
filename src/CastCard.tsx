@@ -221,9 +221,9 @@ function Translate({ cast }: { cast: Cast }) {
     if (state.text) return setState((s) => ({ ...s, open: !s.open }));
     if (state.busy) return;
     setState({ busy: true });
-    translateCast(cast, from).then(
+    translateCast(cast, from, (text) => setState({ text, busy: true, open: true })).then(
       (text) => setState({ text, open: true }),
-      (err) => setState({ error: err instanceof Error && err.message === 'busy' ? t('Lots of translating going on. Try again in a little while.') : t("Couldn't translate right now. Try again in a moment.") }),
+      (err) => setState((s) => s.text ? { text: s.text, open: true } : { error: err instanceof Error && err.message === 'busy' ? t('Lots of translating going on. Try again in a little while.') : t("Couldn't translate right now. Try again in a moment.") }),
     );
   };
   return (

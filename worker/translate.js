@@ -39,9 +39,11 @@ export async function translate(request, env, ctx) {
   if (hit) return json({ text: await hit.text() });
 
   if (!(await spend())) return json({ error: 'Translation is resting for today. Try again tomorrow.' }, 429);
-  let out = '';
+  // Streamed: the words go to the page as the model writes them (a long cast can take 20s on a busy
+  // day, and a translation appearing beats a link that looks stuck). The whole text is cached at the end.
+  let stream;
   try {
-    const r = await env.AI.run(MODEL, {
+    stream = await env.AI.run(MODEL, {
       messages: [
         {
           role: 'system',
@@ -53,14 +55,44 @@ export async function translate(request, env, ctx) {
       max_tokens: 1200,
       temperature: 0.2,
       chat_template_kwargs: { enable_thinking: false }, // Qwen: answer straight away
+      stream: true,
     });
-    // Workers AI answers in either shape, depending on the model
-    out = String(r?.response ?? r?.choices?.[0]?.message?.content ?? '').trim();
   } catch {
     return json({ error: "Couldn't translate right now. Try again in a moment." }, 502);
   }
-  if (!out) return json({ error: "Couldn't translate right now. Try again in a moment." }, 502);
-  out = out.replace(/<\/?post>/gi, '').trim().slice(0, MAX_CHARS * 3);
-  ctx.waitUntil(caches.default.put(key, new Response(out, { headers: { 'cache-control': 'max-age=604800' } })));
-  return json({ text: out });
+  const enc = new TextEncoder();
+  const dec = new TextDecoder();
+  let out = '';
+  let buf = '';
+  const piece = (line) => {
+    // Server-sent events: "data: {...}" lines; Workers AI uses either shape, depending on the model
+    if (!line.startsWith('data:')) return '';
+    const data = line.slice(5).trim();
+    if (!data || data === '[DONE]') return '';
+    try {
+      const d = JSON.parse(data);
+      return String(d?.response ?? d?.choices?.[0]?.delta?.content ?? '');
+    } catch {
+      return '';
+    }
+  };
+  const words = stream.pipeThrough(
+    new TransformStream({
+      transform(chunk, ctrl) {
+        buf += dec.decode(chunk, { stream: true });
+        const lines = buf.split('\n');
+        buf = lines.pop() ?? '';
+        let add = '';
+        for (const line of lines) add += piece(line);
+        if (!add) return;
+        out += add;
+        ctrl.enqueue(enc.encode(add));
+      },
+      flush() {
+        const clean = out.replace(/<\/?post>/gi, '').trim().slice(0, MAX_CHARS * 3);
+        if (clean) ctx.waitUntil(caches.default.put(key, new Response(clean, { headers: { 'cache-control': 'max-age=604800' } })));
+      },
+    }),
+  );
+  return new Response(words, { headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' } });
 }
