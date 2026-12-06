@@ -1,0 +1,64 @@
+// The TabbyCats badge: accounts that have signed in to TabbyCats (KV fc:<fid> / hs:<fid>, the same
+// records as the sign-in count) get a small TabbyCats mark beside their name, shown only in TabbyCats.
+// It's public anyway (Farcaster sign-in keys name TabbyCats' app account onchain); an account can hide
+// its own badge (nobadge:<fid>), asked with a message signed by one of its posting keys.
+import { ed25519 } from '@noble/curves/ed25519.js';
+import { keyActive } from './tips.js';
+import { spendWrites } from './budget.js';
+
+const CACHE = new Request('https://badges.tabbycats.party/v1');
+const reply = (data, status = 200, maxAge = 0) =>
+  new Response(JSON.stringify(data), { status, headers: { 'content-type': 'application/json', 'cache-control': maxAge ? `public, max-age=${maxAge}` : 'no-store' } });
+
+async function keys(env, prefix) {
+  const out = [];
+  let cursor;
+  do {
+    const page = await env.FEEDS.list({ prefix, cursor });
+    out.push(...page.keys.map((k) => k.name.slice(prefix.length)));
+    cursor = page.list_complete ? undefined : page.cursor;
+  } while (cursor);
+  return out;
+}
+
+// GET /api/badges: every badged account number (cached 30 minutes at the edge: three KV lists, not one per visit)
+export async function badges(env, ctx) {
+  const hit = await caches.default.match(CACHE);
+  if (hit) return hit;
+  const [fc, hs, hidden] = await Promise.all([keys(env, 'fc:'), keys(env, 'hs:'), keys(env, 'nobadge:')]);
+  const off = new Set(hidden);
+  const fids = [...new Set([...fc, ...hs])].filter((f) => !off.has(f)).map(Number).filter((n) => Number.isSafeInteger(n) && n > 0);
+  const res = reply({ fids }, 200, 1800);
+  ctx.waitUntil(caches.default.put(CACHE, res.clone()));
+  return res;
+}
+
+export const BADGE_MESSAGE = (fid, show, at) => `TabbyCats: ${show ? 'show' : 'hide'} the TabbyCats badge for account ${fid} (${at})`;
+
+// POST /api/badges/me {fid, show, signer, at, signature}: only the account itself can hide or show its badge
+export async function setBadge(request, env) {
+  const body = await request.json().catch(() => null);
+  const fid = Number(body?.fid);
+  const show = body?.show === true;
+  const signer = String(body?.signer ?? '').toLowerCase();
+  const at = String(body?.at ?? '');
+  const sig = String(body?.signature ?? '');
+  if (!Number.isSafeInteger(fid) || fid <= 0 || !/^0x[0-9a-f]{64}$/.test(signer) || !/^0x[0-9a-f]{128}$/i.test(sig)) return reply({ error: 'Bad request' }, 400);
+  if (!(Math.abs(Date.now() - Date.parse(at)) < 10 * 60 * 1000)) return reply({ error: 'That took too long. Try again.' }, 400);
+  const hex = (h) => Uint8Array.from(h.slice(2).match(/../g).map((b) => parseInt(b, 16)));
+  if (!ed25519.verify(hex(sig), new TextEncoder().encode(BADGE_MESSAGE(fid, show, at)), hex(signer), { zip215: false })) return reply({ error: "That signature didn't check out." }, 403);
+  if (!(await keyActive(fid, signer))) return reply({ error: "That key isn't this account's." }, 403);
+  const hiddenNow = !!(await env.FEEDS.get(`nobadge:${fid}`));
+  if (hiddenNow !== show) return reply({ show }); // already that way: no write
+  if (!(await spendWrites(request))) return reply({ error: "TabbyCats has hit today's limit for this. Try again tomorrow." }, 429);
+  if (show) await env.FEEDS.delete(`nobadge:${fid}`);
+  else await env.FEEDS.put(`nobadge:${fid}`, '1');
+  await caches.default.delete(CACHE); // this location sees it right away; others within 30 minutes
+  return reply({ show });
+}
+
+// GET /api/badges/me?fid=: is this account's badge hidden? (public: the badge itself is)
+export async function badgeHidden(env, fid) {
+  if (!Number.isSafeInteger(fid) || fid <= 0) return reply({ error: 'Bad request' }, 400);
+  return reply({ hidden: !!(await env.FEEDS.get(`nobadge:${fid}`)) });
+}

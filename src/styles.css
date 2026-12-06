@@ -4844,3 +4844,18 @@ body { text-wrap: pretty; }
 .muted-apps .muted-label { font-size: 12px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--dark-orange); margin-right: 2px; }
 .chips + .chips.muted-apps { margin-top: 8px; }
 .chip .chip-site { color: var(--dark-orange); font-size: 12px; }
+
+/* The TabbyCats badge beside a name (accounts that use TabbyCats; only shown here) */
+.tabby-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  margin: 0 2px 0 5px;
+  border-radius: 5px;
+  background: var(--burnt-orange);
+  vertical-align: -3px;
+  flex: none;
+}
+.tabby-badge img { width: 14px; height: 14px; border-radius: 3px; display: block; }

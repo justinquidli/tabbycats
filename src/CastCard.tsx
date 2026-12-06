@@ -17,6 +17,7 @@ import { openThread } from './ThreadView';
 import { useOrigin } from './sources';
 import { foreign, translateCast } from './translate';
 import { appKey, muteApp } from './mutedApps';
+import { TabbyBadge } from './badges';
 
 // Casts far down a feed (or in columns scrolled out of view) wait to load profiles, network tags and
 // quoted casts until they come near the screen, so opening a board doesn't fire hundreds of lookups
@@ -1010,6 +1011,7 @@ function ParentCast({ cast, depth = 0 }: { cast: Cast; depth?: number }) {
         <div className="thread-head">
           <ProfileHover network={cast.network} fid={cast.fid}>
             <b>{p?.display || p?.username || `fid ${cast.fid}`}</b>
+            <TabbyBadge fid={cast.fid} />
           </ProfileHover>
           {p?.username && <span className="handle">@{p.username}</span>}
           <span className="dot">·</span>
@@ -1171,6 +1173,7 @@ function CastCardBody({ cast, onMute, linkcast, inThread, branch, shownBelow = 0
         <header className="cast-head">
           <ProfileHover network={cast.network} fid={cast.fid} onMute={() => onMute(cast.fid, p?.username)}>
             <span className="display">{p?.display || p?.username || `fid ${cast.fid}`}</span>
+            <TabbyBadge fid={cast.fid} />
             {p?.username && <span className="handle"> @{p.username}</span>}
           </ProfileHover>
           <span className="dot">·</span>

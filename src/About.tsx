@@ -5,6 +5,8 @@ import type { AppState } from './store';
 import { HYPERSNAP_NODES, NETWORKS, type Network, switchHypersnapNode } from './api';
 import { Logo } from './logo';
 import { Window } from './Window';
+import { BadgeSetting } from './badges';
+import { loadAccounts } from './account';
 
 type Status = 'checking' | 'live' | 'down';
 
@@ -111,6 +113,8 @@ function MoveBoard({ state }: { state: AppState }) {
 }
 
 export function AboutModal({ state, onClose }: { state: AppState; onClose: () => void }) {
+  // One badge setting per account (both sign-ins being the same account: one)
+  const signedIn = Object.values(loadAccounts()).filter((a, i, all): a is NonNullable<typeof a> => !!a && all.findIndex((b) => b?.fid === a.fid) === i);
   return (
     <Window label={t('Settings')} className="about" onClose={onClose}>
         <Logo className="about-logo" />
@@ -141,6 +145,17 @@ export function AboutModal({ state, onClose }: { state: AppState; onClose: () =>
             </section>
 
             <MoveBoard state={state} />
+
+            {/* Your TabbyCats badge: on by default for every account that signs in, yours to hide */}
+            {signedIn.length > 0 && (
+              <section className="about-section">
+                <h3>{t('Your badge')}</h3>
+                <p className="hint">{t('Accounts that use TabbyCats get a small TabbyCats mark beside their name, seen only in TabbyCats.')}</p>
+                {signedIn.map((a) => (
+                  <BadgeSetting key={a.fid} account={a} />
+                ))}
+              </section>
+            )}
 
             <section className="about-section">
               <h3>{t('Language')}</h3>

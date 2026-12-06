@@ -1,5 +1,6 @@
 // Hover a name or picture to see who someone is: bio, follower counts, and quick actions.
 // Only on devices that can hover (phones skip it rather than fighting taps).
+import { TabbyBadge } from './badges';
 import { openProfile } from './ProfileView';
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -114,7 +115,10 @@ function ProfileCard({ network, fid, onMute }: { network: Network; fid: number; 
       <div className="profile-card-top">
         {p?.pfp ? <img src={p.pfp} alt="" referrerPolicy="no-referrer" /> : <span className="profile-card-pfp">🐈</span>}
         <div className="profile-card-who">
-          <b>{p?.display || p?.username || `fid ${fid}`}</b>
+          <b>
+            {p?.display || p?.username || `fid ${fid}`}
+            <TabbyBadge fid={fid} />
+          </b>
           {p?.username && <span className="handle">@{p.username}</span>}
           <FollowsYou fid={fid} quiet />
         </div>
