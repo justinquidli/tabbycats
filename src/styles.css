@@ -4244,20 +4244,32 @@ html.black-cat article {
   gap: 4px;
   flex-shrink: 100; /* short of room, the handle (then the name) shortens before the time or the network */
 }
-.cast-head .profile-hover .display {
-  flex: 0 1 auto; /* the name keeps its full width while the handle gives way, then shortens with "…" */
+.cast-head .who-name {
+  /* the name and its TabbyCats badge: the name shortens with "…", the badge never gets cut */
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 100%;
+}
+.cast-head .who-name .display {
+  flex: 0 1 auto;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.cast-head .profile-hover .tabby-badge {
-  flex: none; /* the TabbyCats badge never gets cut; the name shortens first */
+.cast-head .who-name .tabby-badge {
+  flex: none;
 }
 .cast-head .profile-hover .handle {
-  flex: 1 1 0; /* the handle gets whatever is left, down to nothing */
+  flex: 1 1 0; /* the handle gets whatever is left… */
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+.cast-head .profile-hover .handle.tight {
+  display: none; /* …and goes when there's no room for "@abc…" (useHandleFit), never a lone "@" */
 }
 
 /* NINE LIVES: the game takes over the screen while it's open */

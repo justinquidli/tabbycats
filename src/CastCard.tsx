@@ -243,6 +243,38 @@ function Translate({ cast }: { cast: Cast }) {
   );
 }
 
+// A cast header's @handle: shown while at least "@abc…" fits, gone when it would be a lone "@".
+// One shared ResizeObserver watches every header (they only change size when a tab is resized).
+const HANDLE_MIN = 42; // px: about "@ab…" at 14px
+const fits = new ResizeObserver((entries) => {
+  for (const e of entries) {
+    const h = (e.target as HTMLElement).closest('.cast-head')?.querySelector<HTMLElement>('.handle');
+    if (!h) continue;
+    h.classList.remove('tight'); // measure with it shown (the header's own size doesn't change, so no loop)
+    if (h.getBoundingClientRect().width < Math.min(HANDLE_MIN, h.scrollWidth)) h.classList.add('tight');
+  }
+});
+function FitHandle({ username }: { username: string }) {
+  const ref = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    // the header (a tab resized) and the name beside it (its badge or a longer name arriving later)
+    const head = ref.current?.closest('.cast-head');
+    const name = head?.querySelector('.who-name');
+    if (!head || !name) return;
+    fits.observe(head);
+    fits.observe(name);
+    return () => {
+      fits.unobserve(head);
+      fits.unobserve(name);
+    };
+  }, []);
+  return (
+    <span ref={ref} className="handle">
+      {' '}@{username}
+    </span>
+  );
+}
+
 const IMG_RE = /\.(png|jpe?g|gif|webp|avif)(\?|#|$)/i; // a #fragment can follow (stickers)
 interface Preview {
   title?: string;
@@ -1172,9 +1204,11 @@ function CastCardBody({ cast, onMute, linkcast, inThread, branch, shownBelow = 0
       <div className="cast-body">
         <header className="cast-head">
           <ProfileHover network={cast.network} fid={cast.fid} onMute={() => onMute(cast.fid, p?.username)}>
-            <span className="display">{p?.display || p?.username || `fid ${cast.fid}`}</span>
-            <TabbyBadge fid={cast.fid} />
-            {p?.username && <span className="handle"> @{p.username}</span>}
+            <span className="who-name">
+              <span className="display">{p?.display || p?.username || `fid ${cast.fid}`}</span>
+              <TabbyBadge fid={cast.fid} />
+            </span>
+            {p?.username && <FitHandle username={p.username} />}
           </ProfileHover>
           <span className="dot">·</span>
           {/* the time opens the conversation, as in most apps */}
