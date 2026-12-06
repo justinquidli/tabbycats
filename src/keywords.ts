@@ -24,11 +24,16 @@ export function cleanWords(input: string | string[]): string[] {
 const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 // Whole words only: "gm" matches "gm!" and "#gm" but not "gmx"; "#gm" matches only the hashtag.
+// (Except Japanese, Chinese and Korean words: those match anywhere.)
 // Emoji match anywhere ("cat🐈" has 🐈), and ❤️ matches ❤ (the invisible "show as emoji" mark is ignored).
 const VS16 = /\uFE0F/g;
+const CJK = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u;
 function wordsRegex(words: string[]): RegExp {
   const parts = words.map((raw) => {
     const w = raw.replace(VS16, '');
+    // Japanese, Chinese and Korean don't put spaces between words (and Korean adds particles right
+    // after them), so a word in those scripts counts anywhere: "エアドロップ" in "エアドロップ配布中"
+    if (CJK.test(w)) return esc(w);
     // "$eth" not inside "x$eth"; "eth" still catches "$ETH" (a $ before it is fine)
     const starts = w.startsWith('$') ? '(?<![\\p{L}\\p{N}_$])' : /^[#\p{L}\p{N}_]/u.test(w) ? '(?<![\\p{L}\\p{N}_])' : '';
     const ends = /[\p{L}\p{N}_]$/u.test(w) ? '(?![\\p{L}\\p{N}_])' : '';
