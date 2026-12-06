@@ -136,8 +136,8 @@ async function keyStillActive(fid, signer) {
 function cleanList(d) {
   if (d?.format !== 'caster-list' || d?.version !== 1) throw new Error("That link isn't a list");
   const accounts = Array.isArray(d.accounts) ? [...new Set(d.accounts.map(Number).filter((x) => Number.isSafeInteger(x) && x > 0))].slice(0, MAX_ACCOUNTS) : [];
-  const words = Array.isArray(d.words) ? [...new Set(d.words.map((w) => text(w, 40).toLowerCase()).filter(Boolean))].slice(0, 10) : [];
-  const only = Array.isArray(d.only) ? [...new Set(d.only.map((w) => text(w, 40).toLowerCase()).filter(Boolean))].slice(0, 10) : [];
+  const words = Array.isArray(d.words) ? [...new Set(d.words.map((w) => text(w, 40).toLowerCase()).filter(Boolean))].slice(0, 20) : [];
+  const only = Array.isArray(d.only) ? [...new Set(d.only.map((w) => text(w, 40).toLowerCase()).filter(Boolean))].slice(0, 20) : [];
   if (!accounts.length && !words.length) throw new Error('That list is empty');
   const c = d.curator;
   const curator = c && Number.isSafeInteger(Number(c.fid)) && Number(c.fid) > 0 ? { network: c.network === 'hypersnap' ? 'hypersnap' : 'farcaster', fid: Number(c.fid), ...(typeof c.username === 'string' && /^[a-z0-9][a-z0-9._-]{0,40}$/i.test(c.username) ? { username: c.username } : {}) } : null;

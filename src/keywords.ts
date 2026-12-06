@@ -3,17 +3,22 @@
 import type { Cast } from './api';
 import { locale } from './i18n';
 
-export const MAX_WORDS = 10;
+export const MAX_WORDS = 10; // and as many minus words
 
-// "gm, #base,  Onchain summer" -> ['gm', '#base', 'onchain summer']
+// Minus words ("-airdrop") hide casts that have them
+export const isMinus = (w: string) => w.length > 1 && w.startsWith('-');
+export const plusWords = (words: string[] = []) => words.filter((w) => !isMinus(w));
+export const minusWords = (words: string[] = []) => words.filter(isMinus).map((w) => w.slice(1));
+
+// "gm, #base,  Onchain summer, - airdrop" -> ['gm', '#base', 'onchain summer', '-airdrop']
 export function cleanWords(input: string | string[]): string[] {
   const parts = Array.isArray(input) ? input : input.split(',');
   const out: string[] = [];
   for (const p of parts) {
-    const w = String(p).trim().replace(/\s+/g, ' ').toLowerCase().slice(0, 40);
-    if (w && w !== '#' && !out.includes(w)) out.push(w);
+    const w = String(p).trim().replace(/\s+/g, ' ').replace(/^-+\s*/, '-').toLowerCase().slice(0, 40);
+    if (w && w !== '#' && w !== '-' && w !== '-#' && !out.includes(w)) out.push(w);
   }
-  return out.slice(0, MAX_WORDS);
+  return [...plusWords(out).slice(0, MAX_WORDS), ...out.filter(isMinus).slice(0, MAX_WORDS)];
 }
 
 const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -21,8 +26,7 @@ const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 // Whole words only: "gm" matches "gm!" and "#gm" but not "gmx"; "#gm" matches only the hashtag.
 // Emoji match anywhere ("cat🐈" has 🐈), and ❤️ matches ❤ (the invisible "show as emoji" mark is ignored).
 const VS16 = /\uFE0F/g;
-export function keywordMatcher(words: string[]): (c: Cast) => boolean {
-  if (!words.length) return () => false;
+function wordsRegex(words: string[]): RegExp {
   const parts = words.map((raw) => {
     const w = raw.replace(VS16, '');
     // "$eth" not inside "x$eth"; "eth" still catches "$ETH" (a $ before it is fine)
@@ -30,12 +34,33 @@ export function keywordMatcher(words: string[]): (c: Cast) => boolean {
     const ends = /[\p{L}\p{N}_]$/u.test(w) ? '(?![\\p{L}\\p{N}_])' : '';
     return starts + esc(w) + ends;
   });
-  const re = new RegExp(parts.join('|'), 'iu');
-  return (c) => !!c.text && re.test(c.text.replace(VS16, ''));
+  return new RegExp(parts.join('|'), 'iu');
 }
 
-// "a, b or c" · "a・b・c" · "a, b 또는 c"
-export const describeWords = (words: string[]) =>
+// Casts with any of the words and none of the minus words. With no plain words, nothing matches
+// (or, for a list's filter, everything but the minus words).
+export function keywordMatcher(words: string[], allIfNoWords = false): (c: Cast) => boolean {
+  const plus = plusWords(words);
+  const minus = minusWords(words);
+  if (!plus.length && !(allIfNoWords && minus.length)) return () => false;
+  const re = plus.length ? wordsRegex(plus) : null;
+  const not = minus.length ? wordsRegex(minus) : null;
+  return (c) => {
+    const text = (c.text ?? '').replace(VS16, '');
+    if (re && !re.test(text)) return false;
+    // spam dresses words up as 𝗯𝗼𝗹𝗱 or ｆｕｌｌｗｉｄｔｈ letters: check the plain version too
+    return !not || !(not.test(text) || not.test(text.normalize('NFKC')));
+  };
+}
+
+// "a, b or c" · "a・b・c" · "a, b 또는 c", then "(not x, y)"
+export const describeWords = (all: string[]) => {
+  const words = plusWords(all);
+  const minus = minusWords(all);
+  const not = !minus.length ? '' : locale === 'ja' ? `（${minus.join('・')}を除く）` : locale === 'ko' ? ` (${minus.join(', ')} 제외)` : ` (not ${minus.join(', ')})`;
+  return listWords(words) + not;
+};
+const listWords = (words: string[]) =>
   words.length <= 1
     ? words[0] ?? ''
     : locale === 'ja'

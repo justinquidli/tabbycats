@@ -4,6 +4,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { locale, t } from './i18n';
 import { useWrite } from './account';
+import { plusWords } from './keywords';
 import { ColumnView, EmojiField, HandleForm, MemberEditor, OnlyWords, WordsEditor, about, graphNetwork } from './Column';
 import { SOURCES, type Source } from './sources';
 import { type Column, LINKCAST_ICON } from './store';
@@ -22,7 +23,7 @@ const TITLES: Record<Column['kind'], string> = {
   strays: 'Strays',
 };
 
-const autoName = (words: string[]) => words.join(', ').slice(0, 60) || 'Keywords';
+const autoName = (words: string[]) => plusWords(words).join(', ').slice(0, 60) || 'Keywords';
 
 interface Props {
   initial: Column;
@@ -53,7 +54,7 @@ export function NewFeed({ initial, muted, onMute, onCreate, onCancel }: Props) {
   const missing =
     col.kind === 'list' && !(col.members ?? []).length
       ? t('Add at least one account first.')
-      : col.kind === 'keywords' && !(col.words ?? []).length
+      : col.kind === 'keywords' && !plusWords(col.words).length
         ? t('Add at least one word or hashtag first.')
         : whose && !col.handle && !signedIn
           ? t('Pick an account first, or sign in to use your own.')

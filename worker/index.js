@@ -145,7 +145,7 @@ function cleanFeed(d) {
   const fids = Array.isArray(d?.m) ? [...new Set(d.m.filter((x) => Number.isSafeInteger(x) && x > 0))].slice(0, 1000) : [];
   // Keyword feeds share their words instead of accounts
   const keywords = d?.k === 'keywords';
-  const words = keywords && Array.isArray(d.w) ? [...new Set(d.w.map((w) => text(w, 40).toLowerCase()).filter(Boolean))].slice(0, 10) : [];
+  const words = keywords && Array.isArray(d.w) ? [...new Set(d.w.map((w) => text(w, 40).toLowerCase()).filter(Boolean))].slice(0, 20) : [];
   if (keywords ? !words.length : !fids.length) return null;
   const names = Array.isArray(d?.names) ? d.names.filter((n) => typeof n === 'string' && /^[a-z0-9][a-z0-9._-]{0,40}$/i.test(n)).slice(0, 3) : [];
   return {
@@ -157,7 +157,7 @@ function cleanFeed(d) {
     names: keywords ? [] : names,
     ...(keywords ? { k: 'keywords', w: words } : {}),
     // Lists can keep only the casts with certain words
-    ...(!keywords && Array.isArray(d?.o) && d.o.length ? { o: [...new Set(d.o.map((w) => text(w, 40).toLowerCase()).filter(Boolean))].slice(0, 10) } : {}),
+    ...(!keywords && Array.isArray(d?.o) && d.o.length ? { o: [...new Set(d.o.map((w) => text(w, 40).toLowerCase()).filter(Boolean))].slice(0, 20) } : {}),
     // who first made it: [network, fid, username?]
     by:
       Array.isArray(d?.by) && (d.by[0] === 'f' || d.by[0] === 'h') && Number.isSafeInteger(d.by[1]) && d.by[1] > 0

@@ -14,7 +14,7 @@ import { useKnownStickers } from './stickers';
 import { channelLink } from './channels';
 import { appAccount, appLabel, useViaFor, viaOf } from './via';
 import { LANGS, type Lang, langOf, setEveryTabLangs, useEveryTabLangs } from './lang';
-import { MAX_WORDS, cleanWords, describeWords, keywordMatcher } from './keywords';
+import { MAX_WORDS, cleanWords, describeWords, keywordMatcher, minusWords, plusWords } from './keywords';
 import { notePosts, pickAccounts } from './activity';
 import { Notifications } from './Notifications';
 import { claimShared, fetchListByLink, fetchLiveFeed, liveShareLink, shareLink, syncLiveFeed } from './share';
@@ -282,7 +282,7 @@ function useKeywordHistory(words: string[] | undefined) {
   const key = (words ?? []).join('\n');
   useEffect(() => {
     setCasts([]);
-    const queries = [...new Set((words ?? []).map((w) => w.replace(/^#/, '').trim()).filter((w) => /[\p{L}\p{N}]/u.test(w)))];
+    const queries = [...new Set(plusWords(words).map((w) => w.replace(/^#/, '').trim()).filter((w) => /[\p{L}\p{N}]/u.test(w)))];
     if (!queries.length) return setLoading(false);
     let live = true;
     setLoading(true);
@@ -343,7 +343,7 @@ export function WordsEditor({ words, onChange, autoFocus, label = t('Words or ha
           </span>
         ))}
       </div>
-      <p className="hint">{hint ?? t('"gm" also catches #gm, while "#gm" catches only the hashtag. Same for $tickers: "eth" catches $ETH too. Emoji work too. Up to {n}.', { n: MAX_WORDS })}</p>
+      <p className="hint">{hint ?? t('"gm" also catches #gm, while "#gm" catches only the hashtag. Same for $tickers: "eth" catches $ETH too. Emoji work too. Up to {n}.', { n: MAX_WORDS })}{locale === 'ja' ? '' : ' '}{t('Put a minus in front to hide casts with a word, like -airdrop.')}</p>
     </div>
   );
 }
@@ -595,6 +595,8 @@ export function about(col: Column): string {
     case 'cats':
       return t('Casts that mention cats in words or emoji, or have a cat in a photo, plus everything in /cats and /catwalk. New ones show up live.');
     case 'list':
+      if (col.only?.length && !plusWords(col.only).length)
+        return t("Casts from accounts you pick, except ones that mention {words}. You can share it as a link once it's on your board.", { words: minusWords(col.only).join(', ') });
       return col.only?.length ? t("Casts from accounts you pick, only when they mention {words}. You can share it as a link once it's on your board.", { words: describeWords(col.only) }) : t("Casts from accounts you pick. You can share it as a link once it's on your board.");
     case 'channel':
       return t('Everything posted in /{id}.', { id: col.channel?.id ?? '…' });
@@ -603,8 +605,8 @@ export function about(col: Column): string {
     case 'links':
       return t("Links being shared, from Linkcast: the last 24 hours' top links first, then new ones from Linkcast's trusted sharers as they come in.");
     case 'keywords':
-      return col.words?.length
-        ? t("Casts that mention {words}. New ones show up as they're posted.", { words: describeWords(col.words) })
+      return plusWords(col.words).length
+        ? t("Casts that mention {words}. New ones show up as they're posted.", { words: describeWords(col.words ?? []) })
         : t("Casts with words or hashtags you pick. New ones show up as they're posted.");
   }
 }
@@ -806,7 +808,7 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
   // Custom and keyword tabs with something in them can be shared (from settings, or the header button)
   // Channel tabs share as tabbycats.party/ch/<id>: the channel itself, no saved copy needed
   const channelShare = col.kind === 'channel' && !!col.channel?.id && /^[a-z0-9][a-z0-9-]{0,31}$/.test(col.channel.id);
-  const shareable = (col.kind === 'list' && (col.members ?? []).length > 0) || (col.kind === 'keywords' && (col.words ?? []).length > 0) || channelShare;
+  const shareable = (col.kind === 'list' && (col.members ?? []).length > 0) || (col.kind === 'keywords' && plusWords(col.words).length > 0) || channelShare;
   const section = useRef<HTMLElement>(null);
   useEffect(() => {
     // New feeds land at the end of the board, often off-screen (always on phones)
@@ -952,7 +954,7 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const matchWords = useMemo(() => keywordMatcher(col.kind === 'keywords' ? col.words ?? [] : []), [col.kind, wordsKey]);
   const onlyKey = (col.kind === 'list' ? col.only ?? [] : []).join('\n');
-  const matchOnly = useMemo(() => (onlyKey ? keywordMatcher(onlyKey.split('\n')) : null), [onlyKey]);
+  const matchOnly = useMemo(() => (onlyKey ? keywordMatcher(onlyKey.split('\n'), true) : null), [onlyKey]);
   const merged = useMemo(() => {
     let list: Cast[];
     if (col.kind === 'all') list = fh.casts;
@@ -1052,7 +1054,7 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
   let notice: ReactNode = null;
   if (preview && col.kind === 'list' && !(col.members ?? []).length) {
     notice = <div className="empty">{t('Add a few accounts and their casts will show up here.')}</div>;
-  } else if (preview && col.kind === 'keywords' && !(col.words ?? []).length) {
+  } else if (preview && col.kind === 'keywords' && !plusWords(col.words).length) {
     notice = <div className="empty">{t('Add some words and matching casts will show up here.')}</div>;
   } else if (preview && whose && !effective.handle) {
     notice = <div className="empty">{t('Pick an account, or sign in to use your own.')}</div>;
@@ -1092,7 +1094,7 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
         <HandleForm label={t('Show')} onSubmit={(h) => onChange({ handle: h })} network={graphNetwork(source)} />
       </div>
     );
-  } else if (col.kind === 'keywords' && !(col.words ?? []).length) {
+  } else if (col.kind === 'keywords' && !plusWords(col.words).length) {
     notice = (
       <div className="empty">
         <p>{t('Which words or hashtags should this feed watch for?')}</p>

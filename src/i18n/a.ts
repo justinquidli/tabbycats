@@ -10,6 +10,7 @@ export const ja: Record<string, string> = {
   'Remove {name}': '{name} を削除',
   '"gm" also catches #gm, while "#gm" catches only the hashtag. Same for $tickers: "eth" catches $ETH too. Emoji work too. Up to {n}.':
     '「gm」なら #gm も拾い、「#gm」ならハッシュタグだけを拾います。$ティッカーも同じで、「eth」は $ETH も拾います。絵文字も使えます。最大 {n} 個まで。',
+  'Put a minus in front to hide casts with a word, like -airdrop.': '頭にマイナスを付けると、その言葉を含むキャストを隠せます（例: -airdrop）。',
   '+ Only casts with certain words': '+ 特定の言葉を含むキャストだけ',
   'Only casts with': '含む言葉',
   'Casts from these accounts that mention any of these.': 'このアカウントのキャストのうち、どれかの言葉を含むものだけ表示します。',
@@ -110,6 +111,8 @@ export const ja: Record<string, string> = {
   'Watching for {words}': '{words} を含むキャストのフィード',
   '{n} account, only casts with {words}': '{n} アカウント、{words} を含むキャストだけ',
   '{n} accounts, only casts with {words}': '{n} アカウント、{words} を含むキャストだけ',
+  '{n} account, except casts with {words}': '{n} アカウント、{words} を含むキャストは除く',
+  '{n} accounts, except casts with {words}': '{n} アカウント、{words} を含むキャストは除く',
   ' and {n} more': ' ほか {n} アカウント',
   'It stays in step with the list at {host}, so changes there show up here.': '{host} のリストと同期するので、向こうの変更がここにも反映されます。',
   'its link': 'リンク先',
@@ -129,6 +132,7 @@ export const ko: Record<string, string> = {
   'Remove {name}': '{name} 빼기',
   '"gm" also catches #gm, while "#gm" catches only the hashtag. Same for $tickers: "eth" catches $ETH too. Emoji work too. Up to {n}.':
     '"gm"은 #gm도 잡고, "#gm"은 해시태그만 잡아요. $티커도 같아서 "eth"는 $ETH도 잡아요. 이모지도 돼요. 최대 {n}개까지 넣을 수 있어요.',
+  'Put a minus in front to hide casts with a word, like -airdrop.': '앞에 마이너스를 붙이면 그 단어가 들어간 캐스트를 숨겨요 (예: -airdrop).',
   '+ Only casts with certain words': '+ 특정 단어가 들어간 캐스트만',
   'Only casts with': '들어갈 단어',
   'Casts from these accounts that mention any of these.': '이 계정들의 캐스트 중 이 단어가 하나라도 들어간 것만 보여줘요.',
@@ -223,6 +227,8 @@ export const ko: Record<string, string> = {
   'Watching for {words}': '{words} 들어간 캐스트 피드',
   '{n} account, only casts with {words}': '계정 {n}개 · {words} 들어간 캐스트만',
   '{n} accounts, only casts with {words}': '계정 {n}개 · {words} 들어간 캐스트만',
+  '{n} account, except casts with {words}': '계정 {n}개 · {words} 들어간 캐스트는 빼고',
+  '{n} accounts, except casts with {words}': '계정 {n}개 · {words} 들어간 캐스트는 빼고',
   ' and {n} more': ' 외 계정 {n}개',
   'It stays in step with the list at {host}, so changes there show up here.': '{host}의 리스트와 동기화돼서, 그쪽의 변경이 여기에도 반영돼요.',
   'its link': '링크',

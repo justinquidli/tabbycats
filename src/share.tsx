@@ -4,7 +4,7 @@ import { type ReactNode, useEffect, useState } from 'react';
 import { type Network, type Profile, getProfile } from './api';
 import { SOURCES, type Source } from './sources';
 import type { Column, Credit } from './store';
-import { cleanWords, describeWords } from './keywords';
+import { cleanWords, describeWords, minusWords, plusWords } from './keywords';
 import { Window } from './Window';
 import { t } from './i18n';
 
@@ -79,7 +79,7 @@ export async function liveShareLink(col: Column): Promise<{ url: string; live: {
 
 /** Push the curator's current list to everyone following it. */
 export async function syncLiveFeed(col: Column): Promise<boolean> {
-  if (!col.live?.token || !((col.members ?? []).length || (col.kind === 'keywords' && (col.words ?? []).length))) return false;
+  if (!col.live?.token || !((col.members ?? []).length || (col.kind === 'keywords' && plusWords(col.words).length))) return false;
   const res = await fetch(`/api/feeds/${col.live.id}`, {
     method: 'PUT',
     headers: { 'content-type': 'application/json', authorization: `Bearer ${col.live.token}` },
@@ -198,7 +198,7 @@ function parseFeed(d: any, id?: string): SharedFeed | null {
     const fids = Array.isArray(d.m)
       ? [...new Set<number>(d.m.filter((x: unknown) => Number.isInteger(x) && (x as number) > 0))].slice(0, MAX_MEMBERS)
       : [];
-    if (words ? !words.length : !fids.length) return null;
+    if (words ? !plusWords(words).length : !fids.length) return null;
     const by =
       Array.isArray(d.by) && Number.isInteger(d.by[1])
         ? {
@@ -270,6 +270,8 @@ export function SharedFeedModal({
           <span className={`net net-${feed.source}`}>{t(SOURCES[feed.source].tag)}</span>
           {feed.words
             ? t('Watching for {words}', { words: describeWords(feed.words) })
+            : feed.only && !plusWords(feed.only).length
+              ? t(feed.fids.length === 1 ? '{n} account, except casts with {words}' : '{n} accounts, except casts with {words}', { n: feed.fids.length, words: minusWords(feed.only).join(', ') })
             : feed.only
               ? t(feed.fids.length === 1 ? '{n} account, only casts with {words}' : '{n} accounts, only casts with {words}', { n: feed.fids.length, words: describeWords(feed.only) })
               : t(feed.fids.length === 1 ? '{n} account' : '{n} accounts', { n: feed.fids.length })}
