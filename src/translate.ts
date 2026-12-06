@@ -10,7 +10,30 @@ import { type Locale, locale } from './i18n';
 const MINE: Record<Locale, Lang> = { en: 'latin', ja: 'ja', ko: 'ko' };
 export function foreign(text: string): Lang | null {
   const l = text ? langOf(text) : null;
+  if (l === 'latin' && locale === 'en') return notEnglish(text) ? 'latin' : null;
   return l && l !== MINE[locale] ? l : null;
+}
+
+// Dutch, Spanish, French… share English's alphabet, so for an English reader a Latin-alphabet cast
+// counts as foreign when hardly any of its words are everyday English ones. Short casts ("gm frens",
+// "wagmi ser") are left alone: too few words to tell, and mostly shorthand anyway.
+const ENGLISH = new Set(
+  ('the a an and or but if of to in on at for with from by as is are was were be been am it its this that these those ' +
+    'i you he she we they me my your our their him her us them not no yes do does did have has had will would can could ' +
+    'just so what who how why when where all some any more most very too also there here about up out get got like new ' +
+    "one now then than only into over after before back good great love thanks thank today time day people im i'm it's " +
+    "don't dont can't cant you're youre that's thats gonna want need know think see look make go going really much " +
+    // Farcaster and crypto shorthand reads as English too
+    'gm gn lfg ser wen moon degen szn based af ngmi wagmi fren frens lol lmao ngl fr tbh imo bro anon pump dump ape rekt alpha bullish bearish').split(' '),
+);
+function notEnglish(text: string): boolean {
+  const words = text
+    .replace(/https?:\/\/\S+|[@$#/][\w.-]+/g, ' ')
+    .toLowerCase()
+    .match(/[\p{L}']+/gu);
+  if (!words || words.length < 6) return false;
+  const hits = words.filter((w) => ENGLISH.has(w)).length;
+  return hits / words.length < 0.12;
 }
 
 // The cast's text with mentions written in ("@name"), so the translation keeps them
