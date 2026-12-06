@@ -13,7 +13,7 @@ import { CAT_CHANNELS, isCatCast, talksAboutCats, useCatPhotos, useCatTargets } 
 import { useKnownStickers } from './stickers';
 import { channelLink } from './channels';
 import { appAccount, appLabel, useViaFor, viaOf } from './via';
-import { LANGS, type Lang, langOf, setEveryTabLangs, useEveryTabLangs } from './lang';
+import { LANGS, type Lang, langOf, setEveryTabLangs, upgradeLangs, useEveryTabLangs } from './lang';
 import { hasMutedApp, useMutedApps } from './mutedApps';
 import { MAX_WORDS, cleanWords, describeWords, keywordMatcher, minusWords, plusWords } from './keywords';
 import { notePosts, pickAccounts } from './activity';
@@ -1019,7 +1019,7 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
   const viaVersion = useViaFor(sourced, hideVia.length > 0 || !!onlyVia || editing);
   // This tab's own languages, else the every-tab choice; Notifications always shows everything aimed at you
   const everyTab = useEveryTabLangs();
-  const tabLangs = col.kind === 'notifications' ? [] : col.langs?.length ? col.langs : everyTab;
+  const tabLangs = col.kind === 'notifications' ? [] : col.langs?.length ? upgradeLangs(col.langs) : everyTab;
   const langs = tabLangs.length ? new Set(tabLangs) : null;
   const live = useMemo(() => {
     const byLang = langs ? sourced.filter((c) => { const l = langOf(c.text); return !!l && langs.has(l); }) : sourced;
@@ -1504,7 +1504,7 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
 function LanguagesField({ col, onChange }: { col: Column; onChange: (patch: Partial<Column>) => void }) {
   const everyTab = useEveryTabLangs();
   const [scope, setScope] = useState<'every' | 'this'>(col.langs?.length ? 'this' : 'every');
-  const picked: Lang[] = scope === 'this' ? ((col.langs ?? []) as Lang[]) : everyTab;
+  const picked: Lang[] = scope === 'this' ? upgradeLangs(col.langs ?? []) : everyTab;
   const set = (next: Lang[]) => (scope === 'every' ? setEveryTabLangs(next) : onChange({ langs: next.length ? next : undefined }));
   return (
     <div className="field via-field">
@@ -1532,7 +1532,7 @@ function LanguagesField({ col, onChange }: { col: Column; onChange: (patch: Part
           const on = picked.includes(l.id);
           return (
             <button key={l.id} className={`chip via-chip${picked.length && !on ? ' off' : ''}`} aria-pressed={on} onClick={() => set(on ? picked.filter((x) => x !== l.id) : [...picked, l.id])}>
-              {on ? `✓ ${l.label}` : l.label}
+              {on ? `✓ ${t(l.label)}` : t(l.label)}
             </button>
           );
         })}
