@@ -31,7 +31,9 @@ GET https://tabbycats.party/f/<id>.json
 
 Only `format`, `version`, `name` and `accounts` are needed; ignore anything you don't use. A word list has `words` instead of `accounts`. To stay in sync, fetch it again.
 
-**Limits:** `name` up to 60 characters, `description` 200, `emoji` 8; up to 1,000 `accounts` and 10 `words` / `only` (each up to 40 characters, lowercase). Text has no control characters (U+0000 to U+001F).
+**Minus words.** An entry in `words` or `only` that starts with `-` (like `"-airdrop"`) means *hide* casts with that word, not look for it. Show a cast when it has any plain word and no minus word; a `words` list with only minus words means every cast except those, and the same goes for `only`. Words match whole words (`"gm"` matches `gm!` and `#gm`, not `gmx`), except words in Japanese, Chinese or Korean, which match anywhere in the text since those languages don't put spaces between words. An app that doesn't handle minus words should skip entries starting with `-` rather than search for them.
+
+**Limits:** `name` up to 60 characters, `description` 200, `emoji` 8; up to 1,000 `accounts`, and in `words` / `only` up to 10 plain words plus 10 minus words (each up to 40 characters, lowercase). Text has no control characters (U+0000 to U+001F).
 
 **Hosting your own.** Serve the same JSON anywhere, and put one tag on the list's page so any app can find it from the link people share:
 
