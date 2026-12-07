@@ -9,7 +9,7 @@ import { StickerPackModal, addPacks, packFromShareLink } from './stickers';
 import { NewFeed } from './NewFeed';
 import { type Cast, NETWORKS, type Network, castAuthor, getCast, getProfile, peekProfile } from './api';
 import { react, targetsFor, writerFor } from './write';
-import { AboutModal, MoveBoardLink } from './About';
+import { AboutModal, MoveBoardLink, PasteBoardLink } from './About';
 import { type Board, type SignedIn, boardIdFromUrl, takeBoard } from './board';
 import { type SharedFeed, SharedFeedModal, clearSharedFeedFromUrl, fetchListByLink, fetchSharedFeed, fetchSharedFeedById, isOtherAppListLink, readSharedFeed, sharedFeedId } from './share';
 import { useProfile } from './CastCard';
@@ -344,6 +344,10 @@ function Welcome({ onStart }: { onStart: (picks: StarterKey[]) => void }) {
           <button className="btn" disabled={!picks.length} onClick={() => onStart(picks)}>
             {t('Start prowling')}
           </button>
+        </div>
+        <div className="welcome-move">
+          <span className="hint">{t('Have tabs in another browser or device?')}</span>
+          <PasteBoardLink />
         </div>
         <div className="welcome-notes">
         <p className="hint">{t('Add, remove and rearrange tabs any time. No herding required.')}</p>
@@ -721,6 +725,12 @@ export default function App() {
     if (!id) return;
     takeBoard(id).then(setBoard, (e) => setBoard({ error: (e as Error).message }));
     history.replaceState(null, '', '/');
+  }, []);
+  // ...or pasted into this app ("Paste a link": how the iPhone's home-screen app gets one)
+  useEffect(() => {
+    const onBoard = (e: Event) => takeBoard((e as CustomEvent<string>).detail).then(setBoard, (err) => setBoard({ error: (err as Error).message }));
+    window.addEventListener('tabbycats:board', onBoard);
+    return () => window.removeEventListener('tabbycats:board', onBoard);
   }, []);
   // Signed out, after making a couple of tabs of your own: one gentle line about signing in, shown once
   const [tabsMade, setTabsMade] = useState(readTabsMade);

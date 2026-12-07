@@ -40,6 +40,8 @@ export async function makeBoardLink(state: AppState): Promise<string> {
 }
 
 export const boardIdFromUrl = () => location.pathname.match(/^\/b\/([A-Za-z0-9]{12})$/)?.[1];
+/** A board link's id, from pasted text (the home-screen app on iPhone can't be opened by a link, so people paste it) */
+export const boardIdFromText = (text: string) => text.match(/\/b\/([A-Za-z0-9]{12})(?![A-Za-z0-9])/)?.[1];
 
 /** Fetch a board link's contents. Opening it uses it up. */
 export async function takeBoard(id: string): Promise<Board> {

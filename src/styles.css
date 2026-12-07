@@ -1805,6 +1805,33 @@ button.brand {
   border-radius: 10px;
 }
 
+/* Pasting a board link (the iPhone's home-screen app can't be opened by one) */
+.paste-board {
+  margin-top: 8px;
+}
+
+.paste-board form {
+  display: flex;
+  gap: 6px;
+}
+
+.paste-board input {
+  flex: 1;
+  min-width: 0;
+}
+
+.welcome-move {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  margin-bottom: 16px;
+}
+
+.welcome-move .paste-board {
+  margin-top: 0;
+}
+
 /* Link previews in the composer */
 .composer-links {
   display: flex;

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { chosenLocale, locale, setLocale, t } from './i18n';
-import { makeBoardLink } from './board';
+import { boardIdFromText, makeBoardLink } from './board';
 import type { AppState } from './store';
 import { HYPERSNAP_NODES, NETWORKS, type Network, switchHypersnapNode } from './api';
 import { Logo } from './logo';
@@ -90,7 +90,7 @@ export function MoveBoardLink({ state }: { state: AppState }) {
           >
             {copied ? t('Link copied ✓') : t('🔗 Copy link')}
           </button>
-          <p className="hint">{t("Scan it with your phone's camera, or send yourself the link.")}</p>
+          <p className="hint">{t("Scan it with your phone's camera. For an app on your home screen, copy it and use “Paste a link” there.")}</p>
         </div>
       ) : (
         <button className="btn-quiet" disabled={busy || !state.columns.length} onClick={make}>
@@ -98,7 +98,50 @@ export function MoveBoardLink({ state }: { state: AppState }) {
         </button>
       )}
       {error && <div className="error">{error}</div>}
+      <PasteBoardLink />
     </>
+  );
+}
+
+/** Take in a board link by pasting it: links never open in the iPhone's home-screen apps, they open in the browser */
+export function PasteBoardLink() {
+  const [typing, setTyping] = useState(false);
+  const [text, setText] = useState('');
+  const [error, setError] = useState('');
+  const open = (value: string) => {
+    const id = boardIdFromText(value);
+    if (!id) return setError(t("That's not a link to tabs. Make one with “Make a link” on your other device."));
+    setError('');
+    setTyping(false);
+    setText('');
+    window.dispatchEvent(new CustomEvent('tabbycats:board', { detail: id }));
+  };
+  const paste = async () => {
+    const clip = await navigator.clipboard?.readText?.().catch(() => '');
+    if (clip && boardIdFromText(clip)) return open(clip);
+    setTyping(true); // nothing usable on the clipboard (or no permission): paste it by hand
+  };
+  return (
+    <div className="paste-board">
+      {typing ? (
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            open(text);
+          }}
+        >
+          <input autoFocus value={text} onChange={(e) => setText(e.target.value)} placeholder="https://tabbycats.party/b/…" aria-label={t('Link to your tabs')} autoCapitalize="off" autoCorrect="off" spellCheck={false} inputMode="url" />
+          <button className="btn" disabled={!text.trim()}>
+            {t('Open')}
+          </button>
+        </form>
+      ) : (
+        <button className="btn-quiet" onClick={paste}>
+          {t('📋 Paste a link')}
+        </button>
+      )}
+      {error && <div className="error">{error}</div>}
+    </div>
   );
 }
 
