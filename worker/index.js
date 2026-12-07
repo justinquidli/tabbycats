@@ -12,8 +12,9 @@ import { countStickers, stickerMine, stickerUsesPublic, stickerWeek } from './st
 import { filledWeek, weeklyRewards } from './weekly.js';
 import { latestLinks, topLinks } from './links.js';
 import { castPreview } from './casts.js';
-import { lastTreat, noteTipOpen, receiveTips, receivedTreats, sendTip, tipBalance, tipDestination, tipPortfolio, tipRecipients, tipStatus } from './tips.js';
+import { keyActive, lastTreat, noteTipOpen, receiveTips, receivedTreats, sendTip, tipBalance, tipDestination, tipPortfolio, tipRecipients, tipStatus } from './tips.js';
 import { unfurl } from './unfurl.js';
+import { ed25519 } from '@noble/curves/ed25519.js';
 import { viaApps } from './via.js';
 import { translate } from './translate.js';
 import { badgeHidden, badges, noteCast, setBadge } from './badges.js';
@@ -218,7 +219,8 @@ async function updateFeed(request, env, id) {
   if (!raw) return json({ error: 'Not found' }, 404);
   const stored = JSON.parse(raw);
   const token = (request.headers.get('authorization') ?? '').replace(/^Bearer /, '');
-  if (!stored.live || !stored.key || !token || (await sha256hex(token)) !== stored.key) return json({ error: 'Forbidden' }, 403);
+  const keys = [...(stored.keys ?? []), ...(stored.key ? [stored.key] : [])];
+  if (!stored.live || !keys.length || !token || !keys.includes(await sha256hex(token))) return json({ error: 'Forbidden' }, 403);
   const feed = cleanFeed(await request.json().catch(() => null));
   if (!feed) return json({ error: 'Invalid feed' }, 400);
   if (!(await spendWrites(request))) return json({ error: "TabbyCats has hit today's limit for this. Try again tomorrow." }, 429);
@@ -226,8 +228,33 @@ async function updateFeed(request, env, id) {
   feed.lid = stored.lid ?? crypto.randomUUID();
   const same = stored.lid && (await contentHash({ ...stored, rev: 1 })) === (await contentHash({ ...feed, rev: 1 }));
   feed.rev = same ? stored.rev ?? 1 : (stored.rev ?? 0) + 1;
-  await env.FEEDS.put(id, JSON.stringify({ ...feed, live: true, key: stored.key })); // (the curator's proof is kept apart: worker/lists.js)
+  await env.FEEDS.put(id, JSON.stringify({ ...feed, live: true, key: stored.key, ...(stored.keys ? { keys: stored.keys } : {}) })); // (the curator's proof is kept apart: worker/lists.js)
   return json({ ok: true, contentHash: `sha256:${await contentHash(feed)}` });
+}
+
+// The credited curator, signed in on another device, gets edit rights there too: they prove it's them
+// by signing with one of their account's posting keys. Each device gets its own edit token (the others keep theirs).
+const EDIT_MESSAGE = (id, fid, at) => `tabbycats edit list ${id}\ncurator fid: ${fid}\nat: ${at}`;
+async function claimEdit(request, env, id) {
+  const b = await request.json().catch(() => null);
+  const fid = Number(b?.fid);
+  const signer = String(b?.signer ?? '').toLowerCase();
+  const at = String(b?.at ?? '');
+  const sig = String(b?.signature ?? '');
+  if (!Number.isSafeInteger(fid) || fid <= 0 || !/^0x[0-9a-f]{64}$/.test(signer) || !/^0x[0-9a-f]{128}$/i.test(sig)) return json({ error: 'Bad request' }, 400);
+  if (!(Math.abs(Date.now() - Date.parse(at)) < 10 * 60 * 1000)) return json({ error: 'That took too long. Try again.' }, 400);
+  const raw = await env.FEEDS.get(id);
+  if (!raw) return json({ error: 'Not found' }, 404);
+  const stored = JSON.parse(raw);
+  if (!stored.live || !Array.isArray(stored.by) || Number(stored.by[1]) !== fid) return json({ error: "That list credits someone else." }, 403);
+  const hex = (h) => Uint8Array.from(h.slice(2).match(/../g).map((x) => parseInt(x, 16)));
+  if (!ed25519.verify(hex(sig), new TextEncoder().encode(EDIT_MESSAGE(id, fid, at)), hex(signer), { zip215: false })) return json({ error: "That signature didn't check out." }, 403);
+  if (!(await keyActive(fid, signer))) return json({ error: "That key isn't this account's." }, 403);
+  if (!(await spendWrites(request, 1))) return json({ error: "TabbyCats has hit today's limit for this. Try again tomorrow." }, 429);
+  const token = newToken();
+  const keys = [...(stored.keys ?? []), await sha256hex(token)].slice(-8); // up to 8 devices
+  await env.FEEDS.put(id, JSON.stringify({ ...stored, keys }));
+  return json({ token });
 }
 
 async function feedPage(request, env, id) {
@@ -605,7 +632,7 @@ export default {
     if (request.method === 'GET' && feedApi) {
       const raw = await env.FEEDS.get(feedApi[1]);
       if (!raw) return json({ error: 'Not found' }, 404);
-      const { key, ...feed } = JSON.parse(raw); // never hand out the edit token's hash
+      const { key, keys, ...feed } = JSON.parse(raw); // never hand out the edit tokens' hashes
       return new Response(JSON.stringify(feed), {
         headers: { 'content-type': 'application/json', 'cache-control': `public, max-age=${feed.live ? 30 : 300}` },
       });
@@ -615,6 +642,13 @@ export default {
       const ip = request.headers.get('cf-connecting-ip') ?? 'unknown';
       if (env.SHARE_LIMIT && !(await env.SHARE_LIMIT.limit({ key: ip })).success) return json({ error: 'Too many updates. Try again in a minute.' }, 429);
       return updateFeed(request, env, feedApi[1]);
+    }
+    const editClaim = url.pathname.match(/^\/api\/feeds\/([A-Za-z0-9]{8})\/edit$/);
+    if (request.method === 'POST' && editClaim) {
+      if (request.headers.get('origin') !== `https://${CANONICAL}`) return json({ error: 'Forbidden' }, 403);
+      const ip = request.headers.get('cf-connecting-ip') ?? 'unknown';
+      if (env.SHARE_LIMIT && !(await env.SHARE_LIMIT.limit({ key: ip })).success) return json({ error: 'Too many tries. Try again in a minute.' }, 429);
+      return claimEdit(request, env, editClaim[1]);
     }
     const castLink = url.pathname.match(/^\/c\/((?:0x)?[0-9a-fA-F]{40})$/);
     if (request.method === 'GET' && castLink) return castPage(request, env, castLink[1].replace(/^0x/i, '').toLowerCase());

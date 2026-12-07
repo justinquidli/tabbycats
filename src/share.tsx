@@ -77,6 +77,23 @@ export async function liveShareLink(col: Column): Promise<{ url: string; live: {
   return { url: d.url, live: { id: d.id, token: d.token } };
 }
 
+/** You're signed in as the curator of a synced list you only follow on this device: prove it's you
+ * (a signature from your posting key) and get edit rights here too. Returns the new edit token, or null. */
+export async function claimEdit(id: string, account: { fid: number; signer: string }): Promise<string | null> {
+  try {
+    const { getSigner } = await import('./vault');
+    const signer = await getSigner(account.signer);
+    if (!signer) return null;
+    const at = new Date().toISOString();
+    const sig = await signer.sign(new TextEncoder().encode(`tabbycats edit list ${id}\ncurator fid: ${account.fid}\nat: ${at}`));
+    const hex = (b: Uint8Array) => '0x' + [...b].map((x) => x.toString(16).padStart(2, '0')).join('');
+    const res = await fetch(`/api/feeds/${id}/edit`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ fid: account.fid, signer: hex(signer.pub), at, signature: hex(sig) }) });
+    return res.ok ? ((await res.json()).token as string) ?? null : null;
+  } catch {
+    return null;
+  }
+}
+
 /** Push the curator's current list to everyone following it. */
 export async function syncLiveFeed(col: Column): Promise<boolean> {
   if (!col.live?.token || !((col.members ?? []).length || (col.kind === 'keywords' && (col.words ?? []).length))) return false;

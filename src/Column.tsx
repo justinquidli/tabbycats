@@ -18,7 +18,7 @@ import { hasMutedApp, useMutedApps } from './mutedApps';
 import { MAX_WORDS, cleanWords, describeWords, keywordMatcher, minusWords, plusWords } from './keywords';
 import { notePosts, pickAccounts } from './activity';
 import { Notifications } from './Notifications';
-import { claimShared, fetchListByLink, fetchLiveFeed, liveShareLink, shareLink, syncLiveFeed } from './share';
+import { claimEdit, claimShared, fetchListByLink, fetchLiveFeed, liveShareLink, shareLink, syncLiveFeed } from './share';
 
 const MAX_HISTORY_FIDS = 300;
 const PAGE = 50;
@@ -879,6 +879,14 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
       setShared(''); /* share sheet dismissed or clipboard blocked */
     }
   };
+  // Your own synced list, followed on this device (made on another one): signed in as its curator, it's yours to edit here too
+  const mine = col.live && !col.live.token && !col.remote && col.by ? [accounts.farcaster, accounts.hypersnap].find((a) => a?.fid === col.by!.fid) : undefined;
+  useEffect(() => {
+    if (!mine || !col.live) return;
+    const id = col.live.id;
+    claimEdit(id, mine).then((token) => token && onChange({ live: { id, token }, shareMode: 'live' }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mine?.fid, col.live?.id]);
   // Synced lists from before "show on my profile" was on by default: list them once (unless turned off)
   useEffect(() => {
     if (curating && col.live && col.listed === undefined && account && credited.by?.fid === account.fid) void claimShared(`https://tabbycats.party/f/${col.live.id}`, account, true);
