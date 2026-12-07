@@ -641,6 +641,17 @@ function Credit({ by, col, onChange }: { by: NonNullable<Column['by']>; col: Col
     if (!col.addedAt) onChange({ addedAt: Date.now() }); // tabs added before this was kept: start counting now
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [col.addedAt]);
+  // Your own synced list: the same line, so you can see at a glance that it's signed and that your edits reach everyone
+  if (mine && col.live?.token)
+    return (
+      <div className="col-credit">
+        <span>{t('🐾 Yours')}</span>
+        <Signed id={col.live.id} by={by} label={label} />
+        <span className="credit-kind" title={t('Synced: your changes reach everyone who added it')}>
+          {t('· 🔄 Synced')}
+        </span>
+      </div>
+    );
   const ask = !mine && !col.curatorAsked && !!col.addedAt && Date.now() - col.addedAt > ASK_AFTER;
   const done = () => onChange({ curatorAsked: true });
   if (ask)
@@ -1233,7 +1244,7 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
         )}
       </header>
 
-      {col.by && !preview && <Credit by={col.by} col={col} onChange={onChange} />}
+      {!preview && (col.by || (curating && credited.by)) && <Credit by={(col.by ?? credited.by)!} col={col} onChange={onChange} />}
       {col.onlyVia && !preview && (
         <div className="col-credit">
           <span>{t('📱 Casts posted from')}</span>
