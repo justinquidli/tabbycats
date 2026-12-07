@@ -200,13 +200,17 @@ async function custodyFromWallet(eth: Eip1193 | undefined = injected()): Promise
 }
 
 async function findFid(address: string): Promise<number> {
-  // Accounts from before the Nov 2026 split are known by their Optimism registration…
-  const reg = await fetch(`${node()}/v1/onChainIdRegistryEventByAddress?address=${address}`).then((r) => (r.ok ? r.json() : null));
-  if (reg?.fid) return Number(reg.fid);
-  // …and native Hypersnap accounts by their custody address.
-  const res = await fetch(`${node()}/v1/nativeAccount?custody=${address}`);
-  if (res.ok) return Number((await res.json()).fid);
-  return 0;
+  // Accounts from before the Nov 2026 split are known by their Optimism registration, native Hypersnap
+  // accounts by their custody address. Asked together: the node takes ~20s to say "none" for the first.
+  const signal = AbortSignal.timeout(45000);
+  const ask = (path: string) => fetch(`${node()}${path}`, { signal }).then((r) => (r.ok ? r.json() : null)).then((d) => Number(d?.fid) || 0);
+  try {
+    const [reg, native] = await Promise.all([ask(`/v1/onChainIdRegistryEventByAddress?address=${address}`), ask(`/v1/nativeAccount?custody=${address}`)]);
+    return reg || native;
+  } catch (e) {
+    if ((e as Error).name === 'TimeoutError') throw new Error('The Hypersnap node is slow right now. Try again in a minute.');
+    throw e;
+  }
 }
 
 async function submit(bytes: Uint8Array) {
@@ -232,7 +236,7 @@ async function submit(bytes: Uint8Array) {
 // forget it right away (before the network round-trips).
 export async function unlockHypersnap(phrase: string, onStep: (msg: string) => void, onPhraseUsed: () => void = () => {}): Promise<HypersnapKey> {
   if (!isValidPhrase(phrase)) throw new Error("That doesn't look like a valid recovery phrase. Check the words and their order.");
-  onStep('Finding your account…');
+  onStep('Finding your account (up to 30 sec)…');
   const custody = custodyFromPhrase(phrase);
   onPhraseUsed();
   return withCustody(custody, onStep);
@@ -242,7 +246,7 @@ export async function unlockHypersnap(phrase: string, onStep: (msg: string) => v
 export async function connectWalletHypersnap(onStep: (msg: string) => void): Promise<HypersnapKey> {
   onStep('Connecting to your wallet…');
   const custody = await custodyFromWallet();
-  onStep('Finding your account…');
+  onStep('Finding your account (up to 30 sec)…');
   return withCustody(custody, onStep);
 }
 
@@ -305,7 +309,7 @@ async function addKey(custody: Custody, onStep: (msg: string) => void): Promise<
   if (!fid) {
     throw new Error(
       custody.via === 'wallet'
-        ? `No Hypersnap account is owned by ${short}. Connect the wallet that holds your account (the one its recovery phrase opens), or use the phrase instead.`
+        ? `No Hypersnap account is owned by ${short}. Connect the wallet your account's recovery phrase opens (a Warplet usually isn't it), or use the phrase instead.`
         : `No Hypersnap account is owned by this phrase's wallet (${short}). ` +
             "Make sure it's your Farcaster account's recovery phrase (Farcaster app → Settings → Advanced), not a wallet's. " +
             'Accounts created on Farcaster after Nov 12, 2026 need a separate Hypersnap account.',

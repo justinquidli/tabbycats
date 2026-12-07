@@ -9,7 +9,7 @@ export const ja: Record<string, string> = {
   'Every language. Pick one or more to show only those, in every tab.': 'すべての言語を表示中。選ぶと、すべてのタブでその言語だけになります。',
   'Every language in this tab. Pick one or more to show only those.': 'このタブではすべての言語を表示中。選ぶとその言語だけになります。',
   // Hypersnap sign-in progress
-  'Finding your account…': 'アカウントを探しています…',
+  'Finding your account (up to 30 sec)…': 'アカウントを探しています（最大 30 秒）…',
   'Connecting to your wallet…': 'ウォレットに接続しています…',
   'Creating your posting key…': '投稿用のキーを作っています…',
   'Approve the signature in your wallet…': 'ウォレットで署名を承認してください…',
@@ -169,7 +169,7 @@ export const ko: Record<string, string> = {
   'Every language. Pick one or more to show only those, in every tab.': '모든 언어를 보여줘요. 언어를 고르면 모든 탭에서 그 언어만 보여요.',
   'Every language in this tab. Pick one or more to show only those.': '이 탭에서는 모든 언어를 보여줘요. 언어를 고르면 그 언어만 보여요.',
   // Hypersnap sign-in progress
-  'Finding your account…': '계정을 찾는 중…',
+  'Finding your account (up to 30 sec)…': '계정을 찾는 중(최대 30초)…',
   'Connecting to your wallet…': '지갑에 연결하는 중…',
   'Creating your posting key…': '캐스트용 키를 만드는 중…',
   'Approve the signature in your wallet…': '지갑에서 서명을 승인해 주세요…',
