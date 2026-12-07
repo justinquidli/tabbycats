@@ -108,7 +108,7 @@ async function countKeys(env, prefix) {
 }
 
 // GET /api/race: how many accounts signed in each way (accounts that did both count for both).
-// Cached for 30 minutes so it costs a couple of KV lists an hour, not one per visit.
+// Cached for 6 hours (per Cloudflare data center, so lists add up with visitors' locations): an easter egg doesn't need fresher.
 export async function signinRace(request, env, ctx) {
   const cache = caches.default;
   const key = new Request('https://tabbycats.party/api/race-v1');
@@ -116,7 +116,7 @@ export async function signinRace(request, env, ctx) {
   if (hit) return hit;
   const [farcaster, hypersnap] = await Promise.all([countKeys(env, 'fc:'), countKeys(env, 'hs:')]);
   const res = new Response(JSON.stringify({ farcaster, hypersnap }), {
-    headers: { 'content-type': 'application/json', 'cache-control': 'public, max-age=1800' },
+    headers: { 'content-type': 'application/json', 'cache-control': 'public, max-age=21600' },
   });
   ctx.waitUntil(cache.put(key, res.clone()));
   return res;

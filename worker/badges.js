@@ -25,7 +25,7 @@ async function keys(env, prefix, keep = () => true) {
   return out;
 }
 
-// GET /api/badges: every badged account number (cached 30 minutes at the edge: three KV lists, not one per visit)
+// GET /api/badges: every badged account number (cached 2 hours per Cloudflare data center: KV lists add up with visitors' locations)
 export async function badges(env, ctx) {
   const hit = await caches.default.match(CACHE);
   if (hit) return hit;
@@ -34,7 +34,7 @@ export async function badges(env, ctx) {
   const [casters, hidden] = await Promise.all([keys(env, 'cast:', recent), keys(env, 'nobadge:')]);
   const off = new Set(hidden);
   const fids = casters.filter((f) => !off.has(f)).map(Number).filter((n) => Number.isSafeInteger(n) && n > 0);
-  const res = reply({ fids }, 200, 1800);
+  const res = reply({ fids }, 200, 7200);
   ctx.waitUntil(caches.default.put(CACHE, res.clone()));
   return res;
 }
@@ -59,7 +59,7 @@ export async function setBadge(request, env) {
   if (!(await spendWrites(request))) return reply({ error: "TabbyCats has hit today's limit for this. Try again tomorrow." }, 429);
   if (show) await env.FEEDS.delete(`nobadge:${fid}`);
   else await env.FEEDS.put(`nobadge:${fid}`, '1');
-  await caches.default.delete(CACHE); // this location sees it right away; others within 30 minutes
+  await caches.default.delete(CACHE); // this location sees it right away; others within 2 hours
   return reply({ show });
 }
 
