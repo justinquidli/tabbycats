@@ -108,7 +108,7 @@ export function useMentionSuggestions(query: string | null, network: Network, ac
 
 // The "@partial" right before the caret, if any
 export function mentionAt(text: string, caret: number): { start: number; query: string } | null {
-  const m = text.slice(0, caret).match(/(^|\s)@([a-z0-9][a-z0-9.-]{0,30})?$/i);
+  const m = text.slice(0, caret).match(/(^|[\s(\[{"'“‘])@([a-z0-9][a-z0-9.-]{0,30})?$/i);
   if (!m) return null;
   return { start: caret - (m[2]?.length ?? 0) - 1, query: m[2] ?? '' };
 }

@@ -55,7 +55,8 @@ async function submit(network: Network, bytes: Uint8Array) {
 
 // Turn "@name" into real mentions where the name exists; leave the rest as plain text.
 async function extractMentions(network: Network, text: string) {
-  const re = /(^|\s)@([a-z0-9][a-z0-9.-]{0,30}[a-z0-9]|[a-z0-9])(?=$|[\s.,!?:;)])/gi;
+  // (also right after an opening bracket or quote: "(@kenny, …)")
+  const re = /(^|[\s(\[{"'“‘])@([a-z0-9][a-z0-9.-]{0,30}[a-z0-9]|[a-z0-9])(?=$|[\s.,!?:;)\]}"'”’])/gi;
   const found: { start: number; end: number; name: string }[] = [];
   for (const m of text.matchAll(re)) {
     const start = m.index! + m[1].length;
