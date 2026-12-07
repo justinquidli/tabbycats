@@ -236,7 +236,7 @@ export async function claimList(request, env) {
   if (already && (b?.listed === true) === ids.includes(id)) return reply({ ok: true }); // nothing to change
   if (!(await spendWrites(request, 1))) return reply({ error: "TabbyCats has hit today's limit for this. Try again tomorrow." }, 429);
   const proof = { alg: 'ed25519', fid, signer, keyOn, signedAt: at, contentHash: hash, message: PROOF_MESSAGE(fid, hash.slice(7), at), signature: sig.toLowerCase() };
-  // Shown on the curator's profile (GET /api/lists?curator=) only if they chose to: sharing a link isn't advertising it
+  // Shown on the curator's profile (GET /api/lists?curator=) when the app asks: TabbyCats does for synced lists unless the curator turned it off
   const want = b?.listed === true;
   const listed = ids.includes(id);
   const index = want && !listed ? [id, ...ids].slice(0, 200) : !want && listed ? ids.filter((x) => x !== id) : null;

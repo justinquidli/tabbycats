@@ -859,7 +859,8 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
       return;
     }
     // Your own list: prove it's yours, so other apps can find it under your account
-    if (!channelShare && !col.remote && account && credited.by?.fid === account.fid) void claimShared(url, account, !!col.listed);
+    // (a synced list shows on your profile unless you turned that off; a copy never does)
+    if (!channelShare && !col.remote && account && credited.by?.fid === account.fid) void claimShared(url, account, (following || mode === 'live') && col.listed !== false);
     try {
       const live = following || mode === 'live';
       if (navigator.share && matchMedia('(pointer: coarse)').matches) {
@@ -878,6 +879,11 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
       setShared(''); /* share sheet dismissed or clipboard blocked */
     }
   };
+  // Synced lists from before "show on my profile" was on by default: list them once (unless turned off)
+  useEffect(() => {
+    if (curating && col.live && col.listed === undefined && account && credited.by?.fid === account.fid) void claimShared(`https://tabbycats.party/f/${col.live.id}`, account, true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [curating, account?.fid]);
   // Curator: push edits to everyone following this feed (batched, a few seconds after the last change)
   const liveKey = curating ? JSON.stringify([col.name, col.emoji, col.description, col.source, (col.members ?? []).map((m) => m.fid), col.words ?? [], col.only ?? []]) : '';
   const firstSync = useRef(true);
@@ -888,7 +894,7 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
       const ok = await syncLiveFeed(credited);
       if (!ok) setTimeout(() => syncLiveFeed(credited), 20000); // one retry
       // Your list's contents changed: sign the new version, so its proof keeps matching
-      else if (account && credited.by?.fid === account.fid && col.live) void claimShared(`https://tabbycats.party/f/${col.live.id}`, account, !!col.listed);
+      else if (account && credited.by?.fid === account.fid && col.live) void claimShared(`https://tabbycats.party/f/${col.live.id}`, account, col.listed !== false);
     }, 4000);
     return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1378,7 +1384,7 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
                 <label className="check">
                   <input
                     type="checkbox"
-                    checked={!!col.listed}
+                    checked={col.listed !== false}
                     onChange={(e) => {
                       const listed = e.target.checked;
                       onChange({ listed });

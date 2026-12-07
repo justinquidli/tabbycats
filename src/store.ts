@@ -38,7 +38,7 @@ export interface Column {
   by?: Credit; // who first made this feed, when it came from someone else's share link (kept through edits and re-shares)
   from?: string; // added from a share link with this id (synced or a copy)
   rev?: number; // a synced list's revision last accepted (an older one is never taken over it)
-  listed?: boolean; // your shared list is shown on your profile, for any app (opt-in)
+  listed?: boolean; // your synced list is shown on your profile, for any app (on unless set to false)
   remote?: string; // a list from another app's link (portable list): kept in step with it
   live?: { id: string; token?: string }; // a synced shared feed: with token you curate it, without you follow it
   hideReplies?: boolean;

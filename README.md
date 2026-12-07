@@ -133,7 +133,7 @@ Only `format`, `version`, `name` and `accounts` are needed; ignore anything you 
 
 **Following a list.** Keep the `id` and the highest `revision` you've accepted, and never replace it with a lower one: an old copy served by a mirror (or anyone) still carries a valid signature for its old contents, and the revision is how you tell it's old. Apps that only want the accounts can skip this.
 
-**An account's lists, in any app.** When you share a list from TabbyCats, your posting key signs its contents to prove it's yours (see below). If you also turn on **Show on my profile** (off by default: sharing a link isn't advertising it), any app can show your lists when you sign in:
+**An account's lists, in any app.** When you share a list from TabbyCats, your posting key signs its contents to prove it's yours (see below). Synced lists also show on your profile (**Show on my profile**, on unless you turn it off; copies never do), so any app can show your lists when you sign in:
 
 ```
 GET https://tabbycats.party/api/lists?curator=<fid>
