@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { chosenLocale, locale, setLocale, t } from './i18n';
 import { boardIdFromText, makeBoardLink } from './board';
 import type { AppState } from './store';
@@ -90,7 +90,7 @@ export function MoveBoardLink({ state }: { state: AppState }) {
           >
             {copied ? t('Link copied ✓') : t('🔗 Copy link')}
           </button>
-          <p className="hint">{t("Scan it with your phone's camera. For an app on your home screen, copy it and use “Paste a link” there.")}</p>
+          <p className="hint">{t('On your phone, open TabbyCats and tap “📷 Scan the QR”.')}</p>
         </div>
       ) : (
         <button className="btn-quiet" disabled={busy || !state.columns.length} onClick={make}>
@@ -103,9 +103,10 @@ export function MoveBoardLink({ state }: { state: AppState }) {
   );
 }
 
-/** Take in a board link by pasting it: links never open in the iPhone's home-screen apps, they open in the browser */
+/** Take in a board by scanning its QR or pasting its link, inside TabbyCats: links never open in the iPhone's home-screen apps, they open in the browser */
 export function PasteBoardLink() {
   const [typing, setTyping] = useState(false);
+  const [scanning, setScanning] = useState(false);
   const [text, setText] = useState('');
   const [error, setError] = useState('');
   const open = (value: string) => {
@@ -135,12 +136,87 @@ export function PasteBoardLink() {
             {t('Open')}
           </button>
         </form>
+      ) : scanning ? (
+        <QrScanner
+          onCode={(text) => {
+            if (!boardIdFromText(text)) return false; // some other QR: keep looking
+            setScanning(false);
+            open(text);
+            return true;
+          }}
+          onClose={(err) => {
+            setScanning(false);
+            if (err) setError(err);
+          }}
+        />
       ) : (
-        <button className="btn-quiet" onClick={paste}>
-          {t('📋 Paste a link')}
-        </button>
+        <div className="paste-board-actions">
+          {canScan && (
+            <button className="btn-quiet" onClick={() => (setError(''), setScanning(true))}>
+              {t('📷 Scan the QR')}
+            </button>
+          )}
+          <button className="btn-quiet" onClick={paste}>
+            {t('📋 Paste a link')}
+          </button>
+        </div>
       )}
       {error && <div className="error">{error}</div>}
+    </div>
+  );
+}
+
+const canScan = typeof navigator !== 'undefined' && !!navigator.mediaDevices?.getUserMedia;
+
+/** The camera, inside TabbyCats: reads the QR from your other device (the iPhone's camera app would open it in the browser instead) */
+function QrScanner({ onCode, onClose }: { onCode: (text: string) => boolean; onClose: (error?: string) => void }) {
+  const video = useRef<HTMLVideoElement>(null);
+  useEffect(() => {
+    let stream: MediaStream | undefined;
+    let raf = 0;
+    let stopped = false;
+    const canvas = document.createElement('canvas');
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    (async () => {
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false });
+      } catch {
+        return onClose(t('TabbyCats couldn\'t use the camera. Allow it in your settings, or paste the link instead.'));
+      }
+      if (stopped) return stream.getTracks().forEach((tr) => tr.stop());
+      const jsQR = (await import('jsqr')).default; // only loaded when someone scans
+      const v = video.current!;
+      v.srcObject = stream;
+      await v.play().catch(() => {});
+      const tick = () => {
+        if (stopped) return;
+        if (v.videoWidth && ctx) {
+          const scale = Math.min(1, 640 / v.videoWidth); // smaller frames decode faster
+          canvas.width = Math.round(v.videoWidth * scale);
+          canvas.height = Math.round(v.videoHeight * scale);
+          ctx.drawImage(v, 0, 0, canvas.width, canvas.height);
+          const img = ctx.getImageData(0, 0, canvas.width, canvas.height);
+          const code = jsQR(img.data, img.width, img.height, { inversionAttempts: 'dontInvert' });
+          if (code?.data && onCode(code.data)) return;
+        }
+        raf = requestAnimationFrame(tick);
+      };
+      tick();
+    })();
+    return () => {
+      stopped = true;
+      cancelAnimationFrame(raf);
+      stream?.getTracks().forEach((tr) => tr.stop());
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  return (
+    <div className="qr-scanner">
+      <video ref={video} muted playsInline aria-label={t('Camera')} />
+      <p className="hint">{t('Point it at the QR code on your other device.')}</p>
+      <button className="btn-quiet" onClick={() => onClose()}>
+        {t('Cancel')}
+      </button>
     </div>
   );
 }

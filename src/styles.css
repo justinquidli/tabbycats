@@ -1820,6 +1820,28 @@ button.brand {
   min-width: 0;
 }
 
+.paste-board-actions {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  justify-content: inherit;
+}
+
+.qr-scanner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.qr-scanner video {
+  width: min(100%, 280px);
+  aspect-ratio: 1;
+  object-fit: cover;
+  border-radius: 12px;
+  background: #2b1700;
+}
+
 .welcome-move {
   display: flex;
   flex-direction: column;
@@ -1830,6 +1852,10 @@ button.brand {
 
 .welcome-move .paste-board {
   margin-top: 0;
+}
+
+.welcome-move .paste-board-actions {
+  justify-content: center;
 }
 
 /* Link previews in the composer */
