@@ -4928,3 +4928,9 @@ body { text-wrap: pretty; }
   flex: none;
 }
 .tabby-badge-mark { width: 100%; height: 100%; display: block; fill: var(--burnt-orange); }
+
+/* WalletConnect: a QR on a computer, wallet buttons on a phone */
+.wc-pick { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; margin: 8px 0; }
+.wc-pick .qr { width: 200px; height: 200px; border-radius: 10px; }
+.wc-apps { display: flex; flex-wrap: wrap; gap: 8px; }
+.wc-apps a { text-decoration: none; padding: 9px 16px; border-radius: 999px; background: var(--card); border: 1px solid var(--line); font-weight: 700; color: inherit; }

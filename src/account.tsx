@@ -277,6 +277,19 @@ export function FarcasterSignIn({ note, onClose, onDone }: { note?: string; onCl
   );
 }
 
+// Wallet apps that open a WalletConnect link directly (their universal links); any other wallet gets the plain wc: link
+interface WalletApp {
+  name: string;
+  link: (uri: string) => string;
+  open: string;
+}
+const WALLET_APPS: WalletApp[] = [
+  { name: 'Rainbow', link: (u) => `https://rnbwapp.com/wc?uri=${encodeURIComponent(u)}`, open: 'https://rnbwapp.com/wc' },
+  { name: 'MetaMask', link: (u) => `https://metamask.app.link/wc?uri=${encodeURIComponent(u)}`, open: 'https://metamask.app.link/wc' },
+  { name: 'Trust', link: (u) => `https://link.trustwallet.com/wc?uri=${encodeURIComponent(u)}`, open: 'https://link.trustwallet.com/wc' },
+];
+const phone = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+
 export function HypersnapSignIn({ note, onClose, onDone }: { note?: string; onClose: () => void; onDone: (a: Account) => void }) {
   const [phrase, setPhrase] = useState('');
   const [busy, setBusy] = useState('');
@@ -296,16 +309,30 @@ export function HypersnapSignIn({ note, onClose, onDone }: { note?: string; onCl
     onDone({ ...key, username: p?.username ?? p?.display });
   };
 
+  // No wallet in this browser (a phone, the home-screen app): connect a wallet app through WalletConnect
+  const [wcUri, setWcUri] = useState('');
+  const [wcQr, setWcQr] = useState('');
+  const [wcApp, setWcApp] = useState<WalletApp | null>(null);
   const connect = async () => {
     if (busy) return;
     setError('');
     setBusy(t('Connecting…'));
     try {
-      const { connectWalletHypersnap } = await import('./hypersnap');
-      await finish(await connectWalletHypersnap(setBusy));
+      const m = await import('./hypersnap');
+      if (wallet) await finish(await m.connectWalletHypersnap(setBusy));
+      else
+        await finish(
+          await m.connectWalletConnectHypersnap(setBusy, async (uri) => {
+            setWcUri(uri);
+            if (!phone) setWcQr(await (await import('qrcode')).default.toDataURL(uri, { margin: 1, width: 220, color: { dark: '#2b1700', light: '#fff8ea' } }));
+          }),
+        );
     } catch (e) {
       setError((e as Error).message);
       setBusy('');
+    } finally {
+      setWcUri('');
+      setWcQr('');
     }
   };
 
@@ -338,7 +365,33 @@ export function HypersnapSignIn({ note, onClose, onDone }: { note?: string; onCl
               {(busy && t(busy)) || t('Connect wallet')}
             </button>
           </div>
-          {!wallet && !busy && <p className="hint">{t("No wallet found in this browser. Open TabbyCats in your wallet app's browser.")}</p>}
+          {!wallet && !busy && <p className="hint">{t(phone ? 'Opens your wallet app (Rainbow, MetaMask…) to approve.' : 'Scan a QR with your wallet app (Rainbow, MetaMask…) to approve.')}</p>}
+          {wcUri && !phone && wcQr && (
+            <div className="wc-pick">
+              <img className="qr" src={wcQr} alt={t('QR code to connect your wallet app')} />
+              <p className="hint">{t('Scan it with your wallet app.')}</p>
+            </div>
+          )}
+          {wcUri && phone && (
+            <div className="wc-pick">
+              <p className="hint">{t('Open your wallet:')}</p>
+              <div className="wc-apps">
+                {WALLET_APPS.map((w) => (
+                  <a key={w.name} className="btn-quiet" href={w.link(wcUri)} onClick={() => setWcApp(w)}>
+                    {w.name}
+                  </a>
+                ))}
+                <a className="btn-quiet" href={wcUri} onClick={() => setWcApp(null)}>
+                  {t('Other wallet')}
+                </a>
+              </div>
+            </div>
+          )}
+          {busy && phone && wcApp && (
+            <a className="link quiet" href={wcApp.open}>
+              {t('Open {name} to approve', { name: wcApp.name })}
+            </a>
+          )}
           {/* the phrase still works, but it's not the way we point people */}
           <button className="link quiet phrase-alt" disabled={!!busy} onClick={() => (setUsePhrase(true), setError(''))}>
             {t('or use your recovery phrase')}

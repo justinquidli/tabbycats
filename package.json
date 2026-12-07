@@ -13,6 +13,7 @@
     "@noble/hashes": "^1.8.0",
     "@scure/bip32": "^1.7.0",
     "@scure/bip39": "^1.6.0",
+    "@walletconnect/ethereum-provider": "^2.26.1",
     "hls.js": "^1.7.4",
     "jsqr": "^1.4.0",
     "qrcode": "^1.5.4",

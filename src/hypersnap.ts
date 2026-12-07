@@ -150,8 +150,7 @@ type Eip1193 = {
 const injected = () => (window as unknown as { ethereum?: Eip1193 }).ethereum;
 export const hasWallet = () => typeof window !== 'undefined' && !!injected();
 
-async function custodyFromWallet(): Promise<Custody> {
-  const eth = injected();
+async function custodyFromWallet(eth: Eip1193 | undefined = injected()): Promise<Custody> {
   if (!eth) throw new Error("No browser wallet found. Install Rabby or MetaMask, or open TabbyCats in your wallet app's browser.");
   const accounts = (await eth.request({
     method: 'eth_requestAccounts',
@@ -245,6 +244,32 @@ export async function connectWalletHypersnap(onStep: (msg: string) => void): Pro
   const custody = await custodyFromWallet();
   onStep('Finding your account…');
   return withCustody(custody, onStep);
+}
+
+// ---- a wallet app on another device or this phone, through WalletConnect (no browser wallet needed) ----
+// The project id only identifies TabbyCats to WalletConnect's relay (it ships in the page; not a secret).
+const WALLETCONNECT_PROJECT = '1fb9ccfdb4a1a7f65bf2d0e7762a644c';
+
+/** Sign in with a wallet app through WalletConnect. `onUri` gets the pairing link (QR on a computer, wallet buttons on a phone). */
+export async function connectWalletConnectHypersnap(onStep: (msg: string) => void, onUri: (uri: string) => void): Promise<HypersnapKey> {
+  onStep('Connecting…');
+  const { EthereumProvider } = await import('@walletconnect/ethereum-provider'); // only loaded when someone uses it
+  const provider = await EthereumProvider.init({
+    projectId: WALLETCONNECT_PROJECT,
+    showQrModal: false, // TabbyCats shows its own QR / wallet buttons (no outside scripts)
+    optionalChains: [1, 10],
+    optionalMethods: ['eth_signTypedData_v4', 'eth_chainId', 'wallet_switchEthereumChain'],
+    metadata: { name: 'TabbyCats', description: 'Your feeds as tabs, on Farcaster & Hypersnap', url: 'https://tabbycats.party', icons: ['https://tabbycats.party/icon-192.png'] },
+  });
+  provider.on('display_uri', onUri);
+  try {
+    onStep('Waiting for your wallet…');
+    await provider.connect();
+    onStep('Approve in your wallet app…');
+    return await withCustody(await custodyFromWallet(provider as unknown as Eip1193), onStep);
+  } finally {
+    provider.disconnect().catch(() => {}); // nothing stays connected once the key is added
+  }
 }
 
 async function withCustody(custody: Custody, onStep: (msg: string) => void): Promise<HypersnapKey> {
