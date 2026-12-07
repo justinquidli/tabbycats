@@ -2782,6 +2782,12 @@ button.link {
   object-fit: contain;
   border-radius: 0;
 }
+/* a picture-only cast: just the picture */
+.notif-thumb.alone {
+  float: none;
+  display: block;
+  margin: 0;
+}
 
 /* Thank everyone who replied */
 .thank-list {

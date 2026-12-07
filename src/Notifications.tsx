@@ -217,8 +217,9 @@ function OwnCast({ cast }: { cast: Cast }) {
   const sticker = !!url && isStickerUrl(url);
   return (
     <>
-      {src && <img className={sticker ? 'notif-thumb sticker' : 'notif-thumb'} src={src} alt="" loading="lazy" referrerPolicy="no-referrer" />}
-      {cast.text ? <TextWithNames cast={cast} /> : src ? (sticker ? t('Your sticker') : t('Your image')) : cast.embeds.length ? t('📎 (a cast with attachments)') : '…'}
+      {/* a picture-only cast is just its picture (named for screen readers) */}
+      {src && <img className={`notif-thumb${sticker ? ' sticker' : ''}${cast.text ? '' : ' alone'}`} src={src} alt={cast.text ? '' : sticker ? t('Your sticker') : t('Your image')} loading="lazy" referrerPolicy="no-referrer" />}
+      {cast.text ? <TextWithNames cast={cast} /> : src ? null : cast.embeds.length ? t('📎 (a cast with attachments)') : '…'}
     </>
   );
 }
