@@ -1248,7 +1248,7 @@ function CastCardBody({ cast, onMute, linkcast, inThread, branch, shownBelow = 0
                 <span className="ico">🔁{num(counts && counts.recasts + plus('recast'))}</span> {recasted ? t('Recasted') : t('Recast')}
               </button>
               {recastMenu && (
-                <span className="recast-menu" role="menu">
+                <span className="recast-menu" role="menu" ref={dropDownIfClipped}>
                   <button role="menuitem" disabled={recasted} onClick={() => (setRecastMenu(false), doReact('recast'))}>
                     🔁 {recasted ? t('Recasted') : t('Recast')}
                   </button>
@@ -1271,7 +1271,7 @@ function CastCardBody({ cast, onMute, linkcast, inThread, branch, shownBelow = 0
                 ···
               </button>
               {moreMenu && (
-                <span className="recast-menu more-menu" role="menu">
+                <span className="recast-menu more-menu" role="menu" ref={dropDownIfClipped}>
                   {(!inThread || branch) && (
                     <button role="menuitem" onClick={() => (setMoreMenu(false), openThread(cast))}>
                       🧵 {t('Thread')}
@@ -1340,6 +1340,14 @@ function CastCardBody({ cast, onMute, linkcast, inThread, branch, shownBelow = 0
       </div>
     </article>
   );
+}
+
+// Cast menus open upward; near the top of a feed or window that would be cut off, so open downward there
+function dropDownIfClipped(el: HTMLElement | null) {
+  if (!el) return;
+  let box = el.parentElement;
+  while (box && getComputedStyle(box).overflowY === 'visible') box = box.parentElement;
+  if (el.getBoundingClientRect().top < Math.max(box ? box.getBoundingClientRect().top : 0, 0)) el.classList.add('down');
 }
 
 // One malformed cast should never take the whole board down: it just disappears.

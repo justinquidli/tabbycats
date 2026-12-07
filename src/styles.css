@@ -3338,6 +3338,10 @@ button.link {
   border: 1px solid var(--line);
   box-shadow: 0 6px 18px rgba(43, 23, 0, 0.15);
 }
+.recast-menu.down {
+  bottom: auto;
+  top: calc(100% + 4px);
+}
 .recast-menu button {
   text-align: left;
   padding: 7px 10px;
