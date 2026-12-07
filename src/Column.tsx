@@ -880,13 +880,24 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
     }
   };
   // Your own synced list, followed on this device (made on another one): signed in as its curator, it's yours to edit here too
-  const mine = col.live && !col.live.token && !col.remote && col.by ? [accounts.farcaster, accounts.hypersnap].find((a) => a?.fid === col.by!.fid) : undefined;
+  // (a list added while signed in as its maker doesn't store who made it, so ask the server)
+  const lockedLive = col.live && !col.live.token && !col.remote ? col.live.id : '';
+  const signedFids = [accounts.farcaster?.fid, accounts.hypersnap?.fid].join();
   useEffect(() => {
-    if (!mine || !col.live) return;
-    const id = col.live.id;
-    claimEdit(id, mine).then((token) => token && onChange({ live: { id, token }, shareMode: 'live' }));
+    if (!lockedLive || !signedFids.replace(',', '')) return;
+    let gone = false;
+    (async () => {
+      const by = col.by ?? (await fetchLiveFeed(lockedLive))?.by;
+      const me = by && [accounts.farcaster, accounts.hypersnap].find((a) => a?.fid === by.fid);
+      if (!me || gone) return;
+      const token = await claimEdit(lockedLive, me);
+      if (token && !gone) onChange({ live: { id: lockedLive, token }, shareMode: 'live' });
+    })();
+    return () => {
+      gone = true;
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mine?.fid, col.live?.id]);
+  }, [lockedLive, signedFids]);
   // Synced lists from before "show on my profile" was on by default: list them once (unless turned off)
   useEffect(() => {
     if (curating && col.live && col.listed === undefined && account && credited.by?.fid === account.fid) void claimShared(`https://tabbycats.party/f/${col.live.id}`, account, true);
