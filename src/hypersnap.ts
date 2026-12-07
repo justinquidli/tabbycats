@@ -236,7 +236,7 @@ async function submit(bytes: Uint8Array) {
 // forget it right away (before the network round-trips).
 export async function unlockHypersnap(phrase: string, onStep: (msg: string) => void, onPhraseUsed: () => void = () => {}): Promise<HypersnapKey> {
   if (!isValidPhrase(phrase)) throw new Error("That doesn't look like a valid recovery phrase. Check the words and their order.");
-  onStep('Finding your account (up to 30 sec)…');
+  onStep('Finding your account…');
   const custody = custodyFromPhrase(phrase);
   onPhraseUsed();
   return withCustody(custody, onStep);
@@ -246,7 +246,7 @@ export async function unlockHypersnap(phrase: string, onStep: (msg: string) => v
 export async function connectWalletHypersnap(onStep: (msg: string) => void): Promise<HypersnapKey> {
   onStep('Connecting to your wallet…');
   const custody = await custodyFromWallet();
-  onStep('Finding your account (up to 30 sec)…');
+  onStep('Finding your account…');
   return withCustody(custody, onStep);
 }
 

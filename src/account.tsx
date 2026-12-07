@@ -365,6 +365,7 @@ export function HypersnapSignIn({ note, onClose, onDone }: { note?: string; onCl
               {(busy && t(busy)) || t('Connect wallet')}
             </button>
           </div>
+          {busy === 'Finding your account…' && <p className="hint">{t('This can take up to 30 seconds.')}</p>}
           {!wallet && !busy && <p className="hint">{t(phone ? 'Opens your wallet app (Rainbow, MetaMask…) to approve.' : 'Scan a QR with your wallet app (Rainbow, MetaMask…) to approve.')}</p>}
           {wcUri && !phone && wcQr && (
             <div className="wc-pick">
@@ -412,6 +413,7 @@ export function HypersnapSignIn({ note, onClose, onDone }: { note?: string; onCl
             disabled={!!busy}
             aria-label={t('Recovery phrase')}
           />
+          {busy === 'Finding your account…' && <p className="hint">{t('This can take up to 30 seconds.')}</p>}
           <div className="unlock-foot">
             <span className="hint">
               {words ? `${words === 1 ? t('{n} word', { n: words }) : t('{n} words', { n: words })}${rightLength ? ' ✓' : ''}` : ''}{' '}
