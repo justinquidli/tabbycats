@@ -71,7 +71,8 @@ export async function badgeHidden(env, fid) {
 
 // POST /api/badges/cast {fid, network, hash}: the page says it just cast. Counted only if that cast is on
 // the network and signed with a TabbyCats key (same checks as the sign-in count), at most once a day.
-const FARCASTER_NODE = 'https://snap.farcaster.xyz:3381';
+// Any one Farcaster node can fall behind (snap stalled for hours on Dec 8), so a cast missing from one is looked for on the next
+const FARCASTER_NODES = ['https://snap.farcaster.xyz:3381', 'https://crackle.farcaster.xyz:3381', 'https://rho.farcaster.xyz:3381'];
 const HYPERSNAP_NODE = 'https://haatz.quilibrium.com';
 export async function noteCast(request, env) {
   const body = await request.json().catch(() => null);
@@ -81,8 +82,11 @@ export async function noteCast(request, env) {
   if (!Number.isSafeInteger(fid) || fid <= 0 || !/^0x[0-9a-f]{40}$/.test(hash)) return reply({}, 400);
   const today = new Date().toISOString().slice(0, 10);
   if ((await env.FEEDS.get(`cast:${fid}`)) === today) return reply({ ok: true }); // already counted today: no write
-  const node = network === 'hypersnap' ? HYPERSNAP_NODE : FARCASTER_NODE;
-  const m = await fetch(`${node}/v1/castById?fid=${fid}&hash=${hash}`).then((r) => (r.ok ? r.json() : null), () => null);
+  let m = null;
+  for (const node of network === 'hypersnap' ? [HYPERSNAP_NODE] : FARCASTER_NODES) {
+    m = await fetch(`${node}/v1/castById?fid=${fid}&hash=${hash}`, { signal: AbortSignal.timeout(4000) }).then((r) => (r.ok ? r.json() : null), () => null);
+    if (m) break;
+  }
   const signer = String(m?.signer ?? '').toLowerCase();
   if (!m?.data?.castAddBody || !/^0x[0-9a-f]{64}$/.test(signer)) return reply({}, 404);
   if (!((await tabbycatsKey(fid, signer)) || (await keyExists(fid, signer)))) return reply({}, 404);

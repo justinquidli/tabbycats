@@ -61,13 +61,18 @@ export async function noteSignin(request, env) {
 // Farcaster keys are onchain, but scanning the chain on every visit is slow, so the page reports a
 // finished sign-in too. Only counted if Farcaster has that key for that fid AND TabbyCats' app
 // account (fid 3359500) requested it, so other apps' keys can't pad the tally.
-const FARCASTER_NODE = 'https://snap.farcaster.xyz:3381';
+// snap first; crackle and rho when snap doesn't have it (any one node can fall behind)
+const FARCASTER_NODES = ['https://snap.farcaster.xyz:3381', 'https://crackle.farcaster.xyz:3381', 'https://rho.farcaster.xyz:3381'];
 const APP_FID = 3359500;
 
 export async function tabbycatsKey(fid, signer) {
   try {
-    const r = await fetch(`${FARCASTER_NODE}/v1/signer?fid=${fid}&signer=${signer}`);
-    if (!r.ok) return false;
+    let r;
+    for (const node of FARCASTER_NODES) {
+      r = await fetch(`${node}/v1/signer?fid=${fid}&signer=${signer}`, { signal: AbortSignal.timeout(4000) }).catch(() => null);
+      if (r?.ok) break;
+    }
+    if (!r?.ok) return false;
     const meta = (await r.json())?.signer?.onChainEvent?.signerEventBody?.metadata;
     if (!meta) return false;
     const bytes = Uint8Array.from(atob(meta), (c) => c.charCodeAt(0));
