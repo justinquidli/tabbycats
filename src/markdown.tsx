@@ -178,3 +178,19 @@ export const plainTitle = (s: string) =>
     .replace(/(\S)[*_](\s|$)/g, '$1$2')
     .replace(/\d+/g, '')
     .trim();
+
+// The start of an article as plain text, for its folded card: markdown marks, embed slots and a
+// heading that only repeats the title are left out
+export function excerpt(body: string, title: string, max = 400) {
+  const out: string[] = [];
+  let n = 0;
+  for (const raw of body.split('\n')) {
+    if (/^\s*(?:-{3,}|\*{3,}|_{3,})\s*$/.test(raw) || /^\s*```/.test(raw) || /^\s*\|/.test(raw)) continue;
+    const l = plainTitle(raw.replace(/^\s*(?:[-*+]|\d{1,4}[.)]|>)\s+/, '').replace(/\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)/g, '$1').replace(/\[\$\d{1,2}\]/g, '').replace(/\\$/, ''));
+    if (!l || (!out.length && l === title)) continue;
+    out.push(l);
+    n += l.length;
+    if (n >= max) break;
+  }
+  return out.join(' ');
+}

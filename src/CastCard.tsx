@@ -18,7 +18,7 @@ import { useOrigin } from './sources';
 import { foreign, translateCast } from './translate';
 import { appKey, muteApp } from './mutedApps';
 import { TabbyBadge } from './badges';
-import { MENTION_MARK, Markdown, placedEmbeds, plainTitle } from './markdown';
+import { MENTION_MARK, Markdown, excerpt, placedEmbeds, plainTitle } from './markdown';
 
 // Casts far down a feed (or in columns scrolled out of view) wait to load profiles, network tags and
 // quoted casts until they come near the screen, so opening a board doesn't fire hundreds of lookups
@@ -1036,6 +1036,7 @@ function Article({ cast, startOpen }: { cast: Cast; startOpen: boolean }) {
       live = false;
     };
   }, [open, parts, count, cast]);
+  const preview = excerpt(body, title);
   const label = count > 1 ? t('Article · {n} parts', { n: count }) : t('Article');
   if (!open)
     return (
@@ -1044,6 +1045,7 @@ function Article({ cast, startOpen }: { cast: Cast; startOpen: boolean }) {
         <span className="article-info">
           <span className="article-label">📰 {label}</span>
           <b className="article-title">{title}</b>
+          {preview && <span className="article-excerpt">{preview}</span>}
           <span className="article-read">{t('Read the article')} ▾</span>
         </span>
       </button>
