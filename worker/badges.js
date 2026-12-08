@@ -82,9 +82,14 @@ export async function noteCast(request, env) {
   if (!Number.isSafeInteger(fid) || fid <= 0 || !/^0x[0-9a-f]{40}$/.test(hash)) return reply({}, 400);
   const today = new Date().toISOString().slice(0, 10);
   if ((await env.FEEDS.get(`cast:${fid}`)) === today) return reply({ ok: true }); // already counted today: no write
+  // The page asks right after sending, often before the cast is in a block yet: look again after a short wait
   let m = null;
-  for (const node of network === 'hypersnap' ? [HYPERSNAP_NODE] : FARCASTER_NODES) {
-    m = await fetch(`${node}/v1/castById?fid=${fid}&hash=${hash}`, { signal: AbortSignal.timeout(4000) }).then((r) => (r.ok ? r.json() : null), () => null);
+  for (const wait of [0, 2000, 5000]) {
+    if (wait) await new Promise((r) => setTimeout(r, wait));
+    for (const node of network === 'hypersnap' ? [HYPERSNAP_NODE] : FARCASTER_NODES) {
+      m = await fetch(`${node}/v1/castById?fid=${fid}&hash=${hash}`, { signal: AbortSignal.timeout(4000) }).then((r) => (r.ok ? r.json() : null), () => null);
+      if (m) break;
+    }
     if (m) break;
   }
   const signer = String(m?.signer ?? '').toLowerCase();
