@@ -103,7 +103,7 @@ export function BadgeSetting({ account }: { account: Account }) {
   );
 }
 
-// A cast from TabbyCats keeps the badge going for 30 days: tell the Worker once a day per account (it
+// A cast from TabbyCats keeps the badge going for 14 days: tell the Worker once a day per account (it
 // checks the cast on the network itself). Remembered on this device so it's one request a day, not one per cast.
 const NOTED = 'tabbycats:badge-noted-day';
 export function noteCasted(targets: Target[], sent: Sent) {

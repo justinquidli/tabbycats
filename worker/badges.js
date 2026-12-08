@@ -1,8 +1,8 @@
-// The TabbyCats badge: accounts that have cast from TabbyCats in the last 30 days get a small TabbyCats
+// The TabbyCats badge: accounts that have cast from TabbyCats in the last 14 days get a small TabbyCats
 // paw beside their name, shown only in TabbyCats. KV cast:<fid> holds the day of the latest confirmed
 // cast signed with a TabbyCats key (as metadata too, so one list reads every date). Signing in alone
-// doesn't earn it, and it lapses after 30 days without a TabbyCats cast.
-const DAYS = 30;
+// doesn't earn it, and it lapses after 14 days without a TabbyCats cast.
+const DAYS = 14;
 // It's public anyway (Farcaster sign-in keys name TabbyCats' app account onchain); an account can hide
 // its own badge (nobadge:<fid>), asked with a message signed by one of its posting keys.
 import { ed25519 } from '@noble/curves/ed25519.js';
@@ -10,7 +10,7 @@ import { keyActive } from './tips.js';
 import { spendWrites } from './budget.js';
 import { keyExists, tabbycatsKey } from './signins.js';
 
-const CACHE = new Request('https://badges.tabbycats.party/v3'); // v3: cast in the last 30 days
+const CACHE = new Request('https://badges.tabbycats.party/v4'); // v4: cast in the last 14 days
 const reply = (data, status = 200, maxAge = 0) =>
   new Response(JSON.stringify(data), { status, headers: { 'content-type': 'application/json', 'cache-control': maxAge ? `public, max-age=${maxAge}` : 'no-store' } });
 
