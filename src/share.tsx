@@ -247,7 +247,7 @@ export function SharedFeedModal({
   peek,
 }: {
   feed: SharedFeed;
-  onAdd: (members: { fid: number; username?: string }[]) => void;
+  onAdd: (members: { fid: number; username?: string }[], fork?: boolean) => void; // fork: their own list, no longer synced
   onClose: () => void;
   peek?: () => ReactNode; // the tab's casts, live, before adding it
 }) {
@@ -259,11 +259,13 @@ export function SharedFeedModal({
     Promise.all(feed.fids.slice(0, 5).map((fid) => getProfile(profileNet(feed, fid), fid))).then(setPreview);
   }, [feed]);
 
-  const add = async () => {
+  const add = async (fork = false) => {
     setBusy(true);
     const profiles = await Promise.all(feed.fids.map((fid) => getProfile(profileNet(feed, fid), fid)));
-    onAdd(profiles.map((p) => ({ fid: p.fid, username: p.username })));
+    onAdd(profiles.map((p) => ({ fid: p.fid, username: p.username })), fork);
   };
+  // A synced list: the one adding it chooses to follow it or fork their own (the sharer doesn't decide)
+  const choose = !!feed.live && !feed.remote;
 
   const names = preview.map((p) => `@${p.username ?? p.fid}`);
   // The creator's name as the network has it (a link's own name could be made up)
@@ -305,12 +307,21 @@ export function SharedFeedModal({
           <button className="btn-quiet" onClick={onClose}>
             {t('No thanks')}
           </button>
-          <button className="btn" disabled={busy} onClick={add}>
-            {busy ? t('Adding…') : t('Add feed')}
+          {choose && (
+            <button className="btn-quiet" disabled={busy} onClick={() => add(true)} title={t('Your own copy to edit; their updates stop')}>
+              {t('🍴 Fork')}
+            </button>
+          )}
+          <button className="btn" disabled={busy} onClick={() => add()}>
+            {busy ? t('Adding…') : choose ? t('Follow') : t('Add feed')}
           </button>
         </div>
         <p className="hint">
-          {feed.remote
+          {choose
+            ? byName
+              ? t('Follow: stays in sync with {name}. Fork: your own copy to edit; their updates stop.', { name: byName })
+              : t("Follow: stays in sync with the curator. Fork: your own copy to edit; their updates stop.")
+            : feed.remote
             ? t('It stays in step with the list at {host}, so changes there show up here.', { host: (() => { try { return new URL(feed.remote).hostname.replace(/^www\./, ''); } catch { return t('its link'); } })() })
             : feed.live
             ? feed.words

@@ -37,6 +37,7 @@ export interface Column {
   only?: string[]; // lists: optionally, only casts with these words
   by?: Credit; // who first made this feed, when it came from someone else's share link (kept through edits and re-shares)
   from?: string; // added from a share link with this id (synced or a copy)
+  forked?: boolean; // forked on purpose: its own list now (sharing it makes a new one, never touches the original)
   rev?: number; // a synced list's revision last accepted (an older one is never taken over it)
   listed?: boolean; // your synced list is shown on your profile, for any app (on unless set to false)
   remote?: string; // a list from another app's link (portable list): kept in step with it

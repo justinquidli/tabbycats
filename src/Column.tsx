@@ -846,9 +846,7 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
   const [shareError, setShareError] = useState('');
   // How this tab is shared, remembered on the tab as soon as it's picked (not only once a link is made)
   // Synced by default: a curated list keeps growing, and everyone who added it should get the new picks
-  const shareMode: 'copy' | 'live' = col.shareMode ?? 'live';
   const [sharedAs, setSharedAs] = useState<{ mode: 'copy' | 'live'; how: 'copied' | 'shared' }>({ mode: 'live', how: 'copied' });
-  const setShareMode = (m: 'copy' | 'live') => onChange({ shareMode: m });
   // Shares carry who made the feed: the original creator if it came from someone else, otherwise you
   const myNet: Network = account && account === accounts.farcaster ? 'farcaster' : 'hypersnap';
   const shareTimer = useRef<ReturnType<typeof setTimeout>>();
@@ -856,9 +854,38 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
   const curating = !!col.live?.token;
   const following = (!!col.live && !col.live.token) || !!col.remote; // synced with a curator (ours, or a list from another app's link)
 
+  // An old copy of a synced list you curate (from before your own list showed as yours on every device):
+  // ask once whether to share your original (this tab turns back into it, with its latest contents, and
+  // nothing of this copy is sent over it) or to make this copy its own new list. Returns the original's
+  // link, or null to make a new one.
+  const ownOriginal = async (): Promise<string | null> => {
+    if (!col.from || col.remote) return null;
+    const feed = await fetchLiveFeed(col.from);
+    if (!feed?.live || !feed.by) return null;
+    const me = [accounts.farcaster, accounts.hypersnap].find((a) => a?.fid === feed.by!.fid);
+    if (!me) return null; // someone else's list: sharing this copy makes your own (a fork)
+    if (!confirm(t('This tab is an old copy of your list "{name}". OK: share your original list (this tab becomes it again, with its latest accounts). Cancel: make this copy its own new list.', { name: feed.name }))) return null;
+    const token = await claimEdit(col.from, me);
+    if (!token) throw new Error(t("Couldn't confirm it's your list just now. Try again in a moment."));
+    const known = new Map((col.members ?? []).map((m) => [m.fid, m]));
+    const members = feed.words ? undefined : await Promise.all(feed.fids.map(async (fid) => (known.get(fid)?.username ? known.get(fid)! : await getProfile(graphNetwork(source, fid), fid).then((p) => ({ fid, username: p.username ?? p.display }), () => ({ fid })))));
+    onChange({
+      live: { id: col.from, token },
+      shareMode: 'live',
+      name: feed.name,
+      emoji: feed.emoji,
+      icon: undefined,
+      source: feed.source,
+      description: feed.description,
+      ...(feed.words ? { words: feed.words } : { members, only: feed.only?.length ? feed.only : undefined }),
+      ...(feed.revision ? { rev: feed.revision } : {}),
+    });
+    return `${location.origin}/f/${col.from}`;
+  };
   // Make the share link (their own copy, or synced, per the setting) and copy it, or open the share
   // sheet on phones. Used by the header's share button and by Share in settings.
-  const share = async (mode: 'copy' | 'live' = shareMode) => {
+  // Sharing always shares the list itself (synced): whoever adds it chooses to follow it or fork it
+  const share = async (mode: 'copy' | 'live' = 'live') => {
     setShared('making');
     setShareError('');
     let url: string;
@@ -866,9 +893,14 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
       if (channelShare) url = channelLink(col.channel!.id);
       else if (col.remote) url = col.remote; // another app's list: share its own link
       else if (following || mode === 'live') {
-        const r = await liveShareLink(credited);
-        if (!col.live) onChange({ live: r.live });
-        url = r.url;
+        const original = !col.live && !col.forked ? await ownOriginal() : null;
+        if (original) url = original;
+        else {
+          const r = await liveShareLink(credited);
+          // A copy that becomes a list of its own here is a fork from now on (no asking again)
+          if (!col.live) onChange({ live: r.live, ...(col.from ? { forked: true } : {}) });
+          url = r.url;
+        }
       } else url = await shareLink(credited);
     } catch (e) {
       setShared('');
@@ -1233,9 +1265,7 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
                     <span>
                       {following
                         ? t("They'll follow the curator's list, like you.")
-                        : sharedAs.mode === 'live'
-                          ? t('Your later changes reach everyone who adds it.')
-                          : t('Everyone who adds it gets their own copy to tailor.')}
+                        : t('Everyone who adds it can follow your changes, or fork their own copy.')}
                     </span>
                   )}
                 </div>
@@ -1271,8 +1301,8 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
               <p>
                 {withName(t("🔒 Synced with {name}'s list, so it updates whenever they edit it."), col.by ? <CuratorName by={col.by} /> : t('the curator'))}
               </p>
-              <button className="btn-quiet" onClick={() => confirm(t(`Make "{name}" your own? It stops following the curator's changes, and you can edit it however you like.`, { name: col.name })) && onChange({ live: undefined, remote: undefined, from: undefined, shareMode: 'live' })}>
-                {t('✂️ Make it my own to edit')}
+              <button className="btn-quiet" onClick={() => confirm(t(`Fork "{name}"? It becomes your own list to edit, and stops following the curator's changes.`, { name: col.name })) && onChange({ live: undefined, remote: undefined, from: undefined, shareMode: 'live' })}>
+                {t('🍴 Fork it to edit')}
               </button>
             </div>
           ) : (
@@ -1390,16 +1420,6 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
           {shareable && (
             <div className="field">
               <label>{t('Share this feed')}</label>
-              {!following && !channelShare && (
-                <div className="switch small share-mode" role="radiogroup" aria-label={t('What they get')}>
-                  <button role="radio" aria-checked={shareMode === 'live'} className={shareMode === 'live' ? 'on' : ''} onClick={() => setShareMode('live')}>
-                    {t('Synced with yours')}
-                  </button>
-                  <button role="radio" aria-checked={shareMode === 'copy'} className={shareMode === 'copy' ? 'on' : ''} onClick={() => setShareMode('copy')}>
-                    {t('Their own copy')}
-                  </button>
-                </div>
-              )}
               <div className="share-row">
                 <button
                   className="btn-quiet"
@@ -1407,13 +1427,19 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
                 >
                   {shared === 'copied' ? t('Link copied ✓') : shared === 'making' ? t('Making link…') : t('🔗 Copy share link')}
                 </button>
+                {/* Your own list: fork it into a new, separate one (this one stays as it is) */}
+                {!following && !channelShare && (col.kind === 'list' || col.kind === 'keywords') && (
+                  <button className="btn-quiet" onClick={() => window.dispatchEvent(new CustomEvent('tabbycats:fork', { detail: col }))}>
+                    {t('🍴 Fork this list')}
+                  </button>
+                )}
                 {shareError && <span className="error">{shareError}</span>}
                 <span className="hint">
                   {following
                     ? t('Any account with the link gets this feed, synced with the curator.')
-                    : shareMode === 'live'
+                    : channelShare
                       ? t('Accounts that add it get your changes as you make them.')
-                      : t('Accounts that add it get their own copy to tailor. Your later changes stay with you.')}
+                      : t('Accounts that add it can follow your changes, or fork their own copy.')}
                 </span>
               </div>
               {/* Your synced list, signed by you: shown on your profile for any app only if you say so */}

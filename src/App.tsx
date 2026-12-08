@@ -823,6 +823,33 @@ export default function App() {
     });
     flash(t('Added "{name}" 🐾', { name: c.name }));
   };
+  // "🍴 Fork this list" on a tab: a new tab right after it, its own list from now on (the original is untouched)
+  useEffect(() => {
+    const onFork = (e: Event) => {
+      const src = (e as CustomEvent<Column>).detail;
+      const col: Column = {
+        ...presetColumn(src.source, src.kind),
+        name: src.name,
+        emoji: src.emoji,
+        ...(src.icon ? { icon: src.icon } : {}),
+        ...(src.description ? { description: src.description } : {}),
+        ...(src.kind === 'keywords' ? { words: src.words ?? [] } : { members: src.members ?? [], ...(src.only?.length ? { only: src.only } : {}) }),
+        ...(src.by ? { by: src.by } : {}), // still credits whoever made it (no credit when it was yours)
+        ...(src.live || src.from ? { from: src.live?.id ?? src.from } : {}),
+        forked: true,
+        addedAt: Date.now(),
+      };
+      setJustAdded(col.id);
+      setColumns((cols) => {
+        const i = cols.findIndex((x) => x.id === src.id);
+        return i < 0 ? [...cols, col] : [...cols.slice(0, i + 1), col, ...cols.slice(i + 1)];
+      });
+      flash(t('Forked "{name}" 🍴', { name: src.name }));
+    };
+    window.addEventListener('tabbycats:fork', onFork);
+    return () => window.removeEventListener('tabbycats:fork', onFork);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const clientModal = client && <ClientModal client={client} onAdd={(icon) => addClient(client, icon)} onClose={() => setClient(null)} />;
 
   // The shared tab as a preview column (one object per tab, so its casts load once)
@@ -858,7 +885,7 @@ export default function App() {
             clearSharedFeedFromUrl();
             setIncoming(null);
           }}
-          onAdd={(members) => {
+          onAdd={(members, fork) => {
             const col = {
               ...presetColumn(incoming.source, incoming.words ? 'keywords' : 'list'),
               name: incoming.name,
@@ -867,7 +894,8 @@ export default function App() {
               ...(incoming.words ? { words: incoming.words } : { members, ...(incoming.only ? { only: incoming.only } : {}) }),
               // credit whoever made it (unless that's you)
               ...(incoming.by && incoming.by.fid !== (accounts[incoming.by.network]?.fid ?? -1) ? { by: incoming.by } : {}),
-              ...(incoming.live ? { live: { id: incoming.live } } : {}),
+              ...(incoming.live && !fork ? { live: { id: incoming.live } } : {}),
+              ...(fork ? { forked: true } : {}),
               addedAt: Date.now(),
               ...(incoming.remote ? { remote: incoming.remote } : {}),
               ...(incoming.from ? { from: incoming.from } : {}),

@@ -147,6 +147,19 @@ export const ja: Record<string, string> = {
   'It becomes your own copy. Edit it however you like.': 'あなた専用のコピーになります。自由に編集できます。',
   // New tab window
   'New {kind}': '{kind}のタブを作る',
+  "🍴 Fork": "🍴 フォーク",
+  "Follow": "フォローする",
+  "Your own copy to edit; their updates stop": "自分用のコピーとして編集できます（作成者の更新は届かなくなります）",
+  "Follow: stays in sync with {name}. Fork: your own copy to edit; their updates stop.": "フォロー：{name}の更新がそのまま届きます。フォーク：自分用のコピーとして編集でき、作成者の更新は届かなくなります。",
+  "Follow: stays in sync with the curator. Fork: your own copy to edit; their updates stop.": "フォロー：作成者の更新がそのまま届きます。フォーク：自分用のコピーとして編集でき、作成者の更新は届かなくなります。",
+  "Forked \"{name}\" 🍴": "「{name}」をフォークしました 🍴",
+  "This tab is an old copy of your list \"{name}\". OK: share your original list (this tab becomes it again, with its latest accounts). Cancel: make this copy its own new list.": "このタブは、あなたのリスト「{name}」の古いコピーです。OK：元のリストを共有します（このタブも最新のアカウントで元のリストに戻ります）。キャンセル：このコピーを別の新しいリストにします。",
+  "Couldn't confirm it's your list just now. Try again in a moment.": "あなたのリストだと確認できませんでした。少ししてからもう一度お試しください。",
+  "Accounts that add it can follow your changes, or fork their own copy.": "追加したアカウントは、あなたの変更をフォローするか、自分用にフォークするかを選べます。",
+  "Everyone who adds it can follow your changes, or fork their own copy.": "追加した人は、あなたの変更をフォローするか、自分用にフォークするかを選べます。",
+  "🍴 Fork it to edit": "🍴 フォークして編集",
+  "Fork \"{name}\"? It becomes your own list to edit, and stops following the curator's changes.": "「{name}」をフォークしますか？ 自分のリストとして編集でき、作成者の変更は反映されなくなります。",
+  "🍴 Fork this list": "🍴 このリストをフォーク",
 };
 
 export const ko: Record<string, string> = {
@@ -287,4 +300,17 @@ export const ko: Record<string, string> = {
   'It becomes your own copy. Edit it however you like, and {name} stays credited.': '내 사본이 돼요. 마음대로 편집할 수 있고, {name}님이 만든 사람으로 계속 표시돼요.',
   'It becomes your own copy. Edit it however you like.': '내 사본이 돼요. 마음대로 편집할 수 있어요.',
   'New {kind}': '{kind} 탭 만들기',
+  "🍴 Fork": "🍴 포크",
+  "Follow": "팔로우하기",
+  "Your own copy to edit; their updates stop": "내 사본으로 고칠 수 있어요 (만든 사람의 업데이트는 더 이상 오지 않아요)",
+  "Follow: stays in sync with {name}. Fork: your own copy to edit; their updates stop.": "팔로우: {name}의 업데이트가 계속 반영돼요. 포크: 내 사본으로 고칠 수 있고, 만든 사람의 업데이트는 더 이상 오지 않아요.",
+  "Follow: stays in sync with the curator. Fork: your own copy to edit; their updates stop.": "팔로우: 만든 사람의 업데이트가 계속 반영돼요. 포크: 내 사본으로 고칠 수 있고, 만든 사람의 업데이트는 더 이상 오지 않아요.",
+  "Forked \"{name}\" 🍴": "\"{name}\"을(를) 포크했어요 🍴",
+  "This tab is an old copy of your list \"{name}\". OK: share your original list (this tab becomes it again, with its latest accounts). Cancel: make this copy its own new list.": "이 탭은 내 리스트 \"{name}\"의 예전 사본이에요. 확인: 원래 리스트를 공유해요 (이 탭도 최신 계정으로 원래 리스트가 돼요). 취소: 이 사본을 새 리스트로 만들어요.",
+  "Couldn't confirm it's your list just now. Try again in a moment.": "내 리스트인지 지금 확인하지 못했어요. 잠시 후 다시 해 보세요.",
+  "Accounts that add it can follow your changes, or fork their own copy.": "추가한 계정은 내 변경을 팔로우하거나, 자기 사본으로 포크할 수 있어요.",
+  "Everyone who adds it can follow your changes, or fork their own copy.": "추가한 사람은 내 변경을 팔로우하거나, 자기 사본으로 포크할 수 있어요.",
+  "🍴 Fork it to edit": "🍴 포크해서 고치기",
+  "Fork \"{name}\"? It becomes your own list to edit, and stops following the curator's changes.": "\"{name}\"을(를) 포크할까요? 내 리스트가 되어 고칠 수 있고, 만든 사람의 변경은 더 이상 반영되지 않아요.",
+  "🍴 Fork this list": "🍴 이 리스트 포크하기",
 };
