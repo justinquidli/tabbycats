@@ -440,8 +440,8 @@ export default {
   // Every 2 minutes: new photos for cats (cats.js), and sticker counts (stickeruse.js)
   async scheduled(event, env, ctx) {
     ctx.waitUntil(scanCatPhotos(env));
-    // The badge rule, one signed-in account per tick, in its own call (its own request budget)
-    ctx.waitUntil(env.SELF.fetch('https://tabbycats.party/__internal/badges', { method: 'POST', headers: { 'x-internal-key': env.INTERNAL_KEY ?? '' } }).catch(() => {}));
+    // The badge rule, one signed-in account per tick (about 10 requests; a call to itself got canceled)
+    ctx.waitUntil(sweepBadges(env, event.scheduledTime).then((r) => r && console.log('badge sweep', JSON.stringify(r)), (e) => console.log('badge sweep failed', String(e))));
     // Sticker counts run as their own call, with their own request budget
     ctx.waitUntil(env.SELF.fetch('https://tabbycats.party/__internal/stickeruse', { method: 'POST', headers: { 'x-internal-key': env.INTERNAL_KEY ?? '' } }).catch(() => {}));
     // Mondays from noon UTC (Sunday has ended everywhere), until the week's rewards are paid (weekly.js)
