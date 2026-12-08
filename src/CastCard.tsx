@@ -7,7 +7,7 @@ import { openChannel, useRealChannels } from './channels';
 import { backdropHandlers } from './Window';
 import { appEmoji, useVia } from './via';
 import { useCounts } from './counts';
-import { type Cast, NETWORKS, type Network, type Profile, castAuthor, getCast, getProfile, peekProfile } from './api';
+import { type Cast, NETWORKS, type Network, type Profile, castAuthor, getCast, getProfile, getReplies, peekProfile } from './api';
 import { ProfileHover } from './ProfileCard';
 import { openLinks, primaryLink } from './clients';
 import { findLinks } from './links';
@@ -18,6 +18,7 @@ import { useOrigin } from './sources';
 import { foreign, translateCast } from './translate';
 import { appKey, muteApp } from './mutedApps';
 import { TabbyBadge } from './badges';
+import { MENTION_MARK, Markdown, placedEmbeds, plainTitle } from './markdown';
 
 // Casts far down a feed (or in columns scrolled out of view) wait to load profiles, network tags and
 // quoted casts until they come near the screen, so opening a board doesn't fire hundreds of lookups
@@ -960,6 +961,113 @@ function Embeds({ cast, depth = 0 }: { cast: Cast; depth?: number }) {
 }
 
 // "replying to @x": tap to read the cast it answers, then "Show earlier" to climb the conversation
+// A markdown cast's text (formatVersion 1), with its @mentions and [$n] embeds in place. The embeds it
+// doesn't place show after it, as usual. `skip` leaves some embeds out (an article's cover, shown apart).
+function mentionMarked(cast: Cast, text = cast.text) {
+  if (!cast.mentions.length || text !== cast.text) return text;
+  const bytes = new TextEncoder().encode(cast.text);
+  const dec = new TextDecoder();
+  let out = '';
+  let last = 0;
+  cast.mentionsPositions.forEach((pos, i) => {
+    out += dec.decode(bytes.slice(last, pos)) + MENTION_MARK(i);
+    last = pos;
+  });
+  return out + dec.decode(bytes.slice(last));
+}
+function MarkdownCast({ cast, text, skip = [], depth = 0, clamp }: { cast: Cast; text?: string; skip?: number[]; depth?: number; clamp?: boolean }) {
+  const body = text ?? mentionMarked(cast);
+  const placed = placedEmbeds(body);
+  const rest = cast.embeds.filter((_, i) => !placed.has(i + 1) && !skip.includes(i));
+  return (
+    <>
+      <Markdown
+        text={body}
+        className={clamp ? 'cast-text md clamped' : 'cast-text md'}
+        render={{
+          text: (s, key) => <Linkified key={key} text={s} />,
+          mention: (i, key) => (cast.mentions[i] ? <Mention key={key} network={cast.network} fid={cast.mentions[i]} /> : null),
+          embed: (n, key) => {
+            const e = cast.embeds[n - 1];
+            return e ? (
+              <span key={key} className="md-embed">
+                <Embeds cast={{ ...cast, text: '', embeds: [e] }} depth={depth} />
+              </span>
+            ) : null;
+          },
+        }}
+      />
+      {rest.length > 0 && <Embeds cast={{ ...cast, text: '', embeds: rest }} depth={depth} />}
+    </>
+  );
+}
+
+// A Farcaster Article: a chain of casts (the first holds the title and cover, the rest reply to it). In a
+// tab it's a small card (cover, title, "Article"); tapping it unfurls the whole article in place, like
+// the casts above a reply. The later parts are fetched only then.
+const articleRoot = (c: Cast) => c.chain && c.chain.index === 0;
+function Article({ cast, startOpen }: { cast: Cast; startOpen: boolean }) {
+  const [open, setOpen] = useState(startOpen);
+  const [parts, setParts] = useState<Cast[] | null>(null);
+  const [failed, setFailed] = useState(false);
+  const count = cast.chain!.count;
+  const marked = mentionMarked(cast);
+  const nl = marked.indexOf('\n');
+  const title = plainTitle(nl < 0 ? marked : marked.slice(0, nl)) || t('Article');
+  const body = nl < 0 ? '' : marked.slice(nl + 1);
+  const coverAt = cast.embeds.findIndex((e) => e.url && isPhoto(e.url) && !placedEmbeds(body).has(cast.embeds.indexOf(e) + 1));
+  const cover = coverAt >= 0 ? cast.embeds[coverAt].url : undefined;
+  useEffect(() => {
+    if (!open || parts || count < 2) return;
+    let live = true;
+    (async () => {
+      // Its parts reply to it; look on its own network first, then the other one for any still missing
+      const found = new Map<number, Cast>();
+      for (const n of [cast.network, cast.network === 'farcaster' ? 'hypersnap' : 'farcaster'] as Network[]) {
+        const rs = await getReplies(n, { fid: cast.fid, hash: cast.hash }, 100).catch(() => [] as Cast[]);
+        for (const r of rs) if (r.fid === cast.fid && r.chain?.root?.hash === cast.hash && !found.has(r.chain.index)) found.set(r.chain.index, r);
+        if (found.size >= count - 1) break;
+      }
+      if (!live) return;
+      setParts([...found.values()].sort((a, b) => a.chain!.index - b.chain!.index));
+      setFailed(found.size < count - 1);
+    })();
+    return () => {
+      live = false;
+    };
+  }, [open, parts, count, cast]);
+  const label = count > 1 ? t('Article · {n} parts', { n: count }) : t('Article');
+  if (!open)
+    return (
+      <button className="article-card" onClick={(e) => (e.stopPropagation(), setOpen(true))} title={t('Read the article')}>
+        {cover && <img className="article-thumb" src={cover} alt="" loading="lazy" referrerPolicy="no-referrer" />}
+        <span className="article-info">
+          <span className="article-label">📰 {label}</span>
+          <b className="article-title">{title}</b>
+          <span className="article-read">{t('Read the article')} ▾</span>
+        </span>
+      </button>
+    );
+  return (
+    <div className="article">
+      <span className="article-label">📰 {label}</span>
+      {cover && <img className="article-cover" src={cover} alt="" loading="lazy" referrerPolicy="no-referrer" />}
+      <h3 className="article-title">{title}</h3>
+      <MarkdownCast cast={cast} text={body} skip={coverAt >= 0 ? [coverAt] : []} />
+      {(parts ?? []).map((p) => (
+        <MarkdownCast key={p.hash} cast={p} />
+      ))}
+      {count > 1 && !parts && <p className="hint">{t('Loading the rest…')}</p>}
+      {failed && <p className="hint">{t("Part of this article couldn't be loaded.")}</p>}
+      {!startOpen && (
+        <button className="reply-to-toggle article-fold" onClick={(e) => (e.stopPropagation(), setOpen(false))}>
+          {t('Fold the article')} ▴
+        </button>
+      )}
+    </div>
+  );
+}
+
 const MAX_THREAD = 12;
 export const castLink = (hash: string) => `https://tabbycats.party/c/${hash.replace(/^0x/, '')}`;
 
@@ -1049,8 +1157,12 @@ function ParentCast({ cast, depth = 0 }: { cast: Cast; depth?: number }) {
           <span className="dot">·</span>
           <time title={new Date(cast.ts).toLocaleString()}>{timeAgo(cast.ts)}</time>
         </div>
-        <CastText cast={cast} />
-        <Embeds cast={cast} depth={depth + 1} />
+        {cast.markdown ? <MarkdownCast cast={cast} depth={depth + 1} /> : (
+          <>
+            <CastText cast={cast} />
+            <Embeds cast={cast} depth={depth + 1} />
+          </>
+        )}
       </div>
     </div>
   );
@@ -1223,8 +1335,15 @@ function CastCardBody({ cast, onMute, linkcast, inThread, branch, shownBelow = 0
           <Origin cast={cast} />
         </header>
         {cast.parent && !inThread && <ReplyTo cast={cast} />}
-        <CastText cast={cast} clamp={clamp} />
-        {clamp && (
+        {cast.chain && cast.chain.index > 0 && <p className="article-label">📰 {t('Part {i} of {n} of an article', { i: cast.chain.index + 1, n: cast.chain.count })}</p>}
+        {articleRoot(cast) ? (
+          <Article cast={cast} startOpen={!!inThread && !branch} />
+        ) : cast.markdown ? (
+          <MarkdownCast cast={cast} clamp={clamp} />
+        ) : (
+          <CastText cast={cast} clamp={clamp} />
+        )}
+        {clamp && !articleRoot(cast) && (
           <button
             className="link show-more"
             onClick={(e) => {
@@ -1235,8 +1354,8 @@ function CastCardBody({ cast, onMute, linkcast, inThread, branch, shownBelow = 0
             {t('Show more')}
           </button>
         )}
-        <Translate cast={cast} />
-        <Embeds cast={cast} />
+        {!articleRoot(cast) && !cast.markdown && <Translate cast={cast} />}
+        {!articleRoot(cast) && !cast.markdown && <Embeds cast={cast} />}
         {/* signed out: these open sign-in for this cast's network */}
         {(
           <div className="cast-write">

@@ -114,6 +114,8 @@ export interface Cast {
   parentUrl?: string;
   on?: Network[]; // networks this cast was seen on (set when feeds merge both networks)
   signer?: string; // the posting key that signed it (tells which kind of app wrote it)
+  markdown?: boolean; // formatVersion 1: the text is markdown (Farcaster Articles)
+  chain?: { index: number; count: number; root?: CastId }; // one part of an article split over several casts
 }
 
 export interface Profile {
@@ -218,7 +220,18 @@ export function toCast(network: Network, msg: any): Cast | null {
     embeds,
     parent: castId(body.parentCastId),
     parentUrl: typeof body.parentUrl === 'string' ? body.parentUrl : undefined,
+    markdown: body.formatVersion === 1 || undefined,
+    chain: chainOf(body.chain, castId),
   };
+}
+
+// An article's part: {index, count} on the first cast, plus {root} on the others
+function chainOf(c: any, castId: (c: any) => CastId | undefined): Cast['chain'] {
+  const ok = (n: unknown): n is number => Number.isSafeInteger(n) && (n as number) >= 0;
+  if (!c || !ok(c.index) || !ok(c.count) || c.count < 1 || c.count > 100 || c.index >= c.count) return undefined;
+  const root = castId(c.root);
+  if (c.index > 0 && !root) return undefined;
+  return { index: c.index, count: c.count, ...(root ? { root } : {}) };
 }
 
 export async function getCastsByFid(network: Network, fid: number, pageSize: number): Promise<Cast[]> {

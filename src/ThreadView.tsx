@@ -83,7 +83,8 @@ export function ThreadView({
   }, [above.length, cast.hash]);
 
   const hidden = (c: Cast) => muted.has(`farcaster:${c.fid}`) || muted.has(`hypersnap:${c.fid}`);
-  const shownReplies = (replies ?? []).filter((c) => !hidden(c));
+  // An article's later parts are shown inside it, not again as replies
+  const shownReplies = (replies ?? []).filter((c) => !hidden(c) && c.chain?.root?.hash !== cast.hash);
 
   return (
     <Window label={t('Thread')} className="thread-view" onClose={onClose} onBack={onBack} behind={behind} closeButton={false}>
