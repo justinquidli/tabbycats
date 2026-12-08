@@ -17,7 +17,7 @@ import { unfurl } from './unfurl.js';
 import { ed25519 } from '@noble/curves/ed25519.js';
 import { viaApps } from './via.js';
 import { translate } from './translate.js';
-import { badgeHidden, badges, noteCast, setBadge } from './badges.js';
+import { badgeHidden, badges, latestTabbyCast, noteCast, setBadge, sweepBadges } from './badges.js';
 
 const CANONICAL = 'tabbycats.party';
 const APP_FID = 3359500; // @tabbycats
@@ -440,6 +440,8 @@ export default {
   // Every 2 minutes: new photos for cats (cats.js), and sticker counts (stickeruse.js)
   async scheduled(event, env, ctx) {
     ctx.waitUntil(scanCatPhotos(env));
+    // The badge rule, one signed-in account per tick, in its own call (its own request budget)
+    ctx.waitUntil(env.SELF.fetch('https://tabbycats.party/__internal/badges', { method: 'POST', headers: { 'x-internal-key': env.INTERNAL_KEY ?? '' } }).catch(() => {}));
     // Sticker counts run as their own call, with their own request budget
     ctx.waitUntil(env.SELF.fetch('https://tabbycats.party/__internal/stickeruse', { method: 'POST', headers: { 'x-internal-key': env.INTERNAL_KEY ?? '' } }).catch(() => {}));
     // Mondays from noon UTC (Sunday has ended everywhere), until the week's rewards are paid (weekly.js)
@@ -496,6 +498,13 @@ export default {
       if (check) return new Response(JSON.stringify({ fid: check, week, actions: /^\d{4}-\d{2}-\d{2}$/.test(week) ? await filledWeek(check, week) : null }), { headers: { 'content-type': 'application/json' } });
       const run = await weeklyRewards(env);
       return new Response(JSON.stringify({ monday: run.monday, status: run.status, left: run.todo?.length, qualified: run.qualified?.length, error: run.error }), { headers: { 'content-type': 'application/json' } });
+    }
+    if (request.method === 'POST' && url.pathname === '/__internal/badges') {
+      // The badge rule, one account per call (badges.js). ?check=<fid> only reports that account's latest TabbyCats cast day
+      if (!env.INTERNAL_KEY || request.headers.get('x-internal-key') !== env.INTERNAL_KEY) return new Response(null, { status: 404 });
+      const check = Number(url.searchParams.get('check'));
+      const out = check ? { fid: check, day: await latestTabbyCast(check) } : await sweepBadges(env);
+      return new Response(JSON.stringify(out), { headers: { 'content-type': 'application/json' } });
     }
     if (request.method === 'POST' && url.pathname === '/__internal/stickeruse') {
       if (!env.INTERNAL_KEY || request.headers.get('x-internal-key') !== env.INTERNAL_KEY) return new Response(null, { status: 404 });

@@ -103,3 +103,86 @@ export async function noteCast(request, env) {
   await caches.default.delete(CACHE);
   return reply({ ok: true });
 }
+
+// ── The badge rule, applied by the Worker itself ──
+// The page's report above gives the badge at once, but a report can be lost (a lagging node, a closed
+// tab). So every signed-in account is also checked against the network on a schedule: one account per
+// cron tick (every 2 minutes), each about every 2 hours. The rule: a cast signed with a TabbyCats key
+// in the last 14 days. Nothing else gives or keeps it; it lapses on its own when the latest such cast
+// is over 14 days old. KV writes only when an account's latest TabbyCats cast day moves forward.
+const APP_FID = 3359500n; // TabbyCats' app account on Farcaster (requests its onchain keys)
+const EPOCH = 1609459200; // Farcaster timestamps count seconds from 2021-01-01
+const ACCOUNTS = new Request('https://badges.tabbycats.party/accounts-v1');
+
+async function signedInFids(env) {
+  const hit = await caches.default.match(ACCOUNTS);
+  if (hit) return hit.json();
+  const fids = [...new Set([...(await keys(env, 'fc:')), ...(await keys(env, 'hs:'))].map(Number))].filter((n) => Number.isSafeInteger(n) && n > 0).sort((a, b) => a - b);
+  // Kept 6 hours, so new sign-ins join within a few hours and the lists stay a few a day
+  await caches.default.put(ACCOUNTS, new Response(JSON.stringify(fids), { headers: { 'cache-control': 'max-age=21600' } }));
+  return fids;
+}
+
+const getJson = (url) => fetch(url, { signal: AbortSignal.timeout(8000) }).then((r) => (r.ok ? r.json() : null), () => null);
+
+// Casts from the last 14 days, newest first (a few pages at most)
+async function recentCasts(base, fid, since) {
+  const out = [];
+  let token = '';
+  for (let page = 0; page < 3; page++) {
+    const d = await getJson(`${base}/v1/castsByFid?fid=${fid}&pageSize=100&reverse=true${token ? `&pageToken=${encodeURIComponent(token)}` : ''}`);
+    if (!d?.messages) return out;
+    for (const m of d.messages) {
+      const ts = Number(m?.data?.timestamp);
+      if (!Number.isFinite(ts) || ts + EPOCH < since) return out;
+      if (m?.data?.castAddBody && typeof m.signer === 'string') out.push({ ts: (ts + EPOCH) * 1000, signer: m.signer.toLowerCase() });
+    }
+    token = d.nextPageToken;
+    if (!token) return out;
+  }
+  return out;
+}
+
+// The day (YYYY-MM-DD) of this account's latest cast signed with a TabbyCats key, or null
+export async function latestTabbyCast(fid) {
+  const since = Math.floor(Date.now() / 1000) - DAYS * 86400;
+  let latest = 0;
+  // Farcaster: the onchain keys TabbyCats' app account asked for
+  let fc = null;
+  for (const node of FARCASTER_NODES) {
+    fc = await getJson(`${node}/v1/onChainEventsByFid?fid=${fid}&event_type=EVENT_TYPE_SIGNER`);
+    if (fc) {
+      const mine = new Set();
+      for (const e of fc.events ?? []) {
+        const b = e?.signerEventBody;
+        if (!b?.metadata || typeof b.key !== 'string') continue;
+        const bytes = Uint8Array.from(atob(b.metadata), (c) => c.charCodeAt(0));
+        if (bytes.slice(32, 64).reduce((n, x) => n * 256n + BigInt(x), 0n) === APP_FID) mine.add(b.key.toLowerCase());
+      }
+      if (mine.size) for (const c of await recentCasts(node, fid, since)) if (mine.has(c.signer)) { latest = Math.max(latest, c.ts); break; }
+      break;
+    }
+  }
+  // Hypersnap: TabbyCats' offchain keys, checked one distinct key at a time (an account uses few)
+  const seen = new Map();
+  for (const c of await recentCasts(HYPERSNAP_NODE, fid, since)) {
+    if (c.ts <= latest) break;
+    if (!seen.has(c.signer)) seen.set(c.signer, await keyExists(fid, c.signer));
+    if (seen.get(c.signer)) { latest = c.ts; break; }
+  }
+  return latest ? new Date(latest).toISOString().slice(0, 10) : null;
+}
+
+// One cron tick: check the next account in turn
+export async function sweepBadges(env, at = Date.now()) {
+  const fids = await signedInFids(env);
+  if (!fids.length) return null;
+  const fid = fids[Math.floor(at / 120000) % fids.length];
+  const day = await latestTabbyCast(fid);
+  const had = await env.FEEDS.get(`cast:${fid}`);
+  if (day && (!had || day > had)) {
+    await env.FEEDS.put(`cast:${fid}`, day, { metadata: { d: day } });
+    await caches.default.delete(CACHE);
+  }
+  return { fid, day, had };
+}
