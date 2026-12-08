@@ -183,14 +183,17 @@ export const plainTitle = (s: string) =>
 // heading that only repeats the title are left out
 export function excerpt(body: string, title: string, max = 400) {
   const out: string[] = [];
+  const heads: boolean[] = [];
   let n = 0;
   for (const raw of body.split('\n')) {
     if (/^\s*(?:-{3,}|\*{3,}|_{3,})\s*$/.test(raw) || /^\s*```/.test(raw) || /^\s*\|/.test(raw)) continue;
     const l = plainTitle(raw.replace(/^\s*(?:[-*+]|\d{1,4}[.)]|>)\s+/, '').replace(/\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)/g, '$1').replace(/\[\$\d{1,2}\]/g, '').replace(/\\$/, ''));
     if (!l || (!out.length && l === title)) continue;
     out.push(l);
+    heads.push(/^\s*#{1,6}\s/.test(raw));
     n += l.length;
     if (n >= max) break;
   }
-  return out.join(' ');
+  // A heading and the text after it read as separate pieces: "The Basics · Title and cover image…"
+  return out.reduce((acc, l, i) => (i ? acc + (heads[i] || heads[i - 1] ? ' · ' : ' ') + l : l), '');
 }
