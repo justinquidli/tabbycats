@@ -16,8 +16,21 @@ function withMentions(c) {
   return out + dec.decode(bytes.slice(from));
 }
 
+// A picture link with no file extension (an IPFS upload, say): ask the server what it is
+async function servedAsImage(urls) {
+  for (const u of urls) {
+    try {
+      const r = await fetch(u, { method: 'HEAD', redirect: 'follow', signal: AbortSignal.timeout(2000) });
+      if (r.ok && /^image\/(png|jpeg|gif|webp)/i.test(r.headers.get('content-type') ?? '')) return u;
+    } catch {
+      /* not a picture we can vouch for */
+    }
+  }
+  return undefined;
+}
+
 export async function castPreview(hash) {
-  const req = new Request(`https://casts.tabbycats.party/v2/${hash}`);
+  const req = new Request(`https://casts.tabbycats.party/v3/${hash}`);
   const hit = await caches.default.match(req);
   if (hit) return hit.json();
   let info = null;
@@ -27,7 +40,8 @@ export async function castPreview(hash) {
       const c = (await r.json())?.cast;
       if (c) {
         const a = c.author ?? {};
-        const image = (c.embeds ?? []).map((e) => e?.url).find((u) => typeof u === 'string' && /^https:\/\//.test(u) && (/\.(png|jpe?g|gif|webp)(\?|#|$)/i.test(u) || u.includes('imagedelivery.net')));
+        const urls = (c.embeds ?? []).map((e) => e?.url).filter((u) => typeof u === 'string' && /^https:\/\//.test(u));
+        const image = urls.find((u) => /\.(png|jpe?g|gif|webp)(\?|#|$)/i.test(u) || u.includes('imagedelivery.net')) ?? (await servedAsImage(urls.slice(0, 2)));
         info = {
           name: String(a.display_name || a.username || 'Someone').slice(0, 60),
           username: typeof a.username === 'string' && !a.username.startsWith('fid:') ? a.username.slice(0, 40) : '',
