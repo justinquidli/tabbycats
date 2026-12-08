@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Approve TabbyCats in Farcaster</title>
+<link rel="icon" href="/favicon.png">
+<style>
+  html, body { margin: 0; min-height: 100%; background: #ffc000; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: #2b1700; }
+  main { max-width: 420px; margin: 0 auto; padding: 48px 24px; text-align: center; }
+  .card { background: #fff8ea; border-radius: 24px; box-shadow: 0 6px 0 #cc5500; padding: 32px 24px; }
+  img { width: 88px; height: 88px; border-radius: 50%; border: 4px solid #cc5500; background: #ffe5b4; }
+  h1 { font-size: 22px; margin: 16px 0 8px; }
+  p { font-size: 15px; line-height: 1.5; color: #6b3500; margin: 8px 0 0; }
+  a.btn { display: block; margin: 24px 0 8px; padding: 16px; border-radius: 14px; background: #cc5500; color: #fff; font-size: 18px; font-weight: 700; text-decoration: none; }
+  a.btn:active { transform: translateY(1px); }
+  .hint { font-size: 13px; color: #8b4000; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <div class="card">
+    <img src="/pfp.png" alt="">
+    <h1 id="title">Approve TabbyCats in Farcaster</h1>
+    <div id="ok" hidden>
+      <p id="lead">Finish signing in on your computer: approve TabbyCats in the Farcaster app.</p>
+      <a class="btn" id="open" href="#">Open Farcaster</a>
+      <p class="hint" id="hint">TabbyCats gets a key that can cast as you. It can't move your account or funds.</p>
+    </div>
+    <div id="bad" hidden>
+      <p id="expired">This sign-in link is incomplete or has expired. On your computer, open the sign-in again and scan the new code.</p>
+    </div>
+  </div>
+</main>
+<script src="/approve.js"></script>
+</body>
+</html>

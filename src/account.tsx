@@ -209,7 +209,11 @@ export function FarcasterSignIn({ note, onClose, onDone }: { note?: string; onCl
         if (!res.ok) throw new Error(t("Couldn't reach Farcaster. Give it a moment and try again."));
         const { token, deeplinkUrl } = await res.json();
         const QR = (await import('qrcode')).default; // only when a sign-in QR is shown
-        const qr = await QR.toDataURL(deeplinkUrl, { margin: 1, width: 240, color: { dark: '#2b1700', light: '#fff8ea' } });
+        // The QR opens a TabbyCats page that hands off to the app: some Android scanners (Samsung's,
+        // Chrome's) won't open a farcaster:// link themselves. The token goes after the #, never to a server.
+        const prefix = 'farcaster://signed-key-request?token=';
+        const scan = deeplinkUrl.startsWith(prefix) ? `https://tabbycats.party/approve#${deeplinkUrl.slice(prefix.length)}` : deeplinkUrl;
+        const qr = await QR.toDataURL(scan, { margin: 1, width: 240, color: { dark: '#2b1700', light: '#fff8ea' } });
         if (!live) return;
         setStep({ kind: 'waiting', qr, link: deeplinkUrl });
         track('fc_qr');
