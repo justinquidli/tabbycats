@@ -24,6 +24,7 @@ const APP_FID = 3359500; // @tabbycats
 // Paths only a scanner asks for: a hidden file or folder (except /.well-known/) or a server/backup file type
 const PROBE = /\/\.(?!well-known\/)|\.(php\d?|asp|aspx|jsp|cgi|sql|bak|env|ya?ml|tfstate|map|gz|tgz|zip|rar|7z|ini|cfg|conf|log|old|orig|swp|DS_Store)$/i;
 const FARCASTER_NODE = 'https://snap.farcaster.xyz:3381';
+const FARCASTER_FALLBACKS = ['https://crackle.farcaster.xyz:3381', 'https://rho.farcaster.xyz:3381'];
 const SIGNED_KEY_REQUEST = {
   domain: {
     name: 'Farcaster SignedKeyRequestValidator',
@@ -94,11 +95,17 @@ async function hypersnapRequest(request, env) {
 async function submit(request) {
   const body = await request.arrayBuffer();
   if (!body.byteLength || body.byteLength > 4096) return json({ error: 'Bad message' }, 400);
-  const res = await fetch(`${FARCASTER_NODE}/v1/submitMessage`, {
-    method: 'POST',
-    headers: { 'content-type': 'application/octet-stream' },
-    body,
-  });
+  // snap first; if it can't be reached or errors on its side, crackle, then rho (any node passes it on)
+  let res;
+  for (const node of [FARCASTER_NODE, ...FARCASTER_FALLBACKS]) {
+    try {
+      res = await fetch(`${node}/v1/submitMessage`, { method: 'POST', headers: { 'content-type': 'application/octet-stream' }, body, signal: AbortSignal.timeout(10000) });
+      if (res.status < 500) break;
+    } catch {
+      res = undefined;
+    }
+  }
+  if (!res) return json({ error: "Couldn't reach Farcaster's nodes" }, 502);
   return new Response(await res.text(), {
     status: res.status,
     headers: { 'content-type': 'application/json', 'strict-transport-security': HSTS },
@@ -114,7 +121,7 @@ const CSP = [
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' https: data: blob:",
   "media-src 'self' https: blob:",
-  "connect-src 'self' https://api.dexscreener.com https://snap.farcaster.xyz:3381 https://haatz.quilibrium.com https://hypersnap.rainonmeproductions.com https://hypersnap.imgnai.com https://blossom.primal.net https://nostr.download https://blossom.band https://stream.farcaster.xyz https://stream.warpcast.com https://*.cloudflarestream.com https://api.farcaster.xyz wss://relay.walletconnect.org wss://relay.walletconnect.com https://rpc.walletconnect.org https://verify.walletconnect.org https://verify.walletconnect.com https://pulse.walletconnect.org",
+  "connect-src 'self' https://api.dexscreener.com https://snap.farcaster.xyz:3381 https://crackle.farcaster.xyz:3381 https://rho.farcaster.xyz:3381 https://haatz.quilibrium.com https://hypersnap.rainonmeproductions.com https://hypersnap.imgnai.com https://blossom.primal.net https://nostr.download https://blossom.band https://stream.farcaster.xyz https://stream.warpcast.com https://*.cloudflarestream.com https://api.farcaster.xyz wss://relay.walletconnect.org wss://relay.walletconnect.com https://rpc.walletconnect.org https://verify.walletconnect.org https://verify.walletconnect.com https://pulse.walletconnect.org",
   "frame-src 'self' https://www.youtube-nocookie.com https://verify.walletconnect.org https://verify.walletconnect.com",
   "font-src 'self'",
   "object-src 'none'",

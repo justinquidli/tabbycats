@@ -57,6 +57,43 @@ const hypersnapReady: Promise<void> = (async () => {
 /** Resolves once the Hypersnap node in use has been checked (and swapped if it was down). */
 export const hypersnapNodeReady = () => hypersnapReady;
 
+// Farcaster's public nodes. A node can answer every request yet fall behind on one shard (snap did
+// on 8 Dec 2026: ~5 hours stuck on shard 2 while crackle kept going), and then half the network's new
+// casts quietly go missing. So compare their block heights: stay on snap unless it's more than about a
+// minute behind the best of them, else read from whichever is furthest along. Rechecked every 5 min.
+export const FARCASTER_NODES = ['https://snap.farcaster.xyz:3381', 'https://crackle.farcaster.xyz:3381', 'https://rho.farcaster.xyz:3381'];
+const BEHIND = 60; // blocks (about a minute)
+async function pickFarcasterNode() {
+  const heights = await Promise.all(
+    FARCASTER_NODES.map(async (url) => {
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 3000);
+      try {
+        const d = await (await fetch(`${url}/v1/info`, { signal: ctrl.signal })).json();
+        const m = new Map<number, number>();
+        for (const s of d?.shardInfos ?? []) if (Number.isFinite(Number(s?.shardId)) && Number.isFinite(Number(s?.maxHeight))) m.set(Number(s.shardId), Number(s.maxHeight));
+        return m.size ? m : null;
+      } catch {
+        return null;
+      } finally {
+        clearTimeout(timer);
+      }
+    }),
+  );
+  const best = new Map<number, number>();
+  for (const h of heights) for (const [s, n] of h ?? []) best.set(s, Math.max(best.get(s) ?? 0, n));
+  // How far each node trails the best on its worst shard (a shard it doesn't report counts as far behind)
+  const lag = heights.map((h) => (h ? Math.max(0, ...[...best].map(([s, n]) => n - (h.get(s) ?? 0))) : Infinity));
+  const current = FARCASTER_NODES.indexOf(NETWORKS.farcaster.node);
+  if (lag[0] <= BEHIND) NETWORKS.farcaster.node = FARCASTER_NODES[0];
+  else if (lag[current] > BEHIND) {
+    const i = lag.indexOf(Math.min(...lag));
+    if (Number.isFinite(lag[i])) NETWORKS.farcaster.node = FARCASTER_NODES[i];
+  }
+}
+const farcasterReady: Promise<void> = pickFarcasterNode();
+if (typeof window !== 'undefined') setInterval(() => document.visibilityState === 'visible' && pickFarcasterNode(), 5 * 60_000);
+
 const FC_EPOCH = 1609459200; // Farcaster timestamps count seconds from 2021-01-01
 
 export interface CastId {
@@ -95,7 +132,7 @@ const idsAsNumbers = (key: string, value: unknown) =>
   ID_KEYS.has(key) ? asId(value) : key === 'mentions' && Array.isArray(value) ? value.map(asId) : value;
 
 async function get<T>(network: Network, path: string): Promise<T> {
-  if (network === 'hypersnap') await hypersnapReady;
+  await (network === 'hypersnap' ? hypersnapReady : farcasterReady);
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), 15000);
   try {
