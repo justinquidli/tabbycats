@@ -116,7 +116,14 @@ function useHistory(source: Source, fids?: number[]) {
     let live = true;
     const target = pickAccounts(fids, MAX_HISTORY_FIDS); // recent posters first, then a random mix
     const pageSize = target.length === 1 ? 100 : target.length <= 20 ? 25 : target.length <= 100 ? 10 : 5; // one person (a profile): enough to fill it with their own casts
-    const jobs = target.map((fid) => ({ network: (fid >= FIRST_NATIVE_FID ? 'hypersnap' : 'farcaster') as Network, fid }));
+    // Older accounts can have casts on Hypersnap that never reached Farcaster (a Hypersnap-only app, or a
+    // Farcaster outage), so they're asked of both: Farcaster first (the shared queue keeps that order, so
+    // tabs fill as fast as before), then Hypersnap fills in what only it has.
+    const older = target.filter((fid) => fid < FIRST_NATIVE_FID);
+    const jobs: { network: Network; fid: number }[] = [
+      ...(source === 'hypersnap' ? [] : older.map((fid) => ({ network: 'farcaster' as Network, fid }))),
+      ...(source === 'farcaster' ? [] : target.map((fid) => ({ network: 'hypersnap' as Network, fid }))),
+    ];
     const found: Record<Network, Cast[]> = { farcaster: [], hypersnap: [] };
     const publish = () =>
       setCasts(mergeByHash([
