@@ -178,8 +178,10 @@ export async function sweepBadges(env, at = Date.now()) {
   const fids = await signedInFids(env);
   if (!fids.length) return null;
   const fid = fids[Math.floor(at / 120000) % fids.length];
-  const day = await latestTabbyCast(fid);
   const had = await env.FEEDS.get(`cast:${fid}`);
+  // Already recorded today: nothing newer to find, so no node reads
+  if (had === new Date(at).toISOString().slice(0, 10)) return { fid, had, skipped: true };
+  const day = await latestTabbyCast(fid);
   if (day && (!had || day > had)) {
     await env.FEEDS.put(`cast:${fid}`, day, { metadata: { d: day } });
     await caches.default.delete(CACHE);
