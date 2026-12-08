@@ -27,8 +27,11 @@ async function keys(env, prefix, keep = () => true) {
 
 // GET /api/badges: every badged account number (cached 2 hours per Cloudflare data center: KV lists add up with visitors' locations)
 export async function badges(env, ctx) {
+  // Kept 2 hours at the edge, but browsers must ask again each time (Cloudflare had stretched their
+  // copy to 4 hours, so a new badge took that long to show): an edge hit costs no KV reads
+  const fresh = (res) => new Response(res.body, { status: res.status, headers: { 'content-type': 'application/json', 'cache-control': 'no-cache' } });
   const hit = await caches.default.match(CACHE);
-  if (hit) return hit;
+  if (hit) return fresh(hit);
   const since = new Date(Date.now() - DAYS * 86400000).toISOString().slice(0, 10);
   const recent = (k) => typeof k.metadata?.d === 'string' && k.metadata.d >= since;
   const [casters, hidden] = await Promise.all([keys(env, 'cast:', recent), keys(env, 'nobadge:')]);
@@ -36,7 +39,7 @@ export async function badges(env, ctx) {
   const fids = casters.filter((f) => !off.has(f)).map(Number).filter((n) => Number.isSafeInteger(n) && n > 0);
   const res = reply({ fids }, 200, 7200);
   ctx.waitUntil(caches.default.put(CACHE, res.clone()));
-  return res;
+  return fresh(res);
 }
 
 export const BADGE_MESSAGE = (fid, show, at) => `TabbyCats: ${show ? 'show' : 'hide'} the TabbyCats badge for account ${fid} (${at})`;
