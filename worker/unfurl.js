@@ -1,4 +1,5 @@
 import { castPreview } from './casts.js';
+import { signedCurator } from './lists.js';
 // Link previews: fetch a page's title, description and image for cards in the feed.
 // Browsers can't read other sites' pages, so the Worker does it, carefully:
 // public http(s) addresses only, a few checked redirects, a capped read, and a day of caching.
@@ -208,7 +209,8 @@ async function ownLink(url, env, channel) {
   if (raw) {
     const f = JSON.parse(raw);
     const count = `${f.m.length} ${f.m.length === 1 ? 'account' : 'accounts'}`;
-    return { ...base, title: `${f.e} ${f.n}`, description: f.d || `A TabbyCats feed, ${count}. Add it to your board in one click, meow!` };
+    const curator = await signedCurator(env, id, f).catch(() => null);
+    return { ...base, site: curator ? `List by @${curator.username} ✓` : 'List on TabbyCats', ...(curator?.pfp ? { image: curator.pfp } : {}), title: `${f.e} ${f.n}`, description: f.d || `A TabbyCats feed, ${count}. Add it to your board in one click, meow!` };
   }
   return { ...base, title: 'TabbyCats', description: 'Curate multiple feeds on Farcaster & Hypersnap as tabs in a single client, meow!' };
 }

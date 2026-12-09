@@ -7,7 +7,7 @@ import { noteFarcasterSignin, noteSignin, signinRace } from './signins.js';
 import { spendWrites } from './budget.js';
 import { catPics } from './catpics.js';
 import { knownStickers, stickerDirectory, stickerPack } from './stickers.js';
-import { alternateLink, claimList, contentHash, importList, listJson, listsBy, listsMine, toSign } from './lists.js';
+import { alternateLink, signedCurator, claimList, contentHash, importList, listJson, listsBy, listsMine, toSign } from './lists.js';
 import { countStickers, stickerMine, stickerUsesPublic, stickerWeek } from './stickeruse.js';
 import { filledWeek, weeklyRewards } from './weekly.js';
 import { latestLinks, topLinks } from './links.js';
@@ -275,6 +275,10 @@ async function feedPage(request, env, id) {
   // The curator's own description if there is one; otherwise who's in it. No creator name: a link's
   // claim of who made it can't be checked, and these previews show up on other platforms.
   const desc = f.d || `A TabbyCats feed on ${SOURCE_TAG[f.src]}, ${count}${who}. Add it to your board in one click, meow!`;
+  // Who curates it, only when their signature proves it (worker/lists.js); their avatar, small
+  const curator = await signedCurator(env, id, f);
+  const site = curator ? `List by @${curator.username} ✓` : 'List on TabbyCats';
+  const picture = curator?.pfp || `https://${CANONICAL}/icon-512.png`;
   const set = (attr) => ({ element: (el) => el.setAttribute('content', attr) });
   const rewritten = new HTMLRewriter()
     .on('title', { element: (el) => el.setInnerContent(`${title} · TabbyCats`) })
@@ -284,12 +288,13 @@ async function feedPage(request, env, id) {
     .on('meta[name="twitter:description"]', set(desc))
     .on('meta[name="description"]', set(desc))
     .on('meta[property="og:url"]', set(`https://${CANONICAL}/f/${id}`))
-    // The app icon, small beside the text: the big banner says nothing about this list
-    .on('meta[property="og:image"]', set(`https://${CANONICAL}/icon-512.png`))
-    .on('meta[name="twitter:image"]', set(`https://${CANONICAL}/icon-512.png`))
-    .on('meta[property="og:image:width"]', set('512'))
-    .on('meta[property="og:image:height"]', set('512'))
-    .on('meta[property="og:image:alt"]', set('TabbyCats'))
+    .on('meta[property="og:site_name"]', set(site))
+    // Small beside the text: the curator's avatar, or the app icon (the big banner says nothing about this list)
+    .on('meta[property="og:image"]', set(picture))
+    .on('meta[name="twitter:image"]', set(picture))
+    .on('meta[property="og:image:width"]', { element: (el) => el.remove() })
+    .on('meta[property="og:image:height"]', { element: (el) => el.remove() })
+    .on('meta[property="og:image:alt"]', set(curator ? `@${curator.username}'s profile picture` : 'TabbyCats'))
     .on('meta[name="twitter:card"]', set('summary'))
     .on('head', { element: (el) => el.append(alternateLink(id), { html: true }) }) // where any app finds the list itself
     .transform(page);

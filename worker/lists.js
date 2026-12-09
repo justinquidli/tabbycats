@@ -311,3 +311,26 @@ export async function listsMine(env, raw) {
   const lists = [...byId.values()].map((l) => ({ name: l.name, emoji: l.emoji ?? '📋', description: l.description ?? '', network: l.network, size: l.accounts?.length || l.words?.length || 0, words: !l.accounts?.length, url: l.url, app: l.app, id: l.id ?? null }));
   return new Response(JSON.stringify({ lists }), { headers });
 }
+
+/** For link previews: the list's curator, only when their signature still matches the list (so the name
+ *  can't be claimed by whoever made the link). Name and picture come from the node by fid, cached a day. */
+export async function signedCurator(env, id, f) {
+  if (!Array.isArray(f?.by)) return null;
+  const portable = await toPortable(id, f, await readProof(env, id));
+  if (!portable.verified) return null;
+  const fid = portable.proof.fid;
+  const req = new Request(`https://curators.tabbycats.party/v1/${fid}`);
+  const hit = await caches.default.match(req);
+  if (hit) return hit.json();
+  let who = null;
+  try {
+    const r = await fetch(`https://haatz.quilibrium.com/v2/farcaster/user/bulk?fids=${fid}`, { signal: AbortSignal.timeout(4000) });
+    const u = r.ok ? (await r.json())?.users?.[0] : null;
+    if (u?.fid === fid && typeof u.username === 'string' && !u.username.startsWith('fid:'))
+      who = { fid, username: u.username.slice(0, 40), pfp: typeof u.pfp_url === 'string' && /^https:\/\//.test(u.pfp_url) ? u.pfp_url.slice(0, 500) : '' };
+  } catch {
+    /* no name: the preview just says it's a list */
+  }
+  await caches.default.put(req, new Response(JSON.stringify(who), { headers: { 'cache-control': `public, max-age=${who ? 86400 : 600}` } }));
+  return who;
+}
