@@ -7,6 +7,7 @@ import { publicUrl } from './unfurl.js';
 import { ed25519 } from '@noble/curves/ed25519.js';
 import { keyActive } from './tips.js';
 import { spendWrites } from './budget.js';
+import { nodeFetch } from './nodes.js';
 
 const TYPE = 'application/caster-list+json';
 const MAX_BYTES = 256 * 1024;
@@ -324,7 +325,7 @@ export async function signedCurator(env, id, f) {
   if (hit) return hit.json();
   let who = null;
   try {
-    const r = await fetch(`https://haatz.quilibrium.com/v2/farcaster/user/bulk?fids=${fid}`, { signal: AbortSignal.timeout(4000) });
+    const r = await nodeFetch(`https://haatz.quilibrium.com/v2/farcaster/user/bulk?fids=${fid}`, {}, 4000);
     const u = r.ok ? (await r.json())?.users?.[0] : null;
     if (u?.fid === fid && typeof u.username === 'string' && !u.username.startsWith('fid:'))
       who = { fid, username: u.username.slice(0, 40), pfp: typeof u.pfp_url === 'string' && /^https:\/\//.test(u.pfp_url) ? u.pfp_url.slice(0, 500) : '' };

@@ -3,6 +3,7 @@
 // fetch arbitrary pack links itself, so the Worker does, carefully: public https only, a capped
 // read, the documented limits, and only the fields the picker needs. Cached ten minutes.
 import { publicUrl } from './unfurl.js';
+import { nodeFetch } from './nodes.js';
 
 const DIRECTORY = 'https://vibeshift.onchain.cooking/api/vibeshift/sticker-packs';
 const MAX_BYTES = 128 * 1024;
@@ -96,7 +97,7 @@ export const quilcastPackUrl = (url) => {
 
 async function usernameOf(fid) {
   try {
-    const r = await fetch(`https://snap.farcaster.xyz:3381/v1/userDataByFid?fid=${fid}&user_data_type=6`, { signal: AbortSignal.timeout(5000) });
+    const r = await nodeFetch(`https://snap.farcaster.xyz:3381/v1/userDataByFid?fid=${fid}&user_data_type=6`, {}, 5000);
     const d = await r.json();
     const msgs = d.messages ?? (d.data ? [d] : []);
     return msgs.map((m) => m.data?.userDataBody).find((b) => b?.type === 'USER_DATA_TYPE_USERNAME')?.value ?? null;

@@ -9,6 +9,7 @@
 //    key, so a rerun or retry never pays twice. At most MAX accounts a week, most active first.
 import { appOfKey, TABBYCATS_APP } from './via.js';
 import { registeredWallet } from './tips.js';
+import { nodeFetch } from './nodes.js';
 
 const CONNECT = 'https://api.connect.quid.li';
 const FARCASTER = 'https://snap.farcaster.xyz:3381';
@@ -33,7 +34,7 @@ export function lastWeekMonday(now = Date.now()) {
   return iso(today - back * DAY);
 }
 
-const getJson = (url) => fetch(url, { signal: AbortSignal.timeout(10000) }).then((r) => (r.ok ? r.json() : null), () => null);
+const getJson = (url) => nodeFetch(url, {}, 10000).then((r) => (r.ok ? r.json() : null), () => null);
 
 // Every cast, like and recast an account made in [from, to), with the key that signed it
 async function messages(fid, from, to) {

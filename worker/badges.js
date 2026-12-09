@@ -9,6 +9,7 @@ import { ed25519 } from '@noble/curves/ed25519.js';
 import { keyActive } from './tips.js';
 import { spendWrites } from './budget.js';
 import { keyExists, tabbycatsKey } from './signins.js';
+import { nodeFetch } from './nodes.js';
 
 const CACHE = new Request('https://badges.tabbycats.party/v4'); // v4: cast in the last 14 days
 const reply = (data, status = 200, maxAge = 0) =>
@@ -90,7 +91,7 @@ export async function noteCast(request, env) {
   for (const wait of [0, 2000, 5000]) {
     if (wait) await new Promise((r) => setTimeout(r, wait));
     for (const node of network === 'hypersnap' ? [HYPERSNAP_NODE] : FARCASTER_NODES) {
-      m = await fetch(`${node}/v1/castById?fid=${fid}&hash=${hash}`, { signal: AbortSignal.timeout(4000) }).then((r) => (r.ok ? r.json() : null), () => null);
+      m = await nodeFetch(`${node}/v1/castById?fid=${fid}&hash=${hash}`, {}, 4000).then((r) => (r.ok ? r.json() : null), () => null);
       if (m) break;
     }
     if (m) break;
@@ -123,7 +124,7 @@ async function signedInFids(env) {
   return fids;
 }
 
-const getJson = (url) => fetch(url, { signal: AbortSignal.timeout(8000) }).then((r) => (r.ok ? r.json() : null), () => null);
+const getJson = (url) => nodeFetch(url, {}, 8000).then((r) => (r.ok ? r.json() : null), () => null);
 
 // Casts from the last 14 days, newest first (a few pages at most)
 async function recentCasts(base, fid, since) {

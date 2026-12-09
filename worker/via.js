@@ -1,3 +1,4 @@
+import { nodeFetch } from './nodes.js';
 // "via Terminus": which app a cast was posted from. Every cast is signed by a key, and every key was added
 // by an app (its "request fid"): Farcaster's onchain keys carry it in their metadata, Hypersnap's
 // offchain keys say it directly. Looked up once per key and kept in Cloudflare's cache for everyone
@@ -40,7 +41,7 @@ async function cached(path, maxAge, make) {
 
 // Any failure (a slow node timing out mid-answer, a body that isn't JSON) is just "no answer"
 const getJson = (url) =>
-  fetch(url, { signal: AbortSignal.timeout(5000) })
+  nodeFetch(url, {}, 5000)
     .then((r) => (r.ok ? r.json() : null))
     .catch(() => null);
 

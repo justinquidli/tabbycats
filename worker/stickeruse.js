@@ -12,6 +12,7 @@
 // KV: one record per day (stk:day:<date>) plus the pack register (stk:packs), each written only
 // when something changed: a few dozen writes a day at most.
 import { recentCasts } from './cats.js';
+import { nodeFetch } from './nodes.js';
 
 const FARCASTER = 'https://snap.farcaster.xyz:3381';
 const HYPERSNAP = 'https://haatz.quilibrium.com';
@@ -71,7 +72,7 @@ const self = (env, path) =>
 
 async function fidOfName(name) {
   try {
-    const r = await fetch(`${FARCASTER}/v1/userNameProofByName?name=${encodeURIComponent(name)}`, { signal: AbortSignal.timeout(5000) });
+    const r = await nodeFetch(`${FARCASTER}/v1/userNameProofByName?name=${encodeURIComponent(name)}`, {}, 5000);
     const fid = Number((await r.json())?.fid);
     return Number.isSafeInteger(fid) && fid > 0 ? fid : null;
   } catch {

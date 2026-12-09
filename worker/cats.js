@@ -6,6 +6,7 @@
 //    (instead of each visitor searching for themselves).
 // GET /api/cats returns both as cast ids, newest first; the app loads the casts and re-checks them.
 import { isCatPhoto } from './catpics.js';
+import { nodeFetch } from './nodes.js';
 
 const FARCASTER = 'https://snap.farcaster.xyz:3381';
 const HYPERSNAP = 'https://haatz.quilibrium.com';
@@ -29,7 +30,7 @@ const json = (body, maxAge) =>
   new Response(JSON.stringify(body), { headers: { 'content-type': 'application/json', 'cache-control': `public, max-age=${maxAge}` } });
 
 async function getJson(url) {
-  const r = await fetch(url, { signal: AbortSignal.timeout(8000) });
+  const r = await nodeFetch(url, {}, 8000);
   if (!r.ok) throw new Error(`${r.status}`);
   return r.json();
 }

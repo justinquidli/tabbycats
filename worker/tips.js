@@ -4,6 +4,7 @@
 // The key is never stored or logged. Only daily totals are kept, to see whether tipping gets used.
 import { ed25519 } from '@noble/curves/ed25519.js';
 import { spendWrites } from './budget.js';
+import { nodeFetch } from './nodes.js';
 
 const CONNECT = 'https://api.connect.quid.li';
 const BASE = 8453;
@@ -452,7 +453,7 @@ export async function keyActive(fid, signer) {
       let state = null;
       let token = '';
       for (let page = 0; page < 5; page++) {
-        const r = await fetch(`https://snap.farcaster.xyz:3381/v1/onChainSignersByFid?fid=${fid}${token ? `&pageToken=${encodeURIComponent(token)}` : ''}`, { signal: AbortSignal.timeout(6000) });
+        const r = await nodeFetch(`https://snap.farcaster.xyz:3381/v1/onChainSignersByFid?fid=${fid}${token ? `&pageToken=${encodeURIComponent(token)}` : ''}`, {}, 6000);
         if (!r.ok) return false;
         const d = await r.json();
         for (const e of d?.events ?? []) {

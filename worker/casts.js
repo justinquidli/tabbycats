@@ -1,3 +1,4 @@
+import { nodeFetch } from './nodes.js';
 // A cast's preview (who, what they said, its first picture), looked up by hash on the Hypersnap
 // node (casts from both networks are there) and cached an hour. Used for /c/<hash> link previews
 // and for link cards of those links.
@@ -50,7 +51,7 @@ export async function castPreview(hash) {
   if (hit) return hit.json();
   let info = null;
   try {
-    const r = await fetch(`https://haatz.quilibrium.com/v2/farcaster/cast?identifier=0x${hash}&type=hash`, { signal: AbortSignal.timeout(5000) });
+    const r = await nodeFetch(`https://haatz.quilibrium.com/v2/farcaster/cast?identifier=0x${hash}&type=hash`, {}, 5000);
     if (r.ok) {
       const c = (await r.json())?.cast;
       if (c) {

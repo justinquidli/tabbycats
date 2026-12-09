@@ -1,3 +1,4 @@
+import { nodeFetch } from './nodes.js';
 // The Linkcast feed comes from Linkcast (linkcast.xyz), a client for discovering links shared on
 // Farcaster:
 //  - Top: its Top 24h API (api/v1/top/24h, which Linkcast pointed us to), the last 24 hours' most
@@ -31,7 +32,7 @@ const tag = (item, name) => item.match(new RegExp(`<${name}[^>]*>([\\s\\S]*?)</$
 // Hash → { fid, hash, ts } from the Hypersnap node; null if it can't be found
 async function castRef(hash) {
   try {
-    const r = await fetch(`${NODE}/v2/farcaster/cast?identifier=0x${hash}&type=hash`, { signal: AbortSignal.timeout(6000) });
+    const r = await nodeFetch(`${NODE}/v2/farcaster/cast?identifier=0x${hash}&type=hash`, {}, 6000);
     if (!r.ok) return null;
     const d = await r.json();
     const c = d.cast ?? d;
