@@ -1321,7 +1321,7 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
               <p>
                 {withName(t("🔒 Synced with {name}'s list, so it updates whenever they edit it."), col.by ? <CuratorName by={col.by} /> : t('the curator'))}
               </p>
-              {unsigned && <p className="hint">{withName(t("There's a newer version of this list that {name} hasn't signed, so you're seeing the last one they did."), col.by ? <CuratorName by={col.by} /> : t('the curator'))}</p>}
+              {unsigned && <p className="hint">{withName(t("Showing {name}'s last signed version. The newest one isn't signed."), col.by ? <CuratorName by={col.by} /> : t('the curator'))}</p>}
               <button className="btn-quiet" onClick={() => confirm(t(`Fork "{name}"? It becomes your own list to edit, and stops following the curator's changes.`, { name: col.name })) && onChange({ live: undefined, remote: undefined, from: undefined, shareMode: 'live' })}>
                 {t('🍴 Fork it to edit')}
               </button>
