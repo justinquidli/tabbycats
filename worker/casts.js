@@ -29,8 +29,23 @@ async function servedAsImage(urls) {
   return undefined;
 }
 
+// A cast's text as it reads, for link previews: markdown marks, [label](url) links and [$n] embed slots
+// (Farcaster Articles and some apps write these) become plain words
+const plainText = (s) =>
+  s
+    .replace(/^\s*#{1,6}\s+/gm, '')
+    .replace(/^\s*(?:-{3,}|\*{3,}|_{3,})\s*$/gm, '')
+    .replace(/^\s*```.*$/gm, '')
+    .replace(/!?\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)/g, '$1')
+    .replace(/\[\$\d{1,2}\]/g, '')
+    .replace(/\*\*|__|~~|`/g, '')
+    .replace(/(^|\s)\*(\S[^*\n]*?\S|\S)\*(?=\s|[.,!?;:]|$)/g, '$1$2')
+    .replace(/\\$/gm, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+
 export async function castPreview(hash) {
-  const req = new Request(`https://casts.tabbycats.party/v3/${hash}`);
+  const req = new Request(`https://casts.tabbycats.party/v4/${hash}`);
   const hit = await caches.default.match(req);
   if (hit) return hit.json();
   let info = null;
@@ -45,8 +60,9 @@ export async function castPreview(hash) {
         info = {
           name: String(a.display_name || a.username || 'Someone').slice(0, 60),
           username: typeof a.username === 'string' && !a.username.startsWith('fid:') ? a.username.slice(0, 40) : '',
-          text: withMentions(c).replace(/\s+/g, ' ').trim().slice(0, 240),
+          text: plainText(withMentions(c)).slice(0, 240),
           image: image ? image.split('#')[0] : '',
+          pfp: typeof a.pfp_url === 'string' && /^https:\/\//.test(a.pfp_url) ? a.pfp_url.slice(0, 500) : '',
         };
       }
     }

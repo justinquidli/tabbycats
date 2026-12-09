@@ -308,7 +308,10 @@ async function castPage(request, env, hash) {
     .on('meta[name="twitter:description"]', set(desc))
     .on('meta[name="description"]', set(desc))
     .on('meta[property="og:url"]', set(`https://${CANONICAL}/c/${hash}`));
-  if (c.image) rewriter = rewriter.on('meta[property="og:image"]', set(c.image)).on('meta[name="twitter:image"]', set(c.image)).on('meta[property="og:image:width"]', { element: (el) => el.remove() }).on('meta[property="og:image:height"]', { element: (el) => el.remove() });
+  // The cast's picture, big; with none, the author's avatar as a small thumbnail beside the text
+  const image = c.image || c.pfp;
+  if (image) rewriter = rewriter.on('meta[property="og:image"]', set(image)).on('meta[name="twitter:image"]', set(image)).on('meta[property="og:image:width"]', { element: (el) => el.remove() }).on('meta[property="og:image:height"]', { element: (el) => el.remove() }).on('meta[property="og:image:alt"]', set(c.image ? 'A picture from the cast' : `${c.name}'s profile picture`));
+  if (!c.image && c.pfp) rewriter = rewriter.on('meta[name="twitter:card"]', set('summary'));
   return withSecurityHeaders(rewriter.transform(page));
 }
 
