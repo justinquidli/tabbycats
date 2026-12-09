@@ -334,3 +334,24 @@ export async function signedCurator(env, id, f) {
   await caches.default.put(req, new Response(JSON.stringify(who), { headers: { 'cache-control': `public, max-age=${who ? 86400 : 600}` } }));
   return who;
 }
+
+/** A list's emoji as a picture for other apps' link previews (they need an image file): Twemoji's, when it
+ *  has one for this emoji (checked once, cached a week). Twemoji names drop U+FE0F unless it's a ZWJ sequence. */
+export async function emojiPicture(e) {
+  const cps = [...String(e ?? '')].map((ch) => ch.codePointAt(0).toString(16));
+  if (!cps.length || cps.length > 8) return '';
+  const name = (cps.includes('200d') ? cps : cps.filter((c) => c !== 'fe0f')).join('-');
+  if (!/^[0-9a-f-]+$/.test(name)) return '';
+  const url = `https://cdn.jsdelivr.net/gh/jdecked/twemoji@15.1.0/assets/72x72/${name}.png`;
+  const req = new Request(`https://emoji.tabbycats.party/v1/${name}`);
+  const hit = await caches.default.match(req);
+  if (hit) return hit.text();
+  let ok = false;
+  try {
+    ok = (await fetch(url, { method: 'HEAD', signal: AbortSignal.timeout(3000) })).ok;
+  } catch {
+    /* the app icon instead */
+  }
+  await caches.default.put(req, new Response(ok ? url : '', { headers: { 'cache-control': `public, max-age=${ok ? 604800 : 3600}` } }));
+  return ok ? url : '';
+}

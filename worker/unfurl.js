@@ -210,7 +210,7 @@ async function ownLink(url, env, channel) {
     const f = JSON.parse(raw);
     const count = `${f.m.length} ${f.m.length === 1 ? 'account' : 'accounts'}`;
     const curator = await signedCurator(env, id, f).catch(() => null);
-    return { ...base, site: curator ? `List by @${curator.username} ✓` : 'List on TabbyCats', ...(curator?.pfp ? { image: curator.pfp } : {}), title: `${f.e} ${f.n}`, description: f.d || `A TabbyCats feed, ${count}. Add it to your board in one click, meow!` };
+    return { ...base, site: curator ? `List by @${curator.username} ✓` : 'List on TabbyCats', ...(f.e ? { emoji: f.e } : {}), title: f.e ? f.n : `${f.e} ${f.n}`, description: f.d || `A TabbyCats feed, ${count}. Add it to your board in one click, meow!` };
   }
   return { ...base, title: 'TabbyCats', description: 'Curate multiple feeds on Farcaster & Hypersnap as tabs in a single client, meow!' };
 }

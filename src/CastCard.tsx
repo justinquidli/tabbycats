@@ -285,6 +285,7 @@ interface Preview {
   video?: string; // X posts: their video, played here
   ratio?: number;
   small?: boolean; // the picture is an icon or avatar: shown small beside the text
+  emoji?: string; // a TabbyCats list's emoji: shown in place of the picture
   app?: { name: string; url: string }; // a Farcaster mini app (it can be muted)
   x?: { name: string; handle: string; avatar?: string; text: string; photos: string[]; date?: string; likes?: number; reposts?: number; replies?: number };
 }
@@ -542,8 +543,8 @@ export function LinkCard({ url, host }: { url: string; host: string }) {
     );
   }
   return (
-    <a ref={ref} className={preview.small && image ? 'link-card link-card-small' : 'link-card'} href={url} target="_blank" rel="noreferrer noopener">
-      {image && <img src={image} alt="" loading="lazy" referrerPolicy="no-referrer" onError={(e) => (e.currentTarget.style.display = 'none')} />}
+    <a ref={ref} className={preview.small && (image || preview.emoji) ? 'link-card link-card-small' : 'link-card'} href={url} target="_blank" rel="noreferrer noopener">
+      {preview.emoji ? <span className="link-card-emoji" aria-hidden="true">{preview.emoji}</span> : image && <img src={image} alt="" loading="lazy" referrerPolicy="no-referrer" onError={(e) => (e.currentTarget.style.display = 'none')} />}
       <span className="link-card-text">
         <span className="link-card-site">{preview.site || host}</span>
         <b>{preview.title}</b>

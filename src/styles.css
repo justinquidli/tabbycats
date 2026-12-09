@@ -5132,3 +5132,4 @@ body { text-wrap: pretty; }
 .link-card.link-card-small .link-card-text { min-width: 0; flex: 1; }
 .composer-link .link-card.link-card-small img { object-fit: cover; max-height: none; }
 .composer-link .link-card.link-card-small .link-card-text { padding-right: 34px; } /* room for the remove × */
+.link-card-emoji { width: 64px; height: 64px; flex: none; margin: 8px 0 8px 10px; border-radius: 10px; background: var(--peach); display: grid; place-items: center; font-size: 36px; line-height: 1; }
