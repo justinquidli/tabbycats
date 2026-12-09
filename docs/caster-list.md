@@ -1,6 +1,6 @@
 # caster-list: portable lists for Farcaster and Hypersnap
 
-> A shared format for lists of accounts (or words), so a list made in one client works in every other: any app can read, host and add them, and each list can carry its curator's signature so anyone can verify who made it. Implementations: [TabbyCats](https://tabbycats.party) (reference), [Quilcast](https://quilcast.com), [Vibeshift](https://vibeshift.onchain.cooking). This document is the spec; it is public domain (CC0).
+> A shared format for lists of accounts (or words), so a list made in one client works in every other: any app can read, host and add them, and each list can carry its curator's signature so anyone can verify who made it. Implementations: [TabbyCats](https://tabbycats.party) (reference), [Quilcast](https://quilcast.com), [Vibeshift](https://vibeshift.onchain.cooking), [Terminus](https://onterminus.com). This document is the spec; it is public domain (CC0).
 
 **For implementers in a hurry:** to *read* a list, fetch its JSON and take `accounts` (fids). Everything else (sync, verification, hosting your own) is optional and described below.
 
