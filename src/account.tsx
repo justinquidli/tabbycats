@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useRef, useState, useLayoutEffect } from 'react';
 import { noteCasted } from './badges';
 import { countSignin } from './signincount';
-import { locale, t } from './i18n';
+import { t } from './i18n';
 import { type Cast, NETWORKS, type Network, getCast, getProfile, keyActive } from './api';
 import { FIRST_NATIVE_FID } from './sources';
 import { CAST_LIMIT, type SignAs, canChooseSigner, castEmbeds, getSignAs, postCast, setSignAs, targetsFor, writerFor } from './write';
@@ -164,19 +164,19 @@ export function SignInChooser({ accounts, why = '', onPick, onClose }: { account
   return (
     <Modal label={t('Sign in')} onClose={onClose} className="chooser">
       <h2>{(why && CHOOSER_TITLE[why]) || t('Sign in to cast')}</h2>
-      <p className="hint">{t('Pick where your casts go. Each gives TabbyCats its own posting key.')}</p>
+      <p className="hint">{t('Pick how to sign in. Each gives TabbyCats its own posting key.')}</p>
       <div className="choices">
         <button className="choice" disabled={!!accounts.farcaster} onClick={() => onPick('farcaster')}>
           <span className="net net-farcaster">Farcaster</span>
           <b>{accounts.farcaster ? t('Signed in') : t('Approve in Farcaster')}</b>
-          {/* TabbyCats' Farcaster keys are made after the Nov 12 split, so Hypersnap never sees these casts */}
-          <small>{t("Casts to Farcaster only. Hypersnap apps won't see them.")}</small>
+          <small>{t('Cast with your Farcaster account.')}</small>
         </button>
         <button className="choice" disabled={!!accounts.hypersnap} onClick={() => onPick('hypersnap')}>
           <span className="net net-hypersnap">Hypersnap</span>
           <b>{accounts.hypersnap ? t('Signed in') : t('Connect your wallet')}</b>
-          {/* A Hypersnap key also works on Farcaster for accounts from before the split (writerFor in write.ts) */}
-          <small>{t('Casts to Hypersnap, plus Farcaster for accounts from before Nov 12.')}</small>
+          {/* (A Hypersnap key also works on Farcaster for accounts from before the split: writerFor in write.ts.
+              Casts by accounts from before the split reach both networks; accounts made after it stay on their own.) */}
+          <small>{t('Cast with your Hypersnap account.')}</small>
         </button>
       </div>
     </Modal>
@@ -958,28 +958,6 @@ export function Composer({
       ) : (
         <p className="hint">
           {t('Casting to {networks} as @{name}', { networks: NETWORKS[network].label, name: account.username ?? account.fid })}
-          {/* A Farcaster sign-in key doesn't carry over to Hypersnap (keys made after the split), so say so,
-              for accounts that also exist on Hypersnap: the recovery-phrase key reaches both */}
-          {network === 'farcaster' && !accounts.hypersnap && account.fid < 2 ** 32 && (!parent || parentOn.includes('hypersnap')) && (
-            <span className="composer-reach">
-              {locale === 'en' ? (
-                <>
-                  Hypersnap apps like Quilcast won't see this.{' '}
-                  <button className="link" onClick={() => signIn('hypersnap')}>
-                    Sign in with Hypersnap
-                  </button>{' '}
-                  to cast on both.
-                </>
-              ) : (
-                <>
-                  {t("Hypersnap apps like Quilcast won't see this.")} {t('To cast on both:')}{' '}
-                  <button className="link" onClick={() => signIn('hypersnap')}>
-                    {t('Sign in with Hypersnap')}
-                  </button>
-                </>
-              )}
-            </span>
-          )}
         </p>
       )}
     </Modal>
