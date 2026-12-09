@@ -48,7 +48,7 @@ Only `format`, `version`, `name` and `accounts` are needed; ignore anything you 
 
 **Adding one in TabbyCats.** Create a new tab → List from a link → paste any list link: a TabbyCats one, another app's page with the tag, or the `.json` itself. The list stays in step with its link, credits its curator (with a Treat), and "Make it my own" turns it into your own copy.
 
-**Following a list.** Keep the `id` and the highest `revision` you've accepted, and never replace it with a lower one: an old copy served by a mirror (or anyone) still carries a valid signature for its old contents, and the revision is how you tell it's old. Apps that only want the accounts can skip this.
+**Following a list.** Keep the `id` and the highest `revision` you've accepted, and never replace it with a lower one: an old copy served by a mirror (or anyone) still carries a valid signature for its old contents, and the revision is how you tell it's old. A followed list is the curator's view, so a new version should only replace the one you have when the curator's signature checks out for it (see the checks below); until it does, keep the last version they signed and say so. Apps that only want the accounts can skip this.
 
 **An account's lists, in any app.** When you share a list from TabbyCats, your posting key signs its contents to prove it's yours (see below). Synced lists also show on your profile (**Show on my profile**, on unless you turn it off; copies never do), so any app can show your lists when you sign in:
 

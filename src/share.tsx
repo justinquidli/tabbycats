@@ -23,6 +23,7 @@ export interface SharedFeed {
   revision?: number; // the list's revision (goes up with every change)
   from?: string; // the share link's id (so opening the same link again finds the tab you already have)
   view?: View; // the curator's view settings: a starting point, yours to change
+  signedBy?: number; // another app's list: its curator signed this version (checked by our server)
 }
 
 /** A list's view settings, as a tab keeps them */
@@ -219,6 +220,7 @@ export async function fetchListByLink(href: string): Promise<SharedFeed | null> 
     ...(d.curator ? { by: d.curator } : {}),
     ...(Number.isSafeInteger(d.revision) ? { revision: d.revision } : {}),
     view: viewOf(d.hideReplies, d.hideApps, d.languages),
+    ...(d.verified === true && Number.isSafeInteger(d.curator?.fid) ? { signedBy: d.curator.fid } : {}),
     remote: href.trim(),
   };
 }

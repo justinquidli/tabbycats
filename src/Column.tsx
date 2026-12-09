@@ -974,6 +974,7 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
   // as it is now, not as it was when this started)
   const current = useRef(col);
   current.current = col;
+  const [unsigned, setUnsigned] = useState(false); // the curator's latest version didn't carry their signature
   useEffect(() => {
     if (!following) return;
     let alive = true;
@@ -983,6 +984,14 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
       if (!alive || !feed) return;
       // Never step back: an older revision (a stale copy somewhere) doesn't replace a newer one we already have
       if (feed.revision && col.rev && feed.revision < col.rev) return;
+      // Another app's list we follow as its curator signed it: a new version only counts if that curator signed it too
+      // (otherwise anyone serving the list could change what you see); keep the last signed one until then
+      if (col.remote && col.signedBy) {
+        const signed = feed.signedBy === col.signedBy;
+        setUnsigned(!signed);
+        if (!signed) return;
+      }
+      const signedNow = col.remote && !col.signedBy && feed.signedBy ? { signedBy: feed.signedBy } : {};
       const rev = feed.revision ? { rev: feed.revision } : {};
       // The curator's view settings, except any you've changed yourself (those stay yours)
       const view: Partial<Column> = {
@@ -998,7 +1007,7 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
       const looks = { name: feed.name, emoji: feed.emoji, icon: undefined, source: feed.source, ...rev };
       const sameLooks = feed.name === col.name && feed.emoji === col.emoji && !col.icon && feed.source === col.source && (!feed.revision || feed.revision === col.rev);
       if (feed.words) {
-        if (feed.words.join('\n') !== (col.words ?? []).join('\n') || feed.description !== col.description || !sameLooks || !sameView) onChange({ words: feed.words, description: feed.description, ...looks, ...view });
+        if (feed.words.join('\n') !== (col.words ?? []).join('\n') || feed.description !== col.description || !sameLooks || !sameView || 'signedBy' in signedNow) onChange({ words: feed.words, description: feed.description, ...looks, ...view, ...signedNow });
         return;
       }
       const known = new Map((col.members ?? []).map((m) => [m.fid, m]));
@@ -1006,13 +1015,13 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
       const only = feed.only?.length ? feed.only : undefined;
       const sameOnly = (only ?? []).join('\n') === (col.only ?? []).join('\n');
       const unnamed = (col.members ?? []).some((m) => !m.username);
-      if (same && sameOnly && !unnamed && sameLooks && sameView && feed.description === col.description) return;
-      if (same && !unnamed) return void onChange({ only, description: feed.description, ...looks, ...view });
+      if (same && sameOnly && !unnamed && sameLooks && sameView && feed.description === col.description && !('signedBy' in signedNow)) return;
+      if (same && !unnamed) return void onChange({ only, description: feed.description, ...looks, ...view, ...signedNow });
       const members = await Promise.all(
         // (a native Hypersnap account has no username: its display name stands in)
         feed.fids.map(async (fid) => (known.get(fid)?.username ? known.get(fid)! : await getProfile(graphNetwork(source, fid), fid).then((p) => ({ fid, username: p.username ?? p.display }), () => ({ fid })))),
       );
-      if (alive) onChange({ members, only, description: feed.description, ...looks, ...view });
+      if (alive) onChange({ members, only, description: feed.description, ...looks, ...view, ...signedNow });
     };
     pull();
     // Every 2 minutes, and whenever you come back to the page (a curator's change shows up quickly)
@@ -1312,6 +1321,7 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
               <p>
                 {withName(t("🔒 Synced with {name}'s list, so it updates whenever they edit it."), col.by ? <CuratorName by={col.by} /> : t('the curator'))}
               </p>
+              {unsigned && <p className="hint">{withName(t("There's a newer version of this list that {name} hasn't signed, so you're seeing the last one they did."), col.by ? <CuratorName by={col.by} /> : t('the curator'))}</p>}
               <button className="btn-quiet" onClick={() => confirm(t(`Fork "{name}"? It becomes your own list to edit, and stops following the curator's changes.`, { name: col.name })) && onChange({ live: undefined, remote: undefined, from: undefined, shareMode: 'live' })}>
                 {t('🍴 Fork it to edit')}
               </button>

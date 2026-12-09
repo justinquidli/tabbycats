@@ -900,7 +900,7 @@ export default function App() {
               ...(incoming.live && !fork ? { live: { id: incoming.live } } : {}),
               ...(fork ? { forked: true } : {}),
               addedAt: Date.now(),
-              ...(incoming.remote ? { remote: incoming.remote } : {}),
+              ...(incoming.remote ? { remote: incoming.remote, ...(incoming.signedBy ? { signedBy: incoming.signedBy } : {}) } : {}),
               ...(incoming.from ? { from: incoming.from } : {}),
               ...(incoming.revision ? { rev: incoming.revision } : {}),
             };
