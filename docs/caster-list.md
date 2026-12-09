@@ -91,7 +91,7 @@ Apps reading it should keep only lists whose proof checks out for that fid (step
 
 1. **Hash the contents.** Build this array, with `""` for a missing description or emoji and `[]` for missing lists:
    `["caster-list", 1, id, revision, name, description, emoji, network, accounts, words, only]`
-   If the list has any view settings (`hideReplies` is `true`, or `hideApps` or `languages` isn't empty), add three more entries at the end: `hideReplies === true`, the `fid`s of `hideApps` in order (numbers only, no names), and `languages` (`[]` for a missing one). A list without view settings hashes exactly as before they existed:
+   If the list has any view settings (`hideReplies` is `true`, or `hideApps` or `languages` isn't empty), add three more entries at the end: `hideReplies === true`, the `fid`s of `hideApps` in order (numbers only, no names; `[]` if `hideApps` isn't a list), and `languages` (`[]` for a missing one). A list without view settings hashes exactly as before they existed:
    `["caster-list", 1, id, revision, name, description, emoji, network, accounts, words, only, hideReplies, hideAppFids, languages]`
    (Lists signed before ids existed have no `id`: for those, leave `id` and `revision` out of the array.)
    Serialize it as compact JSON (no spaces; non-ASCII characters written as themselves, in UTF-8; only `"` and `\` escaped), exactly what JavaScript's `JSON.stringify` produces (in Python: `json.dumps(x, separators=(",", ":"), ensure_ascii=False)`). SHA-256 the UTF-8 bytes, lowercase hex. It must equal `contentHash` (after its `sha256:` prefix). The order of `accounts` counts.

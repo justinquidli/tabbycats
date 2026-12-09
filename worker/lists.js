@@ -27,7 +27,7 @@ const text = (v, max) => (typeof v === 'string' ? v.replace(/[\u0000-\u001f\u007
 // (readers keep the highest revision they've accepted). Lists signed before ids existed hash without them;
 // lists without view settings hash exactly as they did before view settings existed.
 export const hasView = (l) => l.hideReplies === true || (Array.isArray(l.hideApps) && l.hideApps.length > 0) || (Array.isArray(l.languages) && l.languages.length > 0);
-const viewPart = (l) => (hasView(l) ? [l.hideReplies === true, (l.hideApps ?? []).map((a) => Number(a?.fid)), l.languages ?? []] : []);
+const viewPart = (l) => (hasView(l) ? [l.hideReplies === true, Array.isArray(l.hideApps) ? l.hideApps.map((a) => Number(a?.fid)) : [], l.languages ?? []] : []); // a hideApps that isn't a list hashes as none (the proof then fails rather than the check throwing), as Quilcast does
 export const canonical = (l) =>
   l.id
     ? JSON.stringify(['caster-list', 1, l.id, l.revision, l.name, l.description ?? '', l.emoji ?? '', l.network, l.accounts ?? [], l.words ?? [], l.only ?? [], ...viewPart(l)])
