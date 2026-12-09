@@ -77,9 +77,10 @@ const RENAMED = { 9152: 'Farcaster' }; // the Farcaster app's account still says
 // An app's name: its display name, else its username
 async function appName(fid) {
   if (RENAMED[fid]) return RENAMED[fid];
-  return cached(`name/${fid}`, WEEK, async () => {
+  return cached(`name2/${fid}`, WEEK, async () => {
     const node = fid >= 4294967296 ? HYPERSNAP[0] : FARCASTER;
     const d = await getJson(`${node}/v1/userDataByFid?fid=${fid}`);
+    if (!d) return undefined; // no answer (a node down or slow): ask again next time, never remember it as "no name"
     const get = (t) => d?.messages?.find((m) => m.data?.userDataBody?.type === t)?.data.userDataBody.value;
     const name = get('USER_DATA_TYPE_DISPLAY') || get('USER_DATA_TYPE_USERNAME');
     return typeof name === 'string' ? name.slice(0, 40) : null;
