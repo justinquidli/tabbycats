@@ -63,7 +63,7 @@ export const ja: Record<string, string> = {
   'Everyone who adds it gets their own copy to tailor.': '追加したアカウントはそれぞれ自分用のコピーを編集できます。',
   // Tab settings
   "🔒 Synced with {name}'s list, so it updates whenever they edit it.": '🔒 {name} のリストと同期しているので、編集されるたびに更新されます。',
-  "Showing {name}'s last signed version. The newest one isn't signed.": '{name} が最後に署名したバージョンを表示中。最新版は未署名です。',
+  "Couldn't confirm the latest version is from {name}, so you're seeing the last one that was.": '最新版が {name} のものか確認できないため、確認できた最後のバージョンを表示しています。',
   'the curator': '作成者',
   'Make "{name}" your own? It stops following the curator\'s changes, and you can edit it however you like.': '「{name}」を自分のものにしますか？ 作成者の変更は反映されなくなり、自由に編集できます。',
   '✂️ Make it my own to edit': '✂️ 自分のものにして編集',
@@ -220,7 +220,7 @@ export const ko: Record<string, string> = {
   'Your later changes reach everyone who adds it.': '내가 나중에 바꾼 내용이 추가한 모두에게 반영돼요.',
   'Everyone who adds it gets their own copy to tailor.': '추가한 사람은 각자 고칠 수 있는 사본을 받아요.',
   "🔒 Synced with {name}'s list, so it updates whenever they edit it.": '🔒 {name}님의 리스트와 동기화돼서, 리스트가 바뀌면 여기도 바뀌어요.',
-  "Showing {name}'s last signed version. The newest one isn't signed.": '{name}님이 마지막으로 서명한 버전이에요. 최신 버전은 서명되지 않았어요.',
+  "Couldn't confirm the latest version is from {name}, so you're seeing the last one that was.": '최신 버전이 {name}님 것인지 확인할 수 없어서, 확인된 마지막 버전을 보여드려요.',
   'the curator': '만든 사람',
   'Make "{name}" your own? It stops following the curator\'s changes, and you can edit it however you like.': '"{name}"을(를) 내 것으로 만들까요? 만든 사람의 변경은 더 이상 반영되지 않고, 마음대로 편집할 수 있어요.',
   '✂️ Make it my own to edit': '✂️ 내 것으로 만들어 고치기',
