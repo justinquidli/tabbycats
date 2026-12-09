@@ -9,7 +9,7 @@ A simple, column-based reader for **Farcaster** and **Hypersnap**. Line up the f
 - **Linkcast** (with Linkcast's icon): links being shared, from [Linkcast](https://linkcast.xyz). Top comes from Linkcast's Top 24h API (`/api/v1/top/24h`, which Linkcast pointed us to): the last 24 hours' top links across Farcaster in Linkcast's own order. If it doesn't answer, its Top 24h page, then its daily Top RSS digest. New links from Linkcast's trusted sharers come from its Latest RSS, checked every 5 minutes while the tab is open (those casts are found on the Hypersnap node by their hash). All cached in `worker/links.js`, so Linkcast sees only a few requests. A starter feed for new boards
 - **🐈‍⬛ Strays**: new faces each day. About 15 accounts you don't follow yet, mostly ones the accounts you follow have liked lately (topped up with accounts posting right now when that's thin), never one already in your tabs or the ~20 accounts that dominate your board, and only accounts with a real profile, some followers, a post this week and a human posting pace. Their own casts (replies hidden to start), at most 3 each. 🧶 reshuffles, and it remembers who it has shown you on this device (`src/strays.ts`)
 - **🔎 Keywords**: casts with words, phrases, #hashtags or $tickers you pick ("gm" also matches #gm, and "eth" matches $ETH; "#gm" and "$eth" match only themselves). A minus in front hides casts with a word (`-airdrop`); a tab with only minus words shows everything else, and Straight from Tap's settings offer one as "Make a filtered tab". Japanese, Chinese and Korean words match anywhere in a cast. Keyword feeds can be shared like lists. Tap a hashtag or $ticker in any cast to preview a feed for it. Older matches come from Hypersnap's public cast search (`/v2/farcaster/cast/search` on the Hypersnap node, the same one Quilcast uses), re-checked with the feed's exact matching; emoji and Farcaster-only casts arrive live only. Cats uses the same search for older cat casts
-- **📋 List**: accounts you pick, optionally only their casts with certain words. Share it as a link: synced by default (everyone who adds it gets your later changes), or as a copy they can tailor. Shared lists credit whoever first made them ("🐾 Paw-picked by @name", with a 🐟 Treat, and a one-time "Enjoying their picks?" after a few days), and the credit stays through edits and re-shares. "Make it my own" turns a synced list into your own copy. Lists are portable: any app can read, host and add them, and they prove who made them (see [Portable lists](#portable-lists-for-any-app))
+- **📋 List**: accounts you pick, optionally only their casts with certain words. Share it as a link: synced by default (everyone who adds it gets your later changes), or as a copy they can tailor. A list you follow credits its curator ("🐾 Paw-picked by @name", with a 🐟 Treat, and a one-time "Enjoying their picks?" after a few days), and carries their view settings (hide replies, hidden apps, languages), yours to change. Forking it makes it your own list, credited to you, with "🍴 from @name" for where it came from. Lists are portable: any app can read, host and add them, and they prove who made them (see [Portable lists](#portable-lists-for-any-app))
 - **🔔 Notifications**: replies, quotes, mentions, likes, recasts, follows and treats, including replies on older casts (from the node's notifications) and, if you like, replies anywhere in threads you started. Sticker pack makers get a daily count of their stickers used (pinned, or not; see [Sticker counts](#sticker-counts-open-to-any-app))
 - **Thread** on any cast opens the whole conversation: where it started, every reply down to that cast, and the replies to it, each full size to reply, like or treat. A reply with replies of its own shows "Show N replies ›" to follow that branch; Back steps out (`src/ThreadView.tsx`)
 - **Counts and your reactions**: each cast shows its replies, recasts and likes, and whether you've already liked or recast it (from any app). Loaded for casts near the screen, 25 at a time, from the Hypersnap node's cast lookup, and bumped live as likes, recasts and replies stream in (`src/counts.ts`)
@@ -91,121 +91,14 @@ Use the pack link exactly as the pack is published (its `.json`, or for Quilcast
 
 ## Portable lists, for any app
 
-The spec on its own page, for implementers (and their agents): [docs/caster-list.md](docs/caster-list.md).
+**The spec lives on one page: [docs/caster-list.md](docs/caster-list.md)** (format, signing, checks, test vectors). It's public domain ([CC0](https://creativecommons.org/publicdomain/zero/1.0/)); feedback: open an issue or reply to [@ahn.eth](https://farcaster.xyz/ahn.eth). Implemented by TabbyCats, [Quilcast](https://quilcast.com), [Vibeshift](https://vibeshift.onchain.cooking) and [Terminus](https://onterminus.com).
 
-**Status: community draft (caster-list v1).** Comments and changes welcome before other apps ship it; once they do, breaking changes get a new version number. **Feedback:** open an issue on this repo or reply to [@ahn.eth](https://farcaster.xyz/ahn.eth). **The format itself is public domain ([CC0](https://creativecommons.org/publicdomain/zero/1.0/)):** use it, extend it, no attribution needed.
-
-A list of accounts (or words) that any Farcaster or Hypersnap app can read, host and add, with no key and no sign-up (`worker/lists.js`). The link people already share is the list.
-
-**Reading one.** Every shared TabbyCats list is also JSON at its link plus `.json`, open to any site:
-
-```
-GET https://tabbycats.party/f/<id>.json
-{
-  "format": "caster-list", "version": 1,
-  "id": "3f1c…",                      // permanent: the same across edits and mirrors
-  "revision": 4,                      // goes up with every change to the list
-  "name": "Builders", "emoji": "🛠️", "description": "…",
-  "network": "combined",              // farcaster, hypersnap, or combined (both)
-  "accounts": [8004, 4167, …],        // fids
-  "only": ["…"],                      // optional: only casts with these words
-  "curator": { "network": "farcaster", "fid": 8004, "username": "ahn.eth" },
-  "synced": true,                     // this address always has the curator's latest version
-  "url": "https://tabbycats.party/f/<id>",
-  "verified": true,                   // the curator signed these exact contents (see below)
-  "proof": { … }
-}
-```
-
-Only `format`, `version`, `name` and `accounts` are needed; ignore anything you don't use. A word list has `words` instead of `accounts`. To stay in sync, fetch it again.
-
-**Minus words.** An entry in `words` or `only` that starts with `-` (like `"-airdrop"`) means *hide* casts with that word, not look for it. Show a cast when it has any plain word and no minus word; a `words` list with only minus words means every cast except those, and the same goes for `only`. Words match whole words (`"gm"` matches `gm!` and `#gm`, not `gmx`), except words in Japanese, Chinese or Korean, which match anywhere in the text since those languages don't put spaces between words. An app that doesn't handle minus words should skip entries starting with `-` rather than search for them.
-
-**Limits:** `name` up to 60 characters, `description` 200, `emoji` 8; up to 1,000 `accounts`, and in `words` / `only` up to 10 plain words plus 10 minus words (each up to 40 characters, lowercase). Text has no control characters (U+0000 to U+001F).
-
-**Hosting your own.** Serve the same JSON anywhere, and put one tag on the list's page so any app can find it from the link people share:
-
-```html
-<link rel="alternate" type="application/caster-list+json" href="https://your.app/lists/abc.json">
-```
-
-**Adding one in TabbyCats.** Create a new tab → List from a link → paste any list link: a TabbyCats one, another app's page with the tag, or the `.json` itself. The list stays in step with its link, credits its curator (with a Treat), and "Make it my own" turns it into your own copy.
-
-**Following a list.** Keep the `id` and the highest `revision` you've accepted, and never replace it with a lower one: an old copy served by a mirror (or anyone) still carries a valid signature for its old contents, and the revision is how you tell it's old. Apps that only want the accounts can skip this.
-
-**An account's lists, in any app.** When you share a list from TabbyCats, your posting key signs its contents to prove it's yours (see below). Synced lists also show on your profile (**Show on my profile**, on unless you turn it off; copies never do), so any app can show your lists when you sign in:
-
-```
-GET https://tabbycats.party/api/lists?curator=<fid>
-→ { "curator": 8004, "lists": [ { "format": "caster-list", "verified": true, … }, … ] }
-```
-
-Only lists the account shared, signed and chose to show are listed (in their current, signed version); tabs you never shared stay in your browser.
-
-<a name="every-app-the-same-address"></a>**Every app, the same address.** So your lists follow you whichever app you made them in, any app that hosts lists can answer at one well-known path on its own domain:
-
-```
-GET https://<app>/.well-known/caster-lists?curator=<fid>
-→ { "curator": 8004, "lists": [ { "format": "caster-list", "url": "https://<app>/…", "proof": { … }, … }, … ] }
-```
-
-- Each list in full, as at its own link, including `url` (its link) and `proof`.
-- Only lists that account curates and chose to show; open to any site (`Access-Control-Allow-Origin: *`).
-- An empty `lists` (or a 404) means none.
-
-Apps reading it should keep only lists whose proof checks out for that fid (steps 1–3 below), so no app can put lists under someone else's name, and treat the same `id` from two apps as one list (the higher `revision` wins). TabbyCats answers at `tabbycats.party/.well-known/caster-lists` (the same as `/api/lists`), and when you sign in it asks the other apps that host lists, then shows yours under **Your lists** in Create a new tab, one tap to add.
-
-**Check it yourself (no need to trust TabbyCats).** The quick way: [tabbycats.party/verify](https://tabbycats.party/verify) runs the three checks below in your browser, against the public Farcaster and Hypersnap records, for any list link (in TabbyCats, tap the ✓ next to a curator). The thorough way is to do them yourself. A verified list carries its curator's signature over its contents:
-
-```
-"proof": {
-  "alg": "ed25519",                   // the signature scheme (see "Post-quantum" below)
-  "fid": 8004,
-  "signer": "0x5f12…",              // an ed25519 posting key (the kind casts are signed with)
-  "keyOn": "farcaster",               // where TabbyCats found the key: farcaster (onchain registry) or hypersnap (a node)
-  "signedAt": "2026-12-03T15:00:00Z",
-  "contentHash": "sha256:9c1e…",
-  "message": "caster-list v1\ncurator fid: 8004\ncontent: sha256:9c1e…\nsigned at: 2026-12-03T15:00:00Z",
-  "signature": "0x…"
-}
-```
-
-1. **Hash the contents.** Build this array, with `""` for a missing description or emoji and `[]` for missing lists:
-   `["caster-list", 1, id, revision, name, description, emoji, network, accounts, words, only]`
-   (Lists signed before ids existed have no `id`: for those, leave `id` and `revision` out of the array.)
-   Serialize it as compact JSON (no spaces; non-ASCII characters written as themselves, in UTF-8; only `"` and `\` escaped), exactly what JavaScript's `JSON.stringify` produces (in Python: `json.dumps(x, separators=(",", ":"), ensure_ascii=False)`). SHA-256 the UTF-8 bytes, lowercase hex. It must equal `contentHash` (after its `sha256:` prefix). The order of `accounts` counts.
-2. **Check the signature.** Ed25519, strict (reject small-order keys), over the UTF-8 bytes of `message`, which must read exactly `caster-list v1\ncurator fid: <fid>\ncontent: sha256:<hash>\nsigned at: <signedAt>` with the hash from step 1.
-3. **Check who signed.** `proof.fid` must equal `curator.fid`, and `proof.signer` must be an active key of that fid on a public node: `GET https://snap.farcaster.xyz:3381/v1/onChainSignersByFid?fid=<fid>` (Farcaster's onchain key registry, its latest event for the key is an add) or `GET https://haatz.quilibrium.com/v1/signer?fid=<fid>&signer=<key>` (Hypersnap). If the curator later removes that key, the proof stops checking out until they sign again (TabbyCats re-signs when they share or edit it).
-
-**Test vector** (check your hashing):
-
-```
-["caster-list",1,"3f1c2a4e-8b7d-4c1a-9e2f-6d5b4a3c2b1a",4,"Builders","People shipping on Farcaster & Hypersnap 🛠️","🛠️","combined",[8004,4167,3356316],[],["base","\"quotes\""]]
-→ sha256: dda02d92493ae7e8f955b3c7d2deacf6488ab3ea827a54ce4ed90d63ae7b2025
-```
-
-Change one account, or the description, and the hash no longer matches, so the proof breaks. When a curator edits a synced list, their TabbyCats signs the new version automatically. That makes lists content-addressed and self-verifying, so they can be mirrored anywhere (IPFS, GitHub, your own server) and still prove who made them.
-
-**Planned extensions** (optional fields, so v1 lists keep working; feedback welcome):
-- **Handing a list over.** The curator signs "this list, from fid A to fid B", the new curator signs that they accept, and both signatures stay with the list as its `history`, so anyone can check the whole chain. Same link; followers keep syncing; the original curator stays credited ("started by").
-- **Co-curators.** The curator adds editors; each edit is signed by whoever made it.
-- **Post-quantum.** Ed25519 is elliptic-curve cryptography, which a large quantum computer could break; lists are as safe as the posting keys that sign casts. As Hypersnap adds Falcon-512 signatures next to Ed25519, a list can carry a second proof with `"alg": "falcon-512"` over the same message, alongside the Ed25519 one. A proof without `alg` is Ed25519.
-
-**Sample code** (add a list by link in your app):
-
-```js
-async function readList(link) {
-  let res = await fetch(link, { headers: { accept: 'application/caster-list+json, text/html' } });
-  if (!res.headers.get('content-type')?.includes('json')) {
-    const html = await res.text();
-    const href = html.match(/<link[^>]+type="application\/caster-list\+json"[^>]+href="([^"]+)"/)?.[1];
-    res = await fetch(new URL(href, link));
-  }
-  const list = await res.json();
-  if (list.format !== 'caster-list') throw new Error('Not a list');
-  return list; // list.name, list.accounts (fids), list.curator…
-}
-```
+How TabbyCats uses it (`worker/lists.js`, `src/share.tsx`):
+- **A followed list is its curator's view.** Every version followers get is signed by the curator's posting key: synced lists publish when the curator taps Done, signed; edited while signed out, the changes wait on that device (with a note) and go out once they sign in. Making a new synced list needs sign-in; sharing a copy, or a list you follow, doesn't.
+- **The curator's view settings travel with it**, signed: hide replies, apps whose casts are hidden, and languages (standard tags; the languages you read every tab in become the tab's own when you share it). Readers start there and can change any of them; their changes survive the curator's later edits.
+- **Lists from other apps' links** only take a new version when its curator signed it; otherwise the tab keeps the last signed one and says so.
+- **Forks and copies are yours**: credited to and signed by you, with one quiet "🍴 from @x" line for the list they came from (`forkedFrom`, one level, like a forked repo).
+- **Read any list** at its link plus `.json`; an account's lists at `/.well-known/caster-lists?curator=<fid>` (TabbyCats asks Quilcast and Vibeshift the same when you sign in, for **Your lists**).
 
 ## Develop
 
