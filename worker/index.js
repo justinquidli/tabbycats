@@ -284,6 +284,13 @@ async function feedPage(request, env, id) {
     .on('meta[name="twitter:description"]', set(desc))
     .on('meta[name="description"]', set(desc))
     .on('meta[property="og:url"]', set(`https://${CANONICAL}/f/${id}`))
+    // The app icon, small beside the text: the big banner says nothing about this list
+    .on('meta[property="og:image"]', set(`https://${CANONICAL}/icon-512.png`))
+    .on('meta[name="twitter:image"]', set(`https://${CANONICAL}/icon-512.png`))
+    .on('meta[property="og:image:width"]', set('512'))
+    .on('meta[property="og:image:height"]', set('512'))
+    .on('meta[property="og:image:alt"]', set('TabbyCats'))
+    .on('meta[name="twitter:card"]', set('summary'))
     .on('head', { element: (el) => el.append(alternateLink(id), { html: true }) }) // where any app finds the list itself
     .transform(page);
   return withSecurityHeaders(rewritten);
@@ -435,7 +442,7 @@ async function channelPage(request, env, ctx, id) {
     .on('meta[name="twitter:description"]', set(desc))
     .on('meta[name="description"]', set(desc))
     .on('meta[property="og:url"]', set(`https://${CANONICAL}/ch/${c.id}`));
-  if (/^https:\/\//.test(c.i ?? '')) rewriter = rewriter.on('meta[property="og:image"]', set(c.i)).on('meta[name="twitter:image"]', set(c.i)).on('meta[property="og:image:width"]', { element: (el) => el.remove() }).on('meta[property="og:image:height"]', { element: (el) => el.remove() });
+  if (/^https:\/\//.test(c.i ?? '')) rewriter = rewriter.on('meta[name="twitter:card"]', set('summary')).on('meta[property="og:image:alt"]', set(`/${c.id}`)).on('meta[property="og:image"]', set(c.i)).on('meta[name="twitter:image"]', set(c.i)).on('meta[property="og:image:width"]', { element: (el) => el.remove() }).on('meta[property="og:image:height"]', { element: (el) => el.remove() });
   return withSecurityHeaders(rewriter.transform(page));
 }
 
@@ -551,7 +558,7 @@ export default {
       if (request.headers.get('sec-fetch-site') !== 'same-origin') return json({ error: 'Forbidden' }, 403);
       const ip = request.headers.get('cf-connecting-ip') ?? 'unknown';
       if (env.UNFURL_LIMIT && !(await env.UNFURL_LIMIT.limit({ key: ip })).success) return json({}, 429);
-      return unfurl(request, env, ctx);
+      return unfurl(request, env, ctx, async (id) => (CHANNEL_ID.test(id) ? (await channelById(env, ctx)).get(id) : null));
     }
     if (request.method === 'GET' && url.pathname === '/api/badges') return badges(env, ctx);
     if (request.method === 'GET' && url.pathname === '/api/badges/me') return badgeHidden(env, Number(url.searchParams.get('fid')));

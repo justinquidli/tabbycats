@@ -5126,3 +5126,9 @@ body { text-wrap: pretty; }
 .composer-link .x-video { max-height: 200px; }
 .composer-links, .composer .quote-attached { max-height: min(320px, 38dvh); overflow-y: auto; flex: none; }
 .composer-link .x-card-logo { margin-right: 30px; } /* room for the remove × in the corner */
+/* Link cards whose page asks for a small picture (an icon or avatar): picture beside the text */
+.link-card.link-card-small { display: flex; align-items: center; }
+.link-card.link-card-small img { width: 64px; height: 64px; flex: none; margin: 8px 0 8px 10px; border: 0; border-radius: 10px; object-fit: cover; max-height: none; }
+.link-card.link-card-small .link-card-text { min-width: 0; flex: 1; }
+.composer-link .link-card.link-card-small img { object-fit: cover; max-height: none; }
+.composer-link .link-card.link-card-small .link-card-text { padding-right: 34px; } /* room for the remove × */

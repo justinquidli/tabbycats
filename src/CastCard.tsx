@@ -284,6 +284,7 @@ interface Preview {
   image?: string;
   video?: string; // X posts: their video, played here
   ratio?: number;
+  small?: boolean; // the picture is an icon or avatar: shown small beside the text
   app?: { name: string; url: string }; // a Farcaster mini app (it can be muted)
   x?: { name: string; handle: string; avatar?: string; text: string; photos: string[]; date?: string; likes?: number; reposts?: number; replies?: number };
 }
@@ -476,7 +477,7 @@ const getPreview = (url: string) => {
   if (!p) {
     // TabbyCats' own links change as we change them: always ask fresh (other sites' cards may be reused)
     const own = /^https:\/\/(www\.)?tabbycats?\.party\//i.test(url);
-    p = fetch(`/api/unfurl?v=4&url=${encodeURIComponent(url)}`, own ? { cache: 'no-cache' } : undefined)
+    p = fetch(`/api/unfurl?v=5&url=${encodeURIComponent(url)}`, own ? { cache: 'no-cache' } : undefined)
       .then((r) => (r.ok ? r.json() : {}))
       .catch(() => ({}));
     previews.set(url, p);
@@ -541,7 +542,7 @@ export function LinkCard({ url, host }: { url: string; host: string }) {
     );
   }
   return (
-    <a ref={ref} className="link-card" href={url} target="_blank" rel="noreferrer noopener">
+    <a ref={ref} className={preview.small && image ? 'link-card link-card-small' : 'link-card'} href={url} target="_blank" rel="noreferrer noopener">
       {image && <img src={image} alt="" loading="lazy" referrerPolicy="no-referrer" onError={(e) => (e.currentTarget.style.display = 'none')} />}
       <span className="link-card-text">
         <span className="link-card-site">{preview.site || host}</span>

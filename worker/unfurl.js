@@ -69,6 +69,8 @@ function parse(html, base) {
     description: clean(meta['og:description'] || meta['twitter:description'] || meta.description, 300),
     site: clean(meta['og:site_name'] || mini?.button?.action?.name, 60),
     image: imageUrl,
+    // The page asks for a small picture beside the text (twitter:card summary): an icon or avatar, not a banner
+    ...(meta['twitter:card'] === 'summary' && imageUrl && !(meta['fc:miniapp'] || meta['fc:frame']) ? { small: true } : {}),
     // A Farcaster mini app: its name and where it opens, so a reader can mute it (src/mutedApps.ts)
     ...(meta['fc:miniapp'] || meta['fc:frame']
       ? { app: { name: clean(mini?.button?.action?.name || meta['og:title'] || titleTag, 60), url: typeof mini?.button?.action?.url === 'string' && /^https:\/\//.test(mini.button.action.url) ? mini.button.action.url.slice(0, 500) : '' } }
@@ -188,14 +190,19 @@ async function xPost(url) {
 }
 
 // TabbyCats' own links (shared feeds especially) are read straight from storage
-async function ownLink(url, env) {
-  const base = { site: 'TabbyCats', image: 'https://tabbycats.party/og-5.png' };
+async function ownLink(url, env, channel) {
+  // The app icon, small beside the text (the big banner says nothing about the link itself)
+  const base = { site: 'TabbyCats', image: 'https://tabbycats.party/icon-512.png', small: true };
   // A cast link: show the cast
   const cast = url.pathname.match(/^\/c\/(?:0x)?([0-9a-fA-F]{40})$/)?.[1];
   if (cast) {
     const c = await castPreview(cast.toLowerCase());
-    if (c) return { ...base, title: `${c.name}${c.username ? ` (@${c.username})` : ''}`, description: c.text || 'A cast on TabbyCats', ...(c.image ? { image: c.image } : {}) };
+    if (c) return { ...base, title: `${c.name}${c.username ? ` (@${c.username})` : ''}`, description: c.text || 'A cast on TabbyCats', ...(c.image ? { image: c.image, small: undefined } : c.pfp ? { image: c.pfp } : {}) };
   }
+  // A channel link: the channel's name and picture
+  const ch = url.pathname.match(/^\/ch\/([a-z0-9-]{1,32})$/)?.[1];
+  const c = ch && channel ? await channel(ch).catch(() => null) : null;
+  if (c) return { ...base, title: `/${c.id}${c.n && c.n.toLowerCase() !== c.id ? ` · ${c.n}` : ''}`, description: `Casts from /${c.id}${c.f ? `, ${c.f.toLocaleString('en-US')} followers` : ''}. Add it as a tab in one click, meow!`, ...(/^https:\/\//.test(c.i ?? '') ? { image: c.i } : {}) };
   const id = url.pathname.match(/^\/f\/([A-Za-z0-9]{8})$/)?.[1];
   const raw = id ? await env.FEEDS.get(id) : null;
   if (raw) {
@@ -206,19 +213,19 @@ async function ownLink(url, env) {
   return { ...base, title: 'TabbyCats', description: 'Curate multiple feeds on Farcaster & Hypersnap as tabs in a single client, meow!' };
 }
 
-export async function unfurl(request, env, ctx) {
+export async function unfurl(request, env, ctx, channel) {
   const asked = new URL(request.url).searchParams.get('url') ?? '';
   const reply = (data, maxAge) =>
     new Response(JSON.stringify(data), { headers: { 'content-type': 'application/json', 'cache-control': `public, max-age=${maxAge}` } });
   try {
     const own = new URL(asked);
-    if (own.protocol === 'https:' && /^(www\.)?tabbycats?\.party$/.test(own.hostname)) return reply(await ownLink(own, env), 60);
+    if (own.protocol === 'https:' && /^(www\.)?tabbycats?\.party$/.test(own.hostname)) return reply(await ownLink(own, env, channel), 60);
   } catch {
     /* checked below */
   }
   const target = publicUrl(asked);
   if (!target) return reply({}, 86400);
-  const cacheKey = new Request(`https://tabbycats.party/api/unfurl?v=4&url=${encodeURIComponent(target.href)}`);
+  const cacheKey = new Request(`https://tabbycats.party/api/unfurl?v=5&url=${encodeURIComponent(target.href)}`);
   const cached = await caches.default.match(cacheKey);
   if (cached) return cached;
   let data = {};
