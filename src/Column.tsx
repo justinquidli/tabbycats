@@ -13,12 +13,12 @@ import { CAT_CHANNELS, isCatCast, talksAboutCats, useCatPhotos, useCatTargets } 
 import { useKnownStickers } from './stickers';
 import { channelLink } from './channels';
 import { appAccount, appLabel, useViaFor, viaOf } from './via';
-import { LANGS, type Lang, langOf, setEveryTabLangs, upgradeLangs, useEveryTabLangs } from './lang';
+import { LANGS, type Lang, everyTabLangs, langOf, setEveryTabLangs, upgradeLangs, useEveryTabLangs } from './lang';
 import { hasMutedApp, useMutedApps } from './mutedApps';
 import { MAX_WORDS, cleanWords, describeWords, keywordMatcher, minusWords, plusWords } from './keywords';
 import { notePosts, pickAccounts } from './activity';
 import { Notifications } from './Notifications';
-import { claimEdit, claimShared, fetchListByLink, fetchLiveFeed, liveShareLink, shareLink, syncLiveFeed, tabLangs as sharedLangs } from './share';
+import { claimEdit, claimShared, fetchListByLink, fetchLiveFeed, liveShareLink, shareLink, syncLiveFeed } from './share';
 
 const MAX_HISTORY_FIDS = 300;
 const PAGE = 50;
@@ -795,7 +795,7 @@ function QuietLine({ newest }: { newest: number }) {
 export function ColumnView({ col, index, count, justAdded, onChange, onRemove, onMove, muted, onMute, preview }: Props) {
   const source = col.source;
   const fh = useCombinedFirehose();
-  const { accounts } = useWrite();
+  const { accounts, signIn } = useWrite();
   const account = source === 'hypersnap' ? accounts.hypersnap ?? accounts.farcaster : accounts.farcaster ?? accounts.hypersnap;
   // A Following feed with no handle shows the signed-in user's follows.
   const autoFollow = (col.kind === 'following' || col.kind === 'favorites' || col.kind === 'notifications') && !col.handle && account;
@@ -853,6 +853,8 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
   const credited: Column = col.by || !account ? col : { ...col, by: { network: myNet, fid: account.fid, username: account.username } };
   const curating = !!col.live?.token;
   const following = (!!col.live && !col.live.token) || !!col.remote; // synced with a curator (ours, or a list from another app's link)
+  // The account that signs your synced list's versions: its curator, signed in here (every version followers get is signed)
+  const curatorAccount = credited.by ? [accounts.farcaster, accounts.hypersnap].find((a) => a?.fid === credited.by!.fid) : undefined;
 
   // An old copy of a synced list you curate (from before your own list showed as yours on every device):
   // ask once whether to share your original (this tab turns back into it, with its latest contents, and
@@ -886,8 +888,15 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
   // sheet on phones. Used by the header's share button and by Share in settings.
   // Sharing always shares the list itself (synced): whoever adds it chooses to follow it or fork it
   const share = async (mode: 'copy' | 'live' = 'live') => {
+    // A synced list of your own is signed by you, so it needs you signed in
+    if (mode === 'live' && !following && !channelShare && !col.live && !account) return signIn(undefined, 'personal');
     setShared('making');
     setShareError('');
+    // The languages you read with travel with what you share: picked for every tab, they become this tab's own here
+    // (so the list keeps the view you shared, and changing your every-tab pick later doesn't republish it)
+    const everyTab = everyTabLangs();
+    if (!channelShare && !col.remote && !following && !col.langs?.length && everyTab.length) onChange({ langs: [...everyTab] });
+    const withLangs: Column = !channelShare && !col.remote && !following && !col.langs?.length && everyTab.length ? { ...credited, langs: [...everyTab] } : credited;
     let url: string;
     try {
       if (channelShare) url = channelLink(col.channel!.id);
@@ -896,12 +905,12 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
         const original = !col.live && !col.forked ? await ownOriginal() : null;
         if (original) url = original;
         else {
-          const r = await liveShareLink(credited);
+          const r = await liveShareLink(withLangs);
           // A copy that becomes a list of its own here is a fork from now on (no asking again)
           if (!col.live) onChange({ live: r.live, ...(col.from ? { forked: true } : {}) });
           url = r.url;
         }
-      } else url = await shareLink(credited);
+      } else url = await shareLink(withLangs);
     } catch (e) {
       setShared('');
       setShareError((e as Error).message);
@@ -953,33 +962,54 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
     if (curating && col.live && col.listed === undefined && account && credited.by?.fid === account.fid) void claimShared(`https://tabbycats.party/f/${col.live.id}`, account, true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [curating, account?.fid]);
-  // Curator: push edits to everyone following this feed (batched, a few seconds after the last change)
-  const everyTabPick = useEveryTabLangs();
-  const liveKey = curating ? JSON.stringify([col.name, col.emoji, col.description, col.source, (col.members ?? []).map((m) => m.fid), col.words ?? [], col.only ?? [], !!col.hideReplies, (col.hideVia ?? []).map((a) => a.fid), sharedLangs(col, everyTabPick)]) : '';
-  const firstSync = useRef(true);
+  // Curator: your edits go to everyone following when you tap Done, signed by you. Not signed in here, they wait
+  // on this device (marked pending) and go out, signed, as soon as you sign in.
+  const keyOf = (c: Column) => JSON.stringify([c.name, c.emoji, c.description, c.source, (c.members ?? []).map((m) => m.fid), c.words ?? [], c.only ?? [], !!c.hideReplies, (c.hideVia ?? []).map((a) => a.fid), c.langs ?? []]);
+  const liveKey = curating ? keyOf(col) : '';
+  const publishedKey = useRef(col.pending ? '' : liveKey); // what followers have (as far as this device knows)
+  const [notPublished, setNotPublished] = useState(false); // tapped Done signed out: say so before closing
+  const publishing = useRef(false);
+  const publish = async () => {
+    if (!curating || !col.live || publishing.current || (liveKey === publishedKey.current && !col.pending)) return;
+    if (!curatorAccount) return void (col.pending || onChange({ pending: true }));
+    publishing.current = true;
+    const key = liveKey;
+    const ok = (await syncLiveFeed(credited)) || (await new Promise((r) => setTimeout(r, 3000)).then(() => syncLiveFeed(credited)));
+    publishing.current = false;
+    if (!ok) return;
+    publishedKey.current = key;
+    if (col.pending) onChange({ pending: undefined });
+    void claimShared(`https://tabbycats.party/f/${col.live.id}`, curatorAccount, col.listed !== false);
+  };
+  const publishRef = useRef(publish);
+  publishRef.current = publish;
+  // Done (settings closed), signing in, or leaving the page: publish what's changed
   useEffect(() => {
-    if (!curating) return;
-    if (firstSync.current) return void (firstSync.current = false); // nothing changed yet
-    const timer = setTimeout(async () => {
-      const ok = await syncLiveFeed(credited);
-      if (!ok) setTimeout(() => syncLiveFeed(credited), 20000); // one retry
-      // Your list's contents changed: sign the new version, so its proof keeps matching
-      else if (account && credited.by?.fid === account.fid && col.live) void claimShared(`https://tabbycats.party/f/${col.live.id}`, account, col.listed !== false);
-    }, 4000);
-    return () => clearTimeout(timer);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [liveKey]);
+    if (!editing) void publishRef.current();
+  }, [editing, curatorAccount?.fid]);
+  useEffect(() => {
+    const onHide = () => document.visibilityState === 'hidden' && void publishRef.current();
+    document.addEventListener('visibilitychange', onHide);
+    return () => document.removeEventListener('visibilitychange', onHide);
+  }, []);
 
   // Follower: pick up the curator's latest list now and every 10 minutes (compared with the column
   // as it is now, not as it was when this started)
   const current = useRef(col);
   current.current = col;
   const [unsigned, setUnsigned] = useState(false); // the curator's latest version didn't carry their signature
+  const signedOutCurator = curating && !curatorAccount;
   useEffect(() => {
-    if (!following) return;
+    if (!following && !signedOutCurator) return;
     let alive = true;
     const pull = async () => {
       const col = current.current;
+      if (signedOutCurator && (col.pending || keyOf(col) !== publishedKey.current)) return; // your unpublished edits stay
+      // (your own list, signed out here: what comes in is already published, so it isn't yours to publish again)
+      const apply = (patch: Partial<Column>) => {
+        if (signedOutCurator) publishedKey.current = keyOf({ ...col, ...patch });
+        onChange(patch);
+      };
       const feed = col.remote ? await fetchListByLink(col.remote).catch(() => null) : await fetchLiveFeed(col.live!.id);
       if (!alive || !feed) return;
       // Never step back: an older revision (a stale copy somewhere) doesn't replace a newer one we already have
@@ -1007,7 +1037,7 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
       const looks = { name: feed.name, emoji: feed.emoji, icon: undefined, source: feed.source, ...rev };
       const sameLooks = feed.name === col.name && feed.emoji === col.emoji && !col.icon && feed.source === col.source && (!feed.revision || feed.revision === col.rev);
       if (feed.words) {
-        if (feed.words.join('\n') !== (col.words ?? []).join('\n') || feed.description !== col.description || !sameLooks || !sameView || 'signedBy' in signedNow) onChange({ words: feed.words, description: feed.description, ...looks, ...view, ...signedNow });
+        if (feed.words.join('\n') !== (col.words ?? []).join('\n') || feed.description !== col.description || !sameLooks || !sameView || 'signedBy' in signedNow) apply({ words: feed.words, description: feed.description, ...looks, ...view, ...signedNow });
         return;
       }
       const known = new Map((col.members ?? []).map((m) => [m.fid, m]));
@@ -1016,12 +1046,12 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
       const sameOnly = (only ?? []).join('\n') === (col.only ?? []).join('\n');
       const unnamed = (col.members ?? []).some((m) => !m.username);
       if (same && sameOnly && !unnamed && sameLooks && sameView && feed.description === col.description && !('signedBy' in signedNow)) return;
-      if (same && !unnamed) return void onChange({ only, description: feed.description, ...looks, ...view, ...signedNow });
+      if (same && !unnamed) return void apply({ only, description: feed.description, ...looks, ...view, ...signedNow });
       const members = await Promise.all(
         // (a native Hypersnap account has no username: its display name stands in)
         feed.fids.map(async (fid) => (known.get(fid)?.username ? known.get(fid)! : await getProfile(graphNetwork(source, fid), fid).then((p) => ({ fid, username: p.username ?? p.display }), () => ({ fid })))),
       );
-      if (alive) onChange({ members, only, description: feed.description, ...looks, ...view, ...signedNow });
+      if (alive) apply({ members, only, description: feed.description, ...looks, ...view, ...signedNow });
     };
     pull();
     // Every 2 minutes, and whenever you come back to the page (a curator's change shows up quickly)
@@ -1034,7 +1064,7 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
       document.removeEventListener('visibilitychange', onShow);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [following, col.live?.id, col.remote]);
+  }, [following, signedOutCurator, col.live?.id, col.remote]);
 
   const catPhotos = useCatPhotos(fh.casts, col.kind === 'cats');
   const knownStickers = useKnownStickers();
@@ -1491,10 +1521,26 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
             >
               {t('Remove')}
             </button>
-            <button className="btn" onClick={() => setEditing(false)}>
+            <button
+              className="btn"
+              onClick={() => {
+                // Your synced list, changed while you're not signed in here: say it isn't published yet (Done again closes)
+                if (curating && !curatorAccount && liveKey !== publishedKey.current && !notPublished) return setNotPublished(true);
+                setNotPublished(false);
+                setEditing(false);
+              }}
+            >
               {t('Done')}
             </button>
           </div>
+          {notPublished && (
+            <p className="hint">
+              {withName(t("You're not signed in as {name}, so these changes aren't published yet. They will be once you sign in."), credited.by ? <CuratorName by={credited.by} /> : t('the curator'))}{' '}
+              <button className="link" onClick={() => signIn(credited.by?.network)}>
+                {t('Sign in')}
+              </button>
+            </p>
+          )}
         </div>
       )}
 

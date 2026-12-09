@@ -51,6 +51,7 @@ export interface Column {
   curatorAsked?: boolean; // shared tabs: that ask has been shown and answered // notifications: this account made a sticker pack (shows that setting) // Notifications: also replies deeper in threads you started
   hideVia?: { fid: number; name: string }[]; // apps whose casts this tab hides ("via Terminus")
   langs?: string[]; // only casts in these languages (by writing system, see lang.ts); none: every language
+  pending?: true; // your synced list, edited while you weren't signed in here: published (signed) once you sign in
   signedBy?: number; // a list followed from another app's link: the curator whose signature the version we have carries (later versions must carry it too)
   own?: { hideReplies?: true; hideVia?: true; langs?: true }; // a synced list's view settings you changed yourself: the curator's later changes to these don't replace yours
   onlyVia?: { fid: number; name: string }; // only casts posted from this app (a client's tab: tap an app's name on a cast)

@@ -7,7 +7,7 @@ import type { Column, Credit } from './store';
 import { cleanWords, describeWords, minusWords, plusWords } from './keywords';
 import { Window } from './Window';
 import { t } from './i18n';
-import { everyTabLangs, langFromTag, langTag, type Lang } from './lang';
+import { langFromTag, langTag, type Lang } from './lang';
 
 export interface SharedFeed {
   name: string;
@@ -50,10 +50,9 @@ export function viewOf(hideReplies: unknown, apps: unknown, langs: unknown): Vie
   return Object.keys(v).length ? v : undefined;
 }
 /** A tab's view settings, as a list carries them */
-// Languages: the tab's own, or else the ones picked for every tab (that's how the curator reads it too)
-export const tabLangs = (col: Column, everyTab: readonly string[] = everyTabLangs()) => (col.langs?.length ? col.langs : [...everyTab]);
+// Languages: the tab's own (sharing makes the every-tab pick the tab's own first: see Column's share)
 const viewData = (col: Column) => {
-  const langs = tabLangs(col).map((l) => langTag(l as Lang));
+  const langs = (col.langs ?? []).map((l) => langTag(l as Lang));
   return { ...(col.hideReplies ? { hr: true } : {}), ...(col.hideVia?.length ? { hv: col.hideVia.map((a) => ({ fid: a.fid, name: a.name })) } : {}), ...(langs.length ? { lg: langs } : {}) };
 };
 
