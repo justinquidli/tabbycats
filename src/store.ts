@@ -51,6 +51,7 @@ export interface Column {
   curatorAsked?: boolean; // shared tabs: that ask has been shown and answered // notifications: this account made a sticker pack (shows that setting) // Notifications: also replies deeper in threads you started
   hideVia?: { fid: number; name: string }[]; // apps whose casts this tab hides ("via Terminus")
   langs?: string[]; // only casts in these languages (by writing system, see lang.ts); none: every language
+  own?: { hideReplies?: true; hideVia?: true; langs?: true }; // a synced list's view settings you changed yourself: the curator's later changes to these don't replace yours
   onlyVia?: { fid: number; name: string }; // only casts posted from this app (a client's tab: tap an app's name on a cast)
   shareMode?: 'copy' | 'live'; // how this tab is shared: their own copy, or synced with yours (remembered once picked)
   strays?: { day: string; fids: number[] }; // strays: today's picks (reshuffled daily or on demand)

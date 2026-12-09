@@ -21,19 +21,25 @@ const text = (v, max) => (typeof v === 'string' ? v.replace(/[\u0000-\u001f\u007
 //   2. the signature is valid for PROOF_MESSAGE(fid, contentHash, signedAt) under proof.signer
 //   3. proof.signer is an active key of proof.fid on a public Farcaster or Hypersnap node
 // Change one account and the hash, so the proof, no longer matches.
-// Everything a reader sees is signed: name, description, emoji, network, accounts, words, filter
+// Everything a reader sees is signed: name, description, emoji, network, accounts, words, filter, and the
+// curator's view settings (hide replies, apps whose casts are hidden, languages) when the list has any.
 // A list with an `id` also signs its id and revision, so an older version can't pass as the current one
-// (readers keep the highest revision they've accepted). Lists signed before ids existed hash without them.
+// (readers keep the highest revision they've accepted). Lists signed before ids existed hash without them;
+// lists without view settings hash exactly as they did before view settings existed.
+export const hasView = (l) => l.hideReplies === true || (Array.isArray(l.hideApps) && l.hideApps.length > 0) || (Array.isArray(l.languages) && l.languages.length > 0);
+const viewPart = (l) => (hasView(l) ? [l.hideReplies === true, (l.hideApps ?? []).map((a) => Number(a?.fid)), l.languages ?? []] : []);
 export const canonical = (l) =>
   l.id
-    ? JSON.stringify(['caster-list', 1, l.id, l.revision, l.name, l.description ?? '', l.emoji ?? '', l.network, l.accounts ?? [], l.words ?? [], l.only ?? []])
-    : JSON.stringify(['caster-list', 1, l.name, l.description ?? '', l.emoji ?? '', l.network, l.accounts ?? [], l.words ?? [], l.only ?? []]);
+    ? JSON.stringify(['caster-list', 1, l.id, l.revision, l.name, l.description ?? '', l.emoji ?? '', l.network, l.accounts ?? [], l.words ?? [], l.only ?? [], ...viewPart(l)])
+    : JSON.stringify(['caster-list', 1, l.name, l.description ?? '', l.emoji ?? '', l.network, l.accounts ?? [], l.words ?? [], l.only ?? [], ...viewPart(l)]);
 export const PROOF_MESSAGE = (fid, hash, at) => `caster-list v1\ncurator fid: ${fid}\ncontent: sha256:${hash}\nsigned at: ${at}`;
 async function sha256hex(s) {
   const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s));
   return [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, '0')).join('');
 }
-const contentOf = (f) => ({ ...(f.lid ? { id: f.lid, revision: f.rev ?? 1 } : {}), name: f.n, description: f.d ?? '', emoji: f.e ?? '', network: f.src ?? 'combined', accounts: f.k === 'keywords' ? [] : f.m, words: f.k === 'keywords' ? f.w : [], only: f.o ?? [] });
+const contentOf = (f) => ({ ...(f.lid ? { id: f.lid, revision: f.rev ?? 1 } : {}), name: f.n, description: f.d ?? '', emoji: f.e ?? '', network: f.src ?? 'combined', accounts: f.k === 'keywords' ? [] : f.m, words: f.k === 'keywords' ? f.w : [], only: f.o ?? [], ...viewOf(f) });
+// A stored share's view settings (hr, hv, lg) as the portable list names them
+const viewOf = (f) => ({ ...(f.hr === true ? { hideReplies: true } : {}), ...(f.hv?.length ? { hideApps: f.hv.map((a) => ({ fid: a.fid, name: a.name })) } : {}), ...(f.lg?.length ? { languages: f.lg } : {}) });
 export const contentHash = (f) => sha256hex(canonical(contentOf(f)));
 
 /** A stored TabbyCats share (compact fields) as a portable list, with its proof when the proof still matches */
@@ -58,6 +64,7 @@ export async function toPortable(id, f, stored) {
     accounts: keywords ? [] : f.m,
     ...(keywords ? { words: f.w } : {}),
     ...(f.o?.length ? { only: f.o } : {}),
+    ...viewOf(f), // the curator's view settings, if any (signed with the rest)
     ...(curator ? { curator } : {}),
     ...(proof && curator && proof.fid === curator.fid ? { verified: true, proof } : {}), // signed by the curator: check it yourself (see above)
     synced: !!f.live, // this address always has the curator's latest version
@@ -155,7 +162,19 @@ function cleanList(d) {
     only,
     curator,
     synced: d.synced === true,
+    ...cleanView(d),
   };
+}
+
+/** A list's view settings, cleaned (published as hideReplies, hideApps, languages; stored as hr, hv, lg) */
+export function cleanView(d) {
+  const seen = new Set();
+  const apps = (Array.isArray(d?.hideApps) ? d.hideApps : [])
+    .map((a) => ({ fid: Number(a?.fid), name: text(a?.name, 40) }))
+    .filter((a) => Number.isSafeInteger(a.fid) && a.fid > 0 && !seen.has(a.fid) && seen.add(a.fid))
+    .slice(0, 20);
+  const languages = [...new Set((Array.isArray(d?.languages) ? d.languages : []).filter((l) => typeof l === 'string' && /^[a-z]{2,8}$/.test(l)))].slice(0, 12);
+  return { ...(d?.hideReplies === true ? { hideReplies: true } : {}), ...(apps.length ? { hideApps: apps } : {}), ...(languages.length ? { languages } : {}) };
 }
 
 /** GET /api/lists/import?url=: any list link (its JSON, or a page that names it) as a clean list */

@@ -7,7 +7,7 @@ import { noteFarcasterSignin, noteSignin, signinRace } from './signins.js';
 import { spendWrites } from './budget.js';
 import { catPics } from './catpics.js';
 import { knownStickers, stickerDirectory, stickerPack } from './stickers.js';
-import { alternateLink, emojiPicture, signedCurator, claimList, contentHash, importList, listJson, listsBy, listsMine, toSign } from './lists.js';
+import { alternateLink, cleanView, emojiPicture, signedCurator, claimList, contentHash, importList, listJson, listsBy, listsMine, toSign } from './lists.js';
 import { countStickers, stickerMine, stickerUsesPublic, stickerWeek } from './stickeruse.js';
 import { filledWeek, weeklyRewards } from './weekly.js';
 import { latestLinks, topLinks } from './links.js';
@@ -168,6 +168,11 @@ function cleanFeed(d) {
     ...(keywords ? { k: 'keywords', w: words } : {}),
     // Lists can keep only the casts with certain words
     ...(!keywords && Array.isArray(d?.o) && d.o.length ? { o: [...new Set(d.o.map((w) => text(w, 40).toLowerCase()).filter(Boolean))].slice(0, 20) } : {}),
+    // the curator's view settings: hide replies, apps whose casts are hidden, languages (signed with the list)
+    ...(() => {
+      const v = cleanView({ hideReplies: d?.hr, hideApps: d?.hv, languages: d?.lg });
+      return { ...(v.hideReplies ? { hr: true } : {}), ...(v.hideApps ? { hv: v.hideApps } : {}), ...(v.languages ? { lg: v.languages } : {}) };
+    })(),
     // who first made it: [network, fid, username?]
     by:
       Array.isArray(d?.by) && (d.by[0] === 'f' || d.by[0] === 'h') && Number.isSafeInteger(d.by[1]) && d.by[1] > 0

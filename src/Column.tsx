@@ -954,7 +954,7 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [curating, account?.fid]);
   // Curator: push edits to everyone following this feed (batched, a few seconds after the last change)
-  const liveKey = curating ? JSON.stringify([col.name, col.emoji, col.description, col.source, (col.members ?? []).map((m) => m.fid), col.words ?? [], col.only ?? []]) : '';
+  const liveKey = curating ? JSON.stringify([col.name, col.emoji, col.description, col.source, (col.members ?? []).map((m) => m.fid), col.words ?? [], col.only ?? [], !!col.hideReplies, (col.hideVia ?? []).map((a) => a.fid), col.langs ?? []]) : '';
   const firstSync = useRef(true);
   useEffect(() => {
     if (!curating) return;
@@ -983,11 +983,21 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
       // Never step back: an older revision (a stale copy somewhere) doesn't replace a newer one we already have
       if (feed.revision && col.rev && feed.revision < col.rev) return;
       const rev = feed.revision ? { rev: feed.revision } : {};
+      // The curator's view settings, except any you've changed yourself (those stay yours)
+      const view: Partial<Column> = {
+        ...(col.own?.hideReplies ? {} : { hideReplies: feed.view?.hideReplies || undefined }),
+        ...(col.own?.hideVia ? {} : { hideVia: feed.view?.hideVia }),
+        ...(col.own?.langs ? {} : { langs: feed.view?.langs }),
+      };
+      const sameView =
+        (col.own?.hideReplies || !!col.hideReplies === !!feed.view?.hideReplies) &&
+        (col.own?.hideVia || (col.hideVia ?? []).map((a) => a.fid).join() === (feed.view?.hideVia ?? []).map((a) => a.fid).join()) &&
+        (col.own?.langs || (col.langs ?? []).join() === (feed.view?.langs ?? []).join());
       // A synced copy mirrors the curator's list exactly: name, icon and network too
       const looks = { name: feed.name, emoji: feed.emoji, icon: undefined, source: feed.source, ...rev };
       const sameLooks = feed.name === col.name && feed.emoji === col.emoji && !col.icon && feed.source === col.source && (!feed.revision || feed.revision === col.rev);
       if (feed.words) {
-        if (feed.words.join('\n') !== (col.words ?? []).join('\n') || feed.description !== col.description || !sameLooks) onChange({ words: feed.words, description: feed.description, ...looks });
+        if (feed.words.join('\n') !== (col.words ?? []).join('\n') || feed.description !== col.description || !sameLooks || !sameView) onChange({ words: feed.words, description: feed.description, ...looks, ...view });
         return;
       }
       const known = new Map((col.members ?? []).map((m) => [m.fid, m]));
@@ -995,13 +1005,13 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
       const only = feed.only?.length ? feed.only : undefined;
       const sameOnly = (only ?? []).join('\n') === (col.only ?? []).join('\n');
       const unnamed = (col.members ?? []).some((m) => !m.username);
-      if (same && sameOnly && !unnamed && sameLooks && feed.description === col.description) return;
-      if (same && !unnamed) return void onChange({ only, description: feed.description, ...looks });
+      if (same && sameOnly && !unnamed && sameLooks && sameView && feed.description === col.description) return;
+      if (same && !unnamed) return void onChange({ only, description: feed.description, ...looks, ...view });
       const members = await Promise.all(
         // (a native Hypersnap account has no username: its display name stands in)
         feed.fids.map(async (fid) => (known.get(fid)?.username ? known.get(fid)! : await getProfile(graphNetwork(source, fid), fid).then((p) => ({ fid, username: p.username ?? p.display }), () => ({ fid })))),
       );
-      if (alive) onChange({ members, only, description: feed.description, ...looks });
+      if (alive) onChange({ members, only, description: feed.description, ...looks, ...view });
     };
     pull();
     // Every 2 minutes, and whenever you come back to the page (a curator's change shows up quickly)
@@ -1381,10 +1391,10 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
             </div>
           )}
           <label className="check">
-            <input type="checkbox" checked={!!col.hideReplies} onChange={(e) => onChange({ hideReplies: e.target.checked })} />
+            <input type="checkbox" checked={!!col.hideReplies} onChange={(e) => onChange({ hideReplies: e.target.checked, ...(following ? { own: { ...col.own, hideReplies: true } } : {}) })} />
             {t('Hide replies')}
           </label>
-          {col.kind !== 'notifications' && <LanguagesField col={col} onChange={onChange} />}
+          {col.kind !== 'notifications' && <LanguagesField col={col} onChange={(patch) => onChange({ ...patch, ...(following && 'langs' in patch ? { own: { ...col.own, langs: true } } : {}) })} />}
           {appsSeen.length > 0 && (
             <div className="field via-field">
               <label>{t('Show casts from')}</label>
@@ -1397,7 +1407,7 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
                       className={`chip via-chip${off ? ' off' : ''}`}
                       aria-pressed={!off}
                       title={off ? t('Show casts from {name} again', { name: a.name }) : t('Hide casts from {name} in this tab', { name: a.name })}
-                      onClick={() => onChange({ hideVia: off ? hideVia.filter((h) => h.fid !== a.fid) : [...hideVia, a] })}
+                      onClick={() => onChange({ hideVia: off ? hideVia.filter((h) => h.fid !== a.fid) : [...hideVia, a], ...(following ? { own: { ...col.own, hideVia: true } } : {}) })}
                     >
                       {off ? appLabel(a) : `✓ ${appLabel(a)}`}
                     </button>

@@ -21,6 +21,9 @@ GET https://tabbycats.party/f/<id>.json
   "network": "combined",              // farcaster, hypersnap, or combined (both)
   "accounts": [8004, 4167, …],        // fids
   "only": ["…"],                      // optional: only casts with these words
+  "hideReplies": true,                // optional view settings: the curator's taste (see View settings)
+  "hideApps": [{ "fid": 9152, "name": "Some app" }],
+  "languages": ["ja"],
   "curator": { "network": "farcaster", "fid": 8004, "username": "ahn.eth" },
   "synced": true,                     // this address always has the curator's latest version
   "url": "https://tabbycats.party/f/<id>",
@@ -32,6 +35,8 @@ GET https://tabbycats.party/f/<id>.json
 Only `format`, `version`, `name` and `accounts` are needed; ignore anything you don't use. A word list has `words` instead of `accounts`. To stay in sync, fetch it again.
 
 **Minus words.** An entry in `words` or `only` that starts with `-` (like `"-airdrop"`) means *hide* casts with that word, not look for it. Show a cast when it has any plain word and no minus word; a `words` list with only minus words means every cast except those, and the same goes for `only`. Words match whole words (`"gm"` matches `gm!` and `#gm`, not `gmx`), except words in Japanese, Chinese or Korean, which match anywhere in the text since those languages don't put spaces between words. An app that doesn't handle minus words should skip entries starting with `-` rather than search for them.
+
+**View settings.** Optional, and only present when the curator set them: how the curator reads their own list, so people who add it start from the same view. `hideReplies: true` shows only casts that aren't replies. `hideApps` hides casts posted with these apps: an app is the account that requested the posting key that signed the cast (the `requestFid` in the key's metadata), with its `name` as a label. `languages` shows only casts in these writing systems, using TabbyCats' codes: `en`, `vi`, `xlatin` (other Latin-alphabet languages), `ko`, `ja`, `zh`, `cyrillic`, `ar`, `th`, `hi`, `he`, `el`. They're a starting point, not a lock: whoever adds the list can change them, and their own changes should survive the curator's later edits. Apps that don't support a setting can ignore it, but a signed list's settings are part of what's signed (see the checks below), so keep them when you verify.
 
 **Limits:** `name` up to 60 characters, `description` 200, `emoji` 8; up to 1,000 `accounts`, and in `words` / `only` up to 10 plain words plus 10 minus words (each up to 40 characters, lowercase). Text has no control characters (U+0000 to U+001F).
 
@@ -84,6 +89,8 @@ Apps reading it should keep only lists whose proof checks out for that fid (step
 
 1. **Hash the contents.** Build this array, with `""` for a missing description or emoji and `[]` for missing lists:
    `["caster-list", 1, id, revision, name, description, emoji, network, accounts, words, only]`
+   If the list has any view settings (`hideReplies` is `true`, or `hideApps` or `languages` isn't empty), add three more entries at the end: `hideReplies === true`, the `fid`s of `hideApps` in order (numbers only, no names), and `languages` (`[]` for a missing one). A list without view settings hashes exactly as before they existed:
+   `["caster-list", 1, id, revision, name, description, emoji, network, accounts, words, only, hideReplies, hideAppFids, languages]`
    (Lists signed before ids existed have no `id`: for those, leave `id` and `revision` out of the array.)
    Serialize it as compact JSON (no spaces; non-ASCII characters written as themselves, in UTF-8; only `"` and `\` escaped), exactly what JavaScript's `JSON.stringify` produces (in Python: `json.dumps(x, separators=(",", ":"), ensure_ascii=False)`). SHA-256 the UTF-8 bytes, lowercase hex. It must equal `contentHash` (after its `sha256:` prefix). The order of `accounts` counts.
 2. **Check the signature.** Ed25519, strict (reject small-order keys), over the UTF-8 bytes of `message`, which must read exactly `caster-list v1\ncurator fid: <fid>\ncontent: sha256:<hash>\nsigned at: <signedAt>` with the hash from step 1.
@@ -96,7 +103,14 @@ Apps reading it should keep only lists whose proof checks out for that fid (step
 → sha256: dda02d92493ae7e8f955b3c7d2deacf6488ab3ea827a54ce4ed90d63ae7b2025
 ```
 
-Change one account, or the description, and the hash no longer matches, so the proof breaks. When a curator edits a synced list, their TabbyCats signs the new version automatically. That makes lists content-addressed and self-verifying, so they can be mirrored anywhere (IPFS, GitHub, your own server) and still prove who made them.
+With view settings (`"hideReplies": true, "hideApps": [{ "fid": 9152, "name": "Some app" }], "languages": ["en", "ja"]`, revision 5):
+
+```
+["caster-list",1,"3f1c2a4e-8b7d-4c1a-9e2f-6d5b4a3c2b1a",5,"Builders","People shipping on Farcaster & Hypersnap 🛠️","🛠️","combined",[8004,4167,3356316],[],["base","\"quotes\""],true,[9152],["en","ja"]]
+→ sha256: c3f70cc1dfa9aa401281093f51ceadfa9f280574e29bb4ead7e0f21bf53c4976
+```
+
+Change one account, the description, or a view setting, and the hash no longer matches, so the proof breaks. When a curator edits a synced list, their TabbyCats signs the new version automatically. That makes lists content-addressed and self-verifying, so they can be mirrored anywhere (IPFS, GitHub, your own server) and still prove who made them.
 
 **Planned extensions** (optional fields, so v1 lists keep working; feedback welcome):
 - **Handing a list over.** The curator signs "this list, from fid A to fid B", the new curator signs that they accept, and both signatures stay with the list as its `history`, so anyone can check the whole chain. Same link; followers keep syncing; the original curator stays credited ("started by").

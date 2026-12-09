@@ -861,6 +861,7 @@ export default function App() {
         name: incoming.name,
         emoji: incoming.emoji,
         ...(incoming.words ? { words: incoming.words } : { members: incoming.fids.map((fid) => ({ fid })), ...(incoming.only ? { only: incoming.only } : {}) }),
+        ...incoming.view, // previewed the way its curator sees it
       },
     [incoming],
   );
@@ -892,6 +893,8 @@ export default function App() {
               emoji: incoming.emoji,
               description: incoming.description,
               ...(incoming.words ? { words: incoming.words } : { members, ...(incoming.only ? { only: incoming.only } : {}) }),
+              // the curator's view settings (hide replies, hidden apps, languages): where you start, yours to change
+              ...incoming.view,
               // credit whoever made it (unless that's you)
               ...(incoming.by && incoming.by.fid !== (accounts[incoming.by.network]?.fid ?? -1) ? { by: incoming.by } : {}),
               ...(incoming.live && !fork ? { live: { id: incoming.live } } : {}),
