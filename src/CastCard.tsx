@@ -1,4 +1,4 @@
-import { Component, type ReactNode, type RefObject, createContext, forwardRef, memo, useContext, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
+import { Component, type ReactNode, type RefObject, createContext, forwardRef, memo, useCallback, useContext, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import { span, t } from './i18n';
 import { SHORTCODE, ipfsRetry, isStickerUrl, openStickerPack, packShareLink, stickerPackOf, useKnownStickers, useSharedPack } from './stickers';
 import { ThankButton, TipButton } from './treat';
@@ -286,6 +286,7 @@ interface Preview {
   ratio?: number;
   small?: boolean; // the picture is an icon or avatar: shown small beside the text
   emoji?: string; // a TabbyCats list's emoji: shown in place of the picture
+  picture?: boolean; // the link is itself a picture (no file extension, so only its server could tell)
   app?: { name: string; url: string }; // a Farcaster mini app (it can be muted)
   x?: { name: string; handle: string; avatar?: string; text: string; photos: string[]; date?: string; likes?: number; reposts?: number; replies?: number };
 }
@@ -478,7 +479,7 @@ const getPreview = (url: string) => {
   if (!p) {
     // TabbyCats' own links change as we change them: always ask fresh (other sites' cards may be reused)
     const own = /^https:\/\/(www\.)?tabbycats?\.party\//i.test(url);
-    p = fetch(`/api/unfurl?v=5&url=${encodeURIComponent(url)}`, own ? { cache: 'no-cache' } : undefined)
+    p = fetch(`/api/unfurl?v=6&url=${encodeURIComponent(url)}`, own ? { cache: 'no-cache' } : undefined)
       .then((r) => (r.ok ? r.json() : {}))
       .catch(() => ({}));
     previews.set(url, p);
@@ -487,9 +488,14 @@ const getPreview = (url: string) => {
 };
 
 // A link with its page's preview card, fetched once it scrolls into view
-export function LinkCard({ url, host }: { url: string; host: string }) {
+// onPicture: told when the link turns out to be a picture, so a cast can show it with its other photos
+export function LinkCard({ url, host, onPicture }: { url: string; host: string; onPicture?: (url: string) => void }) {
   const ref = useRef<HTMLAnchorElement>(null);
   const [preview, setPreview] = useState<Preview | null>(null);
+  useEffect(() => {
+    if (preview?.picture) onPicture?.(url);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [preview?.picture, url]);
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
@@ -522,6 +528,12 @@ export function LinkCard({ url, host }: { url: string; host: string }) {
       </div>
     );
   }
+  if (preview?.picture && image)
+    return (
+      <a ref={ref} className="embed-img-link" href={url} target="_blank" rel="noreferrer noopener" onClick={(e) => e.stopPropagation()}>
+        <img className="embed-img" src={image} alt="" loading="lazy" referrerPolicy="no-referrer" />
+      </a>
+    );
   if (preview?.x && (preview.x.text || preview.x.photos.length || preview.video)) return <XPostCard url={url} p={preview as Preview & { x: NonNullable<Preview['x']> }} cardRef={ref as unknown as RefObject<HTMLDivElement>} />;
   if (!preview?.title) {
     return (
@@ -832,6 +844,9 @@ function OriginNow({ cast }: { cast: Cast }) {
 function Embeds({ cast, depth = 0 }: { cast: Cast; depth?: number }) {
   const known = useKnownStickers();
   const [viewing, setViewing] = useState<number | null>(null);
+  // Links that turned out to be pictures (no file extension: an IPFS upload, say), shown as photos
+  const [found, setFound] = useState<ReadonlySet<string>>(() => new Set());
+  const onPicture = useCallback((u: string) => setFound((s) => (s.has(u) ? s : new Set(s).add(u))), []);
   // A cast sharing a sticker pack link (in an embed or its text) is usually showing that pack off:
   // its pictures open in the viewer as usual, with a button for the pack
   const pack = useSharedPack([...cast.embeds.map((e) => e.url ?? ''), ...(cast.text.match(/https?:\/\/\S+/g) ?? [])]);
@@ -840,8 +855,8 @@ function Embeds({ cast, depth = 0 }: { cast: Cast; depth?: number }) {
     () =>
       cast.embeds
         .map((e) => e.url)
-        .filter((u): u is string => !!u && /^https?:\/\//i.test(u) && !VIDEO_RE.test(u) && isPhoto(u) && !((isStickerUrl(u) || known?.images[u.split('#')[0]]) && IMG_RE.test(u))),
-    [cast.embeds, known],
+        .filter((u): u is string => !!u && /^https?:\/\//i.test(u) && !VIDEO_RE.test(u) && (isPhoto(u) || found.has(u)) && !((isStickerUrl(u) || known?.images[u.split('#')[0]]) && IMG_RE.test(u))),
+    [cast.embeds, known, found],
   );
   // A YouTube link typed in the text (not attached): show it as a player too
   const textYouTube = useMemo(() => {
@@ -909,7 +924,7 @@ function Embeds({ cast, depth = 0 }: { cast: Cast; depth?: number }) {
             </a>
           );
         }
-        if (isPhoto(e.url)) {
+        if (isPhoto(e.url) || found.has(e.url)) {
           const url = e.url;
           return (
             <a
@@ -955,7 +970,7 @@ function Embeds({ cast, depth = 0 }: { cast: Cast; depth?: number }) {
         } catch {
           /* keep raw */
         }
-        return <LinkCard key={i} url={e.url} host={host} />;
+        return <LinkCard key={i} url={e.url} host={host} onPicture={onPicture} />;
       })}
       {textYouTube && <LinkCard url={textYouTube} host="youtube.com" />}
     </div>

@@ -117,7 +117,8 @@ async function lookup(start) {
     const type = res.headers.get('content-type') ?? '';
     if (!/text\/html|application\/xhtml/i.test(type)) {
       res.body?.cancel();
-      return {};
+      // A picture with no file extension (an IPFS upload, say): the app shows it as a photo
+      return /^image\/(png|jpeg|gif|webp|avif)/i.test(type) ? { picture: true, image: url.href } : {};
     }
     return parse(await readCapped(res), url);
   }
@@ -227,7 +228,7 @@ export async function unfurl(request, env, ctx, channel) {
   }
   const target = publicUrl(asked);
   if (!target) return reply({}, 86400);
-  const cacheKey = new Request(`https://tabbycats.party/api/unfurl?v=5&url=${encodeURIComponent(target.href)}`);
+  const cacheKey = new Request(`https://tabbycats.party/api/unfurl?v=6&url=${encodeURIComponent(target.href)}`);
   const cached = await caches.default.match(cacheKey);
   if (cached) return cached;
   let data = {};
