@@ -1040,12 +1040,21 @@ function Article({ cast, startOpen }: { cast: Cast; startOpen: boolean }) {
     if (!open || parts || count < 2) return;
     let live = true;
     (async () => {
-      // Its parts reply to it; look on its own network first, then the other one for any still missing
+      // Each part replies to the one before it (part 2 to part 1, and so on): follow that chain, looking
+      // on the article's own network first, then the other one
       const found = new Map<number, Cast>();
-      for (const n of [cast.network, cast.network === 'farcaster' ? 'hypersnap' : 'farcaster'] as Network[]) {
-        const rs = await getReplies(n, { fid: cast.fid, hash: cast.hash }, 100).catch(() => [] as Cast[]);
-        for (const r of rs) if (r.fid === cast.fid && r.chain?.root?.hash === cast.hash && !found.has(r.chain.index)) found.set(r.chain.index, r);
-        if (found.size >= count - 1) break;
+      const nets = [cast.network, cast.network === 'farcaster' ? 'hypersnap' : 'farcaster'] as Network[];
+      let parent: Cast = cast;
+      while (found.size < count - 1) {
+        let next: Cast | undefined;
+        for (const n of nets) {
+          const rs = await getReplies(n, { fid: parent.fid, hash: parent.hash }, 100).catch(() => [] as Cast[]);
+          for (const r of rs) if (r.fid === cast.fid && r.chain?.root?.hash === cast.hash && r.chain.index > 0 && !found.has(r.chain.index)) found.set(r.chain.index, r);
+          next = found.get((parent.chain?.index ?? 0) + 1);
+          if (next) break;
+        }
+        if (!next || !live) break;
+        parent = next;
       }
       if (!live) return;
       setParts([...found.values()].sort((a, b) => a.chain!.index - b.chain!.index));
