@@ -5125,3 +5125,4 @@ body { text-wrap: pretty; }
 .composer-link .x-card-photos.n2 img, .composer-link .x-card-photos.n3 img, .composer-link .x-card-photos.n4 img { max-height: 90px; }
 .composer-link .x-video { max-height: 200px; }
 .composer-links, .composer .quote-attached { max-height: min(320px, 38dvh); overflow-y: auto; flex: none; }
+.composer-link .x-card-logo { margin-right: 30px; } /* room for the remove × in the corner */
