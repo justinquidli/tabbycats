@@ -109,6 +109,16 @@ export function setEveryTabLangs(next: Lang[]) {
   }
   changed();
 }
+/** The languages picked for every tab (outside React) */
+export const everyTabLangs = () => everyTab;
+// Shared lists name languages with standard tags (BCP 47) so any app can match them: a language's own code,
+// or for our script groups, "undetermined language in this script"
+const TAGS: Partial<Record<Lang, string>> = { xlatin: 'und-Latn', cyrillic: 'und-Cyrl' };
+export const langTag = (l: Lang) => TAGS[l] ?? l;
+export const langFromTag = (tag: string): Lang | undefined => {
+  const l = (Object.entries(TAGS).find(([, v]) => v === tag)?.[0] ?? tag) as Lang;
+  return LANGS.some((x) => x.id === l) ? l : undefined;
+};
 export const useEveryTabLangs = () =>
   useSyncExternalStore(
     (f) => (subs.add(f), () => subs.delete(f)),

@@ -173,7 +173,7 @@ export function cleanView(d) {
     .map((a) => ({ fid: Number(a?.fid), name: text(a?.name, 40) }))
     .filter((a) => Number.isSafeInteger(a.fid) && a.fid > 0 && !seen.has(a.fid) && seen.add(a.fid))
     .slice(0, 20);
-  const languages = [...new Set((Array.isArray(d?.languages) ? d.languages : []).filter((l) => typeof l === 'string' && /^[a-z]{2,8}$/.test(l)))].slice(0, 12);
+  const languages = [...new Set((Array.isArray(d?.languages) ? d.languages : []).filter((l) => typeof l === 'string' && /^[a-z]{2,3}(-[A-Z][a-z]{3})?$/.test(l)))].slice(0, 12); // BCP 47: "ja", "und-Latn"
   return { ...(d?.hideReplies === true ? { hideReplies: true } : {}), ...(apps.length ? { hideApps: apps } : {}), ...(languages.length ? { languages } : {}) };
 }
 

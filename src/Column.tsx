@@ -18,7 +18,7 @@ import { hasMutedApp, useMutedApps } from './mutedApps';
 import { MAX_WORDS, cleanWords, describeWords, keywordMatcher, minusWords, plusWords } from './keywords';
 import { notePosts, pickAccounts } from './activity';
 import { Notifications } from './Notifications';
-import { claimEdit, claimShared, fetchListByLink, fetchLiveFeed, liveShareLink, shareLink, syncLiveFeed } from './share';
+import { claimEdit, claimShared, fetchListByLink, fetchLiveFeed, liveShareLink, shareLink, syncLiveFeed, tabLangs as sharedLangs } from './share';
 
 const MAX_HISTORY_FIDS = 300;
 const PAGE = 50;
@@ -954,7 +954,8 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [curating, account?.fid]);
   // Curator: push edits to everyone following this feed (batched, a few seconds after the last change)
-  const liveKey = curating ? JSON.stringify([col.name, col.emoji, col.description, col.source, (col.members ?? []).map((m) => m.fid), col.words ?? [], col.only ?? [], !!col.hideReplies, (col.hideVia ?? []).map((a) => a.fid), col.langs ?? []]) : '';
+  const everyTabPick = useEveryTabLangs();
+  const liveKey = curating ? JSON.stringify([col.name, col.emoji, col.description, col.source, (col.members ?? []).map((m) => m.fid), col.words ?? [], col.only ?? [], !!col.hideReplies, (col.hideVia ?? []).map((a) => a.fid), sharedLangs(col, everyTabPick)]) : '';
   const firstSync = useRef(true);
   useEffect(() => {
     if (!curating) return;

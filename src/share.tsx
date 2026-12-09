@@ -7,6 +7,7 @@ import type { Column, Credit } from './store';
 import { cleanWords, describeWords, minusWords, plusWords } from './keywords';
 import { Window } from './Window';
 import { t } from './i18n';
+import { everyTabLangs, langFromTag, langTag, type Lang } from './lang';
 
 export interface SharedFeed {
   name: string;
@@ -38,7 +39,8 @@ const cleanApps = (xs: unknown) => {
     .map((a) => ({ fid: a.fid, name: a.name || `fid ${a.fid}` }))
     .slice(0, 20);
 };
-const cleanLangs = (xs: unknown) => [...new Set((Array.isArray(xs) ? xs : []).filter((l): l is string => typeof l === 'string' && /^[a-z]{2,8}$/.test(l)))].slice(0, 12);
+// Standard language tags from the list, as the languages TabbyCats can tell apart (others are skipped)
+const cleanLangs = (xs: unknown) => [...new Set((Array.isArray(xs) ? xs : []).map((l) => (typeof l === 'string' ? langFromTag(l) : undefined)).filter((l): l is Lang => !!l))].slice(0, 12);
 /** Published (hideReplies, hideApps, languages) or stored (hr, hv, lg) view settings, or undefined when there are none */
 export function viewOf(hideReplies: unknown, apps: unknown, langs: unknown): View | undefined {
   const hideVia = cleanApps(apps);
@@ -47,7 +49,12 @@ export function viewOf(hideReplies: unknown, apps: unknown, langs: unknown): Vie
   return Object.keys(v).length ? v : undefined;
 }
 /** A tab's view settings, as a list carries them */
-const viewData = (col: Column) => ({ ...(col.hideReplies ? { hr: true } : {}), ...(col.hideVia?.length ? { hv: col.hideVia.map((a) => ({ fid: a.fid, name: a.name })) } : {}), ...(col.langs?.length ? { lg: col.langs } : {}) });
+// Languages: the tab's own, or else the ones picked for every tab (that's how the curator reads it too)
+export const tabLangs = (col: Column, everyTab: readonly string[] = everyTabLangs()) => (col.langs?.length ? col.langs : [...everyTab]);
+const viewData = (col: Column) => {
+  const langs = tabLangs(col).map((l) => langTag(l as Lang));
+  return { ...(col.hideReplies ? { hr: true } : {}), ...(col.hideVia?.length ? { hv: col.hideVia.map((a) => ({ fid: a.fid, name: a.name })) } : {}), ...(langs.length ? { lg: langs } : {}) };
+};
 
 const MAX_MEMBERS = 1000;
 
