@@ -24,6 +24,7 @@ export interface SharedFeed {
   from?: string; // the share link's id (so opening the same link again finds the tab you already have)
   view?: View; // the curator's view settings: a starting point, yours to change
   signedBy?: number; // another app's list: its curator signed this version (checked by our server)
+  forkedFrom?: Column['forkedFrom']; // the list this one was forked from
 }
 
 /** A list's view settings, as a tab keeps them */
@@ -49,6 +50,22 @@ export function viewOf(hideReplies: unknown, apps: unknown, langs: unknown): Vie
   const v: View = { ...(hideReplies === true ? { hideReplies: true } : {}), ...(hideVia.length ? { hideVia } : {}), ...(l.length ? { langs: l } : {}) };
   return Object.keys(v).length ? v : undefined;
 }
+// A stored list's forkedFrom (ff: { by: [network, fid, username?], id?, url?, rev? })
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const forkOf = (f: any): Column['forkedFrom'] =>
+  Array.isArray(f?.by) && Number.isSafeInteger(f.by[1]) && f.by[1] > 0
+    ? {
+        by: { network: f.by[0] === 'h' ? 'hypersnap' : 'farcaster', fid: f.by[1], ...(typeof f.by[2] === 'string' && /^[a-z0-9][a-z0-9._-]{0,40}$/i.test(f.by[2]) ? { username: f.by[2] } : {}) },
+        ...(typeof f.id === 'string' && /^[A-Za-z0-9]{8}$/.test(f.id) ? { id: f.id } : {}),
+        ...(typeof f.url === 'string' && /^https:\/\//.test(f.url) ? { url: f.url.slice(0, 300) } : {}),
+        ...(Number.isSafeInteger(f.rev) && f.rev > 0 ? { rev: f.rev } : {}),
+      }
+    : undefined;
+/** Whose list a fork or copy came from (not part of what's signed) */
+const forkData = (col: Column) => {
+  const f = col.forkedFrom;
+  return f ? { ff: { by: [f.by.network === 'hypersnap' ? 'h' : 'f', f.by.fid, ...(f.by.username ? [f.by.username] : [])], ...(f.id ? { id: f.id } : {}), ...(f.url ? { url: f.url } : {}), ...(f.rev ? { rev: f.rev } : {}) } } : {};
+};
 /** A tab's view settings, as a list carries them */
 // Languages: the tab's own (sharing makes the every-tab pick the tab's own first: see Column's share)
 const viewData = (col: Column) => {
@@ -69,11 +86,11 @@ const fromBase64Url = (s: string) =>
 const feedData = (col: Column) => {
   if (col.kind === 'keywords') {
     const by = col.by ? [col.by.network === 'hypersnap' ? 'h' : 'f', col.by.fid, ...(col.by.username ? [col.by.username] : [])] : undefined;
-    return { v: 1, n: col.name, e: col.emoji, d: col.description?.trim() || undefined, src: col.source, k: 'keywords', w: col.words ?? [], ...viewData(col), by };
+    return { v: 1, n: col.name, e: col.emoji, d: col.description?.trim() || undefined, src: col.source, k: 'keywords', w: col.words ?? [], ...viewData(col), by, ...forkData(col) };
   }
   const members = (col.members ?? []).slice(0, MAX_MEMBERS);
   const by = col.by ? [col.by.network === 'hypersnap' ? 'h' : 'f', col.by.fid, ...(col.by.username ? [col.by.username] : [])] : undefined;
-  return { v: 1, n: col.name, e: col.emoji, d: col.description?.trim() || undefined, src: col.source, m: members.map((m) => m.fid), ...(col.only?.length ? { o: col.only } : {}), ...viewData(col), by };
+  return { v: 1, n: col.name, e: col.emoji, d: col.description?.trim() || undefined, src: col.source, m: members.map((m) => m.fid), ...(col.only?.length ? { o: col.only } : {}), ...viewData(col), by, ...forkData(col) };
 };
 const withNames = (col: Column) => ({ ...feedData(col), names: (col.members ?? []).map((m) => m.username).filter(Boolean).slice(0, 3) });
 
@@ -220,6 +237,7 @@ export async function fetchListByLink(href: string): Promise<SharedFeed | null> 
     ...(Number.isSafeInteger(d.revision) ? { revision: d.revision } : {}),
     view: viewOf(d.hideReplies, d.hideApps, d.languages),
     ...(d.verified === true && Number.isSafeInteger(d.curator?.fid) ? { signedBy: d.curator.fid } : {}),
+    ...(Number.isSafeInteger(d.forkedFrom?.curator?.fid) ? { forkedFrom: { by: { network: d.forkedFrom.curator.network === 'hypersnap' ? 'hypersnap' : 'farcaster', fid: d.forkedFrom.curator.fid }, ...(typeof d.forkedFrom.url === 'string' && /^https:\/\//.test(d.forkedFrom.url) ? { url: d.forkedFrom.url.slice(0, 300) } : {}), ...(Number.isSafeInteger(d.forkedFrom.revision) ? { rev: d.forkedFrom.revision } : {}) } } : {}),
     remote: href.trim(),
   };
 }
@@ -262,7 +280,7 @@ function parseFeed(d: any, id?: string): SharedFeed | null {
     const description = typeof d.d === 'string' ? d.d.trim().slice(0, 200) : '';
     const only = !words && Array.isArray(d.o) ? cleanWords(d.o.filter((w: unknown) => typeof w === 'string')) : [];
     const revision = Number.isSafeInteger(d.rev) && d.rev > 0 ? (d.rev as number) : undefined;
-    return { name: String(d.n || 'Shared feed').slice(0, 60), emoji: String(d.e || '📋').slice(0, 8), description: description || undefined, source, fids: words ? [] : fids, ...(words ? { words } : {}), ...(only.length ? { only } : {}), by, live: d.live === true && id ? id : undefined, ...(id ? { from: id } : {}), ...(revision ? { revision } : {}), view: viewOf(d.hr, d.hv, d.lg) };
+    return { name: String(d.n || 'Shared feed').slice(0, 60), emoji: String(d.e || '📋').slice(0, 8), description: description || undefined, source, fids: words ? [] : fids, ...(words ? { words } : {}), ...(only.length ? { only } : {}), by, live: d.live === true && id ? id : undefined, ...(id ? { from: id } : {}), ...(revision ? { revision } : {}), view: viewOf(d.hr, d.hv, d.lg), forkedFrom: forkOf(d.ff) };
   } catch {
     return null;
   }

@@ -834,7 +834,8 @@ export default function App() {
         ...(src.icon ? { icon: src.icon } : {}),
         ...(src.description ? { description: src.description } : {}),
         ...(src.kind === 'keywords' ? { words: src.words ?? [] } : { members: src.members ?? [], ...(src.only?.length ? { only: src.only } : {}) }),
-        ...(src.by ? { by: src.by } : {}), // still credits whoever made it (no credit when it was yours)
+        // yours now; whose it was stays in its data
+        ...(src.by ? { forkedFrom: { by: src.by, ...(src.live?.id ?? src.from ? { id: src.live?.id ?? src.from } : {}), ...(src.remote ? { url: src.remote } : {}), ...(src.rev ? { rev: src.rev } : {}) } } : {}),
         ...(src.live || src.from ? { from: src.live?.id ?? src.from } : {}),
         forked: true,
         addedAt: Date.now(),
@@ -895,8 +896,12 @@ export default function App() {
               ...(incoming.words ? { words: incoming.words } : { members, ...(incoming.only ? { only: incoming.only } : {}) }),
               // the curator's view settings (hide replies, hidden apps, languages): where you start, yours to change
               ...incoming.view,
-              // credit whoever made it (unless that's you)
-              ...(incoming.by && incoming.by.fid !== (accounts[incoming.by.network]?.fid ?? -1) ? { by: incoming.by } : {}),
+              // following: credit its curator; a copy is yours, with whose it was kept in its data (unless it was yours)
+              ...(incoming.by && incoming.by.fid !== (accounts[incoming.by.network]?.fid ?? -1)
+                ? incoming.live && !fork
+                  ? { by: incoming.by, ...(incoming.forkedFrom ? { forkedFrom: incoming.forkedFrom } : {}) }
+                  : { forkedFrom: { by: incoming.by, ...(incoming.from ? { id: incoming.from } : {}), ...(incoming.remote ? { url: incoming.remote } : {}), ...(incoming.revision ? { rev: incoming.revision } : {}) } }
+                : {}),
               ...(incoming.live && !fork ? { live: { id: incoming.live } } : {}),
               ...(fork ? { forked: true } : {}),
               addedAt: Date.now(),

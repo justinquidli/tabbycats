@@ -63,6 +63,8 @@ export const ja: Record<string, string> = {
   'Everyone who adds it gets their own copy to tailor.': '追加したアカウントはそれぞれ自分用のコピーを編集できます。',
   // Tab settings
   "🔒 Synced with {name}'s list, so it updates whenever they edit it.": '🔒 {name} のリストと同期しているので、編集されるたびに更新されます。',
+  '🍴 from {name}': '🍴 {name} から',
+  'The list this one was forked from': 'このリストのフォーク元',
   "You're not signed in as {name}, so these changes aren't published yet. They will be once you sign in.": '{name} としてログインしていないため、この変更はまだ公開されていません。ログインすると公開されます。',
   'Sign in': 'ログイン',
   "Couldn't confirm the latest version is from {name}, so you're seeing the last one that was.": '最新版が {name} のものか確認できないため、確認できた最後のバージョンを表示しています。',
@@ -222,6 +224,8 @@ export const ko: Record<string, string> = {
   'Your later changes reach everyone who adds it.': '내가 나중에 바꾼 내용이 추가한 모두에게 반영돼요.',
   'Everyone who adds it gets their own copy to tailor.': '추가한 사람은 각자 고칠 수 있는 사본을 받아요.',
   "🔒 Synced with {name}'s list, so it updates whenever they edit it.": '🔒 {name}님의 리스트와 동기화돼서, 리스트가 바뀌면 여기도 바뀌어요.',
+  '🍴 from {name}': '🍴 {name}님 리스트에서',
+  'The list this one was forked from': '이 리스트를 포크해 온 원래 리스트',
   "You're not signed in as {name}, so these changes aren't published yet. They will be once you sign in.": '{name}님으로 로그인하지 않아서 이 변경은 아직 공개되지 않았어요. 로그인하면 공개돼요.',
   'Sign in': '로그인',
   "Couldn't confirm the latest version is from {name}, so you're seeing the last one that was.": '최신 버전이 {name}님 것인지 확인할 수 없어서, 확인된 마지막 버전을 보여드려요.',

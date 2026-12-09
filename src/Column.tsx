@@ -636,6 +636,28 @@ const CuratorName = ({ by }: { by: NonNullable<Column['by']> }) => {
   );
 };
 
+// A fork: the list it came from, one level (like a forked repo's "forked from"); tap opens that list
+function ForkedFrom({ col, first }: { col: Column; first?: boolean }) {
+  return col.forkedFrom ? <ForkedFromLine f={col.forkedFrom} first={first} /> : null;
+}
+function ForkedFromLine({ f, first }: { f: NonNullable<Column['forkedFrom']>; first?: boolean }) {
+  const p = useProfile(f.by.network, f.by.fid);
+  const href = f.id ? `https://tabbycats.party/f/${f.id}` : f.url;
+  const name = <b>{curatorLabel(p, f.by)}</b>;
+  return (
+    <span className="credit-kind">
+      {first ? '' : '· '}
+      {href ? (
+        <a className="forked-from" href={href} target="_blank" rel="noreferrer noopener" title={t('The list this one was forked from')}>
+          {withName(t('🍴 from {name}'), name)}
+        </a>
+      ) : (
+        withName(t('🍴 from {name}'), name)
+      )}
+    </span>
+  );
+}
+
 // After a few days with someone's list, once: "Enjoying @x's picks?" with a Treat. Then the usual credit line.
 const ASK_AFTER = 3 * 86400_000;
 function Credit({ by, col, onChange }: { by: NonNullable<Column['by']>; col: Column; onChange: (patch: Partial<Column>) => void }) {
@@ -657,6 +679,7 @@ function Credit({ by, col, onChange }: { by: NonNullable<Column['by']>; col: Col
         <span className="credit-kind" title={t('Synced: your changes reach everyone who added it')}>
           {t('· 🔄 Synced')}
         </span>
+        <ForkedFrom col={col} />
       </div>
     );
   const ask = !mine && !col.curatorAsked && !!col.addedAt && Date.now() - col.addedAt > ASK_AFTER;
@@ -697,6 +720,7 @@ function Credit({ by, col, onChange }: { by: NonNullable<Column['by']>; col: Col
           {t('· Your copy')}
         </span>
       ) : null}
+      <ForkedFrom col={col} />
       <TipButton className="credit-tip" fid={by.fid} />
     </div>
   );
@@ -850,9 +874,17 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
   // Shares carry who made the feed: the original creator if it came from someone else, otherwise you
   const myNet: Network = account && account === accounts.farcaster ? 'farcaster' : 'hypersnap';
   const shareTimer = useRef<ReturnType<typeof setTimeout>>();
-  const credited: Column = col.by || !account ? col : { ...col, by: { network: myNet, fid: account.fid, username: account.username } };
-  const curating = !!col.live?.token;
   const following = (!!col.live && !col.live.token) || !!col.remote; // synced with a curator (ours, or a list from another app's link)
+  // Only a list you follow is someone else's. A fork or copy is yours: you curate and sign it, and whose it was
+  // is kept as forkedFrom (in its data, not shown)
+  const signedFidSet = [accounts.farcaster?.fid, accounts.hypersnap?.fid];
+  const someoneElses = !following && !!col.by && (!!accounts.farcaster || !!accounts.hypersnap) && !signedFidSet.includes(col.by.fid);
+  useEffect(() => {
+    if (someoneElses) onChange({ by: undefined, forkedFrom: col.forkedFrom ?? { by: col.by!, ...(col.from ? { id: col.from } : {}), ...(col.rev ? { rev: col.rev } : {}) } });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [someoneElses]);
+  const credited: Column = following || (col.by && !someoneElses) || !account ? col : { ...col, by: { network: myNet, fid: account.fid, username: account.username } };
+  const curating = !!col.live?.token;
   // The account that signs your synced list's versions: its curator, signed in here (every version followers get is signed)
   const curatorAccount = credited.by ? [accounts.farcaster, accounts.hypersnap].find((a) => a?.fid === credited.by!.fid) : undefined;
 
@@ -1034,8 +1066,8 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
         (col.own?.hideVia || (col.hideVia ?? []).map((a) => a.fid).join() === (feed.view?.hideVia ?? []).map((a) => a.fid).join()) &&
         (col.own?.langs || (col.langs ?? []).join() === (feed.view?.langs ?? []).join());
       // A synced copy mirrors the curator's list exactly: name, icon and network too
-      const looks = { name: feed.name, emoji: feed.emoji, icon: undefined, source: feed.source, ...rev };
-      const sameLooks = feed.name === col.name && feed.emoji === col.emoji && !col.icon && feed.source === col.source && (!feed.revision || feed.revision === col.rev);
+      const looks = { name: feed.name, emoji: feed.emoji, icon: undefined, source: feed.source, forkedFrom: feed.forkedFrom, ...rev };
+      const sameLooks = feed.name === col.name && feed.emoji === col.emoji && !col.icon && feed.source === col.source && (!feed.revision || feed.revision === col.rev) && JSON.stringify(feed.forkedFrom ?? null) === JSON.stringify(col.forkedFrom ?? null);
       if (feed.words) {
         if (feed.words.join('\n') !== (col.words ?? []).join('\n') || feed.description !== col.description || !sameLooks || !sameView || 'signedBy' in signedNow) apply({ words: feed.words, description: feed.description, ...looks, ...view, ...signedNow });
         return;
@@ -1331,7 +1363,7 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
         )}
       </header>
 
-      {!preview && (col.by || (curating && credited.by)) && <Credit by={(col.by ?? credited.by)!} col={col} onChange={onChange} />}
+      {!preview && ((following ? col.by : curating ? credited.by : undefined) ? <Credit by={(following ? col.by : credited.by)!} col={col} onChange={onChange} /> : col.forkedFrom ? <div className="col-credit"><ForkedFrom col={col} first /></div> : null)}
       {col.onlyVia && !preview && (
         <div className="col-credit">
           <span>{t('📱 Casts posted from')}</span>
@@ -1352,7 +1384,7 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
                 {withName(t("🔒 Synced with {name}'s list, so it updates whenever they edit it."), col.by ? <CuratorName by={col.by} /> : t('the curator'))}
               </p>
               {unsigned && <p className="hint">{withName(t("Couldn't confirm the latest version is from {name}, so you're seeing the last one that was."), col.by ? <CuratorName by={col.by} /> : t('the curator'))}</p>}
-              <button className="btn-quiet" onClick={() => confirm(t(`Fork "{name}"? It becomes your own list to edit, and stops following the curator's changes.`, { name: col.name })) && onChange({ live: undefined, remote: undefined, from: undefined, shareMode: 'live' })}>
+              <button className="btn-quiet" onClick={() => confirm(t(`Fork "{name}"? It becomes your own list to edit, and stops following the curator's changes.`, { name: col.name })) && onChange({ live: undefined, remote: undefined, from: undefined, shareMode: 'live', by: undefined, ...(col.by ? { forkedFrom: { by: col.by, ...(col.live?.id ? { id: col.live.id } : {}), ...(col.remote ? { url: col.remote } : {}), ...(col.rev ? { rev: col.rev } : {}) } } : {}) })}>
                 {t('🍴 Fork it to edit')}
               </button>
             </div>

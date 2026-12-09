@@ -173,6 +173,13 @@ function cleanFeed(d) {
       const v = cleanView({ hideReplies: d?.hr, hideApps: d?.hv, languages: d?.lg });
       return { ...(v.hideReplies ? { hr: true } : {}), ...(v.hideApps ? { hv: v.hideApps } : {}), ...(v.languages ? { lg: v.languages } : {}) };
     })(),
+    // a fork or copy: whose list it came from (not signed; the original carries its own curator's proof)
+    ...(() => {
+      const f = d?.ff;
+      const b = Array.isArray(f?.by) && (f.by[0] === 'f' || f.by[0] === 'h') && Number.isSafeInteger(f.by[1]) && f.by[1] > 0 ? [f.by[0], f.by[1], ...(typeof f.by[2] === 'string' && /^[a-z0-9][a-z0-9._-]{0,40}$/i.test(f.by[2]) ? [f.by[2]] : [])] : null;
+      if (!b) return {};
+      return { ff: { by: b, ...(typeof f.id === 'string' && /^[A-Za-z0-9]{8}$/.test(f.id) ? { id: f.id } : {}), ...(typeof f.url === 'string' && /^https:\/\/\S{1,300}$/.test(f.url) ? { url: f.url } : {}), ...(Number.isSafeInteger(f.rev) && f.rev > 0 ? { rev: f.rev } : {}) } };
+    })(),
     // who first made it: [network, fid, username?]
     by:
       Array.isArray(d?.by) && (d.by[0] === 'f' || d.by[0] === 'h') && Number.isSafeInteger(d.by[1]) && d.by[1] > 0

@@ -66,6 +66,8 @@ export async function toPortable(id, f, stored) {
     ...(f.o?.length ? { only: f.o } : {}),
     ...viewOf(f), // the curator's view settings, if any (signed with the rest)
     ...(curator ? { curator } : {}),
+    // A fork or copy: the list it came from (not signed: the original has its own curator's proof)
+    ...(f.ff?.by ? { forkedFrom: { curator: { network: f.ff.by[0] === 'h' ? 'hypersnap' : 'farcaster', fid: f.ff.by[1] }, ...(f.ff.id ? { url: `https://tabbycats.party/f/${f.ff.id}` } : f.ff.url ? { url: f.ff.url } : {}), ...(f.ff.rev ? { revision: f.ff.rev } : {}) } } : {}),
     ...(proof && curator && proof.fid === curator.fid ? { verified: true, proof } : {}), // signed by the curator: check it yourself (see above)
     synced: !!f.live, // this address always has the curator's latest version
     url: `https://tabbycats.party/f/${id}`,

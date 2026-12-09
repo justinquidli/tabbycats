@@ -5128,3 +5128,5 @@ body { text-wrap: pretty; }
 .composer-link .link-card.link-card-small img { object-fit: cover; max-height: none; }
 .composer-link .link-card.link-card-small .link-card-text { padding-right: 34px; } /* room for the remove × */
 .link-card-emoji { width: 64px; height: 64px; flex: none; margin: 8px 0 8px 10px; border-radius: 10px; background: var(--peach); display: grid; place-items: center; font-size: 36px; line-height: 1; }
+.col-credit a.forked-from { color: inherit; text-decoration: none; } /* one tap target: opens the original list */
+.col-credit a.forked-from:hover b { text-decoration: underline; }
