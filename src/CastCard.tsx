@@ -1023,8 +1023,10 @@ function MarkdownCast({ cast, text, skip = [], depth = 0, clamp }: { cast: Cast;
 // tab it's a small card (cover, title, "Article"); tapping it unfurls the whole article in place, like
 // the casts above a reply. The later parts are fetched only then.
 const articleRoot = (c: Cast) => c.chain && c.chain.index === 0;
+// Shown in full where it's the thread's own cast; anywhere else a card that opens it there (the thread
+// window is wider and made for reading, where a tab's column is narrow)
 function Article({ cast, startOpen }: { cast: Cast; startOpen: boolean }) {
-  const [open, setOpen] = useState(startOpen);
+  const open = startOpen;
   const [parts, setParts] = useState<Cast[] | null>(null);
   const [failed, setFailed] = useState(false);
   const count = cast.chain!.count;
@@ -1057,13 +1059,13 @@ function Article({ cast, startOpen }: { cast: Cast; startOpen: boolean }) {
   const label = count > 1 ? t('Article · {n} parts', { n: count }) : t('Article');
   if (!open)
     return (
-      <button className="article-card" onClick={(e) => (e.stopPropagation(), setOpen(true))} title={t('Read the article')}>
+      <button className="article-card" onClick={(e) => (e.stopPropagation(), openThread(cast))} title={t('Read the article')}>
         {cover && <img className="article-thumb" src={cover} alt="" loading="lazy" referrerPolicy="no-referrer" />}
         <span className="article-info">
           <span className="article-label">📰 {label}</span>
           <b className="article-title">{title}</b>
           {preview && <span className="article-excerpt">{preview}</span>}
-          <span className="article-read">{t('Read the article')} ▾</span>
+          <span className="article-read">{t('Read the article')} ›</span>
         </span>
       </button>
     );
@@ -1078,11 +1080,6 @@ function Article({ cast, startOpen }: { cast: Cast; startOpen: boolean }) {
       ))}
       {count > 1 && !parts && <p className="hint">{t('Loading the rest…')}</p>}
       {failed && <p className="hint">{t("Part of this article couldn't be loaded.")}</p>}
-      {!startOpen && (
-        <button className="reply-to-toggle article-fold" onClick={(e) => (e.stopPropagation(), setOpen(false))}>
-          {t('Fold the article')} ▴
-        </button>
-      )}
     </div>
   );
 }

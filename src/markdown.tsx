@@ -162,6 +162,9 @@ export function Markdown({ text, render, className = 'cast-text md' }: { text: s
       i++;
       continue;
     }
+    // Each line is its own paragraph (articles separate paragraphs with a single line break); a line
+    // ending in "\" continues the same paragraph on a new line
+    if (para.length && !/\\\s*$/.test(para[para.length - 1])) flush();
     para.push(l);
     i++;
   }

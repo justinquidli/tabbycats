@@ -5098,11 +5098,6 @@ body { text-wrap: pretty; }
   font-size: 19px;
   line-height: 1.25;
 }
-.article-fold {
-  margin-top: 6px;
-  font-size: 12px;
-  color: var(--dark-orange);
-}
 .article-excerpt {
   display: -webkit-box;
   -webkit-line-clamp: 3;
