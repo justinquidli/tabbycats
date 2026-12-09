@@ -94,7 +94,8 @@ async function hypersnapRequest(request, env) {
 // Forward a signed message to the Farcaster node (its CORS preflight fails in browsers).
 async function submit(request) {
   const body = await request.arrayBuffer();
-  if (!body.byteLength || body.byteLength > 4096) return json({ error: 'Bad message' }, 400);
+  // (a 10K cast carries up to 10,000 bytes of text plus its mentions, embeds and signature)
+  if (!body.byteLength || body.byteLength > 16384) return json({ error: 'Bad message' }, 400);
   // snap first; if it can't be reached or errors on its side, crackle, then rho (any node passes it on)
   let res;
   for (const node of [FARCASTER_NODE, ...FARCASTER_FALLBACKS]) {

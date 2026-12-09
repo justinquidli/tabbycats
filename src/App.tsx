@@ -577,7 +577,7 @@ export default function App() {
   }, [incoming]);
   const flash = (msg: string) => {
     setToast(msg);
-    setTimeout(() => setToast(''), 2500);
+    setTimeout(() => setToast(''), msg.length > 60 ? 8000 : 2500); // long ones (a reason after a miss) stay long enough to read
   };
   useNewStripe((count) => flash(stripeMessage(count)));
   // Drag a tab by its header to move it (desktop); the arrows still work everywhere

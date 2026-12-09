@@ -682,7 +682,9 @@ export function Composer({
       // the word anywhere in the cast, any case ("iddqd 😼", "trying IDDQD"), but not inside other words or links
       if (/(^|[^\p{L}\p{N}_/.])iddqd(?![\p{L}\p{N}_])/iu.test(text)) window.dispatchEvent(new Event('tabbycats:iddqd'));
       noteCasted(targets, sent);
-      onSent(missed.length ? t('Sent, but not to {networks} this time', { networks: missed.join(t(' or ')) }) : undefined);
+      // Say why, in the network's own words, so a miss can be understood (and reported)
+      const why = sent.failed[0]?.error.replace(/^[^:]*rejected it:\s*/, '').trim();
+      onSent(missed.length ? t('Sent, but not to {networks} this time', { networks: missed.join(t(' or ')) }) + (why ? ` (${why})` : '') : undefined);
       onClose();
     } catch (e) {
       setError((e as Error).message);
