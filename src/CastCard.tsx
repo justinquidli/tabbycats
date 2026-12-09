@@ -19,6 +19,7 @@ import { foreign, translateCast } from './translate';
 import { appKey, muteApp } from './mutedApps';
 import { TabbyBadge } from './badges';
 import { MENTION_MARK, Markdown, excerpt, placedEmbeds, plainTitle } from './markdown';
+import { ReactedBy } from './reactors';
 
 // Casts far down a feed (or in columns scrolled out of view) wait to load profiles, network tags and
 // quoted casts until they come near the screen, so opening a board doesn't fire hundreds of lookups
@@ -1319,14 +1320,16 @@ function CastCardBody({ cast, onMute, linkcast, inThread, branch, shownBelow = 0
   return (
     <article
       ref={cardRef}
-      className={linkcastUrl ? 'cast cast-linkcast' : 'cast'}
+      className={linkcastUrl ? 'cast cast-linkcast' : inThread && !branch ? 'cast' : 'cast cast-tap'}
       onClick={
-        linkcastUrl
+        // Tapping the cast itself (not a link, button, name, picture, video or menu in it) opens its thread,
+        // or in Linkcast, its Linkcast page. The cast a thread is about doesn't open itself again.
+        linkcastUrl || !inThread || branch
           ? (e) => {
-              // Tapping the cast itself (not a link, button, picture or video in it) opens its Linkcast page
-              if ((e.target as Element).closest('a, button, input, textarea, video, label, .profile-hover, .open-menu')) return;
+              if ((e.target as Element).closest('a, button, input, textarea, video, iframe, label, [role="link"], [role="menu"], .profile-hover, .open-menu, .thread-cast')) return; // (a cast shown inside opens itself)
               if (window.getSelection()?.toString()) return; // selecting text isn't a tap
-              window.open(linkcastUrl, '_blank', 'noopener');
+              if (linkcastUrl) window.open(linkcastUrl, '_blank', 'noopener');
+              else openThread(cast);
             }
           : undefined
       }
@@ -1416,11 +1419,6 @@ function CastCardBody({ cast, onMute, linkcast, inThread, branch, shownBelow = 0
               </button>
               {moreMenu && (
                 <span className="recast-menu more-menu" role="menu" ref={dropDownIfClipped}>
-                  {(!inThread || branch) && (
-                    <button role="menuitem" onClick={() => (setMoreMenu(false), openThread(cast))}>
-                      🧵 {t('Thread')}
-                    </button>
-                  )}
                   <button role="menuitem" onClick={copy}>
                     🔗 {copied ? t('Copied ✓') : t('Copy link')}
                   </button>
@@ -1458,6 +1456,8 @@ function CastCardBody({ cast, onMute, linkcast, inThread, branch, shownBelow = 0
           </div>
         )}
         {failed && <div className="error">{failed}</div>}
+        {/* The cast a thread is about: who liked it and who recast it */}
+        {inThread && !branch && counts && <ReactedBy cast={cast} likes={counts.likes + plus('like')} recasts={counts.recasts + plus('recast')} />}
         {/* In a thread, a cast above or below the focus with replies of its own: open them (Back comes back here) */}
         {branch && (counts?.replies ?? 0) > shownBelow && (
           <button className="link tv-branch" onClick={(e) => (e.stopPropagation(), openThread(cast))}>

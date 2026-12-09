@@ -2,6 +2,16 @@
 // This group: casts (CastCard.tsx), the app shell (App.tsx), profile card and view, thread and channel
 // windows, channel search, GIF search, and the last bits of stickers and notifications.
 export const ja: Record<string, string> = {
+  '1 like': 'いいね 1件',
+  '{n} likes': 'いいね {n}件',
+  '1 recast': 'リキャスト 1件',
+  '{n} recasts': 'リキャスト {n}件',
+  'Liked by': 'いいねしたアカウント',
+  'Recast by': 'リキャストしたアカウント',
+  'Likes': 'いいね',
+  'Recasts': 'リキャスト',
+  'Nobody yet.': 'まだいません。',
+  'and {n} more': 'ほか {n}件',
   // Tab settings → Languages, for every tab or just this one
   'Every tab': 'すべてのタブ',
   'Just this tab': 'このタブだけ',
@@ -169,6 +179,16 @@ export const ja: Record<string, string> = {
 };
 
 export const ko: Record<string, string> = {
+  '1 like': '좋아요 1개',
+  '{n} likes': '좋아요 {n}개',
+  '1 recast': '리캐스트 1개',
+  '{n} recasts': '리캐스트 {n}개',
+  'Liked by': '좋아요한 계정',
+  'Recast by': '리캐스트한 계정',
+  'Likes': '좋아요',
+  'Recasts': '리캐스트',
+  'Nobody yet.': '아직 없어요.',
+  'and {n} more': '외 {n}개',
   // Tab settings → Languages, for every tab or just this one
   'Every tab': '모든 탭',
   'Just this tab': '이 탭만',

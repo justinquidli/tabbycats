@@ -5118,3 +5118,15 @@ body { text-wrap: pretty; }
 .link-card-emoji { width: 64px; height: 64px; flex: none; margin: 8px 0 8px 10px; border-radius: 10px; background: var(--peach); display: grid; place-items: center; font-size: 36px; line-height: 1; }
 .col-credit a.forked-from { color: inherit; text-decoration: none; } /* one tap target: opens the original list */
 .col-credit a.forked-from:hover b { text-decoration: underline; }
+.cast.cast-tap { cursor: pointer; } /* tapping a cast opens its thread */
+/* Under the cast a thread is about: "12 likes · 3 recasts", each opening who */
+.reacted-by { margin-top: 6px; font-size: 13px; color: var(--dark-orange); }
+.reacted-by .link { font-size: inherit; }
+.reacted-window .switch { align-self: center; }
+.reacted-list { list-style: none; margin: 0; padding: 0; width: 100%; max-height: min(420px, 60dvh); overflow-y: auto; text-align: left; }
+.reacted-list button { display: flex; align-items: center; gap: 10px; width: 100%; padding: 6px 4px; background: none; border: 0; border-radius: 10px; color: inherit; cursor: pointer; text-align: left; }
+.reacted-list button:hover { background: var(--peach); }
+.reacted-list img, .reacted-pfp { width: 32px; height: 32px; border-radius: 50%; flex: none; object-fit: cover; background: var(--peach); display: grid; place-items: center; }
+.reacted-name { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; }
+.reacted-name b, .reacted-name span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.reacted-name span { font-size: 12px; color: var(--dark-orange); }
