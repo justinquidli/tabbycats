@@ -5,7 +5,7 @@
 **For implementers in a hurry:** to *read* a list, fetch its JSON and take `accounts` (fids). Everything else (sync, verification, hosting your own) is optional and described below.
 
 
-**Status: community draft (caster-list v1).** Comments and changes welcome before other apps ship it; once they do, breaking changes get a new version number. **Feedback:** open an issue on this repo or reply to [@ahn.eth](https://farcaster.xyz/ahn.eth). **The format itself is public domain ([CC0](https://creativecommons.org/publicdomain/zero/1.0/)):** use it, extend it, no attribution needed.
+**Status: caster-list v1, used by TabbyCats, Quilcast, Vibeshift and Terminus.** Additions stay optional so existing lists keep working; a breaking change would get a new version number. **Feedback:** open an issue on this repo or reply to [@ahn.eth](https://farcaster.xyz/ahn.eth). **The format itself is public domain ([CC0](https://creativecommons.org/publicdomain/zero/1.0/)):** use it, extend it, no attribution needed.
 
 A list of accounts (or words) that any Farcaster or Hypersnap app can read, host and add, with no key and no sign-up (`worker/lists.js`). The link people already share is the list.
 
