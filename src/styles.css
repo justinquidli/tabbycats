@@ -1434,9 +1434,9 @@ button.brand {
   align-self: stretch;
   flex-wrap: nowrap;
 }
-/* the column's big card buttons shouldn't style the switch: one compact row, three equal parts */
+/* the column's big card buttons shouldn't style the switch: one compact row, three parts */
 .add-column .source-switch button {
-  flex: 1 1 0;
+  flex: 1 1 auto; /* sized by its word, so a longer name (Hypersnap) never spills past its part */
   min-width: 0;
   display: block;
   padding: 5px 6px;
