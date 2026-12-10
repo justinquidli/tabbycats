@@ -2676,6 +2676,49 @@ button.link {
   font-size: 13px;
 }
 
+.embed-pack {
+  display: block;
+  font-size: 13px;
+  background: var(--peach);
+  border-radius: 8px;
+  padding: 8px 10px;
+  text-decoration: none;
+}
+
+.embed-pack-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+  white-space: nowrap;
+}
+
+.embed-pack-head b,
+.embed-pack-head .hint {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.embed-pack-head b {
+  flex: none;
+  max-width: 70%;
+}
+
+/* the pack's first stickers, one row: smaller than a sent sticker, so it reads as a preview */
+.embed-pack-row {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 72px));
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.embed-pack-row img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: contain;
+}
+
 .embed-sticker {
   display: inline-block;
   margin-top: 6px;

@@ -130,7 +130,11 @@ export const packFromShareLink = (href: string): string | null => {
 // Ask TabbyCats to show the "add this pack" pop-up (from a sticker in a cast, or a share link)
 // A cast that links a pack's own .json file (as packs are published on GitHub and elsewhere):
 // checked once per link through the pack endpoint, so only real packs turn into "add this pack"
-const checkedPacks = new Map<string, Promise<string | null>>();
+const checkedPacks = new Map<string, Promise<Pack | null>>();
+const packOnce = (url: string) => {
+  if (!checkedPacks.has(url)) checkedPacks.set(url, fetchPack(url).catch(() => null));
+  return checkedPacks.get(url)!;
+};
 const PACK_JSON = /^https:\/\/[^\s#]+\.json(?:\?[^\s#]*)?$/i;
 export function useSharedPack(urls: string[]): { url: string; name: string } | null {
   const direct = urls.map((u) => packFromShareLink(u)).find(Boolean) ?? null;
@@ -139,13 +143,58 @@ export function useSharedPack(urls: string[]): { url: string; name: string } | n
   useEffect(() => {
     if (!json) return;
     let live = true;
-    if (!checkedPacks.has(json)) checkedPacks.set(json, fetchPack(json).then((p) => p.name || t('Sticker pack'), () => null));
-    checkedPacks.get(json)!.then((name) => live && name && setFound({ url: json, name }));
+    packOnce(json).then((p) => live && p && setFound({ url: json, name: p.name || t('Sticker pack') }));
     return () => {
       live = false;
     };
   }, [json]);
   return direct ? { url: direct, name: '' } : found;
+}
+
+// A pack linked in a cast, unfurled: name, maker and its first stickers (the same pack file the
+// link was checked with, so no extra request). Tapping it opens the pack window to add it.
+const PACK_CARD_STICKERS = 5;
+export function PackCard({ url, name }: { url: string; name: string }) {
+  const [pack, setPack] = useState<Pack | null>(null);
+  useEffect(() => {
+    let live = true;
+    packOnce(url).then((p) => live && setPack(p));
+    return () => {
+      live = false;
+    };
+  }, [url]);
+  const n = pack?.stickers.length ?? 0;
+  const count = n === 1 ? t('1 sticker') : t('{n} stickers', { n });
+  return (
+    <a
+      className="embed-pack"
+      href={packShareLink(url)}
+      target="_blank"
+      rel="noreferrer noopener"
+      onClick={(ev) => {
+        ev.stopPropagation();
+        if (ev.metaKey || ev.ctrlKey || ev.shiftKey) return;
+        ev.preventDefault();
+        openStickerPack(url);
+      }}
+    >
+      <span className="embed-pack-head">
+        <b>🐾 {pack?.name || name}</b>
+        {n > 0 && (
+          <span className="hint">
+            {pack?.author?.name ? withAuthor(n === 1 ? t('1 sticker by {author}') : t('{n} stickers by {author}', { n }), pack.author.name) : count}
+          </span>
+        )}
+      </span>
+      {n > 0 && (
+        <span className="embed-pack-row">
+          {pack!.stickers.slice(0, PACK_CARD_STICKERS).map((s) => (
+            <img key={s.id} src={s.url} alt={s.alt} title={s.name} loading="lazy" referrerPolicy="no-referrer" onError={ipfsRetry} />
+          ))}
+        </span>
+      )}
+    </a>
+  );
 }
 
 // "· used 214 times this week", counted across both networks and every app

@@ -1,6 +1,6 @@
 import { Component, type ReactNode, type RefObject, createContext, forwardRef, memo, useCallback, useContext, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import { span, t } from './i18n';
-import { SHORTCODE, ipfsRetry, isStickerUrl, openStickerPack, packShareLink, stickerPackOf, useKnownStickers, useSharedPack } from './stickers';
+import { PackCard, SHORTCODE, ipfsRetry, isStickerUrl, openStickerPack, stickerPackOf, useKnownStickers, useSharedPack } from './stickers';
 import { ThankButton, TipButton } from './treat';
 import { CASHTAG, HASHTAG, openHashtag } from './keywords';
 import { openChannel, useRealChannels } from './channels';
@@ -962,26 +962,7 @@ function Embeds({ cast, depth = 0 }: { cast: Cast; depth?: number }) {
             </a>
           );
         }
-        if (pack?.name && e.url === pack.url) {
-          const url = pack.url;
-          return (
-            <a
-              key={i}
-              className="embed-link"
-              href={packShareLink(url)}
-              target="_blank"
-              rel="noreferrer noopener"
-              onClick={(ev) => {
-                ev.stopPropagation();
-                if (ev.metaKey || ev.ctrlKey || ev.shiftKey) return;
-                ev.preventDefault();
-                openStickerPack(url);
-              }}
-            >
-              🐾 {t('Sticker pack: {name}', { name: pack.name })}
-            </a>
-          );
-        }
+        if (pack?.name && e.url === pack.url) return <PackCard key={i} url={pack.url} name={pack.name} />;
         let host = e.url;
         try {
           host = new URL(e.url).hostname.replace(/^www\./, '');
