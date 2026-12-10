@@ -808,12 +808,15 @@ const isPhoto = (url: string) => IMG_RE.test(url) || url.includes('imagedelivery
 // and the app it was posted with, if it was an app ("🫰 Terminus"). The name gets the room; this is the
 // first thing to shorten. Hover for the full sentence; tap the app for a tab of its casts.
 const NET_ICON = { farcaster: '⛩️', hypersnap: '🫰' } as const;
+const TABBYCATS_APP = 3359500; // @tabbycats, the app behind TabbyCats' keys…
+const TABBYCATS_APP_HS = 4294967372; // …and its Hypersnap-native account
 function Origin({ cast }: { cast: Cast }) {
   return useContext(NearScreen) ? <OriginNow cast={cast} /> : null;
 }
 function OriginNow({ cast }: { cast: Cast }) {
-  const nets = useOrigins(cast); // both when it was written to each network with its own key
   const app = useVia(cast, true);
+  // both when it was written to each network with its own key (TabbyCats' casts: the other copy is checked)
+  const nets = useOrigins(cast, app?.fid === TABBYCATS_APP || app?.fid === TABBYCATS_APP_HS);
   if (!nets.length && !app?.name) return null;
   const net = nets.map((n) => NETWORKS[n].label).join(' + ');
   const where = nets.length ? t('Posted on {net}', { net }) : t('Posted');

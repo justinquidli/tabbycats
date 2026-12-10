@@ -6,7 +6,7 @@
 //    ("offchain") key system, which is what Hypersnap apps like Quorum and Quilcast use.
 //  - Farcaster: posts signed with keys registered on Optimism, which Farcaster-side apps use.
 import { useEffect, useMemo, useState } from 'react';
-import { type Cast, NETWORKS, type Network } from './api';
+import { type Cast, NETWORKS, type Network, getCast } from './api';
 import { useFirehose } from './firehose';
 
 export type Source = 'combined' | 'farcaster' | 'hypersnap';
@@ -130,13 +130,24 @@ function writtenFor(c: Cast, source: Network): boolean | undefined {
 // Where a cast was written, looked up on demand (for its network marks): both networks when each
 // copy was signed with that network's kind of key. Empty until known.
 const ORDER: Network[] = ['farcaster', 'hypersnap'];
+// A cast loaded on its own (a thread, a profile, Linkcast) carries one network's copy. TabbyCats signs each
+// network's copy with that network's kind of key, so for its casts the other copy is fetched once to show both.
+const otherCopy = new Map<string, string | null>(); // hash → the other network's key (null: not there)
+const withOther = (c: Cast): Cast => {
+  const k = otherCopy.get(c.hash);
+  if (!k || (c.signers?.farcaster && c.signers?.hypersnap)) return c;
+  const other: Network = c.network === 'farcaster' ? 'hypersnap' : 'farcaster';
+  return { ...c, signers: { ...(c.signer ? { [c.network]: c.signer } : {}), ...c.signers, [other]: k } };
+};
 const originsOf = (c: Cast): Network[] =>
   c.fid >= FIRST_NATIVE_FID
     ? ['hypersnap']
-    : ORDER.filter((n) => copiesOf(c).some(([, k]) => origins.get(`${c.fid}:${k}`) === n));
-export function useOrigins(c: Cast): Network[] {
+    : ORDER.filter((n) => copiesOf(withOther(c)).some(([, k]) => origins.get(`${c.fid}:${k}`) === n));
+/** `checkOther`: also look at the other network's copy when this cast only has one (for casts sent from TabbyCats). */
+export function useOrigins(c: Cast, checkOther = false): Network[] {
   const keys = copiesOf(c).map(([, k]) => k).join(',');
   const [found, setFound] = useState(() => originsOf(c));
+  const single = c.fid < FIRST_NATIVE_FID && copiesOf(c).length < 2;
   useEffect(() => {
     const now = () => {
       const o = originsOf(c);
@@ -144,15 +155,29 @@ export function useOrigins(c: Cast): Network[] {
     };
     now();
     if (c.fid >= FIRST_NATIVE_FID) return;
-    const copies = copiesOf(c);
-    if (copies.every(([, k]) => origins.has(`${c.fid}:${k}`))) return;
+    let live = true;
     listeners.add(now);
-    for (const [, k] of copies) lookup(c.fid, k);
+    const ask = () => {
+      for (const [, k] of copiesOf(withOther(c))) lookup(c.fid, k);
+      now();
+    };
+    ask();
+    if (checkOther && single && !otherCopy.has(c.hash)) {
+      const other: Network = c.network === 'farcaster' ? 'hypersnap' : 'farcaster';
+      getCast(other, { fid: c.fid, hash: c.hash })
+        .then((x) => x?.signer ?? null, () => undefined)
+        .then((k) => {
+          if (k === undefined) return; // couldn't ask: try again next time it's shown
+          otherCopy.set(c.hash, k);
+          if (live) ask();
+        });
+    }
     return () => {
+      live = false;
       listeners.delete(now);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [c.fid, keys]);
+  }, [c.fid, c.hash, keys, checkOther]);
   return found;
 }
 
