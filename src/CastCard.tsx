@@ -183,7 +183,29 @@ function NameAt({ network, fid }: { network: Cast['network']; fid: number }) {
   return <>@{p?.username ?? `fid:${fid}`}</>;
 }
 
-export function CastText({ cast, clamp }: { cast: Cast; clamp?: boolean }) {
+// A link whose page is also attached to the cast, on a line of its own or at the very end: the
+// attachment below shows it (as a card, picture, video, quoted cast, sticker pack…), so the text
+// doesn't repeat it. One rule for every kind of attachment. Links inside a sentence stay.
+const linkKey = (u: string) => u.replace(/^https?:\/\/(?:www\.)?/i, '').replace(/#.*$/, '').replace(/\/+$/, '').toLowerCase();
+function dropAttachedLinks(text: string, attached: Set<string>, first: boolean, last: boolean): string {
+  const own = findLinks(text).filter(
+    (l) =>
+      attached.has(linkKey(l.href)) &&
+      // the very end of the cast ("I found this useful x.com/…": the card follows right after)
+      ((last && /^\s*$/.test(text.slice(l.end))) ||
+        // or a line of its own
+        ((first ? /(?:^|\n)[ \t]*$/ : /\n[ \t]*$/).test(text.slice(0, l.start)) && (last ? /^[ \t]*(?:\n|$)/ : /^[ \t]*\n/).test(text.slice(l.end)))),
+  );
+  if (!own.length) return text;
+  let out = text;
+  for (const l of own.reverse()) out = out.slice(0, l.start) + out.slice(l.end);
+  if (last) out = out.replace(/\s+$/, ''); // a link that was second-to-last may be last now ("…: a.dev⏎b.dev")
+  out = out.replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n');
+  if (first) out = out.replace(/^\s+/, '');
+  return out === text ? out : dropAttachedLinks(out, attached, first, last);
+}
+
+export function CastText({ cast, clamp, attachmentsShown }: { cast: Cast; clamp?: boolean; attachmentsShown?: boolean }) {
   // Mentions are stored as UTF-8 byte offsets into the text.
   const segments = useMemo(() => {
     if (!cast.mentions.length) return [{ text: cast.text }];
@@ -199,16 +221,28 @@ export function CastText({ cast, clamp }: { cast: Cast; clamp?: boolean }) {
     out.push({ text: dec.decode(bytes.slice(last)) });
     return out;
   }, [cast]);
+  const shown = useMemo(() => {
+    if (!attachmentsShown) return segments;
+    const attached = new Set(cast.embeds.flatMap((e) => (e.url && /^https?:\/\//i.test(e.url) ? [linkKey(e.url)] : [])));
+    // a YouTube link typed in the text plays below too (see Embeds)
+    if (!cast.embeds.some((e) => e.url && youtubeId(e.url))) {
+      const yt = (cast.text.match(/https?:\/\/\S+/g) ?? []).find((u) => youtubeId(u));
+      if (yt) attached.add(linkKey(yt));
+    }
+    if (!attached.size) return segments;
+    return segments.map((s, i) => (s.text === undefined ? s : { text: dropAttachedLinks(s.text, attached, i === 0, i === segments.length - 1) }));
+  }, [segments, attachmentsShown, cast.embeds]);
   // ":pack:sticker:" codes are shown as the attached sticker, so hide the code itself
   const known = useKnownStickers();
   const hasSticker = cast.embeds.some((e) => e.url && (isStickerUrl(e.url) || known?.images[e.url.split('#')[0]]));
   const unstick = (t: string) => (hasSticker ? t.replace(SHORTCODE, (m, pack: string) => (known?.packs[pack.toLowerCase()] || /^quilcast/i.test(pack) ? '' : m)) : t);
   // A bit of bare punctuation ("“%", "—", "(") stays with the word after it, never left alone at a line's end
   const clean = (t: string) => unstick(t).replace(/(^|[ \t])([^\p{L}\p{N}\s]{1,3}) (?=[\p{L}\p{N}])/gu, '$1$2\u00A0');
+  if (shown.length === 1 && !shown[0].text) return null; // the text was only the attached link
   return (
     <p className={clamp ? 'cast-text clamped' : 'cast-text'}>
-      {segments.map((s, i) =>
-        s.fid !== undefined ? <Mention key={i} network={cast.network} fid={s.fid} /> : <Linkified key={i} text={clean(s.text!).replace(/\s+$/, i === segments.length - 1 ? '' : '$&')} />,
+      {shown.map((s, i) =>
+        s.fid !== undefined ? <Mention key={i} network={cast.network} fid={s.fid} /> : <Linkified key={i} text={clean(s.text!).replace(/\s+$/, i === shown.length - 1 ? '' : '$&')} />,
       )}
     </p>
   );
@@ -540,7 +574,7 @@ export function LinkCard({ url, host, onPicture }: { url: string; host: string; 
   if (!preview?.title) {
     return (
       <a ref={ref} className="embed-link" href={url} target="_blank" rel="noreferrer noopener">
-        🔗 {host}
+        🔗 {url.replace(/^https?:\/\/(?:www\.)?/i, '').replace(/\/$/, '') || host}
       </a>
     );
   }
@@ -1183,7 +1217,7 @@ function ParentCast({ cast, depth = 0 }: { cast: Cast; depth?: number }) {
         </div>
         {cast.markdown ? <MarkdownCast cast={cast} depth={depth + 1} /> : (
           <>
-            <CastText cast={cast} />
+            <CastText cast={cast} attachmentsShown />
             <Embeds cast={cast} depth={depth + 1} />
           </>
         )}
@@ -1367,7 +1401,7 @@ function CastCardBody({ cast, onMute, linkcast, inThread, branch, shownBelow = 0
         ) : cast.markdown ? (
           <MarkdownCast cast={cast} clamp={clamp} />
         ) : (
-          <CastText cast={cast} clamp={clamp} />
+          <CastText cast={cast} clamp={clamp} attachmentsShown />
         )}
         {clamp && !articleRoot(cast) && (
           <button
