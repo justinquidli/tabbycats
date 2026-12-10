@@ -260,14 +260,15 @@ function FitHandle({ username }: { username: string }) {
   const ref = useRef<HTMLSpanElement>(null);
   useEffect(() => {
     // the header (a tab resized) and the name beside it (its badge or a longer name arriving later)
-    const head = ref.current?.closest('.cast-head');
+    // …and the handle itself, so anything that squeezes it (the time growing, the network mark loading) re-checks it.
+    // Hiding it stops at size 0 both times, so that can't loop.
+    const handle = ref.current;
+    const head = handle?.closest('.cast-head');
     const name = head?.querySelector('.who-name');
-    if (!head || !name) return;
-    fits.observe(head);
-    fits.observe(name);
+    if (!handle || !head || !name) return;
+    for (const el of [head, name, handle]) fits.observe(el);
     return () => {
-      fits.unobserve(head);
-      fits.unobserve(name);
+      for (const el of [head, name, handle]) fits.unobserve(el);
     };
   }, []);
   return (
@@ -817,12 +818,21 @@ function OriginNow({ cast }: { cast: Cast }) {
   const app = useVia(cast, true);
   // both when it was written to each network with its own key (TabbyCats' casts: the other copy is checked)
   const nets = useOrigins(cast, app?.fid === TABBYCATS_APP || app?.fid === TABBYCATS_APP_HS);
-  if (!nets.length && !app?.name) return null;
+  // This loads after the header is drawn and takes room from the @handle: re-check that the handle still fits
+  const ref = useRef<HTMLSpanElement>(null);
+  const shown = nets.length > 0 || !!app?.name;
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    fits.observe(el);
+    return () => fits.unobserve(el);
+  }, [shown]);
+  if (!shown) return null;
   const net = nets.map((n) => NETWORKS[n].label).join(' + ');
   const where = nets.length ? t('Posted on {net}', { net }) : t('Posted');
   const title = app?.name && nets.length ? t('Posted on {net} from {app}. Tap {app} for a tab of its casts.', { net, app: app.name }) : where;
   return (
-    <span className="origin" title={title}>
+    <span ref={ref} className="origin" title={title}>
       {nets.length > 0 && (
         <span className="origin-net" role="img" aria-label={net}>
           {nets.map((n) => NET_ICON[n]).join('')}
