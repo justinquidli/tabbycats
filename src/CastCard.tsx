@@ -14,7 +14,7 @@ import { findLinks } from './links';
 import { useWrite } from './account';
 import { createPortal } from 'react-dom';
 import { openThread } from './ThreadView';
-import { useOrigin } from './sources';
+import { useOrigins } from './sources';
 import { foreign, translateCast } from './translate';
 import { appKey, muteApp } from './mutedApps';
 import { TabbyBadge } from './badges';
@@ -812,16 +812,17 @@ function Origin({ cast }: { cast: Cast }) {
   return useContext(NearScreen) ? <OriginNow cast={cast} /> : null;
 }
 function OriginNow({ cast }: { cast: Cast }) {
-  const origin = useOrigin(cast);
+  const nets = useOrigins(cast); // both when it was written to each network with its own key
   const app = useVia(cast, true);
-  if (!origin && !app?.name) return null;
-  const where = origin ? t('Posted on {net}', { net: NETWORKS[origin].label }) : t('Posted');
-  const title = app?.name && origin ? t('Posted on {net} from {app}. Tap {app} for a tab of its casts.', { net: NETWORKS[origin].label, app: app.name }) : where;
+  if (!nets.length && !app?.name) return null;
+  const net = nets.map((n) => NETWORKS[n].label).join(' + ');
+  const where = nets.length ? t('Posted on {net}', { net }) : t('Posted');
+  const title = app?.name && nets.length ? t('Posted on {net} from {app}. Tap {app} for a tab of its casts.', { net, app: app.name }) : where;
   return (
     <span className="origin" title={title}>
-      {origin && (
-        <span className="origin-net" role="img" aria-label={NETWORKS[origin].label}>
-          {NET_ICON[origin]}
+      {nets.length > 0 && (
+        <span className="origin-net" role="img" aria-label={net}>
+          {nets.map((n) => NET_ICON[n]).join('')}
         </span>
       )}
       {app?.name && (

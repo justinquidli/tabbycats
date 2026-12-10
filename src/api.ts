@@ -114,6 +114,7 @@ export interface Cast {
   parentUrl?: string;
   on?: Network[]; // networks this cast was seen on (set when feeds merge both networks)
   signer?: string; // the posting key that signed it (tells which kind of app wrote it)
+  signers?: Partial<Record<Network, string>>; // each network's copy's key (set when feeds merge both networks)
   markdown?: boolean; // formatVersion 1: the text is markdown (Farcaster Articles)
   chain?: { index: number; count: number; root?: CastId }; // one part of an article split over several casts
 }

@@ -27,11 +27,15 @@ export function mergeByHash(lists: { network: Network; casts: Cast[] }[]): Cast[
   for (const { network, casts } of lists) {
     for (const c of casts) {
       const seenOn = c.on ?? [network]; // already-merged casts carry their own list
+      // A cast can be on both networks signed with different keys (TabbyCats sends a Hypersnap-key
+      // copy when you're signed in to both), so each copy's key is kept for the tab filters.
+      const keys = c.signers ?? (c.signer ? { [c.network]: c.signer } : {});
       const prev = byHash.get(c.hash);
-      if (!prev) byHash.set(c.hash, { ...c, on: seenOn });
+      if (!prev) byHash.set(c.hash, { ...c, on: seenOn, signers: keys });
       else {
         const on = [...new Set([...(prev.on ?? []), ...seenOn])];
-        byHash.set(c.hash, c.network === 'farcaster' && prev.network !== 'farcaster' ? { ...c, on } : { ...prev, on });
+        const signers = { ...keys, ...prev.signers };
+        byHash.set(c.hash, c.network === 'farcaster' && prev.network !== 'farcaster' ? { ...c, on, signers } : { ...prev, on, signers });
       }
     }
   }
@@ -74,22 +78,28 @@ const slot = (fn: () => Promise<void>) => {
   else queue.push(run);
 };
 
+const missed = new Set<string>(); // keys neither node knows (removed ones): not asked again this visit
+
 function lookup(fid: number, signer: string) {
   const k = `${fid}:${signer}`;
-  if (origins.has(k) || pending.has(k)) return;
+  if (origins.has(k) || pending.has(k) || missed.has(k)) return;
   pending.add(k);
   slot(async () => {
     try {
-      // Farcaster's node knows every key. If it can't be reached (some networks block its port),
-      // Hypersnap's node can say too, but only for keys it knows, so a miss there stays unknown.
       const ask = async (node: string) => {
         const r = await fetch(`${node}/v1/signer?fid=${fid}&signer=${encodeURIComponent(signer)}`);
         return r.ok ? ((await r.json()).signer?.source as string | undefined) : undefined;
       };
-      const source = await ask(NETWORKS.farcaster.node).catch(() => ask(NETWORKS.hypersnap.node).catch(() => undefined));
+      // Farcaster's node knows every key, Hypersnap ones included. If it can't be reached (some
+      // networks block its port) or doesn't know the key, Hypersnap's node is asked too.
+      const source =
+        (await ask(NETWORKS.farcaster.node).catch(() => undefined)) ?? (await ask(NETWORKS.hypersnap.node).catch(() => undefined));
       if (source) {
         origins.set(k, source === 'SIGNER_SOURCE_OFFCHAIN' ? 'hypersnap' : 'farcaster');
         persist();
+        listeners.forEach((l) => l());
+      } else {
+        missed.add(k);
         listeners.forEach((l) => l());
       }
     } finally {
@@ -98,31 +108,52 @@ function lookup(fid: number, signer: string) {
   });
 }
 
-export function originOf(c: Cast): Network | undefined {
-  if (c.fid >= FIRST_NATIVE_FID) return 'hypersnap';
-  if (!c.signer) return undefined;
-  return origins.get(`${c.fid}:${c.signer}`);
+// Every copy of a cast and its key: one for a single-network cast, two when merged
+function copiesOf(c: Cast): [Network, string][] {
+  const s = c.signers ?? (c.signer ? { [c.network]: c.signer } : {});
+  return (Object.entries(s) as [Network, string][]).filter(([, k]) => !!k);
 }
 
-// Where one cast was written, looked up on demand (for its network tag). Undefined until known.
-export function useOrigin(c: Cast): Network | undefined {
-  const [origin, setOrigin] = useState(() => originOf(c));
+// Where any copy of a cast was written: a cast sent to both networks with each one's own key
+// belongs in both tabs
+function writtenFor(c: Cast, source: Network): boolean | undefined {
+  if (c.fid >= FIRST_NATIVE_FID) return source === 'hypersnap';
+  let unknown = false;
+  for (const [, k] of copiesOf(c)) {
+    const o = origins.get(`${c.fid}:${k}`);
+    if (o === source) return true;
+    if (!o && !missed.has(`${c.fid}:${k}`)) unknown = true;
+  }
+  return unknown ? undefined : false;
+}
+
+// Where a cast was written, looked up on demand (for its network marks): both networks when each
+// copy was signed with that network's kind of key. Empty until known.
+const ORDER: Network[] = ['farcaster', 'hypersnap'];
+const originsOf = (c: Cast): Network[] =>
+  c.fid >= FIRST_NATIVE_FID
+    ? ['hypersnap']
+    : ORDER.filter((n) => copiesOf(c).some(([, k]) => origins.get(`${c.fid}:${k}`) === n));
+export function useOrigins(c: Cast): Network[] {
+  const keys = copiesOf(c).map(([, k]) => k).join(',');
+  const [found, setFound] = useState(() => originsOf(c));
   useEffect(() => {
-    const now = originOf(c);
-    setOrigin(now);
-    if (now || !c.signer) return;
-    const l = () => {
-      const o = originOf(c);
-      if (o) setOrigin(o);
+    const now = () => {
+      const o = originsOf(c);
+      setFound((prev) => (prev.join() === o.join() ? prev : o));
     };
-    listeners.add(l);
-    lookup(c.fid, c.signer);
+    now();
+    if (c.fid >= FIRST_NATIVE_FID) return;
+    const copies = copiesOf(c);
+    if (copies.every(([, k]) => origins.has(`${c.fid}:${k}`))) return;
+    listeners.add(now);
+    for (const [, k] of copies) lookup(c.fid, k);
     return () => {
-      listeners.delete(l);
+      listeners.delete(now);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [c.fid, c.signer]);
-  return origin;
+  }, [c.fid, keys]);
+  return found;
 }
 
 // Keep the casts a feed wants, looking up any keys it hasn't seen yet. Returns how many are
@@ -130,20 +161,20 @@ export function useOrigin(c: Cast): Network | undefined {
 export function useSourceFilter(casts: Cast[], source: Source) {
   const [, bump] = useState(0);
   const unknown = useMemo(
-    () => (source === 'combined' ? [] : casts.filter((c) => originOf(c) === undefined && c.signer)),
+    () => (source === 'combined' ? [] : casts.filter((c) => writtenFor(c, source) === undefined)),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [casts, source, origins.size],
+    [casts, source, origins.size, missed.size],
   );
   useEffect(() => {
     if (source === 'combined') return;
     const l = () => bump((n) => n + 1);
     listeners.add(l);
-    for (const c of unknown.slice(0, 400)) lookup(c.fid, c.signer!);
+    for (const c of unknown.slice(0, 400)) for (const [, k] of copiesOf(c)) lookup(c.fid, k);
     return () => {
       listeners.delete(l);
     };
   }, [unknown, source]);
-  const shown = source === 'combined' ? casts : casts.filter((c) => originOf(c) === source);
+  const shown = source === 'combined' ? casts : casts.filter((c) => writtenFor(c, source) === true);
   return { shown, checking: unknown.length };
 }
 
