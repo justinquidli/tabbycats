@@ -136,7 +136,7 @@ function withSecurityHeaders(res) {
   out.headers.set('content-security-policy', CSP);
   out.headers.set('x-content-type-options', 'nosniff');
   out.headers.set('referrer-policy', 'strict-origin-when-cross-origin');
-  out.headers.set('permissions-policy', 'camera=(), microphone=(), geolocation=()');
+  out.headers.set('permissions-policy', 'camera=(self), microphone=(), geolocation=()'); // camera: our own pages only, for scanning the device-move QR
   out.headers.set('strict-transport-security', HSTS);
   return out;
 }
