@@ -325,6 +325,52 @@ interface Preview {
   picture?: boolean; // the link is itself a picture (no file extension, so only its server could tell)
   app?: { name: string; url: string }; // a Farcaster mini app (it can be muted)
   x?: { name: string; handle: string; avatar?: string; text: string; photos: string[]; date?: string; likes?: number; reposts?: number; replies?: number };
+  player?: { src: string; kind: 'audio' | 'video'; height?: number; ratio?: number }; // SoundCloud, Spotify, Apple Music, Vimeo
+}
+
+// The players a link may play in (worker/unfurl.js picks them; checked again here, and in the CSP)
+const PLAYER_HOSTS = new Set(['w.soundcloud.com', 'open.spotify.com', 'embed.music.apple.com', 'player.vimeo.com']);
+const playerOk = (p?: Preview['player']): p is NonNullable<Preview['player']> => {
+  try {
+    const u = new URL(p?.src ?? '');
+    return u.protocol === 'https:' && PLAYER_HOSTS.has(u.hostname);
+  } catch {
+    return false;
+  }
+};
+
+// Music (SoundCloud, Spotify, Apple Music): the link's card with ▶ on its artwork. Nothing loads from
+// the service until you press play; then its own player takes the card's place, at its usual height.
+function AudioCard({ url, host, p, image, cardRef }: { url: string; host: string; p: Preview & { player: NonNullable<Preview['player']> }; image?: string; cardRef: RefObject<HTMLDivElement> }) {
+  const [playing, setPlaying] = useState(false);
+  if (playing)
+    return (
+      <div ref={cardRef} className="audio-player" onClick={(e) => e.stopPropagation()}>
+        <iframe src={p.player.src} style={{ height: Math.min(Math.max(p.player.height ?? 166, 80), 460) }} title={p.title || t('Player')} allow="autoplay; encrypted-media; clipboard-write" referrerPolicy="strict-origin-when-cross-origin" />
+      </div>
+    );
+  return (
+    <div ref={cardRef} className="link-card link-card-small link-card-audio" onClick={(e) => e.stopPropagation()}>
+      <button className="audio-play" aria-label={t('Play {name}', { name: p.title || p.site || host })} onClick={() => setPlaying(true)}>
+        {image ? <img src={image} alt="" loading="lazy" referrerPolicy="no-referrer" /> : <span className="audio-play-blank" />}
+        <span className="audio-play-icon" aria-hidden="true">▶</span>
+      </button>
+      <a className="link-card-text" href={url} target="_blank" rel="noreferrer noopener">
+        <span className="link-card-site">{p.site || host}</span>
+        <b>{p.title}</b>
+        {p.description && <span className="link-card-desc">{p.description}</span>}
+      </a>
+    </div>
+  );
+}
+
+// Video players other than YouTube (Vimeo): like YouTube's, the poster first and the player on play
+function PagePlayer({ src, ratio, poster, title }: { src: string; ratio: number; poster?: string; title: string }) {
+  const style = { aspectRatio: String(ratio) };
+  const frame = (cls: string, st?: object) => (
+    <iframe className={cls} style={st} src={src} title={title} allow="autoplay; encrypted-media; fullscreen; picture-in-picture" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" onClick={(e) => e.stopPropagation()} />
+  );
+  return <FramedVideo style={style} ratio={ratio} poster={poster} frame={frame} />;
 }
 
 // An X post, drawn like a post (avatar, name, full text, photos or video, counts); tap opens it on X
@@ -515,7 +561,7 @@ const getPreview = (url: string) => {
   if (!p) {
     // TabbyCats' own links change as we change them: always ask fresh (other sites' cards may be reused)
     const own = /^https:\/\/(www\.)?tabbycats?\.party\//i.test(url);
-    p = fetch(`/api/unfurl?v=6&url=${encodeURIComponent(url)}`, own ? { cache: 'no-cache' } : undefined)
+    p = fetch(`/api/unfurl?v=7&url=${encodeURIComponent(url)}`, own ? { cache: 'no-cache' } : undefined)
       .then((r) => (r.ok ? r.json() : {}))
       .catch(() => ({}));
     previews.set(url, p);
@@ -576,6 +622,20 @@ export function LinkCard({ url, host, onPicture }: { url: string; host: string; 
       <a ref={ref} className="embed-link" href={url} target="_blank" rel="noreferrer noopener">
         🔗 {url.replace(/^https?:\/\/(?:www\.)?/i, '').replace(/\/$/, '') || host}
       </a>
+    );
+  }
+  if (playerOk(preview.player)) {
+    const pl = preview.player;
+    if (pl.kind === 'audio') return <AudioCard url={url} host={host} p={preview as Preview & { player: typeof pl }} image={image} cardRef={ref as unknown as RefObject<HTMLDivElement>} />;
+    return (
+      <div className="link-card link-card-video" onClick={(e) => e.stopPropagation()}>
+        <PagePlayer src={pl.src} ratio={pl.ratio && pl.ratio > 0.2 && pl.ratio < 5 ? pl.ratio : 16 / 9} poster={image} title={preview.title || t('Video')} />
+        <a ref={ref} className="link-card-text" href={url} target="_blank" rel="noreferrer noopener">
+          <span className="link-card-site">{preview.site || host}</span>
+          <b>{preview.title}</b>
+          {preview.description && <span className="link-card-desc">{preview.description}</span>}
+        </a>
+      </div>
     );
   }
   if (preview.video) {

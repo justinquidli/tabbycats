@@ -34,7 +34,59 @@ const decode = (s) =>
     }
     return ENTITIES[e.toLowerCase()] ?? m;
   });
-const clean = (s, max) => (typeof s === 'string' ? decode(s).replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max) : '');
+// Decoded twice: some sites (Vimeo) encode their titles twice, which showed as &quot; in cards
+const clean = (s, max) => (typeof s === 'string' ? decode(decode(s)).replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max) : '');
+
+// Players that can play a link inside the cast: only these services' own embed players, never a page a
+// link picks for itself (any site can put a twitter:player tag on its page). Nothing loads from them
+// until the reader presses play (src/CastCard.tsx). kind 'audio' plays at a fixed height, 'video' at a ratio.
+const num = (v) => (Number.isFinite(Number(v)) && Number(v) > 0 ? Number(v) : 0);
+export function playerFor(pageUrl, meta = {}) {
+  let page;
+  try {
+    page = new URL(pageUrl);
+  } catch {
+    return undefined;
+  }
+  const h = page.hostname.toLowerCase().replace(/^www\./, '');
+  // Spotify and Apple Music: the embed address follows from the link itself
+  if (h === 'open.spotify.com') {
+    const m = page.pathname.match(/^\/(?:intl-[a-z-]+\/)?(track|album|playlist|episode|show|artist)\/([A-Za-z0-9]{22})$/);
+    if (m) return { src: `https://open.spotify.com/embed/${m[1]}/${m[2]}`, kind: 'audio', height: m[1] === 'track' || m[1] === 'episode' ? 152 : 352 };
+  }
+  if (h === 'music.apple.com') {
+    const m = page.pathname.match(/^\/([a-z]{2})\/(album|playlist|song|station)\/([^/]+)\/([A-Za-z0-9.-]+)$/);
+    if (m) {
+      const song = m[2] === 'song' || page.searchParams.has('i');
+      const i = page.searchParams.get('i');
+      return { src: `https://embed.music.apple.com/${m[1]}/${m[2]}/${encodeURIComponent(decodeURIComponent(m[3]))}/${m[4]}${i && /^\d+$/.test(i) ? `?i=${i}` : ''}`, kind: 'audio', height: song ? 175 : 450 };
+    }
+  }
+  // SoundCloud and Vimeo: the player their page names (twitter:player), checked and rebuilt
+  let tag;
+  try {
+    tag = meta['twitter:player'] ? new URL(decode(meta['twitter:player'])) : null;
+  } catch {
+    tag = null;
+  }
+  if (!tag || tag.protocol !== 'https:') return undefined;
+  if ((h === 'soundcloud.com' || h === 'm.soundcloud.com') && tag.hostname === 'w.soundcloud.com' && tag.pathname === '/player/') {
+    const track = tag.searchParams.get('url') ?? '';
+    if (!/^https:\/\/api\.soundcloud\.com\/(tracks|playlists)\//.test(track)) return undefined;
+    const q = new URLSearchParams({ url: track, auto_play: 'true', visual: 'false', show_artwork: 'true', hide_related: 'true', show_comments: 'false', show_reposts: 'false', show_teaser: 'false', color: '#cc5500' });
+    return { src: `https://w.soundcloud.com/player/?${q}`, kind: 'audio', height: track.includes('/playlists/') ? 300 : 166 };
+  }
+  if (h === 'vimeo.com' && tag.hostname === 'player.vimeo.com') {
+    const m = tag.pathname.match(/^\/video\/(\d+)$/);
+    if (!m) return undefined;
+    const hash = tag.searchParams.get('h');
+    const w = num(meta['twitter:player:width']);
+    const ht = num(meta['twitter:player:height']);
+    const ratio = w && ht ? Math.min(Math.max(w / ht, 0.5), 2.5) : 16 / 9;
+    return { src: `https://player.vimeo.com/video/${m[1]}?autoplay=1${hash && /^[0-9a-f]+$/i.test(hash) ? `&h=${hash}` : ''}`, kind: 'video', ratio: Math.round(ratio * 1000) / 1000 };
+  }
+  return undefined;
+}
 
 function parse(html, base) {
   const head = html.slice(0, MAX_BYTES);
@@ -70,6 +122,15 @@ function parse(html, base) {
     description: clean(meta['og:description'] || meta['twitter:description'] || meta.description, 300),
     site: clean(meta['og:site_name'] || mini?.button?.action?.name, 60),
     image: imageUrl,
+    ...((p) => (p ? { player: p } : {}))(
+      (() => {
+        try {
+          return playerFor(base.href, meta);
+        } catch {
+          return undefined;
+        }
+      })(),
+    ),
     // The page asks for a small picture beside the text (twitter:card summary): an icon or avatar, not a banner
     ...(meta['twitter:card'] === 'summary' && imageUrl && !(meta['fc:miniapp'] || meta['fc:frame']) ? { small: true } : {}),
     // A Farcaster mini app: its name and where it opens, so a reader can mute it (src/mutedApps.ts)
@@ -228,7 +289,7 @@ export async function unfurl(request, env, ctx, channel) {
   }
   const target = publicUrl(asked);
   if (!target) return reply({}, 86400);
-  const cacheKey = new Request(`https://tabbycats.party/api/unfurl?v=6&url=${encodeURIComponent(target.href)}`);
+  const cacheKey = new Request(`https://tabbycats.party/api/unfurl?v=7&url=${encodeURIComponent(target.href)}`);
   const cached = await caches.default.match(cacheKey);
   if (cached) return cached;
   let data = {};

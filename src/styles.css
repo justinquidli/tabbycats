@@ -5205,3 +5205,12 @@ body { text-wrap: pretty; }
 .reacted-name { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; }
 .reacted-name b, .reacted-name span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .reacted-name span { font-size: 12px; color: var(--dark-orange); }
+
+/* Music links (SoundCloud, Spotify, Apple Music): ▶ on the artwork, then the service's player in its place */
+.link-card-audio .audio-play { position: relative; flex: none; width: 64px; height: 64px; margin: 8px 0 8px 10px; padding: 0; border: 0; border-radius: 10px; overflow: hidden; background: var(--peach); cursor: pointer; }
+.link-card.link-card-audio .audio-play img { width: 100%; height: 100%; margin: 0; border: 0; border-radius: 0; object-fit: cover; }
+.audio-play-blank { display: block; width: 100%; height: 100%; }
+.audio-play-icon { position: absolute; inset: 0; margin: auto; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; padding-left: 2px; font-size: 13px; color: #fff; background: rgba(0, 0, 0, 0.55); }
+.audio-play:hover .audio-play-icon { background: var(--burnt-orange); }
+.link-card-audio .link-card-text { color: var(--ink); text-decoration: none; }
+.audio-player iframe { display: block; width: 100%; border: 0; border-radius: 10px; background: var(--paper); }

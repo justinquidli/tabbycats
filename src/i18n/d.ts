@@ -12,6 +12,9 @@ export const ja: Record<string, string> = {
   'Recasts': 'リキャスト',
   'Nobody yet.': 'まだいません。',
   'and {n} more': 'ほか {n}件',
+  // Music links play in the cast (SoundCloud, Spotify, Apple Music)
+  'Play {name}': '{name} を再生',
+  'Player': 'プレーヤー',
   // Tab settings → Languages, for every tab or just this one
   'Every tab': 'すべてのタブ',
   'Just this tab': 'このタブだけ',
@@ -189,6 +192,9 @@ export const ko: Record<string, string> = {
   'Recasts': '리캐스트',
   'Nobody yet.': '아직 없어요.',
   'and {n} more': '외 {n}개',
+  // Music links play in the cast (SoundCloud, Spotify, Apple Music)
+  'Play {name}': '{name} 재생',
+  'Player': '플레이어',
   // Tab settings → Languages, for every tab or just this one
   'Every tab': '모든 탭',
   'Just this tab': '이 탭만',

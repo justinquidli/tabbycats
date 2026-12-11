@@ -76,7 +76,7 @@ IP addresses aren't stored. To count each visitor adding a shared tab only once 
 
 ## What your browser loads directly
 
-Pictures, videos and embeds in casts load straight from wherever they're hosted, such as image hosts or YouTube's no-cookie player. Your browser also talks directly to the network nodes. Those sites can see your IP address, as they would in any app.
+Pictures, videos and embeds in casts load straight from wherever they're hosted, such as image hosts or YouTube's no-cookie player. Players from YouTube, SoundCloud, Spotify, Apple Music and Vimeo load only when you press play; from then on, that service sees your visit as it would on any site that embeds its player. Your browser also talks directly to the network nodes. Those sites can see your IP address, as they would in any app.
 
 ## Your choices
 
