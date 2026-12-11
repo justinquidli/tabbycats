@@ -132,9 +132,10 @@ export const ja: Record<string, string> = {
   'Where your feeds come from': 'フィードの読み込み元',
   'TabbyCats reads straight from these public nodes. No middleman, no algorithm. If a Hypersnap node is down, switch to another.':
     'TabbyCats はこれらの公開ノードから直接読み込みます。間に入るサービスもアルゴリズムもありません。Hypersnap のノードが止まっていたら、ほかのノードに切り替えてください。',
-  'Your stuff stays with you': 'あなたのデータはあなたの手元に',
-  "Your feeds, mutes and posting key live in this browser only. There's no TabbyCats account and nothing about you on our servers. Photos you attach go to free public image hosts, cleaned of location data first.":
-    'フィード・ミュート・投稿用キーはこのブラウザにだけ保存されます。TabbyCats のアカウントはなく、サーバーにあなたの情報は一切ありません。添付した写真は位置情報を取り除いてから、無料の公開画像ホストにアップロードされます。',
+  'Your stuff': 'あなたのデータ',
+  'Privacy and terms': 'プライバシーと利用規約',
+  "Your feeds, mutes and posting key live in this browser only, and there's no TabbyCats account. Photos and videos you attach go to free public hosts as soon as you add them, and can't be deleted from there.":
+    'フィード・ミュート・投稿用キーはこのブラウザにだけ保存され、TabbyCats のアカウントはありません。添付した写真や動画は、追加した時点で無料の公開ホストにアップロードされ、そこから削除することはできません。',
   'Follow along': 'フォローする',
   'Open source on GitHub': 'GitHub でソースを公開中',
   'client list from': 'クライアント一覧の出典:',
@@ -313,9 +314,10 @@ export const ko: Record<string, string> = {
   'Where your feeds come from': '피드를 가져오는 곳',
   'TabbyCats reads straight from these public nodes. No middleman, no algorithm. If a Hypersnap node is down, switch to another.':
     'TabbyCats는 이 공개 노드에서 바로 읽어 와요. 중간에 끼는 곳도, 알고리즘도 없어요. Hypersnap 노드가 멈추면 다른 노드로 바꿔 주세요.',
-  'Your stuff stays with you': '내 데이터는 내 곁에',
-  "Your feeds, mutes and posting key live in this browser only. There's no TabbyCats account and nothing about you on our servers. Photos you attach go to free public image hosts, cleaned of location data first.":
-    '피드, 뮤트, 게시용 키는 이 브라우저에만 저장돼요. TabbyCats 계정은 없고, 서버에 내 정보도 전혀 없어요. 첨부한 사진은 위치 정보를 먼저 지운 뒤 무료 공개 이미지 호스트에 올라가요.',
+  'Your stuff': '내 데이터',
+  'Privacy and terms': '개인정보와 이용약관',
+  "Your feeds, mutes and posting key live in this browser only, and there's no TabbyCats account. Photos and videos you attach go to free public hosts as soon as you add them, and can't be deleted from there.":
+    '피드, 뮤트, 게시용 키는 이 브라우저에만 저장되고, TabbyCats 계정은 없어요. 첨부한 사진과 동영상은 추가하는 순간 무료 공개 호스트에 올라가고, 거기서 지울 수 없어요.',
   'Follow along': '팔로우하기',
   'Open source on GitHub': 'GitHub에 소스 공개',
   'client list from': '클라이언트 목록 출처:',

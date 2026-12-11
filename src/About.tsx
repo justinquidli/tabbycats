@@ -257,9 +257,12 @@ export function AboutModal({ state, onClose }: { state: AppState; onClose: () =>
           </div>
           <div className="about-col">
             <section className="about-section">
-              <h3>{t('Your stuff stays with you')}</h3>
+              <h3>{t('Your stuff')}</h3>
               <p className="hint">
-                {t("Your feeds, mutes and posting key live in this browser only. There's no TabbyCats account and nothing about you on our servers. Photos you attach go to free public image hosts, cleaned of location data first.")}
+                {t("Your feeds, mutes and posting key live in this browser only, and there's no TabbyCats account. Photos and videos you attach go to free public hosts as soon as you add them, and can't be deleted from there.")}{' '}
+                <a href="/terms" target="_blank" rel="noopener">
+                  {t('Privacy and terms')}
+                </a>
               </p>
             </section>
 
@@ -318,6 +321,10 @@ export function AboutModal({ state, onClose }: { state: AppState; onClose: () =>
           · MIT · {t('client list from')}{' '}
           <a href="https://forkcaster.xyz" target="_blank" rel="noreferrer noopener">
             Forkcaster
+          </a>{' '}
+          ·{' '}
+          <a href="/terms" target="_blank" rel="noopener">
+            {t('Privacy and terms')}
           </a>
         </p>
     </Window>
