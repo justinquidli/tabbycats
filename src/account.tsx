@@ -1,10 +1,10 @@
-import { createContext, useContext, useEffect, useRef, useState, useLayoutEffect } from 'react';
+import { type CSSProperties, createContext, useContext, useEffect, useRef, useState, useLayoutEffect } from 'react';
 import { noteCasted } from './badges';
 import { countSignin } from './signincount';
 import { t } from './i18n';
 import { type Cast, NETWORKS, type Network, getCast, getProfile, keyActive } from './api';
 import { FIRST_NATIVE_FID } from './sources';
-import { CAST_LIMIT, type SignAs, canChooseSigner, castEmbeds, getSignAs, postCast, setSignAs, targetsFor, writerFor } from './write';
+import { CAST_LIMIT, MAX_EMBEDS, type SignAs, canChooseSigner, castEmbeds, getSignAs, postCast, setSignAs, targetsFor, writerFor } from './write';
 import { CastText, LinkCard } from './CastCard';
 import { MAX_PHOTOS, isVideoFile, uploadPhoto, uploadVideo } from './upload';
 import { type Gif, GifPicker } from './gifs';
@@ -596,11 +596,13 @@ export function Composer({
   const [photos, setPhotos] = useState<Photo[]>([]);
   const picker = useRef<HTMLInputElement>(null);
   const nextPhoto = useRef(0);
+  // A quoted cast takes one of the cast's attachments
+  const maxPhotos = MAX_PHOTOS - (quote ? 1 : 0);
   const addPhotos = (files: File[]) => {
-    const room = MAX_PHOTOS - photos.length;
+    const room = maxPhotos - photos.length;
     const images = files.filter((f) => f.type.startsWith('image/') || isVideoFile(f));
     if (!images.length) return;
-    if (room <= 0) return setError(t('Up to {n} photos or videos per cast', { n: MAX_PHOTOS }));
+    if (room <= 0) return setError(t('Up to {n} photos or videos per cast', { n: maxPhotos }));
     setError('');
     for (const file of images.slice(0, room)) {
       const id = nextPhoto.current++;
@@ -614,13 +616,13 @@ export function Composer({
   };
   // A GIF is attached by its Tenor link: nothing to upload
   const addGif = (g: Gif) => {
-    if (photos.length >= MAX_PHOTOS) return setError(t('Up to {n} photos or GIFs per cast', { n: MAX_PHOTOS }));
+    if (photos.length >= maxPhotos) return setError(t('Up to {n} photos or GIFs per cast', { n: maxPhotos }));
     setPhotos((p) => [...p, { id: nextPhoto.current++, preview: g.preview, url: g.url, host: 'Tenor' }]);
     setGifOpen(false);
   };
   // A sticker is attached by its image link plus the sticker marker: nothing to upload
   const addSticker = (s: Sticker, pack: Pack) => {
-    if (photos.length >= MAX_PHOTOS) return setError(t('Up to {n} photos, GIFs or stickers per cast', { n: MAX_PHOTOS }));
+    if (photos.length >= maxPhotos) return setError(t('Up to {n} photos, GIFs or stickers per cast', { n: maxPhotos }));
     setPhotos((p) => [...p, { id: nextPhoto.current++, preview: s.url, url: stickerEmbed(s, pack), host: pack.name }]);
     setStickerOpen(false);
   };
@@ -641,7 +643,7 @@ export function Composer({
   }, [text]);
   const [removedLinks, setRemovedLinks] = useState<Set<string>>(new Set());
   const photoSlots = photos.filter((p) => !p.error).length;
-  const slots = quote ? 1 : 2; // a cast carries two attachments; a quoted cast takes one
+  const slots = MAX_EMBEDS - (quote ? 1 : 0); // a quoted cast takes one of the cast's attachments
   const linkCards = castEmbeds(settled, [], removedLinks).slice(0, Math.max(0, slots - photoSlots));
   const canSend = !busy && !uploading && (!!text.trim() || ready.length > 0 || !!quote) && bytes <= limit;
 
@@ -672,7 +674,6 @@ export function Composer({
 
   const send = async () => {
     if (!canSend) return;
-    if (quote && ready.length > 1) return setError(t('With a quote, one photo or GIF fits. Remove one to cast.'));
     setBusy(true);
     setError('');
     try {
@@ -762,7 +763,7 @@ export function Composer({
         )}
       </div>
       {photos.length > 0 && (
-        <div className="composer-photos">
+        <div className="composer-photos" style={{ '--photos': photos.length } as CSSProperties}>
           {photos.map((p) => (
             <figure key={p.id} className={p.error ? 'failed' : p.url ? '' : 'loading'}>
               {p.video ? <video src={p.preview} muted playsInline preload="metadata" /> : <img src={p.preview} alt="" />}
@@ -863,7 +864,7 @@ export function Composer({
           className="emoji-toggle"
           title={t('Add photo or video')}
           aria-label={t('Add photo or video')}
-          disabled={photos.length >= MAX_PHOTOS}
+          disabled={photos.length >= maxPhotos}
           onClick={() => picker.current?.click()}
         >
           📷
@@ -873,7 +874,7 @@ export function Composer({
           title={t('Add a GIF')}
           aria-label={t('Add a GIF')}
           aria-expanded={gifOpen}
-          disabled={photos.length >= MAX_PHOTOS}
+          disabled={photos.length >= maxPhotos}
           onClick={() => {
             togglePanel('gif');
           }}
@@ -885,7 +886,7 @@ export function Composer({
           title={t('Add a sticker')}
           aria-label={t('Add a sticker')}
           aria-expanded={stickerOpen}
-          disabled={photos.length >= MAX_PHOTOS}
+          disabled={photos.length >= maxPhotos}
           onClick={() => {
             togglePanel('sticker');
           }}

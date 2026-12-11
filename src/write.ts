@@ -85,12 +85,13 @@ async function extractMentions(network: Network, text: string) {
   return { text: out, mentions, mentionsPositions };
 }
 
-export const MAX_EMBEDS = 2;
+// Both networks take 4 per cast since Aug 2026 (engine V20, IncreaseEmbedLimitForAllUsers)
+export const MAX_EMBEDS = 4;
 
-/** Links typed in the text, so other apps can show a preview card (photos come first and share the 2 slots). */
+/** Links typed in the text, so other apps can show a preview card (photos come first and share the 4 slots). */
 export const linksIn = (text: string): string[] => [...new Set(findLinks(text).map((l) => l.href))];
 
-/** What a cast will carry: photos first, then links from the text (minus any you removed), 2 at most. */
+/** What a cast will carry: photos first, then links from the text (minus any you removed), 4 at most. */
 export const castEmbeds = (text: string, photos: string[], removed: Set<string> = new Set()) =>
   [...new Set([...photos, ...linksIn(text).filter((u) => !removed.has(u))])].slice(0, MAX_EMBEDS);
 

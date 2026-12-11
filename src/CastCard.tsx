@@ -918,9 +918,9 @@ function Embeds({ cast, depth = 0 }: { cast: Cast; depth?: number }) {
   // A quoted cast comes last, after the cast's own pictures, videos and links (which keep their order)
   const isQuote = (e: Cast['embeds'][number]) => !!e.castId || /^https:\/\/(?:www\.)?tabbycats?\.party\/c\//i.test(e.url ?? '');
   const ordered = cast.embeds.map((e, i) => ({ e, i })).sort((a, b) => Number(isQuote(a.e)) - Number(isQuote(b.e)));
-  // Two or more photos sit side by side (most casts carry at most two), not stacked
+  // Two or more photos sit side by side, not stacked: 2 or 3 in a row, 4 as two rows of two
   return (
-    <div className={photos.length >= 2 ? 'embeds photo-pair' : stickers >= 2 ? 'embeds sticker-row' : 'embeds'}>
+    <div className={photos.length >= 2 ? `embeds photo-pair photos-${Math.min(photos.length, 4)}` : stickers >= 2 ? 'embeds sticker-row' : 'embeds'}>
       {viewing !== null && <Lightbox urls={photos} start={viewing} pack={sharedPack} onClose={() => setViewing(null)} />}
       {ordered.map(({ e, i }) => {
         if (e.castId) {

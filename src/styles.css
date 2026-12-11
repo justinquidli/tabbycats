@@ -1731,8 +1731,11 @@ button.brand {
   background: transparent;
 }
 
+/* up to 4 thumbnails share the row, shrinking together on narrow screens (a grid, so they never
+   widen the window) */
 .composer-photos {
-  display: flex;
+  display: grid;
+  grid-template-columns: repeat(var(--photos, 4), minmax(0, 120px));
   gap: 8px;
   margin: 8px 0;
 }
@@ -1740,14 +1743,15 @@ button.brand {
 .composer-photos figure {
   position: relative;
   margin: 0;
-  width: 120px;
+  min-width: 0;
 }
 
 .composer-photos img,
 .composer-photos video {
   display: block;
-  width: 120px;
-  height: 120px;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
   object-fit: cover;
   border-radius: 10px;
   border: 1px solid var(--line);
@@ -4224,10 +4228,18 @@ html.black-cat article {
   max-height: 320px;
   object-fit: cover;
 }
+/* three photos: one row of three; four: two rows of two, square so the block isn't too tall */
+.embeds.photo-pair.photos-3 {
+  grid-template-columns: 1fr 1fr 1fr;
+}
+.embeds.photo-pair.photos-4 .embed-img {
+  aspect-ratio: 1;
+}
 /* casts inside casts keep their small thumbnail row, even with several photos (the side-by-side
    layout above is for top-level casts only) */
 .thread-cast .embeds.photo-pair {
   display: flex;
+  flex-wrap: wrap;
 }
 .thread-cast .embeds.photo-pair > .embed-img-link {
   align-self: flex-start;

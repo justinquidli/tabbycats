@@ -15,7 +15,7 @@ export const HOSTS: Host[] = [
   { upload: 'https://blossom.band', label: 'blossom.band', serves: (h) => h === 'blossom.band' || h.endsWith('.blossom.band') },
 ];
 
-export const MAX_PHOTOS = 2; // a cast carries at most 2 embeds
+export const MAX_PHOTOS = 4; // a cast carries at most 4 embeds (MAX_EMBEDS in write.ts)
 const MAX_SIDE = 2048;
 const MAX_GIF = 10 * 1024 * 1024;
 export const MAX_VIDEO = 100 * 1024 * 1024; // the largest the hosts take (blossom.band only up to 20 MB, so the others go first)
