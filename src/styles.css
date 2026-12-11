@@ -4,6 +4,7 @@
   --peach: #ffe5b4; /* columns */
   --light-orange: #ffd580;
   --card: #fff8ea;
+  --paper: #fff; /* white surfaces (inputs, pickers, link and X cards); the card colour in black cat */
   --burnt-orange: #cc5500; /* primary actions */
   --persimmon: #ec5800; /* hover */
   --dark-orange: #8b4000; /* secondary text */
@@ -55,7 +56,7 @@ button:disabled {
 
 input,
 select {
-  background: #fff;
+  background: var(--paper);
   border: 1px solid var(--line);
   border-radius: 10px;
   padding: 7px 10px;
@@ -587,7 +588,7 @@ time {
   overflow: hidden;
   border: 1px solid var(--line);
   border-radius: 10px;
-  background: #fff;
+  background: var(--paper);
   color: var(--ink);
   text-decoration: none;
 }
@@ -979,7 +980,7 @@ time {
   border-radius: 12px;
   padding: 10px 12px;
   resize: vertical;
-  background: #fff;
+  background: var(--paper);
 }
 
 .composer textarea:focus-visible {
@@ -1344,7 +1345,7 @@ button.brand {
   border: 1px solid var(--line);
   border-radius: 12px;
   padding: 10px 12px;
-  background: #fff;
+  background: var(--paper);
   resize: none;
 }
 
@@ -1538,7 +1539,7 @@ button.brand {
   list-style: none;
   margin: 4px 0 0;
   padding: 4px;
-  background: #fff;
+  background: var(--paper);
   border: 1px solid var(--line);
   border-radius: 12px;
   box-shadow: 0 6px 20px rgba(43, 23, 0, 0.12);
@@ -1603,7 +1604,7 @@ button.brand {
   display: grid;
   grid-template-columns: repeat(12, 1fr);
   gap: 2px;
-  background: #fff;
+  background: var(--paper);
   border: 1px solid var(--line);
   border-radius: 12px;
   padding: 6px;
@@ -1638,7 +1639,7 @@ button.brand {
   border: 1px solid var(--line);
   border-radius: 10px;
   padding: 7px 10px;
-  background: #fff;
+  background: var(--paper);
   resize: vertical;
 }
 
@@ -1924,7 +1925,7 @@ button.brand {
 }
 
 .gif-picker {
-  background: #fff;
+  background: var(--paper);
   border: 1px solid var(--line);
   border-radius: 12px;
   padding: 8px;
@@ -2426,7 +2427,7 @@ button.link {
 
 .tip-amounts input {
   width: 90px;
-  background: #fff;
+  background: var(--paper);
   border-color: var(--line);
 }
 
@@ -2553,7 +2554,7 @@ button.link {
   min-width: 0;
   overflow-wrap: anywhere;
   font-size: 12px;
-  background: #fff;
+  background: var(--paper);
   border: 1px solid var(--line);
   border-radius: 8px;
   padding: 6px 8px;
@@ -2570,7 +2571,7 @@ button.link {
 
 /* Stickers: picker in the composer, and small frameless stickers in casts */
 .sticker-picker {
-  background: #fff;
+  background: var(--paper);
   border: 1px solid var(--line);
   border-radius: 12px;
   padding: 8px;
@@ -2916,7 +2917,7 @@ button.link {
   padding: 6px 12px;
   border-radius: 12px;
   border: 2px solid var(--burnt-orange);
-  background: #fff;
+  background: var(--paper);
   font-size: 22px;
   font-weight: 700;
 }
@@ -3609,7 +3610,7 @@ main.board > section.column:not(.add-column):nth-of-type(even) .credit-tip {
   padding: 8px 12px;
   border: 1px solid var(--line);
   border-radius: 10px;
-  background: #fff;
+  background: var(--paper);
   font: inherit;
   font-size: 14px;
   color: var(--ink);
@@ -4165,6 +4166,7 @@ html.black-cat {
   --peach: #221a15; /* columns */
   --light-orange: #3a2a20;
   --card: #2c221c;
+  --paper: var(--card);
   --burnt-orange: #ea6a1e;
   --persimmon: #ff8a3d;
   --dark-orange: #d9aa80;
@@ -4613,7 +4615,7 @@ html.black-cat article {
 .tv-branch { display: block; margin: 6px 0 0 2px; font-size: 13px; font-weight: 600; color: var(--burnt-orange); }
 .list-link { margin: -2px 0 8px; } .list-link .error { margin: 6px 0 0; font-size: 13px; }
 /* X posts, drawn like a post */
-.x-card { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: #fff; color: var(--ink); cursor: pointer; text-align: left; }
+.x-card { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--paper); color: var(--ink); cursor: pointer; text-align: left; }
 .x-card:hover { border-color: var(--burnt-orange); }
 .x-card-head { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .x-card-pfp { width: 32px; height: 32px; border-radius: 50%; flex: none; background: var(--peach); object-fit: cover; }
@@ -4796,7 +4798,7 @@ html.black-cat article {
   overflow-y: auto;
   border-radius: 12px;
   box-shadow: 0 10px 28px rgba(43, 23, 0, 0.22);
-  background: #fff;
+  background: var(--paper);
   text-align: left;
 }
 .composer-pop > * {
