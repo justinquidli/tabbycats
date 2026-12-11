@@ -1743,7 +1743,8 @@ button.brand {
   width: 120px;
 }
 
-.composer-photos img {
+.composer-photos img,
+.composer-photos video {
   display: block;
   width: 120px;
   height: 120px;
@@ -1753,11 +1754,28 @@ button.brand {
   background: var(--peach);
 }
 
-.composer-photos .loading img {
+.composer-photos .loading :is(img, video) {
   opacity: 0.55;
 }
 
-.composer-photos .failed img {
+/* a video's thumbnail is its first frame: a small play mark says it's a video */
+.composer-photos .photo-video {
+  position: absolute;
+  left: 6px;
+  top: 6px;
+  width: 24px;
+  height: 24px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.55);
+  color: #fff;
+  font-size: 11px;
+  padding-left: 2px;
+  pointer-events: none;
+}
+
+.composer-photos .failed :is(img, video) {
   opacity: 0.35;
   filter: grayscale(1);
 }

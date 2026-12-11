@@ -1,6 +1,16 @@
 // Translations for one group of screens (merged into the dictionary in ../i18n.ts). Keys are the exact English.
 // This group: sign-in (Farcaster, Hypersnap), the composer, About, windows, follow buttons, the list verifier.
 export const ja: Record<string, string> = {
+  // Photo and video uploads
+  'Add photo or video': '写真・動画を追加',
+  'Remove video': '動画を外す',
+  'Up to {n} photos or videos per cast': '1 キャストにつき写真・動画は {n} 件までです',
+  'MP4, MOV or WebM videos only': 'MP4・MOV・WebM の動画のみです',
+  'That video is over 100 MB': '動画が 100 MB を超えています',
+  'That GIF is over 10 MB': 'GIF が 10 MB を超えています',
+  "Couldn't read that image": 'この画像を読み込めませんでした',
+  "Couldn't reach the upload host": 'アップロード先につながりませんでした',
+  'Upload failed': 'アップロードできませんでした',
   // Also cast to Farcaster (Hypersnap sign-in, older account)
   'Cast to Farcaster as well': 'Farcaster にもキャストする',
   'Your account is on Farcaster too. Cast there as well?': 'このアカウントは Farcaster にもあります。Farcaster にもキャストしますか？',
@@ -173,6 +183,16 @@ export const ja: Record<string, string> = {
 };
 
 export const ko: Record<string, string> = {
+  // Photo and video uploads
+  'Add photo or video': '사진·동영상 추가',
+  'Remove video': '동영상 빼기',
+  'Up to {n} photos or videos per cast': '캐스트 하나에 사진·동영상은 {n}개까지예요',
+  'MP4, MOV or WebM videos only': 'MP4, MOV, WebM 동영상만 돼요',
+  'That video is over 100 MB': '동영상이 100MB를 넘어요',
+  'That GIF is over 10 MB': 'GIF가 10MB를 넘어요',
+  "Couldn't read that image": '이 이미지를 읽지 못했어요',
+  "Couldn't reach the upload host": '업로드할 곳에 연결하지 못했어요',
+  'Upload failed': '올리지 못했어요',
   // Also cast to Farcaster (Hypersnap sign-in, older account)
   'Cast to Farcaster as well': 'Farcaster에도 캐스트하기',
   'Your account is on Farcaster too. Cast there as well?': '이 계정은 Farcaster에도 있어요. Farcaster에도 캐스트할까요?',

@@ -1,4 +1,4 @@
-// Photo uploads for casts. Files go straight from the browser to free public image hosts
+// Photo and video uploads for casts. Files go straight from the browser to free public hosts
 // (Blossom servers, https://github.com/hzrd149/blossom), never through TabbyCats.
 // Each upload is signed with a throwaway key made for that upload alone, so nothing links
 // one upload to another or to the account that posts it.
@@ -18,6 +18,9 @@ export const HOSTS: Host[] = [
 export const MAX_PHOTOS = 2; // a cast carries at most 2 embeds
 const MAX_SIDE = 2048;
 const MAX_GIF = 10 * 1024 * 1024;
+export const MAX_VIDEO = 100 * 1024 * 1024; // the largest the hosts take (blossom.band only up to 20 MB, so the others go first)
+const VIDEO_TYPES = ['video/mp4', 'video/quicktime', 'video/webm'];
+export const isVideoFile = (f: File) => VIDEO_TYPES.includes(f.type);
 
 const hex = (b: Uint8Array) => [...b].map((x) => x.toString(16).padStart(2, '0')).join('');
 const sha256 = async (b: Uint8Array | ArrayBuffer) => new Uint8Array(await crypto.subtle.digest('SHA-256', b));
@@ -61,19 +64,62 @@ async function authHeader(fileHash: string): Promise<string> {
   return 'Nostr ' + btoa(String.fromCharCode(...new TextEncoder().encode(json)));
 }
 
+// A phone video carries where and when it was filmed, and on what: in its metadata boxes ('udta',
+// 'meta') and the headers' timestamps. Blank them out in place (metadata renamed 'free' and zeroed,
+// so nothing else in the file moves and it plays exactly as before). WebM goes as it is.
+function stripVideoMetadata(b: Uint8Array) {
+  const view = new DataView(b.buffer, b.byteOffset, b.byteLength);
+  const walk = (start: number, end: number) => {
+    let at = start;
+    while (at + 8 <= end) {
+      let size = view.getUint32(at);
+      const type = String.fromCharCode(b[at + 4], b[at + 5], b[at + 6], b[at + 7]);
+      let head = 8;
+      if (size === 1) {
+        if (at + 16 > end) return;
+        size = Number(view.getBigUint64(at + 8));
+        head = 16;
+      } else if (size === 0) size = end - at;
+      if (size < head || at + size > end) return; // not a box we understand: leave the rest alone
+      if (type === 'udta' || type === 'meta') {
+        b.fill(0, at + head, at + size);
+        b.set([0x66, 0x72, 0x65, 0x65], at + 4); // 'free'
+      } else if (type === 'mvhd' || type === 'tkhd' || type === 'mdhd') {
+        // when it was filmed (created and modified times; players don't use them)
+        const v1 = b[at + head] === 1;
+        b.fill(0, at + head + 4, Math.min(at + size, at + head + 4 + (v1 ? 16 : 8)));
+      } else if (type === 'moov' || type === 'trak' || type === 'mdia') walk(at + head, at + size);
+      at += size;
+    }
+  };
+  walk(0, b.length);
+  return b;
+}
+
+export async function uploadVideo(file: File): Promise<{ url: string; host: string }> {
+  if (!isVideoFile(file)) throw new Error('MP4, MOV or WebM videos only');
+  if (file.size > MAX_VIDEO) throw new Error('That video is over 100 MB');
+  const body = new Uint8Array(await file.arrayBuffer());
+  if (file.type !== 'video/webm') stripVideoMetadata(body);
+  return send(body, file.type, 300000);
+}
+
 export async function uploadPhoto(file: File): Promise<{ url: string; host: string }> {
   if (!file.type.startsWith('image/')) throw new Error('Photos only for now');
   const blob = await prepare(file);
-  const body = new Uint8Array(await blob.arrayBuffer());
+  return send(new Uint8Array(await blob.arrayBuffer()), blob.type, 45000);
+}
+
+async function send(body: Uint8Array, type: string, timeout: number): Promise<{ url: string; host: string }> {
   const fileHash = hex(await sha256(body));
   let lastError = 'Upload failed';
   for (const host of HOSTS) {
     const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), 45000);
+    const timer = setTimeout(() => ctrl.abort(), timeout);
     try {
       const res = await fetch(`${host.upload}/upload`, {
         method: 'PUT',
-        headers: { authorization: await authHeader(fileHash), 'content-type': blob.type, 'x-sha-256': fileHash },
+        headers: { authorization: await authHeader(fileHash), 'content-type': type, 'x-sha-256': fileHash },
         body,
         signal: ctrl.signal,
       });
@@ -89,7 +135,7 @@ export async function uploadPhoto(file: File): Promise<{ url: string; host: stri
       }
       lastError = 'Upload failed';
     } catch {
-      lastError = "Couldn't reach the photo host";
+      lastError = "Couldn't reach the upload host";
     } finally {
       clearTimeout(timer);
     }

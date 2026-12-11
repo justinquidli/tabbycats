@@ -6,7 +6,7 @@ import { type Cast, NETWORKS, type Network, getCast, getProfile, keyActive } fro
 import { FIRST_NATIVE_FID } from './sources';
 import { CAST_LIMIT, type SignAs, canChooseSigner, castEmbeds, getSignAs, postCast, setSignAs, targetsFor, writerFor } from './write';
 import { CastText, LinkCard } from './CastCard';
-import { MAX_PHOTOS, uploadPhoto } from './upload';
+import { MAX_PHOTOS, isVideoFile, uploadPhoto, uploadVideo } from './upload';
 import { type Gif, GifPicker } from './gifs';
 import { type Pack, type Sticker, StickerPicker, stickerEmbed } from './stickers';
 import { createKey, deleteKey, importKey } from './vault';
@@ -592,20 +592,21 @@ export function Composer({
   const [signAs, setSignAsState] = useState<SignAs>(getSignAs); // re-renders the targets when changed
 
   // Photos upload as soon as they're attached, so Cast is quick
-  type Photo = { id: number; preview: string; url?: string; host?: string; error?: string };
+  type Photo = { id: number; preview: string; url?: string; host?: string; error?: string; video?: true };
   const [photos, setPhotos] = useState<Photo[]>([]);
   const picker = useRef<HTMLInputElement>(null);
   const nextPhoto = useRef(0);
   const addPhotos = (files: File[]) => {
     const room = MAX_PHOTOS - photos.length;
-    const images = files.filter((f) => f.type.startsWith('image/'));
+    const images = files.filter((f) => f.type.startsWith('image/') || isVideoFile(f));
     if (!images.length) return;
-    if (room <= 0) return setError(t('Up to {n} photos per cast', { n: MAX_PHOTOS }));
+    if (room <= 0) return setError(t('Up to {n} photos or videos per cast', { n: MAX_PHOTOS }));
     setError('');
     for (const file of images.slice(0, room)) {
       const id = nextPhoto.current++;
-      setPhotos((p) => [...p, { id, preview: URL.createObjectURL(file) }]);
-      uploadPhoto(file).then(
+      const video = isVideoFile(file);
+      setPhotos((p) => [...p, { id, preview: URL.createObjectURL(file), ...(video ? { video: true as const } : {}) }]);
+      (video ? uploadVideo : uploadPhoto)(file).then(
         (r) => setPhotos((p) => p.map((x) => (x.id === id ? { ...x, ...r } : x))),
         (e) => setPhotos((p) => p.map((x) => (x.id === id ? { ...x, error: (e as Error).message } : x))),
       );
@@ -712,7 +713,7 @@ export function Composer({
           onSelect={(e) => setCaret(e.currentTarget.selectionStart)}
           onPaste={(e) => {
             const files = [...e.clipboardData.files];
-            if (files.some((f) => f.type.startsWith('image/'))) {
+            if (files.some((f) => f.type.startsWith('image/') || isVideoFile(f))) {
               e.preventDefault();
               addPhotos(files);
             }
@@ -764,11 +765,12 @@ export function Composer({
         <div className="composer-photos">
           {photos.map((p) => (
             <figure key={p.id} className={p.error ? 'failed' : p.url ? '' : 'loading'}>
-              <img src={p.preview} alt="" />
-              <button className="photo-remove" aria-label={t('Remove photo')} onClick={() => removePhoto(p.id)}>
+              {p.video ? <video src={p.preview} muted playsInline preload="metadata" /> : <img src={p.preview} alt="" />}
+              {p.video && <span className="photo-video" aria-hidden="true">▶</span>}
+              <button className="photo-remove" aria-label={p.video ? t('Remove video') : t('Remove photo')} onClick={() => removePhoto(p.id)}>
                 ×
               </button>
-              <figcaption>{p.error ? p.error : p.url ? t('via {host}', { host: p.host ?? '' }) : t('Uploading…')}</figcaption>
+              <figcaption>{p.error ? t(p.error) : p.url ? t('via {host}', { host: p.host ?? '' }) : t('Uploading…')}</figcaption>
             </figure>
           ))}
         </div>
@@ -859,8 +861,8 @@ export function Composer({
         </button>}
         <button
           className="emoji-toggle"
-          title={t('Add photo')}
-          aria-label={t('Add photo')}
+          title={t('Add photo or video')}
+          aria-label={t('Add photo or video')}
           disabled={photos.length >= MAX_PHOTOS}
           onClick={() => picker.current?.click()}
         >
@@ -906,7 +908,7 @@ export function Composer({
         <input
           ref={picker}
           type="file"
-          accept="image/*"
+          accept="image/*,video/mp4,video/quicktime,video/webm"
           multiple
           hidden
           onChange={(e) => {
