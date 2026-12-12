@@ -868,7 +868,7 @@ export function Composer({
           disabled={photos.length >= maxPhotos}
           onClick={() => picker.current?.click()}
         >
-          📷
+          🏞️
         </button>
         <button
           className={`emoji-toggle gif-toggle ${gifOpen ? 'on' : ''}`}
