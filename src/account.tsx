@@ -291,6 +291,7 @@ const WALLET_APPS: WalletApp[] = [
   { name: 'Rainbow', link: (u) => `https://rnbwapp.com/wc?uri=${encodeURIComponent(u)}`, open: 'https://rnbwapp.com/wc' },
   { name: 'MetaMask', link: (u) => `https://metamask.app.link/wc?uri=${encodeURIComponent(u)}`, open: 'https://metamask.app.link/wc' },
   { name: 'Trust', link: (u) => `https://link.trustwallet.com/wc?uri=${encodeURIComponent(u)}`, open: 'https://link.trustwallet.com/wc' },
+  { name: 'Zerion', link: (u) => `https://wallet.zerion.io/wc?uri=${encodeURIComponent(u)}`, open: 'https://wallet.zerion.io/wc' },
 ];
 const phone = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
 
