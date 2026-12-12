@@ -122,7 +122,7 @@ const CSP = [
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' https: data: blob:",
   "media-src 'self' https: blob:",
-  "connect-src 'self' https://api.dexscreener.com https://snap.farcaster.xyz:3381 https://crackle.farcaster.xyz:3381 https://rho.farcaster.xyz:3381 https://haatz.quilibrium.com https://hypersnap.rainonmeproductions.com https://hypersnap.imgnai.com https://blossom.primal.net https://nostr.download https://blossom.band https://stream.farcaster.xyz https://stream.warpcast.com https://*.cloudflarestream.com https://api.farcaster.xyz wss://relay.walletconnect.org wss://relay.walletconnect.com https://rpc.walletconnect.org https://verify.walletconnect.org https://verify.walletconnect.com https://pulse.walletconnect.org",
+  "connect-src 'self' https://api.dexscreener.com https://snap.farcaster.xyz:3381 https://crackle.farcaster.xyz:3381 https://rho.farcaster.xyz:3381 https://haatz.quilibrium.com https://hypersnap.rainonmeproductions.com https://hypersnap.imgnai.com https://blossom.primal.net https://r2a.primal.net https://nostr.download https://blossom.band https://stream.farcaster.xyz https://stream.warpcast.com https://*.cloudflarestream.com https://api.farcaster.xyz wss://relay.walletconnect.org wss://relay.walletconnect.com https://rpc.walletconnect.org https://verify.walletconnect.org https://verify.walletconnect.com https://pulse.walletconnect.org",
   "frame-src 'self' https://www.youtube-nocookie.com https://w.soundcloud.com https://open.spotify.com https://embed.music.apple.com https://player.vimeo.com https://verify.walletconnect.org https://verify.walletconnect.com",
   "font-src 'self'",
   "object-src 'none'",
