@@ -5214,3 +5214,10 @@ body { text-wrap: pretty; }
 .audio-play:hover .audio-play-icon { background: var(--burnt-orange); }
 .link-card-audio .link-card-text { color: var(--ink); text-decoration: none; }
 .audio-player iframe { display: block; width: 100%; border: 0; border-radius: 10px; background: var(--paper); }
+
+/* A tab's conversations (trial, ?convos): the answered cast, then the tab's replies on a rail beneath it */
+.convo { display: flex; flex-direction: column; gap: 6px; }
+.convo-context, .convo-count { font-size: 12px; color: var(--dark-orange); padding: 0 4px; }
+.convo-note { margin: 0; font-size: 13px; color: var(--dark-orange); padding: 8px 4px; }
+.convo-replies { display: flex; flex-direction: column; gap: 6px; margin-left: 14px; padding-left: 10px; border-left: 2px solid var(--line); }
+.convo-more { align-self: flex-start; font-size: 13px; font-weight: 600; color: var(--burnt-orange); padding: 0 4px; }

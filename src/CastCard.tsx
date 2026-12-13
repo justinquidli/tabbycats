@@ -1321,6 +1321,7 @@ type CastCardProps = {
   inThread?: boolean; // inside the thread view: the conversation is already shown around it
   shownBelow?: number; // replies of this cast already on screen (a cast above the focus: the next one down)
   branch?: boolean; // in the thread view but not the cast in focus (above it or a reply): if it has replies, offer to open them
+  under?: boolean; // a reply shown right under the cast it answers (a tab's conversations): no "replying to" line
 };
 
 // The card watches whether it's near the screen; everything inside it loads once it is
@@ -1333,7 +1334,7 @@ export const CastCard = memo(function CastCard(props: CastCardProps) {
   );
 });
 
-function CastCardBody({ cast, onMute, linkcast, inThread, branch, shownBelow = 0, cardRef }: CastCardProps & { cardRef: RefObject<HTMLElement> }) {
+function CastCardBody({ cast, onMute, linkcast, inThread, branch, under, shownBelow = 0, cardRef }: CastCardProps & { cardRef: RefObject<HTMLElement> }) {
   const linkcastUrl = linkcast ? `https://linkcast.xyz/cast/${cast.hash.replace(/^0x/, '')}` : null;
   const p = useProfile(cast.network, cast.fid);
   const [openMenu, setOpenMenu] = useState(false);
@@ -1454,7 +1455,7 @@ function CastCardBody({ cast, onMute, linkcast, inThread, branch, shownBelow = 0
           </time>
           <Origin cast={cast} />
         </header>
-        {cast.parent && !inThread && <ReplyTo cast={cast} />}
+        {cast.parent && !inThread && !under && <ReplyTo cast={cast} />}
         {cast.chain && cast.chain.index > 0 && <p className="article-label">📰 {t('Part {i} of {n} of an article', { i: cast.chain.index + 1, n: cast.chain.count })}</p>}
         {articleRoot(cast) ? (
           <Article cast={cast} startOpen={!!inThread && !branch} />

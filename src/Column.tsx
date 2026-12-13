@@ -18,6 +18,7 @@ import { hasMutedApp, useMutedApps } from './mutedApps';
 import { MAX_WORDS, cleanWords, describeWords, keywordMatcher, minusWords, plusWords } from './keywords';
 import { notePosts, pickAccounts } from './activity';
 import { Notifications } from './Notifications';
+import { ConvoCard, type Item, convosOn, gather, isConvo } from './convos';
 import { claimEdit, claimShared, fetchListByLink, fetchLiveFeed, liveShareLink, shareLink, syncLiveFeed } from './share';
 
 const MAX_HISTORY_FIDS = 300;
@@ -1205,6 +1206,10 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
   const settled = live.filter((c) => c.ts <= cutoff);
   const shown = settled.length ? settled : live; // nothing to hold back yet: just show what's there
   const waiting = live.length - shown.length;
+  // Replies gathered into conversations (trial, ?convos); Linkcast keeps its own order, and
+  // Notifications its own way of showing threads
+  const members = useMemo(() => (fids.fids && (col.kind === 'following' || col.kind === 'favorites' || col.kind === 'list') ? new Set(fids.fids) : undefined), [fids.fids, col.kind]);
+  const items: Item[] = useMemo(() => (convosOn && col.kind !== 'links' && col.kind !== 'notifications' ? gather(shown) : shown), [shown, col.kind]);
   const catchUp = () => {
     setCutoff(Math.max(Date.now(), live[0]?.ts ?? 0));
     body.current?.scrollTo({ top: 0, behavior: 'smooth' });
@@ -1608,13 +1613,20 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
         {!notice && shown.length === 0 && (
           <div className="empty">{col.kind === 'keywords' && !loading ? (plusWords(col.words).length ? t("Watching for {words}. Matching casts show up here as they're posted.", { words: describeWords(col.words ?? []) }) : t("Everything as it's posted, except casts that mention {words}.", { words: minusWords(col.words).join(', ') })) : loading || checking ? t('Pouncing on the latest casts…') : source === 'hypersnap' ? t('Quiet as a cat nap. Nobody has posted from a Hypersnap app in this window yet.') : t('Quiet as a cat nap. No casts yet.')}</div>
         )}
-        {shown.slice(0, limit).map((c, i, all) => {
+        {items.slice(0, limit).map((item, i, all) => {
+          if (isConvo(item))
+            return (
+              <CastBoundary key={`convo:${item.key}`}>
+                <ConvoCard g={item} onMute={onMute} members={members} />
+              </CastBoundary>
+            );
+          const c = item;
           // Linkcast: label where new links end and the day's ranking begins
           const isTop = col.kind === 'links' && links.topHashes.has(c.hash);
           const label =
             col.kind !== 'links'
               ? null
-              : isTop && (i === 0 || !links.topHashes.has(all[i - 1].hash))
+              : isTop && (i === 0 || !links.topHashes.has((all[i - 1] as Cast).hash))
                 ? links.period === 'latest'
                   ? t('🔗 Latest')
                   : links.period === 'yesterday'
@@ -1637,12 +1649,12 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
             </Fragment>
           );
         })}
-        {shown.length > limit && (
+        {items.length > limit && (
           <button className="btn-quiet more" onClick={() => setLimit(limit + PAGE)}>
             {t('Show more')}
           </button>
         )}
-        {shown.length > 0 && shown.length <= limit && col.kind === 'links' && (
+        {shown.length > 0 && items.length <= limit && col.kind === 'links' && (
           <div className="note">
             {withName(
               t("Links from {name}: the day's most liked and recast first, then new ones as they're shared."),
@@ -1653,13 +1665,13 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
           </div>
         )}
         {col.kind === 'links' && links.failed && !shown.length && <div className="empty error">{t("😿 Linkcast is napping right now. We'll keep checking; try again in a bit.")}</div>}
-        {shown.length > 0 && shown.length <= limit && col.kind === 'keywords' && (
+        {shown.length > 0 && items.length <= limit && col.kind === 'keywords' && (
           <div className="note">{t("Older casts come from Hypersnap's search, which can't look up emoji or see casts made only on Farcaster. Those show up here as they're posted.")}</div>
         )}
-        {shown.length > 0 && shown.length <= limit && col.kind === 'cats' && (
+        {shown.length > 0 && items.length <= limit && col.kind === 'cats' && (
           <div className="note">{t("Older casts are from /cats, /catwalk and Hypersnap's search. Casts anywhere that mention cats (cat, kitten, meow, 🐈 and friends) or have a cat in a photo show up here as they're posted.")}</div>
         )}
-        {shown.length > 0 && shown.length <= limit && col.kind === 'all' && (
+        {shown.length > 0 && items.length <= limit && col.kind === 'all' && (
           <div className="note">{t("That's everything since you curled up here, plus the 30 minutes before.")}</div>
         )}
       </div>
