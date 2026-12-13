@@ -96,17 +96,6 @@ a:focus-visible {
   display: block;
 }
 
-/* The sign-in race: the leading network's emoji, worn on the cat's corner */
-.logo-badge {
-  position: absolute;
-  right: -6px;
-  bottom: -5px;
-  font-size: 13px;
-  line-height: 1;
-  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.25));
-  pointer-events: auto;
-}
-
 .logo {
   width: 34px;
   height: 34px;
@@ -4165,8 +4154,7 @@ main.board > section.column:not(.add-column):nth-of-type(even) .credit-tip {
   border-radius: 8px;
 }
 /* ── Black cat ─────────────────────────────────────────────────────────────────────────────
-   When Hypersnap leads the sign-in race, the tabby turns black: the whole app goes dark (for
-   everyone, until Farcaster takes the lead back). Preview: tabbycats.party/?blackcat */
+   Black Cat mode (Settings › Appearance, src/theme.ts): the whole app goes dark */
 html.black-cat {
   --golden-yellow: #120e0b; /* backdrop */
   --peach: #221a15; /* columns */

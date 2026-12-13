@@ -9,7 +9,7 @@ import { type MutedApp, clean as cleanApps, currentMutedApps as mutedApps } from
 import type { AppState, Column, ColumnKind, Member, MutedAccount } from './store';
 import type { Source } from './sources';
 import { packUrls } from './stickers';
-import { type Theme, chosenTheme } from './race';
+import { type Theme, chosenTheme } from './theme';
 import { type Locale, chosenLocale } from './i18n';
 
 export interface SignedIn {
@@ -23,7 +23,7 @@ export interface Board {
   signedIn: SignedIn[];
   packs: string[]; // sticker pack links
   apps: MutedApp[]; // muted mini apps
-  theme: Theme; // Settings › Appearance ('race' when not picked)
+  theme: Theme; // Settings › Appearance
   lang: Locale | 'auto'; // Settings › Language
 }
 
@@ -37,7 +37,7 @@ export async function makeBoardLink(state: AppState): Promise<string> {
       signedIn: Object.entries(loadAccounts()).map(([network, a]) => ({ network, fid: a!.fid, username: a!.username })),
       packs: packUrls(),
       apps: mutedApps(),
-      theme: chosenTheme() === 'race' ? undefined : chosenTheme(),
+      theme: chosenTheme() === 'light' ? undefined : chosenTheme(),
       lang: chosenLocale() === 'auto' ? undefined : chosenLocale(),
     }),
   }).catch(() => null);
@@ -135,7 +135,7 @@ function cleanBoard(d: any): Board | null {
     .slice(0, 2)
     .map((a: SignedIn) => ({ network: a.network, fid: a.fid, username: username(a.username) }));
   const packs = [...new Set((Array.isArray(d.packs) ? d.packs : []).map(https).filter((u: string | undefined): u is string => !!u))].slice(0, 50) as string[];
-  const theme: Theme = (['light', 'dark', 'device'] as const).find((v) => v === d.theme) ?? 'race';
+  const theme: Theme = (['light', 'dark', 'device'] as const).find((v) => v === d.theme) ?? 'light';
   const lang: Locale | 'auto' = (['en', 'ja', 'ko'] as const).find((v) => v === d.lang) ?? 'auto';
   return columns.length ? { columns, muted, signedIn, packs, apps: cleanApps(d.apps), theme, lang } : null;
 }

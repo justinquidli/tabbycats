@@ -57,7 +57,7 @@ export async function noteSignin(request, env) {
   return new Response(null, { status: 204 });
 }
 
-// ── Farcaster sign-ins, for the sign-in race (the logo cat wears the leading network's emoji) ──
+// ── Farcaster sign-ins, counted ──
 // Farcaster keys are onchain, but scanning the chain on every visit is slow, so the page reports a
 // finished sign-in too. Only counted if Farcaster has that key for that fid AND TabbyCats' app
 // account (fid 3359500) requested it, so other apps' keys can't pad the tally.
@@ -99,30 +99,4 @@ export async function noteFarcasterSignin(request, env) {
   if (!(await spendWrites(request))) return new Response(null, { status: 429 });
   await env.FEEDS.put(`fc:${fid}`, JSON.stringify({ first: new Date().toISOString().slice(0, 10) }));
   return new Response(null, { status: 204 });
-}
-
-async function countKeys(env, prefix) {
-  let n = 0;
-  let cursor;
-  do {
-    const page = await env.FEEDS.list({ prefix, cursor });
-    n += page.keys.length;
-    cursor = page.list_complete ? undefined : page.cursor;
-  } while (cursor);
-  return n;
-}
-
-// GET /api/race: how many accounts signed in each way (accounts that did both count for both).
-// Cached for 6 hours (per Cloudflare data center, so lists add up with visitors' locations): an easter egg doesn't need fresher.
-export async function signinRace(request, env, ctx) {
-  const cache = caches.default;
-  const key = new Request('https://tabbycats.party/api/race-v1');
-  const hit = await cache.match(key);
-  if (hit) return hit;
-  const [farcaster, hypersnap] = await Promise.all([countKeys(env, 'fc:'), countKeys(env, 'hs:')]);
-  const res = new Response(JSON.stringify({ farcaster, hypersnap }), {
-    headers: { 'content-type': 'application/json', 'cache-control': 'public, max-age=21600' },
-  });
-  ctx.waitUntil(cache.put(key, res.clone()));
-  return res;
 }

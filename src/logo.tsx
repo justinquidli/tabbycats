@@ -1,7 +1,7 @@
-import { useRace } from './race';
+import { useTheme } from './theme';
 
-/** The TabbyCats logo: the black cat whenever the app is dark (by the race or by choice), the tabby otherwise */
+/** The TabbyCats logo: the black cat in Black Cat mode, the tabby otherwise */
 export function Logo({ className, alt = '' }: { className: string; alt?: string }) {
-  const { dark } = useRace();
+  const { dark } = useTheme();
   return <img className={className} src={dark ? '/pfp-black.png' : '/pfp-2.png'} alt={alt} />;
 }

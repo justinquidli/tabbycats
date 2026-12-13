@@ -3,7 +3,7 @@
 import { catsHistory, scanCatPhotos } from './cats.js';
 import { privateKeyToAccount } from 'viem/accounts';
 import { searchGifs } from './gifs.js';
-import { noteFarcasterSignin, noteSignin, signinRace } from './signins.js';
+import { noteFarcasterSignin, noteSignin } from './signins.js';
 import { spendWrites } from './budget.js';
 import { catPics } from './catpics.js';
 import { knownStickers, stickerDirectory, stickerPack } from './stickers.js';
@@ -520,7 +520,6 @@ export default {
       if (env.SIGNIN_LIMIT && !(await env.SIGNIN_LIMIT.limit({ key: ip })).success) return json({}, 429);
       return noteFarcasterSignin(request, env);
     }
-    if (request.method === 'GET' && url.pathname === '/api/race') return signinRace(request, env, ctx);
     if (request.method === 'GET' && url.pathname === '/api/cats') return catsHistory(env, ctx);
     if (request.method === 'POST' && url.pathname === '/__internal/weekly') {
       // The Monday streak rewards (weekly.js), one step per call. ?check=<fid>&week=YYYY-MM-DD checks one
