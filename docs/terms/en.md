@@ -1,6 +1,6 @@
 # What happens to your stuff
 
-*Last updated 11 December 2026*
+*Last updated 13 December 2026*
 
 TabbyCats is an app for reading and writing on Farcaster and Hypersnap. It doesn't own those networks, and it doesn't host your casts, photos or videos. This page says plainly where everything goes.
 
@@ -22,7 +22,7 @@ Farcaster and Hypersnap are separate networks with their own rules. A cast can b
 
 ## Photos and videos
 
-- **Where they go.** Each file goes to the first of these free public hosts that accepts it: blossom.primal.net, nostr.download or blossom.band. Each upload uses a one-time key that isn't linked to your account.
+- **Where they go.** Each file goes to the first of these free public hosts that accepts it: blossom.primal.net or blossom.band. Each upload uses a one-time key that isn't linked to your account.
 - **Who can see them.** Anyone who has the link can see the file. That includes files you added and then removed before casting, because the upload has already happened.
 - **They can't be deleted by TabbyCats.** TabbyCats doesn't run these hosts, and their own terms and policies apply. To ask for something to be taken down, contact the host directly.
 - **What's stripped first.**
@@ -89,7 +89,7 @@ Pictures, videos and embeds in casts load straight from wherever they're hosted,
 
 # Terms
 
-*Last updated 11 December 2026. In these terms, "TabbyCats" means both the app and the people who run it.*
+*Last updated 13 December 2026. In these terms, "TabbyCats" means both the app and the people who run it.*
 
 ## The short version
 

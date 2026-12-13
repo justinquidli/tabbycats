@@ -1,5 +1,6 @@
 // Photo and video uploads for casts. Files go straight from the browser to free public hosts
-// (Blossom servers, https://github.com/hzrd149/blossom), never through TabbyCats.
+// (Blossom servers, https://github.com/hzrd149/blossom), never through TabbyCats. Only hosts that say they
+// keep free uploads: nostr.download was dropped because it deletes files nobody has downloaded within 7 days.
 // Each upload is signed with a throwaway key made for that upload alone, so nothing links
 // one upload to another or to the account that posts it.
 
@@ -11,14 +12,13 @@ interface Host {
 
 export const HOSTS: Host[] = [
   { upload: 'https://blossom.primal.net', label: 'blossom.primal.net', serves: (h) => h === 'blossom.primal.net' },
-  { upload: 'https://nostr.download', label: 'nostr.download', serves: (h) => h === 'nostr.download' },
   { upload: 'https://blossom.band', label: 'blossom.band', serves: (h) => h === 'blossom.band' || h.endsWith('.blossom.band') },
 ];
 
 export const MAX_PHOTOS = 4; // a cast carries at most 4 embeds (MAX_EMBEDS in write.ts)
 const MAX_SIDE = 2048;
 const MAX_GIF = 10 * 1024 * 1024;
-export const MAX_VIDEO = 100 * 1024 * 1024; // the largest the hosts take (blossom.band only up to 20 MB, so the others go first)
+export const MAX_VIDEO = 100 * 1024 * 1024; // the largest Primal takes (blossom.band only up to 20 MB, so Primal goes first)
 const VIDEO_TYPES = ['video/mp4', 'video/quicktime', 'video/webm'];
 export const isVideoFile = (f: File) => VIDEO_TYPES.includes(f.type);
 

@@ -31,7 +31,7 @@ Everything is saved in your browser. Posting keys are created by the browser as 
 
 **Another device:** About → Move to another device makes a one-time link (and QR code) holding your feeds, their order and your mutes. It works once, within an hour. Sign-ins don't move: each device makes its own key.
 
-**Photos:** attach up to 2 per cast (button, paste or drag). They're redrawn in the browser first (max 2048px, no location or camera data; GIFs are kept as they are), then uploaded straight from the browser to a free public [Blossom](https://github.com/hzrd149/blossom) host: blossom.primal.net, falling back to nostr.download and blossom.band. Each upload is signed with a throwaway key. TabbyCats never stores photos, and those hosts make no promise to keep them forever (see `src/upload.ts`).
+**Photos and videos:** attach up to 4 per cast (button, paste or drag). Photos are redrawn in the browser first (max 2048px, no location or camera data; GIFs are kept as they are) and MP4/MOV videos have their location, device and filming-time metadata blanked, then they're uploaded straight from the browser to a free public [Blossom](https://github.com/hzrd149/blossom) host: blossom.primal.net, falling back to blossom.band (up to 20 MB). Each upload is signed with a throwaway key. TabbyCats never stores photos, and those hosts make no promise to keep them forever (see `src/upload.ts`).
 
 **GIFs:** the GIF button searches Tenor through the Worker (`/api/gifs`, using the keyless Tenor mirror from [Kite](https://github.com/sah-ban/kite)), so browsers never contact the GIF source directly. A picked GIF is attached by its `media.tenor.com` link; nothing is uploaded (see `worker/gifs.js`).
 
