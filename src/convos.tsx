@@ -2,13 +2,14 @@
 // device, so the desktop app picks it up from a browser window).
 // Replies from a tab's accounts are gathered under the cast they answer, shown once, with the replies
 // beneath it. The conversation sits where its newest reply is, so it rises again when the tab's accounts
-// reply, and sinks when they stop. A cast that isn't in the tab itself is shown as context, marked.
+// reply, and sinks when they stop. The replies lead: the cast they answer is a short line above them.
 // Grouped: replies to a cast that's in the tab, and two or more of the tab's casts answering the same
 // cast from outside it. A lone reply to a cast outside the tab stays a plain reply ("↳ replying to").
 // A reply to a reply keeps its "replying to" line, so it's clear who it answers.
 import { useEffect, useState } from 'react';
-import type { Cast, CastId, Network } from './api';
-import { CastCard, findCast } from './CastCard';
+import { type Cast, type CastId, type Network, getProfile } from './api';
+import { CastCard, findCast, useProfile } from './CastCard';
+import { openThread } from './ThreadView';
 import { t } from './i18n';
 
 const KEY = 'tabbycats:convos';
@@ -95,22 +96,54 @@ function useParent(g: Convo) {
   return c;
 }
 
-const SHOWN = 3; // replies showing at first (the newest), the rest a tap away
+const SHOWN = 2; // replies showing at first (the newest), the rest a tap away
 
-// members: the tab's accounts, when it has a set list of them (Following, Favorites, lists). A cast from
-// one of them can still be missing (older than what the tab loaded), so "not in this tab" is said only
-// when its author isn't one of them; otherwise, and in tabs without a set list, just "shown for context".
-export function ConvoCard({ g, onMute, members }: { g: Convo; onMute: (fid: number, username?: string) => void; members?: Set<number> }) {
+// The cast the replies answer, as a short line above them: who, and the start of what they said (no
+// pictures or buttons; tap to read it in the thread). The replies are what the tab is about, so they lead.
+function Context({ cast }: { cast: Cast }) {
+  const p = useProfile(cast.network, cast.fid);
+  const [text, setText] = useState(cast.mentions.length ? '' : cast.text);
+  useEffect(() => {
+    if (!cast.mentions.length) return setText(cast.text);
+    let live = true;
+    // @mentions written in, like the cast shows them
+    Promise.all(cast.mentions.map((fid) => getProfile(cast.network, fid).then((x) => `@${x.username ?? fid}`, () => `@${fid}`))).then((names) => {
+      const bytes = new TextEncoder().encode(cast.text);
+      const dec = new TextDecoder();
+      let out = '';
+      let last = 0;
+      cast.mentionsPositions.forEach((pos, i) => {
+        out += dec.decode(bytes.slice(last, pos)) + names[i];
+        last = pos;
+      });
+      if (live) setText(out + dec.decode(bytes.slice(last)));
+    });
+    return () => {
+      live = false;
+    };
+  }, [cast]);
+  const said = text.trim() || (cast.embeds.length ? t('(a photo or link)') : '');
+  return (
+    <button className="convo-ctx" onClick={(e) => (e.stopPropagation(), openThread(cast))} title={t('Open this cast')}>
+      {p?.pfp ? <img className="convo-ctx-pfp" src={p.pfp} alt="" loading="lazy" referrerPolicy="no-referrer" /> : <span className="convo-ctx-pfp">🐈</span>}
+      <span className="convo-ctx-body">
+        <b>{p?.display || p?.username || `fid ${cast.fid}`}</b>
+        {p?.username && <span className="handle"> @{p.username}</span>}
+        <span className="convo-ctx-text">{said}</span>
+      </span>
+    </button>
+  );
+}
+
+export function ConvoCard({ g, onMute }: { g: Convo; onMute: (fid: number, username?: string) => void }) {
   const parent = useParent(g);
   const [all, setAll] = useState(false);
   const n = g.replies.length;
   const visible = (all ? g.replies : g.replies.slice(0, SHOWN)).slice().reverse(); // read top to bottom
   return (
     <div className="convo">
-      {!g.head && parent && <div className="convo-context">{members && !members.has(parent.fid) ? t('Not in this tab, shown for context') : t('Shown for context')}</div>}
-      {parent ? <CastCard cast={parent} onMute={onMute} /> : <p className="convo-note">{parent === null ? t("The cast these reply to was deleted or can't be found.") : t('Loading the conversation…')}</p>}
+      {parent ? <Context cast={parent} /> : <p className="convo-note">{parent === null ? t("The cast these reply to was deleted or can't be found.") : t('Loading the conversation…')}</p>}
       <div className="convo-replies">
-        <div className="convo-count">💬 {t(n === 1 ? '1 reply from this tab' : '{n} replies from this tab', { n })}</div>
         {!all && n > SHOWN && (
           <button className="link convo-more" onClick={() => setAll(true)}>
             {t(n - SHOWN === 1 ? 'Show 1 earlier reply' : 'Show {n} earlier replies', { n: n - SHOWN })}

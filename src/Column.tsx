@@ -1208,7 +1208,6 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
   const waiting = live.length - shown.length;
   // Replies gathered into conversations (trial, ?convos); Linkcast keeps its own order, and
   // Notifications its own way of showing threads
-  const members = useMemo(() => (fids.fids && (col.kind === 'following' || col.kind === 'favorites' || col.kind === 'list') ? new Set(fids.fids) : undefined), [fids.fids, col.kind]);
   const items: Item[] = useMemo(() => (convosOn && col.kind !== 'links' && col.kind !== 'notifications' ? gather(shown) : shown), [shown, col.kind]);
   const catchUp = () => {
     setCutoff(Math.max(Date.now(), live[0]?.ts ?? 0));
@@ -1617,7 +1616,7 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
           if (isConvo(item))
             return (
               <CastBoundary key={`convo:${item.key}`}>
-                <ConvoCard g={item} onMute={onMute} members={members} />
+                <ConvoCard g={item} onMute={onMute} />
               </CastBoundary>
             );
           const c = item;

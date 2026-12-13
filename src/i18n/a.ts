@@ -166,12 +166,9 @@ export const ja: Record<string, string> = {
   "Fork \"{name}\"? It becomes your own list to edit, and stops following the curator's changes.": "「{name}」をフォークしますか？ 自分のリストとして編集でき、作成者の変更は反映されなくなります。",
   "🍴 Fork this list": "🍴 このリストをフォーク",
   // Conversations in a tab (trial)
-  'Not in this tab, shown for context': 'このタブ外のキャスト(流れがわかるように表示)',
   "The cast these reply to was deleted or can't be found.": '返信先のキャストは削除されたか、見つかりません。',
-  'Shown for context': '流れがわかるように表示',
   'Loading the conversation…': '会話を読み込み中…',
-  '1 reply from this tab': 'このタブからの返信 1件',
-  '{n} replies from this tab': 'このタブからの返信 {n}件',
+  '(a photo or link)': '(写真またはリンク)',
   'Show 1 earlier reply': '前の返信を1件表示',
   'Show {n} earlier replies': '前の返信を{n}件表示',
 };
@@ -333,12 +330,9 @@ export const ko: Record<string, string> = {
   "Fork \"{name}\"? It becomes your own list to edit, and stops following the curator's changes.": "\"{name}\"을(를) 포크할까요? 내 리스트가 되어 고칠 수 있고, 만든 사람의 변경은 더 이상 반영되지 않아요.",
   "🍴 Fork this list": "🍴 이 리스트 포크하기",
   // Conversations in a tab (trial)
-  'Not in this tab, shown for context': '이 탭 밖의 캐스트 (흐름을 보여 주려고 표시)',
   "The cast these reply to was deleted or can't be found.": '답글이 달린 캐스트가 삭제되었거나 찾을 수 없어요.',
-  'Shown for context': '흐름을 보여 주려고 표시',
   'Loading the conversation…': '대화 불러오는 중…',
-  '1 reply from this tab': '이 탭의 답글 1개',
-  '{n} replies from this tab': '이 탭의 답글 {n}개',
+  '(a photo or link)': '(사진 또는 링크)',
   'Show 1 earlier reply': '이전 답글 1개 보기',
   'Show {n} earlier replies': '이전 답글 {n}개 보기',
 };

@@ -5215,9 +5215,14 @@ body { text-wrap: pretty; }
 .link-card-audio .link-card-text { color: var(--ink); text-decoration: none; }
 .audio-player iframe { display: block; width: 100%; border: 0; border-radius: 10px; background: var(--paper); }
 
-/* A tab's conversations (trial, ?convos): the answered cast, then the tab's replies on a rail beneath it */
-.convo { display: flex; flex-direction: column; gap: 6px; }
-.convo-context, .convo-count { font-size: 12px; color: var(--dark-orange); padding: 0 4px; }
-.convo-note { margin: 0; font-size: 13px; color: var(--dark-orange); padding: 8px 4px; }
-.convo-replies { display: flex; flex-direction: column; gap: 6px; margin-left: 14px; padding-left: 10px; border-left: 2px solid var(--line); }
+/* A tab's conversations (trial, ?convos): a short line for the cast they answer, then the tab's replies */
+.convo { display: flex; flex-direction: column; gap: 4px; }
+.convo-note { margin: 0; font-size: 13px; color: var(--dark-orange); padding: 4px 6px; }
+.convo-ctx { display: flex; gap: 8px; align-items: flex-start; width: 100%; padding: 6px 10px; border: 1px solid var(--line); border-radius: 10px; background: transparent; color: var(--dark-orange); font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
+.convo-ctx:hover { border-color: var(--burnt-orange); }
+.convo-ctx-pfp { width: 20px; height: 20px; border-radius: 50%; flex: none; object-fit: cover; display: grid; place-items: center; font-size: 12px; margin-top: 1px; }
+.convo-ctx-body { min-width: 0; line-height: 1.35; }
+.convo-ctx-body b { color: var(--ink); }
+.convo-ctx-text { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; color: var(--ink); opacity: 0.8; }
+.convo-replies { display: flex; flex-direction: column; gap: 6px; margin-left: 10px; padding-left: 8px; border-left: 2px solid var(--line); }
 .convo-more { align-self: flex-start; font-size: 13px; font-weight: 600; color: var(--burnt-orange); padding: 0 4px; }
