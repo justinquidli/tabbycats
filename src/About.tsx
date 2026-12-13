@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { chosenLocale, locale, setLocale, t } from './i18n';
+import { setTheme, useTheme } from './race';
 import { boardIdFromText, makeBoardLink } from './board';
 import type { AppState } from './store';
 import { HYPERSNAP_NODES, NETWORKS, type Network, switchHypersnapNode } from './api';
@@ -279,6 +280,8 @@ export function AboutModal({ state, onClose }: { state: AppState; onClose: () =>
               </section>
             )}
 
+            <ThemeSetting />
+
             <section className="about-section">
               <h3>{t('Language')}</h3>
               <div className="switch small source-switch lang-switch" role="radiogroup" aria-label={t('Language')}>
@@ -330,3 +333,29 @@ export function AboutModal({ state, onClose }: { state: AppState; onClose: () =>
     </Window>
   );
 }
+
+// Appearance: light or dark. By default the sign-in race decides (dark while Hypersnap leads)
+function ThemeSetting() {
+  const th = useTheme();
+  return (
+    <section className="about-section">
+      <h3>{t('Appearance')}</h3>
+      <div className="switch small source-switch lang-switch" role="radiogroup" aria-label={t('Appearance')}>
+        {(
+          [
+            ['race', t('Race')],
+            ['light', t('Light')],
+            ['dark', t('Dark')],
+            ['device', t('Device')],
+          ] as const
+        ).map(([v, label]) => (
+          <button key={v} role="radio" aria-checked={th === v} className={th === v ? 'on' : ''} onClick={() => setTheme(v)}>
+            {label}
+          </button>
+        ))}
+      </div>
+      <p className="hint">{th === 'device' ? t("Matches your phone or computer's own light or dark setting.") : t('Race: dark while Hypersnap leads the sign-ins, light while Farcaster does.')}</p>
+    </section>
+  );
+}
+

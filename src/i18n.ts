@@ -295,6 +295,13 @@ const JA: Dict = {
   // About
   Language: '言語',
   'Follow my browser': 'ブラウザに合わせる',
+  Appearance: '表示',
+  Race: 'レース',
+  Light: 'ライト',
+  Dark: 'ダーク',
+  Device: '端末',
+  "Matches your phone or computer's own light or dark setting.": 'スマホやパソコン自体のライト・ダーク設定に合わせます。',
+  'Race: dark while Hypersnap leads the sign-ins, light while Farcaster does.': 'レース: Hypersnap がログイン数でリードしている間はダーク、Farcaster がリードしている間はライトになります。',
 };
 
 const KO: Dict = {
@@ -522,6 +529,13 @@ const KO: Dict = {
   'Uploading…': '올리는 중…',
   Language: '언어',
   'Follow my browser': '브라우저 설정대로',
+  Appearance: '화면 모드',
+  Race: '레이스',
+  Light: '라이트',
+  Dark: '다크',
+  Device: '기기',
+  "Matches your phone or computer's own light or dark setting.": '휴대폰이나 컴퓨터 자체의 라이트·다크 설정을 따라가요.',
+  'Race: dark while Hypersnap leads the sign-ins, light while Farcaster does.': '레이스: Hypersnap이 로그인 수에서 앞서는 동안은 다크, Farcaster가 앞서는 동안은 라이트로 바뀌어요.',
 };
 
 // The rest of the screens, a dictionary per group of files (same rules: keys are the exact English)

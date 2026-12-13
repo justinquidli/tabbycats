@@ -43,8 +43,57 @@ let current = read();
 const listeners = new Set<(r: Race | null) => void>();
 
 export const blackCat = (r: Race | null) => preview || (!!r && r.hypersnap > r.farcaster);
-const apply = () => document.documentElement.classList.toggle('black-cat', blackCat(current));
+
+// Appearance (⚙ Settings): the sign-in race decides (the default), or always light, always dark, or
+// the device's own setting. The logo still shows the race either way.
+export type Theme = 'race' | 'light' | 'dark' | 'device';
+const THEME = 'tabbycats:theme';
+const THEMES: Theme[] = ['race', 'light', 'dark', 'device'];
+export function chosenTheme(): Theme {
+  try {
+    const v = localStorage.getItem(THEME) as Theme;
+    return THEMES.includes(v) ? v : 'race';
+  } catch {
+    return 'race';
+  }
+}
+const deviceDark = typeof matchMedia === 'function' ? matchMedia('(prefers-color-scheme: dark)') : null;
+const dark = () => {
+  const th = chosenTheme();
+  if (th === 'light') return false;
+  if (th === 'dark') return true;
+  if (th === 'device') return !!deviceDark?.matches;
+  return blackCat(current);
+};
+const apply = () => {
+  const on = dark();
+  document.documentElement.classList.toggle('black-cat', on);
+  // the phone's status bar and the installed app's title bar match the backdrop
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', on ? '#120e0b' : '#FFC000');
+};
 apply(); // before React draws anything
+deviceDark?.addEventListener('change', () => chosenTheme() === 'device' && apply());
+const themeListeners = new Set<(th: Theme) => void>();
+export function setTheme(th: Theme) {
+  try {
+    if (th === 'race') localStorage.removeItem(THEME);
+    else localStorage.setItem(THEME, th);
+  } catch {
+    /* fine: this visit only */
+  }
+  apply();
+  themeListeners.forEach((l) => l(th));
+}
+export function useTheme(): Theme {
+  const [th, setTh] = useState(chosenTheme);
+  useEffect(() => {
+    themeListeners.add(setTh);
+    return () => {
+      themeListeners.delete(setTh);
+    };
+  }, []);
+  return th;
+}
 
 let asked = false;
 function refresh() {
