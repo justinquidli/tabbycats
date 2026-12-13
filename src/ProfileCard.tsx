@@ -20,8 +20,8 @@ export const muteAccount = (network: Network, fid: number, username?: string) =>
 // A name, picture or @mention: tap or click opens the person's profile inside TabbyCats; on devices
 // that can hover, resting on it also shows a quick card (who they are, Treat, Mute)
 export function ProfileHover({ network, fid, onMute, children }: { network: Network; fid: number; onMute?: () => void; children: ReactNode }) {
-  // The card is drawn on top of the page (the cast header clips anything inside it), under the name
-  // under the name; above it instead when the card wouldn't fit below (near the bottom of the screen)
+  // The card is drawn on top of the page (the cast header clips anything inside it), under
+  // the name; above it instead when the card wouldn't fit below (near the bottom of the screen)
   const [at, setAt] = useState<{ top: number; above: number; left: number } | null>(null);
   const [top, setTop] = useState(0);
   const anchor = useRef<HTMLSpanElement>(null);
@@ -61,13 +61,19 @@ export function ProfileHover({ network, fid, onMute, children }: { network: Netw
   }, [at]);
   useEffect(() => {
     if (!at) return;
-    // Scrolling moves the name away from the card: close it then, but only when the name really moved.
-    // A trackpad keeps sending small scroll events after you stop (momentum, the bounce at the end of a
-    // list), and those used to close a card the moment it opened near the bottom.
+    // Scrolling moves the name: the card follows it while you're still pointing at the name or the card,
+    // and closes once the name has gone out from under the pointer. A trackpad keeps scrolling a little
+    // after you stop (momentum, the bounce at the end of a list), which used to close or flicker the card.
     const close = (e: Event) => {
       if (card.current?.contains(e.target as Node)) return; // scrolling inside the card itself
       const r = anchor.current?.getBoundingClientRect();
-      if (!r || Math.abs(r.bottom + 6 - at.top) > 4 || Math.abs(Math.max(8, Math.min(r.left, window.innerWidth - 316)) - at.left) > 4) setAt(null);
+      const left = r ? Math.max(8, Math.min(r.left, window.innerWidth - 316)) : 0;
+      if (r && Math.abs(r.bottom + 6 - at.top) <= 4 && Math.abs(left - at.left) <= 4) return; // didn't really move
+      const pointing = anchor.current?.matches(':hover') || card.current?.matches(':hover');
+      if (r && pointing) {
+        clearTimeout(timer.current);
+        setAt({ top: r.bottom + 6, above: r.top - 6, left });
+      } else setAt(null);
     };
     const outside = (e: PointerEvent) => {
       if (!card.current?.contains(e.target as Node) && !anchor.current?.contains(e.target as Node)) setAt(null);
