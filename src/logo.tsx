@@ -1,7 +1,7 @@
 import { useRace } from './race';
 
-/** The TabbyCats logo: the tabby, or the black cat while Hypersnap leads the sign-ins */
+/** The TabbyCats logo: the black cat whenever the app is dark (by the race or by choice), the tabby otherwise */
 export function Logo({ className, alt = '' }: { className: string; alt?: string }) {
-  const { black } = useRace();
-  return <img className={className} src={black ? '/pfp-black.png' : '/pfp-2.png'} alt={alt} />;
+  const { dark } = useRace();
+  return <img className={className} src={dark ? '/pfp-black.png' : '/pfp-2.png'} alt={alt} />;
 }

@@ -70,6 +70,7 @@ const apply = () => {
   document.documentElement.classList.toggle('black-cat', on);
   // the phone's status bar and the installed app's title bar match the backdrop
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', on ? '#120e0b' : '#FFC000');
+  document.querySelector('link[rel="icon"]')?.setAttribute('href', on ? '/pfp-black.png' : '/favicon.png'); // the browser tab's cat too
 };
 apply(); // before React draws anything
 deviceDark?.addEventListener('change', () => chosenTheme() === 'device' && apply());
@@ -117,12 +118,18 @@ function refresh() {
 
 export function useRace() {
   const [race, setRace] = useState(current);
+  useTheme(); // redraw when the theme changes
+  const [, setDevice] = useState(0);
   useEffect(() => {
     listeners.add(setRace);
     refresh();
+    const onDevice = () => setDevice((n) => n + 1);
+    deviceDark?.addEventListener('change', onDevice);
     return () => {
       listeners.delete(setRace);
+      deviceDark?.removeEventListener('change', onDevice);
     };
   }, []);
-  return { race, black: blackCat(race), preview };
+  // black: the race says Hypersnap leads (the logo's badge); dark: the app is dark now, so the logo is the black cat
+  return { race, black: blackCat(race), dark: dark(), preview };
 }
