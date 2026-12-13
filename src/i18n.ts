@@ -300,10 +300,10 @@ const JA: Dict = {
   "Your tabs, mutes and posting key stay in this browser; there's no TabbyCats account. Photos and videos go to public hosts as soon as you add them, and can't be deleted there.": 'タブ、ミュート、投稿用キーはこのブラウザにだけ保存され、TabbyCats のアカウントはありません。写真や動画は追加した時点で公開ホストに置かれ、そこからは削除できません。',
   'Send your tabs, mutes, sticker packs and settings to another device. The link works once, for an hour.': 'タブ、ミュート、ステッカーパック、設定を別の端末に送れます。リンクは 1 時間・1 回だけ使えます。',
   "A paw beside your name, seen only in TabbyCats, while you've cast from it in the last 14 days.": '過去 14 日間に TabbyCats からキャストしていると、名前の横に肉球が付きます（TabbyCats 内でだけ表示）。',
-  'Race: Dark while Hypersnap leads the sign-ins, light while Farcaster does. Device: Follows your phone or computer.': 'レース: Hypersnap がログイン数でリードしている間はダーク、Farcaster がリードしている間はライト。端末: スマホやパソコンの設定に合わせます。',
+  "Race: Black Cat while Hypersnap leads the sign-ins, Tabby Cat while Farcaster does. Device: Follows your phone or computer's light or dark setting.": 'レース: Hypersnap がログイン数でリードしている間は黒猫、Farcaster がリードしている間はトラ猫。端末: スマホやパソコンのライト・ダーク設定に合わせます。',
   Race: 'レース',
-  Light: 'ライト',
-  Dark: 'ダーク',
+  'Tabby Cat': 'トラ猫',
+  'Black Cat': '黒猫',
   Device: '端末',
 };
 
@@ -537,10 +537,10 @@ const KO: Dict = {
   "Your tabs, mutes and posting key stay in this browser; there's no TabbyCats account. Photos and videos go to public hosts as soon as you add them, and can't be deleted there.": '탭, 뮤트, 게시용 키는 이 브라우저에만 있고 TabbyCats 계정은 없어요. 사진과 동영상은 추가하는 순간 공개 호스트에 올라가고, 거기서는 삭제할 수 없어요.',
   'Send your tabs, mutes, sticker packs and settings to another device. The link works once, for an hour.': '탭, 뮤트, 스티커 팩, 설정을 다른 기기로 보낼 수 있어요. 링크는 한 시간 동안 한 번만 쓸 수 있어요.',
   "A paw beside your name, seen only in TabbyCats, while you've cast from it in the last 14 days.": '최근 14일 안에 TabbyCats에서 캐스트하면 이름 옆에 발바닥이 붙어요 (TabbyCats에서만 보여요).',
-  'Race: Dark while Hypersnap leads the sign-ins, light while Farcaster does. Device: Follows your phone or computer.': '레이스: Hypersnap이 로그인 수에서 앞서면 다크, Farcaster가 앞서면 라이트. 기기: 휴대폰이나 컴퓨터 설정을 따라가요.',
+  "Race: Black Cat while Hypersnap leads the sign-ins, Tabby Cat while Farcaster does. Device: Follows your phone or computer's light or dark setting.": '레이스: Hypersnap이 로그인 수에서 앞서면 블랙 캣, Farcaster가 앞서면 태비 캣. 기기: 휴대폰이나 컴퓨터의 라이트·다크 설정을 따라가요.',
   Race: '레이스',
-  Light: '라이트',
-  Dark: '다크',
+  'Tabby Cat': '태비 캣',
+  'Black Cat': '블랙 캣',
   Device: '기기',
 };
 

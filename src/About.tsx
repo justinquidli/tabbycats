@@ -345,8 +345,8 @@ function ThemeSetting() {
         {(
           [
             ['race', t('Race')],
-            ['light', t('Light')],
-            ['dark', t('Dark')],
+            ['light', t('Tabby Cat')],
+            ['dark', t('Black Cat')],
             ['device', t('Device')],
           ] as const
         ).map(([v, label]) => (
@@ -355,7 +355,7 @@ function ThemeSetting() {
           </button>
         ))}
       </div>
-      <p className="hint">{t('Race: Dark while Hypersnap leads the sign-ins, light while Farcaster does. Device: Follows your phone or computer.')}</p>
+      <p className="hint">{t("Race: Black Cat while Hypersnap leads the sign-ins, Tabby Cat while Farcaster does. Device: Follows your phone or computer's light or dark setting.")}</p>
     </section>
   );
 }
