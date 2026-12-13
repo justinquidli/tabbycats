@@ -11,6 +11,7 @@
   "dependencies": {
     "@noble/curves": "^1.9.7",
     "@noble/hashes": "^1.8.0",
+    "@resvg/resvg-wasm": "^2.6.2",
     "@scure/bip32": "^1.7.0",
     "@scure/bip39": "^1.6.0",
     "@walletconnect/ethereum-provider": "^2.26.1",

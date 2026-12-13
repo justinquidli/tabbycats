@@ -14,6 +14,7 @@ import { latestLinks, topLinks } from './links.js';
 import { castPreview } from './casts.js';
 import { keyActive, lastTreat, noteTipOpen, receiveTips, receivedTreats, sendTip, tipBalance, tipDestination, tipPortfolio, tipRecipients, tipStatus } from './tips.js';
 import { unfurl } from './unfurl.js';
+import { emojiName, ogPng } from './og.js';
 import { ed25519 } from '@noble/curves/ed25519.js';
 import { viaApps } from './via.js';
 import { translate } from './translate.js';
@@ -291,7 +292,8 @@ async function feedPage(request, env, id) {
   // Who curates it, only when their signature proves it (worker/lists.js); their avatar, small
   const curator = await signedCurator(env, id, f);
   const site = curator ? `List by @${curator.username} ✓` : 'List on TabbyCats';
-  const picture = (await emojiPicture(f.e)) || `https://${CANONICAL}/icon-512.png`;
+  const name = emojiName(f.e);
+  const picture = name && (await emojiPicture(f.e)) ? `https://${CANONICAL}/og/e/${name}.png` : `https://${CANONICAL}/og-5.png`;
   const set = (attr) => ({ element: (el) => el.setAttribute('content', attr) });
   const rewritten = new HTMLRewriter()
     .on('title', { element: (el) => el.setInnerContent(`${title} · TabbyCats`) })
@@ -302,13 +304,12 @@ async function feedPage(request, env, id) {
     .on('meta[name="description"]', set(desc))
     .on('meta[property="og:url"]', set(`https://${CANONICAL}/f/${id}`))
     .on('meta[property="og:site_name"]', set(site))
-    // Small beside the text: the list's emoji, or the app icon (the big banner says nothing about this list)
+    // The list's emoji on a full-size card (worker/og.js), or the app's banner
     .on('meta[property="og:image"]', set(picture))
     .on('meta[name="twitter:image"]', set(picture))
-    .on('meta[property="og:image:width"]', { element: (el) => el.remove() })
-    .on('meta[property="og:image:height"]', { element: (el) => el.remove() })
+    .on('meta[property="og:image:width"]', set(name ? '800' : '1200'))
+    .on('meta[property="og:image:height"]', set(name ? '419' : '630'))
     .on('meta[property="og:image:alt"]', set(f.e || 'TabbyCats'))
-    .on('meta[name="twitter:card"]', set('summary'))
     .on('head', { element: (el) => el.append(alternateLink(id), { html: true }) }) // where any app finds the list itself
     .transform(page);
   return withSecurityHeaders(rewritten);
@@ -333,10 +334,9 @@ async function castPage(request, env, hash) {
     .on('meta[name="twitter:description"]', set(desc))
     .on('meta[name="description"]', set(desc))
     .on('meta[property="og:url"]', set(`https://${CANONICAL}/c/${hash}`));
-  // The cast's picture, big; with none, the author's avatar as a small thumbnail beside the text
-  const image = c.image || c.pfp;
-  if (image) rewriter = rewriter.on('meta[property="og:image"]', set(image)).on('meta[name="twitter:image"]', set(image)).on('meta[property="og:image:width"]', { element: (el) => el.remove() }).on('meta[property="og:image:height"]', { element: (el) => el.remove() }).on('meta[property="og:image:alt"]', set(c.image ? 'A picture from the cast' : `${c.name}'s profile picture`));
-  if (!c.image && c.pfp) rewriter = rewriter.on('meta[name="twitter:card"]', set('summary'));
+  // The cast's picture, big; with none, the author's avatar on a full-size card (worker/og.js)
+  if (c.image) rewriter = rewriter.on('meta[property="og:image"]', set(c.image)).on('meta[name="twitter:image"]', set(c.image)).on('meta[property="og:image:width"]', { element: (el) => el.remove() }).on('meta[property="og:image:height"]', { element: (el) => el.remove() }).on('meta[property="og:image:alt"]', set('A picture from the cast'));
+  else if (c.pfp) rewriter = rewriter.on('meta[property="og:image"]', set(`https://${CANONICAL}/og/c/${hash}.png`)).on('meta[name="twitter:image"]', set(`https://${CANONICAL}/og/c/${hash}.png`)).on('meta[property="og:image:width"]', set('800')).on('meta[property="og:image:height"]', set('419')).on('meta[property="og:image:alt"]', set(`${c.name}'s profile picture`));
   return withSecurityHeaders(rewriter.transform(page));
 }
 
@@ -460,7 +460,9 @@ async function channelPage(request, env, ctx, id) {
     .on('meta[name="twitter:description"]', set(desc))
     .on('meta[name="description"]', set(desc))
     .on('meta[property="og:url"]', set(`https://${CANONICAL}/ch/${c.id}`));
-  if (/^https:\/\//.test(c.i ?? '')) rewriter = rewriter.on('meta[name="twitter:card"]', set('summary')).on('meta[property="og:image:alt"]', set(`/${c.id}`)).on('meta[property="og:image"]', set(c.i)).on('meta[name="twitter:image"]', set(c.i)).on('meta[property="og:image:width"]', { element: (el) => el.remove() }).on('meta[property="og:image:height"]', { element: (el) => el.remove() });
+  // The channel's picture on a full-size card (worker/og.js)
+  const card = `https://${CANONICAL}/og/ch/${c.id}.png`;
+  if (/^https:\/\//.test(c.i ?? '')) rewriter = rewriter.on('meta[property="og:image:alt"]', set(`/${c.id}`)).on('meta[property="og:image"]', set(card)).on('meta[name="twitter:image"]', set(card)).on('meta[property="og:image:width"]', set('800')).on('meta[property="og:image:height"]', set('419'));
   return withSecurityHeaders(rewriter.transform(page));
 }
 
@@ -693,6 +695,14 @@ export default {
       const ip = request.headers.get('cf-connecting-ip') ?? 'unknown';
       if (env.SHARE_LIMIT && !(await env.SHARE_LIMIT.limit({ key: ip })).success) return json({ error: 'Too many tries. Try again in a minute.' }, 429);
       return claimEdit(request, env, editClaim[1]);
+    }
+    const og = request.method === 'GET' && url.pathname.match(/^\/og\/(e|c|ch)\/([0-9a-z-]{1,64})\.png$/);
+    if (og) {
+      const [, kind, id] = og;
+      if (kind === 'e') return ogPng(request, ctx, 'emoji', id);
+      if (kind === 'c' && CAST_HASH.test(id)) return ogPng(request, ctx, 'picture', (await castPreview(id))?.pfp ?? '');
+      if (kind === 'ch') return ogPng(request, ctx, 'picture', (await channelById(env, ctx)).get(id)?.i ?? '');
+      return new Response('Not found', { status: 404 });
     }
     const castLink = url.pathname.match(/^\/c\/((?:0x)?[0-9a-fA-F]{40})$/);
     if (request.method === 'GET' && castLink) return castPage(request, env, castLink[1].replace(/^0x/i, '').toLowerCase());
