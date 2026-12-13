@@ -493,8 +493,10 @@ export function HandleForm({
                 role="option"
                 aria-selected={i === picked}
                 className={i === picked ? 'on' : ''}
-                onPointerDown={(e) => e.preventDefault()} // keep focus (and the phone keyboard) on the box
-                onClick={() => {
+                // Picked on press, like the composer's mention list: iPhone Safari takes focus off the box
+                // before a click lands, which closed this list and dropped the tap (pointerdown didn't stop it)
+                onMouseDown={(e) => {
+                  e.preventDefault(); // keep focus (and the phone keyboard) on the box
                   setV('');
                   submit(s.username);
                 }}
