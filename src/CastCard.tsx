@@ -756,40 +756,59 @@ function Video({ url }: { url: string }) {
   );
 }
 
-// One video element: a plain file, or a stream (native in Safari, hls.js elsewhere); starts at `startAt`
+// One video element: a plain file, or a stream (hls.js where the browser can feed video, else native); starts at `startAt`
 const Player = forwardRef<HTMLVideoElement, { url: string; stream: boolean; startAt: number; autoPlay: boolean; className: string; onFail: () => void; onPlay?: () => void }>(function Player(
   { url, stream, startAt, autoPlay, className, onFail, onPlay },
   outer,
 ) {
   const ref = useRef<HTMLVideoElement>(null);
+  const nativeOn = useRef(false); // a stream handed to the browser's own player (its errors are final)
   useImperativeHandle(outer, () => ref.current!, []);
   useEffect(() => {
     const v = ref.current;
     if (!v) return;
     let cancelled = false;
+    nativeOn.current = false;
     let player: { destroy(): void } | undefined;
     const begin = () => {
       if (startAt > 0) v.currentTime = startAt;
       if (autoPlay) v.play().catch(() => {});
     };
-    if (!stream) {
-      v.addEventListener('loadedmetadata', begin, { once: true });
-    } else if (v.canPlayType('application/vnd.apple.mpegurl')) {
+    // Streams: the small stream player first, wherever the browser can feed video itself (Chrome, Firefox,
+    // Edge, Safari on a Mac or iPad); the browser's own player if that can't (an iPhone, or a host our
+    // page isn't allowed to fetch from), and the "open it" link only when both can't. Chrome now says it
+    // plays streams itself, but its own player fails on some (fragmented MP4, like Base app's and ones on
+    // Blossom) that the stream player plays, so it isn't asked first.
+    const native = () => {
+      if (cancelled) return;
+      if (!v.canPlayType('application/vnd.apple.mpegurl')) return onFail();
+      nativeOn.current = true;
       v.addEventListener('loadedmetadata', begin, { once: true });
       v.src = url;
+      if (autoPlay) v.play().catch(() => {});
+    };
+    if (!stream) {
+      v.addEventListener('loadedmetadata', begin, { once: true });
+    } else if (typeof window === 'undefined' || !('MediaSource' in window)) {
+      native();
     } else {
       import('hls.js/light')
         .then(({ default: Hls }) => {
           if (cancelled) return;
-          if (!Hls.isSupported()) return onFail();
+          if (!Hls.isSupported()) return native();
           const hls = new Hls({ enableWorker: false, startPosition: startAt > 0 ? startAt : -1 });
           player = hls;
-          hls.on(Hls.Events.ERROR, (_e, d) => d.fatal && onFail());
+          hls.on(Hls.Events.ERROR, (_e, d) => {
+            if (!d.fatal) return;
+            hls.destroy();
+            player = undefined;
+            native();
+          });
           hls.loadSource(url);
           hls.attachMedia(v);
           if (autoPlay) v.play().catch(() => {});
         })
-        .catch(onFail);
+        .catch(native);
     }
     return () => {
       cancelled = true;
@@ -798,7 +817,7 @@ const Player = forwardRef<HTMLVideoElement, { url: string; stream: boolean; star
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [url, stream]);
-  return <video ref={ref} className={className} controls playsInline preload="metadata" src={stream ? undefined : url} onPlay={onPlay} onError={() => !stream && onFail()} />;
+  return <video ref={ref} className={className} controls playsInline preload="metadata" src={stream ? undefined : url} onPlay={onPlay} onError={() => (!stream || nativeOn.current) && onFail()} />;
 });
 
 // The bigger view: over the page, as large as fits (not full screen); Escape, ✕ or a tap outside closes it
