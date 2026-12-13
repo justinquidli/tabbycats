@@ -1,5 +1,5 @@
 import { ProfileView } from './ProfileView';
-import { t } from './i18n';
+import { chosenLocale, setLocale, t } from './i18n';
 import { ThreadView, openThread } from './ThreadView';
 import { findCast } from './CastCard';
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -21,7 +21,7 @@ import { addMutedApps, unmuteApp, useMutedApps } from './mutedApps';
 import { Stripes, stripeMessage, useNewStripe } from './stripes';
 import { ChannelPicker, openChannel } from './channels';
 import { ChannelView } from './ChannelView';
-import { useRace } from './race';
+import { setTheme, useRace } from './race';
 import { type Why, track } from './funnel';
 import { Logo } from './logo';
 import { useColumnDrag } from './drag';
@@ -29,6 +29,9 @@ import { useColumnDrag } from './drag';
 const NineLives = lazy(() => import('./NineLives'));
 import { Window } from './Window';
 import { appAccount } from './via';
+
+// After moving a board in: who to sign in as here (survives the reload a new language needs)
+const SIGN_IN_HERE = 'tabbycats:sign-in-here';
 
 const ALL_NETWORKS = Object.keys(NETWORKS) as Network[];
 
@@ -743,7 +746,22 @@ export default function App() {
   }, [hasAccount, tabsMade]);
 
   // After moving a board in: the accounts the other device was signed in with, to sign in here too
-  const [signInHere, setSignInHere] = useState<SignedIn[]>([]);
+  // (kept for this visit, so it survives the reload a new language needs)
+  const [signInHere, setSignInHere] = useState<SignedIn[]>(() => {
+    try {
+      return JSON.parse(sessionStorage.getItem(SIGN_IN_HERE) ?? '[]');
+    } catch {
+      return [];
+    }
+  });
+  useEffect(() => {
+    try {
+      if (signInHere.length) sessionStorage.setItem(SIGN_IN_HERE, JSON.stringify(signInHere));
+      else sessionStorage.removeItem(SIGN_IN_HERE);
+    } catch {
+      /* fine */
+    }
+  }, [signInHere]);
   const stillToSignIn = signInHere.filter((a) => accounts[a.network]?.fid !== a.fid);
   const boardModal = board && (
     <Window label={t('Board from another device')} className="shared-feed" onClose={() => setBoard(null)}>
@@ -788,8 +806,18 @@ export default function App() {
                   setSignInHere(board.signedIn);
                   addPacks(board.packs).catch(() => {}); // added to this device's packs (none removed)
                   addMutedApps(board.apps); // and its muted mini apps
+                  setTheme(board.theme); // its Appearance
                   setBoard(null);
                   flash(t('Board moved in 🐾'));
+                  // and its language (the app redraws in it after a reload; the sign-in prompt survives that)
+                  if (board.lang !== chosenLocale()) {
+                    try {
+                      sessionStorage.setItem(SIGN_IN_HERE, JSON.stringify(board.signedIn));
+                    } catch {
+                      /* fine */
+                    }
+                    setTimeout(() => setLocale(board.lang), 600);
+                  }
                 }}
               >
                 {state.onboarded && state.columns.length > 0 ? t('Replace my tabs') : t('Use this board')}

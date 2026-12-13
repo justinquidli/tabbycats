@@ -228,7 +228,7 @@ function MoveBoard({ state }: { state: AppState }) {
   return (
     <section className="about-section">
       <h3>{t('Move to another device')}</h3>
-      <p className="hint">{t('Send your tabs, mutes and sticker packs to another device. The link works once, for an hour.')}</p>
+      <p className="hint">{t('Send your tabs, mutes, sticker packs and settings to another device. The link works once, for an hour.')}</p>
       <MoveBoardLink state={state} />
     </section>
   );

@@ -9,6 +9,8 @@ import { type MutedApp, clean as cleanApps, currentMutedApps as mutedApps } from
 import type { AppState, Column, ColumnKind, Member, MutedAccount } from './store';
 import type { Source } from './sources';
 import { packUrls } from './stickers';
+import { type Theme, chosenTheme } from './race';
+import { type Locale, chosenLocale } from './i18n';
 
 export interface SignedIn {
   network: Network;
@@ -21,6 +23,8 @@ export interface Board {
   signedIn: SignedIn[];
   packs: string[]; // sticker pack links
   apps: MutedApp[]; // muted mini apps
+  theme: Theme; // Settings › Appearance ('race' when not picked)
+  lang: Locale | 'auto'; // Settings › Language
 }
 
 export async function makeBoardLink(state: AppState): Promise<string> {
@@ -33,6 +37,8 @@ export async function makeBoardLink(state: AppState): Promise<string> {
       signedIn: Object.entries(loadAccounts()).map(([network, a]) => ({ network, fid: a!.fid, username: a!.username })),
       packs: packUrls(),
       apps: mutedApps(),
+      theme: chosenTheme() === 'race' ? undefined : chosenTheme(),
+      lang: chosenLocale() === 'auto' ? undefined : chosenLocale(),
     }),
   }).catch(() => null);
   if (!res?.ok) throw new Error((await res?.json().catch(() => null))?.error ?? "Couldn't make a link right now");
@@ -129,5 +135,7 @@ function cleanBoard(d: any): Board | null {
     .slice(0, 2)
     .map((a: SignedIn) => ({ network: a.network, fid: a.fid, username: username(a.username) }));
   const packs = [...new Set((Array.isArray(d.packs) ? d.packs : []).map(https).filter((u: string | undefined): u is string => !!u))].slice(0, 50) as string[];
-  return columns.length ? { columns, muted, signedIn, packs, apps: cleanApps(d.apps) } : null;
+  const theme: Theme = (['light', 'dark', 'device'] as const).find((v) => v === d.theme) ?? 'race';
+  const lang: Locale | 'auto' = (['en', 'ja', 'ko'] as const).find((v) => v === d.lang) ?? 'auto';
+  return columns.length ? { columns, muted, signedIn, packs, apps: cleanApps(d.apps), theme, lang } : null;
 }
