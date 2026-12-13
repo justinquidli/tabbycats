@@ -372,8 +372,8 @@ export function SharedFeedModal({
         <p className="hint">
           {choose
             ? byName
-              ? t('Follow: stays in sync with {name}. Fork: your own copy to edit; their updates stop.', { name: byName })
-              : t("Follow: stays in sync with the curator. Fork: your own copy to edit; their updates stop.")
+              ? t('Follow: Stays in sync with {name}. Fork: Your own copy to edit; their updates stop.', { name: byName })
+              : t("Follow: Stays in sync with the curator. Fork: Your own copy to edit; their updates stop.")
             : feed.remote
             ? t('It stays in step with the list at {host}, so changes there show up here.', { host: (() => { try { return new URL(feed.remote).hostname.replace(/^www\./, ''); } catch { return t('its link'); } })() })
             : feed.live

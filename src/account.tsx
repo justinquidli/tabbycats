@@ -940,7 +940,7 @@ export function Composer({
                   role="radio"
                   aria-checked={signAs === n}
                   className={signAs === n ? 'on' : ''}
-                  title={n === 'hypersnap' ? t('Sign both copies with your Hypersnap key: your casts show 🫰') : t('Sign each copy with its own network key: your casts show ⛩️ (best reach)')}
+                  title={n === 'hypersnap' ? t('Sign both copies with your Hypersnap key: Your casts show 🫰') : t('Sign each copy with its own network key: Your casts show ⛩️ (best reach)')}
                   onClick={() => (setSignAs(n), setSignAsState(n))}
                 >
                   {n === 'hypersnap' ? '🫰' : '⛩️'}

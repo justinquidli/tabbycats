@@ -48,7 +48,7 @@ export const ja: Record<string, string> = {
   'Open original ↗': '元の画像を開く ↗',
   Posted: '投稿',
   'Quoted cast': '引用されたキャスト',
-  'Sticker: tap to see its pack': 'タップしてステッカーパックを見る',
+  'Sticker: Tap to see its pack': 'タップしてステッカーパックを見る',
   'Sticker pack: {name}': 'ステッカーパック「{name}」',
   // Cast: replies and threads
   'Show the cast this replies to': '返信先のキャストを見る',
@@ -110,7 +110,7 @@ export const ja: Record<string, string> = {
   'Board moved in 🐾': 'タブを移しました 🐾',
   'Replace my tabs': 'タブを置き換える',
   'Use this board': 'このタブを使う',
-  "Sign-ins don't move with the board: each device gets its own posting key.": 'ログインは引き継がれません。端末ごとに投稿キーを作ります。',
+  "Sign-ins don't move with the board: Each device gets its own posting key.": 'ログインは引き継がれません。端末ごとに投稿キーを作ります。',
   " You'll be asked to sign in here next.": 'このあと、この端末でのログインを案内します。',
   // App: top bar, accounts and mutes
   'About TabbyCats': 'TabbyCats について',
@@ -137,7 +137,7 @@ export const ja: Record<string, string> = {
   ' and ': 'と',
   Later: 'あとで',
   'Casting to Farcaster and Hypersnap': 'Farcaster と Hypersnap にキャストします',
-  'Preview: this is TabbyCats when Hypersnap leads the sign-ins': 'Hypersnap のログイン数が上回ったときの TabbyCats のプレビューです',
+  'Preview: This is TabbyCats when Hypersnap leads the sign-ins': 'Hypersnap のログイン数が上回ったときの TabbyCats のプレビューです',
   '{net} leads the sign-ins, {lead} to {trail}': 'ログイン数は {net} がリードしています（{lead} 対 {trail}）',
   '{net} leads the sign-ins, {lead} to {trail}. The tabby has turned black.': 'ログイン数は {net} が上回っています（{lead} 対 {trail}）。ロゴが黒猫になりました。',
   // Profile card and profile window
@@ -228,7 +228,7 @@ export const ko: Record<string, string> = {
   'Open original ↗': '원본 열기 ↗',
   Posted: '게시',
   'Quoted cast': '인용한 캐스트',
-  'Sticker: tap to see its pack': '눌러서 스티커 팩 보기',
+  'Sticker: Tap to see its pack': '눌러서 스티커 팩 보기',
   'Sticker pack: {name}': '{name} 스티커 팩',
   // Cast: replies and threads
   'Show the cast this replies to': '원래 캐스트 보기',
@@ -290,7 +290,7 @@ export const ko: Record<string, string> = {
   'Board moved in 🐾': '탭을 옮겨 왔어요 🐾',
   'Replace my tabs': '내 탭 바꾸기',
   'Use this board': '이 탭 쓰기',
-  "Sign-ins don't move with the board: each device gets its own posting key.": '로그인은 옮겨지지 않아요. 기기마다 따로 게시 키를 만들어요.',
+  "Sign-ins don't move with the board: Each device gets its own posting key.": '로그인은 옮겨지지 않아요. 기기마다 따로 게시 키를 만들어요.',
   " You'll be asked to sign in here next.": ' 다음으로 이 기기에서 로그인하도록 안내할게요.',
   // App: top bar, accounts and mutes
   'About TabbyCats': 'TabbyCats 소개',
@@ -317,7 +317,7 @@ export const ko: Record<string, string> = {
   ' and ': ', ',
   Later: '나중에',
   'Casting to Farcaster and Hypersnap': 'Farcaster와 Hypersnap에 캐스트해요',
-  'Preview: this is TabbyCats when Hypersnap leads the sign-ins': 'Hypersnap 로그인이 더 많을 때의 TabbyCats 미리보기예요',
+  'Preview: This is TabbyCats when Hypersnap leads the sign-ins': 'Hypersnap 로그인이 더 많을 때의 TabbyCats 미리보기예요',
   '{net} leads the sign-ins, {lead} to {trail}': '로그인 수는 {net} 쪽이 앞서고 있어요 ({lead} 대 {trail})',
   '{net} leads the sign-ins, {lead} to {trail}. The tabby has turned black.': '로그인 수는 {net} 쪽이 앞서요 ({lead} 대 {trail}). 로고가 까만 고양이로 바뀌었어요.',
   // Profile card and profile window (Korean puts the word before the number: 팔로잉 1.5k · 팔로워 106k)

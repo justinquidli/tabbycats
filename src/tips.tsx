@@ -590,8 +590,8 @@ function Deposit({ wallet, what, chain, apiKey }: { wallet: string; what: string
       </div>
       <span className="tip-deposit-warn">
         {chain === 'Solana'
-          ? t('This is your Solana address: send Solana tokens only.')
-          : t("The same address works on every EVM chain, so make sure you send on {chain}: that's where this treat comes from.", { chain })}
+          ? t('This is your Solana address: Send Solana tokens only.')
+          : t("The same address works on every EVM chain, so make sure you send on {chain}: That's where this treat comes from.", { chain })}
         {' '}{t('Hover the address to see your balances.')}
       </span>
     </div>

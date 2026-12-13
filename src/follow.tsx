@@ -67,7 +67,7 @@ export function FollowButton({ fid, className = 'btn-quiet small' }: { fid: numb
     const nets: Network[] = fid >= FIRST_NATIVE_FID ? ['hypersnap'] : ['farcaster', 'hypersnap'];
     const targets = targetsFor(accounts, nets).filter((tg) => canFollow(tg.account as Account));
     if (!targets.length) {
-      setNote(t('Sign in to Hypersnap again to follow: your key from before can only cast and react.'));
+      setNote(t('Sign in to Hypersnap again to follow: Your key from before can only cast and react.'));
       return signIn('hypersnap', 'follow');
     }
     const on = !rel.iFollow;

@@ -139,7 +139,7 @@ export default function VerifyPage() {
             {t('{n} accounts', { n: list.accounts?.length ?? 0 })}{list.revision ? t(' · revision {n}', { n: list.revision }) : ''}{list.curator ? t(' · by {name}', { name: curatorName }) : ''}
             {list.proof?.keyOn ? (list.proof.keyOn === 'farcaster' ? t(' · signed with a ⛩️ Farcaster key') : t(' · signed with a 🫰 Hypersnap key')) : ''}
           </p>
-          {all !== null && <p className={all ? 'verify-verdict ok' : 'verify-verdict no'}>{all ? t('✓ Verified: signed by its curator, unchanged since') : t('✗ Not verified')}</p>}
+          {all !== null && <p className={all ? 'verify-verdict ok' : 'verify-verdict no'}>{all ? t('✓ Verified: Signed by its curator, unchanged since') : t('✗ Not verified')}</p>}
           <ol className="verify-steps">
             {(steps ?? []).map((s) => (
               <li key={s.title} className={s.ok ? 'ok' : 'no'}>

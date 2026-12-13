@@ -94,12 +94,14 @@ export function MoveBoardLink({ state }: { state: AppState }) {
           <p className="hint">{t('On your phone, open TabbyCats and tap “📷 Scan the QR”.')}</p>
         </div>
       ) : (
-        <button className="btn-quiet" disabled={busy || !state.columns.length} onClick={make}>
-          {busy ? t('Making link…') : t('📦 Make a link')}
-        </button>
+        <div className="move-actions">
+          <button className="btn-quiet" disabled={busy || !state.columns.length} onClick={make}>
+            {busy ? t('Making link…') : t('📦 Make a link')}
+          </button>
+          <PasteBoardLink />
+        </div>
       )}
       {error && <div className="error">{error}</div>}
-      <PasteBoardLink />
     </>
   );
 }
@@ -226,7 +228,7 @@ function MoveBoard({ state }: { state: AppState }) {
   return (
     <section className="about-section">
       <h3>{t('Move to another device')}</h3>
-      <p className="hint">{t('Your board is saved in this browser only. Send your tabs, their order, your mutes and your sticker packs to another device with a link that works once, for an hour. Sign-ins stay here, and the new device offers to sign in to the same accounts.')}</p>
+      <p className="hint">{t('Send your tabs, mutes and sticker packs to another device. The link works once, for an hour.')}</p>
       <MoveBoardLink state={state} />
     </section>
   );
@@ -246,7 +248,7 @@ export function AboutModal({ state, onClose }: { state: AppState; onClose: () =>
           <div className="about-col">
             <section className="about-section">
               <h3>{t('Where your feeds come from')}</h3>
-              <p className="hint">{t('TabbyCats reads straight from these public nodes. No middleman, no algorithm. If a Hypersnap node is down, switch to another.')}</p>
+              <p className="hint">{t('Straight from these public nodes, with no algorithm. If a Hypersnap node is down, switch to another.')}</p>
               <ul className="node-list">
                 <NodeRow network="farcaster" url={NETWORKS.farcaster.node} />
                 {[NETWORKS.hypersnap.node, ...HYPERSNAP_NODES.filter((u) => u !== NETWORKS.hypersnap.node)].map((u) => (
@@ -254,31 +256,6 @@ export function AboutModal({ state, onClose }: { state: AppState; onClose: () =>
                 ))}
               </ul>
             </section>
-
-          </div>
-          <div className="about-col">
-            <section className="about-section">
-              <h3>{t('Your stuff')}</h3>
-              <p className="hint">
-                {t("Your feeds, mutes and posting key live in this browser only, and there's no TabbyCats account. Photos and videos you attach go to free public hosts as soon as you add them, and can't be deleted from there.")}{' '}
-                <a href="/terms" target="_blank" rel="noopener">
-                  {t('Privacy and terms')}
-                </a>
-              </p>
-            </section>
-
-            <MoveBoard state={state} />
-
-            {/* Your TabbyCats badge: on by default for every account that signs in, yours to hide */}
-            {signedIn.length > 0 && (
-              <section className="about-section">
-                <h3>{t('Your badge')}</h3>
-                <p className="hint">{t('Accounts that have cast from TabbyCats in the last 14 days get a small paw beside their name, seen only in TabbyCats.')}</p>
-                {signedIn.map((a) => (
-                  <BadgeSetting key={a.fid} account={a} />
-                ))}
-              </section>
-            )}
 
             <ThemeSetting />
 
@@ -300,6 +277,31 @@ export function AboutModal({ state, onClose }: { state: AppState; onClose: () =>
               </div>
             </section>
 
+          </div>
+          <div className="about-col">
+            <section className="about-section">
+              <h3>{t('Your stuff')}</h3>
+              <p className="hint">
+                {t("Your tabs, mutes and posting key stay in this browser; there's no TabbyCats account. Photos and videos go to public hosts as soon as you add them, and can't be deleted there.")}{' '}
+                <a href="/terms" target="_blank" rel="noopener">
+                  {t('Privacy and terms')}
+                </a>
+              </p>
+            </section>
+
+            <MoveBoard state={state} />
+
+            {/* Your TabbyCats badge: on by default for every account that signs in, yours to hide */}
+            {signedIn.length > 0 && (
+              <section className="about-section">
+                <h3>{t('Your badge')}</h3>
+                <p className="hint">{t("A paw beside your name, seen only in TabbyCats, while you've cast from it in the last 14 days.")}</p>
+                {signedIn.map((a) => (
+                  <BadgeSetting key={a.fid} account={a} />
+                ))}
+              </section>
+            )}
+
             <section className="about-section">
               <h3>{t('Follow along')}</h3>
               <ul className="about-links">
@@ -313,7 +315,6 @@ export function AboutModal({ state, onClose }: { state: AppState; onClose: () =>
                 ))}
               </ul>
             </section>
-
           </div>
         </div>
 
@@ -354,7 +355,7 @@ function ThemeSetting() {
           </button>
         ))}
       </div>
-      <p className="hint">{th === 'device' ? t("Matches your phone or computer's own light or dark setting.") : t('Race: dark while Hypersnap leads the sign-ins, light while Farcaster does.')}</p>
+      <p className="hint">{t('Race: Dark while Hypersnap leads the sign-ins, light while Farcaster does. Device: Follows your phone or computer.')}</p>
     </section>
   );
 }

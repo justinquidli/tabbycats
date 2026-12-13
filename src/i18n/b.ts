@@ -73,8 +73,8 @@ export const ja: Record<string, string> = {
   "Couldn't check {chains} just now.": '{chains} は今は確認できませんでした。',
   'Send {what} on {chain} to your Connect wallet:': '{chain} で Connect ウォレットに送ってください: {what}',
   "See what's in this wallet": 'このウォレットの中身を見る',
-  'This is your Solana address: send Solana tokens only.': 'これはあなたの Solana アドレスです。Solana のトークンだけを送ってください。',
-  "The same address works on every EVM chain, so make sure you send on {chain}: that's where this treat comes from.":
+  'This is your Solana address: Send Solana tokens only.': 'これはあなたの Solana アドレスです。Solana のトークンだけを送ってください。',
+  "The same address works on every EVM chain, so make sure you send on {chain}: That's where this treat comes from.":
     '同じアドレスがすべての EVM ネットワークで使えるので、必ず {chain} で送ってください。このおやつは {chain} から送られます。',
   'Hover the address to see your balances.': 'アドレスにカーソルを合わせると残高を確認できます。',
   '{symbol} and some {native} for fees': '{symbol} と、手数料用の {native} 少し',
@@ -249,8 +249,8 @@ export const ko: Record<string, string> = {
   "Couldn't check {chains} just now.": '{chains} 잔액은 지금 확인하지 못했어요.',
   'Send {what} on {chain} to your Connect wallet:': '{chain}에서 내 Connect 지갑으로 {what} 보내 주세요:',
   "See what's in this wallet": '이 지갑에 뭐가 있는지 보기',
-  'This is your Solana address: send Solana tokens only.': '내 Solana 주소예요. Solana 토큰만 보내 주세요.',
-  "The same address works on every EVM chain, so make sure you send on {chain}: that's where this treat comes from.":
+  'This is your Solana address: Send Solana tokens only.': '내 Solana 주소예요. Solana 토큰만 보내 주세요.',
+  "The same address works on every EVM chain, so make sure you send on {chain}: That's where this treat comes from.":
     '같은 주소를 모든 EVM 네트워크에서 쓰니까, 꼭 {chain}에서 보내 주세요. 이 선물은 {chain}에서 나가요.',
   'Hover the address to see your balances.': '주소에 마우스를 올리면 잔액을 볼 수 있어요.',
   '{symbol} and some {native} for fees': '{symbol}, 수수료용 {native} 조금',

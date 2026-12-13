@@ -614,7 +614,7 @@ export function about(col: Column): string {
     case 'strays':
       return t("Accounts you don't follow yet, mostly ones the accounts you follow have liked lately. Never one already in your tabs, or the handful of accounts that fill every feed. New faces each day, or tap 🧶 to shuffle.");
     case 'links':
-      return t("Links being shared, from Linkcast: the last 24 hours' top links first, then new ones from Linkcast's trusted sharers as they come in.");
+      return t("Links being shared, from Linkcast: The last 24 hours' top links first, then new ones from Linkcast's trusted sharers as they come in.");
     case 'keywords':
       if (col.words?.length && !plusWords(col.words).length) return t("Everything as it's posted, except casts that mention {words}.", { words: minusWords(col.words).join(', ') });
       return col.words?.length
@@ -679,7 +679,7 @@ function Credit({ by, col, onChange }: { by: NonNullable<Column['by']>; col: Col
       <div className="col-credit">
         <span>{t('🐾 Yours')}</span>
         <Signed id={col.live.id} by={by} label={label} />
-        <span className="credit-kind" title={t('Synced: your changes reach everyone who added it')}>
+        <span className="credit-kind" title={t('Synced: Your changes reach everyone who added it')}>
           {t('· 🔄 Synced')}
         </span>
         <ForkedFrom col={col} />
@@ -715,11 +715,11 @@ function Credit({ by, col, onChange }: { by: NonNullable<Column['by']>; col: Col
       <Signed id={col.live?.id} remote={col.remote} by={by} label={label} />
       {/* Synced or a copy, at a glance */}
       {(col.live && !col.live.token) || col.remote ? (
-        <span className="credit-kind" title={t("Synced: the curator's changes show up here on their own")}>
+        <span className="credit-kind" title={t("Synced: The curator's changes show up here on their own")}>
           {t('· 🔄 Synced')}
         </span>
       ) : col.from ? (
-        <span className="credit-kind" title={t("Your own copy: the curator's later changes don't reach it")}>
+        <span className="credit-kind" title={t("Your own copy: The curator's later changes don't reach it")}>
           {t('· Your copy')}
         </span>
       ) : null}
@@ -901,7 +901,7 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
     if (!feed?.live || !feed.by) return null;
     const me = [accounts.farcaster, accounts.hypersnap].find((a) => a?.fid === feed.by!.fid);
     if (!me) return null; // someone else's list: sharing this copy makes your own (a fork)
-    if (!confirm(t('This tab is an old copy of your list "{name}". OK: share your original list (this tab becomes it again, with its latest accounts). Cancel: make this copy its own new list.', { name: feed.name }))) return null;
+    if (!confirm(t('This tab is an old copy of your list "{name}". OK: Share your original list (this tab becomes it again, with its latest accounts). Cancel: Make this copy its own new list.', { name: feed.name }))) return null;
     const token = await claimEdit(col.from, me);
     if (!token) throw new Error(t("Couldn't confirm it's your list just now. Try again in a moment."));
     const known = new Map((col.members ?? []).map((m) => [m.fid, m]));
@@ -1324,7 +1324,7 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
           <>
             <div className="col-tools">
               {col.kind === 'strays' && (
-                <button title={shuffling ? t('Rounding up strays…') : t('Shuffle: new strays')} aria-label={t('Shuffle strays')} disabled={shuffling} className={shuffling ? 'on' : ''} onClick={shuffleStrays}>
+                <button title={shuffling ? t('Rounding up strays…') : t('Shuffle: New strays')} aria-label={t('Shuffle strays')} disabled={shuffling} className={shuffling ? 'on' : ''} onClick={shuffleStrays}>
                   🧶
                 </button>
               )}
@@ -1658,7 +1658,7 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
         {shown.length > 0 && items.length <= limit && col.kind === 'links' && (
           <div className="note">
             {withName(
-              t("Links from {name}: the day's most liked and recast first, then new ones as they're shared."),
+              t("Links from {name}: The day's most liked and recast first, then new ones as they're shared."),
               <a href="https://linkcast.xyz" target="_blank" rel="noreferrer noopener">
                 Linkcast
               </a>,

@@ -1815,6 +1815,12 @@ button.brand {
 }
 
 /* Moving a board to another device */
+.move-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 0; }
+/* the three buttons share one row, each wrapping on its own when it's narrow */
+.move-actions .paste-board,
+.move-actions .paste-board-actions { display: contents; }
+.move-actions form,
+.move-actions .error { flex-basis: 100%; } /* typing a link: the box gets the whole row */
 .move-board {
   display: flex;
   flex-direction: column;

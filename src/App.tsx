@@ -796,7 +796,7 @@ export default function App() {
               </button>
             </div>
             <p className="hint">
-              {t("Sign-ins don't move with the board: each device gets its own posting key.")}
+              {t("Sign-ins don't move with the board: Each device gets its own posting key.")}
               {board.signedIn.length > 0 && t(" You'll be asked to sign in here next.")}
             </p>
           </>
@@ -1266,7 +1266,7 @@ export default function App() {
 // The badge's emoji and its line ("Farcaster leads the sign-ins, 38 to 16"), or null when it's a tie
 function useRaceBadge(): { emoji: string; text: string } | null {
   const { race, black, preview } = useRace();
-  if (preview && black && (!race || race.farcaster >= race.hypersnap)) return { emoji: '🫰', text: t('Preview: this is TabbyCats when Hypersnap leads the sign-ins') };
+  if (preview && black && (!race || race.farcaster >= race.hypersnap)) return { emoji: '🫰', text: t('Preview: This is TabbyCats when Hypersnap leads the sign-ins') };
   if (!race || race.farcaster === race.hypersnap) return null;
   const fc = race.farcaster > race.hypersnap;
   const [lead, trail] = fc ? [race.farcaster, race.hypersnap] : [race.hypersnap, race.farcaster];

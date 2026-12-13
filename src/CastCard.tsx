@@ -1044,7 +1044,7 @@ function Embeds({ cast, depth = 0 }: { cast: Cast; depth?: number }) {
               href={src}
               target="_blank"
               rel="noreferrer noopener"
-              title={pack ? t('Sticker: tap to see its pack') : t('Sticker')}
+              title={pack ? t('Sticker: Tap to see its pack') : t('Sticker')}
               onClick={(ev) => {
                 if (!pack || ev.metaKey || ev.ctrlKey || ev.shiftKey) return;
                 ev.preventDefault();
