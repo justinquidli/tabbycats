@@ -86,7 +86,7 @@ export function BoardSwitcher({
                 close();
               }}
             >
-              <input autoFocus value={name} maxLength={40} placeholder={t('Board name, like POIDH')} onChange={(e) => setName(e.target.value)} aria-label={t('Board name')} />
+              <input autoFocus value={name} maxLength={40} placeholder={t('Board name, like Art')} onChange={(e) => setName(e.target.value)} aria-label={t('Board name')} />
               <button className="btn small" disabled={!name.trim()}>
                 {t('Add')}
               </button>
@@ -181,7 +181,7 @@ export function NewBoardLine({ count, onNew }: { count: number; onNew: (name: st
             setName('');
           }}
         >
-          <input autoFocus value={name} maxLength={40} placeholder={t('Board name, like POIDH')} onChange={(e) => setName(e.target.value)} aria-label={t('Board name')} />
+          <input autoFocus value={name} maxLength={40} placeholder={t('Board name, like Art')} onChange={(e) => setName(e.target.value)} aria-label={t('Board name')} />
           <button className="btn small" disabled={!name.trim()}>
             {t('Add')}
           </button>

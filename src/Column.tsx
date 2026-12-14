@@ -557,7 +557,7 @@ function MoveToBoard({ boards, current, onMove, onNew }: { boards: { id: string;
             if (name.trim()) onNew(name.trim());
           }}
         >
-          <input autoFocus value={name} maxLength={40} placeholder={t('Board name, like POIDH')} onChange={(e) => setName(e.target.value)} aria-label={t('Board name')} />
+          <input autoFocus value={name} maxLength={40} placeholder={t('Board name, like Art')} onChange={(e) => setName(e.target.value)} aria-label={t('Board name')} />
           <button className="btn small" disabled={!name.trim()}>
             {t('Move')}
           </button>
