@@ -5,6 +5,7 @@
 import type { Network } from './api';
 import { loadAccounts } from './account';
 import { cleanWords } from './keywords';
+import { upgradeLangs } from './lang';
 import { type MutedApp, clean as cleanApps, currentMutedApps as mutedApps } from './mutedApps';
 import type { AppState, Column, ColumnKind, Member, MutedAccount } from './store';
 import type { Source } from './sources';
@@ -87,6 +88,15 @@ function cleanColumn(c: any): Column | null {
       .slice(0, 30)
       .map((a: { fid: number; name: string }) => ({ fid: a.fid, name: a.name.slice(0, 40) }));
   if (c.shareMode === 'copy' || c.shareMode === 'live') col.shareMode = c.shareMode;
+  // A tab's view settings travel with it (a move that drops one shows a different feed)
+  if (c.onlyVia && isFid(c.onlyVia.fid) && typeof c.onlyVia.name === 'string') col.onlyVia = { fid: c.onlyVia.fid, name: c.onlyVia.name.slice(0, 40) };
+  if (Array.isArray(c.langs)) {
+    const langs = upgradeLangs(c.langs.filter((l: unknown) => typeof l === 'string'));
+    if (langs.length) col.langs = langs;
+  }
+  if (c.threadReplies === true) col.threadReplies = true;
+  if (c.stickerUses === false) col.stickerUses = false;
+  if (c.stickerPin === false) col.stickerPin = false;
   const icon = https(c.icon); // a person's tab: their picture
   if (icon) col.icon = icon;
   if (c.kind === 'following' || c.kind === 'favorites' || c.kind === 'notifications') {
@@ -98,6 +108,10 @@ function cleanColumn(c: any): Column | null {
       .filter((m: Member) => isFid(m?.fid))
       .slice(0, 1000)
       .map((m: Member) => ({ fid: m.fid, username: username(m.username) }));
+    if (Array.isArray(c.only)) {
+      const only = cleanWords(c.only.filter((w: unknown) => typeof w === 'string'));
+      if (only.length) col.only = only;
+    }
     const d = str(c.description, 200);
     if (d) col.description = d;
     if (c.by && (c.by.network === 'farcaster' || c.by.network === 'hypersnap') && isFid(c.by.fid))
