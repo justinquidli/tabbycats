@@ -401,6 +401,8 @@ export function Notifications({
   onStickers,
   onPinStickers,
   onOwner,
+  onLatest,
+  background = false,
 }: {
   source: Source;
   handle: string;
@@ -412,6 +414,8 @@ export function Notifications({
   onStickers?: (on: boolean) => void;
   onPinStickers?: (on: boolean) => void;
   onOwner?: () => void;
+  onLatest?: (ts: number) => void; // the newest reply, mention or quote (a board you're not on shows a dot for it)
+  background?: boolean; // running out of sight for a board you're not on: nothing counts as seen
 }) {
   const fh = useCombinedFirehose();
   const [fid, setFid] = useState<number>();
@@ -502,7 +506,7 @@ export function Notifications({
   const treatKey = (t: ReceivedTreat) => `t:${t.hash ?? t.ts}`;
   const [unpinned, setUnpinned] = useState<Set<string>>(new Set());
   useEffect(() => {
-    if (!fid || !treats.length) return;
+    if (!fid || !treats.length || background) return;
     try {
       localStorage.setItem(seenKey, JSON.stringify(treats.map(treatKey).slice(0, 100)));
     } catch {
@@ -582,6 +586,11 @@ export function Notifications({
     return [...newTreats, ...(pinStickers ? [...stickerItems, ...rest.sort((a, b) => b.ts - a.ts)] : [...rest, ...stickerItems].sort((a, b) => b.ts - a.ts))];
   }, [pinStickers, fid, backlog, liveActions, fh.casts, fh.removed, muted, source, ownByHash, extra, treats, unpinned, threads, stickers, justOff, uses.packs]);
 
+  const latestCast = items.reduce((m, it) => (it.type === 'cast' && it.ts > m ? it.ts : m), 0);
+  useEffect(() => {
+    if (latestCast) onLatest?.(latestCast);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [latestCast]);
   const pinnedTreats = useMemo(() => new Set(items.filter((it) => it.type === 'treat' && !seenBefore.current.keys.has(it.key) && !unpinned.has(it.key)).map((it) => it.key)), [items, unpinned]);
   if (error) return <div className="empty error">{error}</div>;
   if (!backlog || (!done && !items.length)) return <div className="empty">{t("Sniffing out who's been talking to you…")}</div>;

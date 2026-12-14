@@ -19,6 +19,7 @@ import { MAX_WORDS, cleanWords, describeWords, keywordMatcher, minusWords, plusW
 import { notePosts, pickAccounts } from './activity';
 import { Notifications } from './Notifications';
 import { ConvoCard, type Item, convosOn, gather, isConvo } from './convos';
+import { MAX_BOARDS } from './boards';
 import { claimEdit, claimShared, fetchListByLink, fetchLiveFeed, liveShareLink, shareLink, syncLiveFeed } from './share';
 
 const MAX_HISTORY_FIDS = 300;
@@ -522,6 +523,50 @@ export function HandleForm({
   );
 }
 
+// A tab's ⚙: move it to another of your boards, or start a new board with it
+function MoveToBoard({ boards, current, onMove, onNew }: { boards: { id: string; name: string; emoji: string }[]; current?: string; onMove: (to: string) => void; onNew: (name: string) => void }) {
+  const [naming, setNaming] = useState(false);
+  const [name, setName] = useState('');
+  const list = boards.length ? boards : [{ id: '', name: t('Main'), emoji: '🏠' }];
+  return (
+    <div className="field move-board">
+      <label>{t('🗂️ Move to board')}</label>
+      <div className="chips">
+        {list.map((b) =>
+          b.id === (current ?? '') || (!boards.length && !b.id) ? (
+            <span key={b.id || 'main'} className="chip on" aria-current="true">
+              {b.emoji} {b.name}
+            </span>
+          ) : (
+            <button key={b.id} className="chip" onClick={() => onMove(b.id)}>
+              {b.emoji} {b.name}
+            </button>
+          ),
+        )}
+        {boards.length < MAX_BOARDS && !naming && (
+          <button className="chip chip-add" onClick={() => setNaming(true)}>
+            {t('＋ New board')}
+          </button>
+        )}
+      </div>
+      {naming && (
+        <form
+          className="board-name-form"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (name.trim()) onNew(name.trim());
+          }}
+        >
+          <input autoFocus value={name} maxLength={40} placeholder={t('Board name, like POIDH')} onChange={(e) => setName(e.target.value)} aria-label={t('Board name')} />
+          <button className="btn small" disabled={!name.trim()}>
+            {t('Move')}
+          </button>
+        </form>
+      )}
+    </div>
+  );
+}
+
 // Accounts made on Hypersnap have no @username: show their display name (or fid) without the @
 const memberLabel = (m: { fid: number; username?: string }) => (m.fid >= 2 ** 32 ? m.username ?? `fid ${m.fid}` : `@${m.username ?? m.fid}`);
 
@@ -590,6 +635,10 @@ interface Props {
   muted: Set<string>;
   onMute: (fid: number, username?: string) => void;
   preview?: boolean; // inside the New feed dialog: just the casts, nothing to edit
+  boards?: { id: string; name: string; emoji: string }[]; // your boards (none yet: just this one)
+  boardId?: string; // the board this tab is on
+  onMoveTo?: (board: string) => void; // move it to another board
+  onMoveToNew?: (name: string) => void; // start a new board with it
 }
 
 // What each kind of feed shows (the New feed dialog explains it with this)
@@ -819,7 +868,7 @@ function QuietLine({ newest }: { newest: number }) {
   );
 }
 
-export function ColumnView({ col, index, count, justAdded, onChange, onRemove, onMove, muted, onMute, preview }: Props) {
+export function ColumnView({ col, index, count, justAdded, onChange, onRemove, onMove, muted, onMute, preview, boards, boardId, onMoveTo, onMoveToNew }: Props) {
   const source = col.source;
   const fh = useCombinedFirehose();
   const { accounts, signIn } = useWrite();
@@ -1574,6 +1623,21 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
                 </label>
               )}
             </div>
+          )}
+          {onMoveTo && onMoveToNew && (
+            <MoveToBoard
+              boards={boards ?? []}
+              current={boardId}
+              // a synced list you curate: what you changed goes out before the tab rests on another board
+              onMove={async (to) => {
+                await publishRef.current();
+                onMoveTo(to);
+              }}
+              onNew={async (name) => {
+                await publishRef.current();
+                onMoveToNew(name);
+              }}
+            />
           )}
           <div className="settings-actions">
             <button

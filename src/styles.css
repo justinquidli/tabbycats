@@ -5224,3 +5224,172 @@ body { text-wrap: pretty; }
 .convo-replies > .cast { border-radius: 0; background: transparent; }
 .convo-replies > .cast + .cast { border-top: 1px solid var(--line); }
 .convo .convo-more { align-self: flex-start; font-size: 13px; font-weight: 600; color: var(--burnt-orange); padding: 8px 12px 2px; }
+
+/* ---- Several boards (boards.ts, BoardSwitcher.tsx): the switcher appears only once there's a second board ---- */
+.board-switch {
+  position: relative;
+  flex: none;
+}
+.board-switch-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  position: relative;
+  max-width: 220px;
+  box-shadow: inset 0 0 0 2px var(--burnt-orange);
+}
+.board-switch-btn .board-name,
+.board-menu .board-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.board-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--burnt-orange);
+  flex: none;
+}
+.board-switch-btn .board-dot {
+  position: absolute;
+  top: -2px;
+  right: -2px;
+  border: 2px solid var(--golden-yellow);
+  width: 10px;
+  height: 10px;
+}
+.board-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 40;
+  width: 240px;
+  background: var(--card);
+  border-radius: 12px;
+  padding: 6px;
+  box-shadow: 0 8px 24px rgba(43, 23, 0, 0.25);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.board-menu > button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  text-align: left;
+  padding: 7px 8px;
+  border-radius: 8px;
+  font-size: 14px;
+  min-width: 0;
+}
+.board-menu > button:hover {
+  background: var(--line);
+}
+.board-menu > button.on {
+  background: var(--golden-yellow);
+  font-weight: 700;
+}
+html.black-cat .board-menu > button.on {
+  background: var(--light-orange);
+}
+.board-menu > button small {
+  margin-left: auto;
+  color: var(--dark-orange);
+  font-size: 12px;
+  flex: none;
+}
+.board-menu > button.on small {
+  color: inherit;
+}
+.board-menu hr {
+  border: 0;
+  border-top: 1px solid var(--line);
+  margin: 4px 2px;
+}
+.board-menu .board-act {
+  color: var(--burnt-orange);
+  font-weight: 600;
+}
+.board-name-form {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  margin-top: 6px;
+}
+.board-name-form input {
+  flex: 1;
+  min-width: 0;
+}
+.board-menu .board-name-form {
+  margin: 2px;
+}
+/* A tab's ⚙: Move to board */
+.move-board .chip {
+  border: 0;
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.move-board .chip.on {
+  background: var(--golden-yellow);
+  font-weight: 700;
+  cursor: default;
+}
+html.black-cat .move-board .chip.on {
+  background: var(--light-orange);
+}
+.move-board .chip-add {
+  background: transparent;
+  box-shadow: inset 0 0 0 1.5px var(--burnt-orange);
+  color: var(--burnt-orange);
+  font-weight: 600;
+}
+/* Rename or delete */
+.boards-window .boards-edit {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 12px 0;
+}
+.boards-window .board-row {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.boards-window .board-emoji-input {
+  width: 3.2em;
+  text-align: center;
+  flex: none;
+}
+.boards-window .board-name-input {
+  flex: 1;
+  min-width: 0;
+}
+/* Undo in a message */
+.toast {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.toast-undo {
+  border: 0;
+  background: transparent;
+  color: var(--light-orange);
+  font-weight: 700;
+  font-size: 14px;
+  padding: 0;
+  text-decoration: underline;
+}
+html.black-cat .toast-undo {
+  color: var(--burnt-orange);
+}
+@media (max-width: 640px) {
+  .board-switch-btn {
+    max-width: 130px;
+  }
+}

@@ -8,6 +8,7 @@ import { cleanWords } from './keywords';
 import { upgradeLangs } from './lang';
 import { type MutedApp, clean as cleanApps, currentMutedApps as mutedApps } from './mutedApps';
 import type { AppState, Column, ColumnKind, Credit, Member, MutedAccount } from './store';
+import { MAX_BOARDS, hasBoards, openBoard } from './boards';
 import type { Source } from './sources';
 import { packUrls } from './stickers';
 import { type Theme, chosenTheme } from './theme';
@@ -26,6 +27,8 @@ export interface Board {
   apps: MutedApp[]; // muted mini apps
   theme: Theme; // Settings › Appearance
   lang: Locale | 'auto'; // Settings › Language
+  boards?: { name: string; emoji: string; columns: Column[] }[]; // every board, when there's more than one (columns: the open one's)
+  open?: number; // which of them was open
 }
 
 export async function makeBoardLink(state: AppState): Promise<string> {
@@ -34,6 +37,12 @@ export async function makeBoardLink(state: AppState): Promise<string> {
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({
       columns: state.columns,
+      ...(hasBoards(state)
+        ? {
+            boards: state.boards!.map((b) => ({ name: b.name, emoji: b.emoji, columns: b.id === openBoard(state)?.id ? state.columns : b.columns ?? [] })),
+            open: Math.max(0, state.boards!.findIndex((b) => b.id === openBoard(state)?.id)),
+          }
+        : {}),
       muted: state.muted,
       signedIn: Object.entries(loadAccounts()).map(([network, a]) => ({ network, fid: a!.fid, username: a!.username })),
       packs: packUrls(),
@@ -173,10 +182,19 @@ const credit = (b: any): Credit | undefined =>
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 function cleanBoard(d: any): Board | null {
   if (!Array.isArray(d?.columns)) return null;
-  const columns = d.columns.map(cleanColumn).filter(Boolean).slice(0, 100) as Column[];
-  // Fresh ids keep React keys unique even if the link repeated one
+  const cleanCols = (list: unknown) => (Array.isArray(list) ? (list.map(cleanColumn).filter(Boolean).slice(0, 100) as Column[]) : []);
+  const boards = Array.isArray(d.boards) && d.boards.length > 1
+    ? (d.boards as unknown[]).slice(0, MAX_BOARDS).map((b) => {
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const x = b as any;
+        return { name: str(x?.name, 40) || 'Board', emoji: str(x?.emoji, 8) || '🗂️', columns: cleanCols(x?.columns) };
+      })
+    : undefined;
+  const open = boards ? Math.min(Math.max(0, Number.isSafeInteger(d.open) ? d.open : 0), boards.length - 1) : 0;
+  const columns = boards ? boards[open].columns : cleanCols(d.columns);
+  // Fresh ids keep React keys unique even if the link repeated one (across every board)
   const seen = new Set<string>();
-  for (const c of columns) {
+  for (const c of boards ? boards.flatMap((b) => b.columns) : columns) {
     if (seen.has(c.id)) c.id = Math.random().toString(36).slice(2);
     seen.add(c.id);
   }
@@ -191,5 +209,6 @@ function cleanBoard(d: any): Board | null {
   const packs = [...new Set((Array.isArray(d.packs) ? d.packs : []).map(https).filter((u: string | undefined): u is string => !!u))].slice(0, 50) as string[];
   const theme: Theme = (['light', 'dark', 'device'] as const).find((v) => v === d.theme) ?? 'light';
   const lang: Locale | 'auto' = (['en', 'ja', 'ko'] as const).find((v) => v === d.lang) ?? 'auto';
-  return columns.length ? { columns, muted, signedIn, packs, apps: cleanApps(d.apps), theme, lang } : null;
+  const any = boards ? boards.some((b) => b.columns.length) : columns.length > 0;
+  return any ? { columns, muted, signedIn, packs, apps: cleanApps(d.apps), theme, lang, ...(boards ? { boards, open } : {}) } : null;
 }

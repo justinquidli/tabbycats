@@ -15,7 +15,9 @@ import { type SharedFeed, SharedFeedModal, clearSharedFeedFromUrl, fetchListByLi
 import { useProfile } from './CastCard';
 import { type Account, type Accounts, AlsoFarcaster, Composer, FarcasterSignIn, HypersnapSignIn, SignInChooser, WriteContext, forgetKey, loadAccounts, migrateKeys, saveAccount } from './account';
 import { ColumnView } from './Column';
-import { type AppState, type Channel, type Column, type ColumnKind, STARTERS, type StarterKey, presetColumn, starterColumns, useAppState } from './store';
+import { addBoard, allColumns, deleteBoard, hasBoards, moveTab, openBoard, renameBoard, switchBoard, unmoveTab } from './boards';
+import { BackgroundNotifications, BoardSwitcher, BoardsWindow, NewBoardLine } from './BoardSwitcher';
+import { type AppState, type Channel, type Column, type ColumnKind, STARTERS, type StarterKey, newId, presetColumn, starterColumns, useAppState } from './store';
 import { ALL_SOURCES, SOURCES, type Source } from './sources';
 import { addMutedApps, unmuteApp, useMutedApps } from './mutedApps';
 import { Stripes, stripeMessage, useNewStripe } from './stripes';
@@ -191,8 +193,10 @@ function AddColumn({
   myFids = [],
   openLists = new Set(),
   board,
+  onNewBoard,
 }: {
   board: AppState;
+  onNewBoard: (name: string) => void;
   source: Source;
   onSource: (s: Source) => void;
   onAdd: (kind: ColumnKind, channel?: Channel) => void;
@@ -310,6 +314,8 @@ function AddColumn({
         </>
       )}
 
+      {/* Not tabs either: a separate set of them, for tabs you keep but don't look at all the time */}
+      <NewBoardLine count={board.boards?.length ?? 1} onNew={onNewBoard} />
       {/* Not a tab, but this is where people look when setting up: the board lives in one browser only */}
       <button className="add-move" onClick={() => setMoving(!moving)} aria-expanded={moving}>
         <span>📱</span>
@@ -507,6 +513,8 @@ export default function App() {
     });
   };
   const [toast, setToast] = useState('');
+  const [toastUndo, setToastUndo] = useState<(() => void) | null>(null);
+  const toastTimer = useRef<ReturnType<typeof setTimeout>>();
   const [showAbout, setShowAbout] = useState(false);
   const [incoming, setIncoming] = useState<SharedFeed | null>(readSharedFeed);
   // A sticker pack to show ("add this pack"): from ?stickers=<pack link>, a sticker, or a pack link in a cast
@@ -577,10 +585,33 @@ export default function App() {
     flash(t('Already on your board: {name}', { name: have.name }));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [incoming]);
-  const flash = (msg: string) => {
+  const flash = (msg: string, undo?: () => void) => {
     setToast(msg);
-    setTimeout(() => setToast(''), msg.length > 60 ? 8000 : 2500); // long ones (a reason after a miss) stay long enough to read
+    setToastUndo(() => undo ?? null);
+    clearTimeout(toastTimer.current);
+    // long ones (a reason after a miss) stay long enough to read; one with Undo stays long enough to use it
+    toastTimer.current = setTimeout(() => {
+      setToast('');
+      setToastUndo(null);
+    }, undo ? 6000 : msg.length > 60 ? 8000 : 2500);
   };
+  const toastView = toast && (
+    <div className="toast">
+      {toast}
+      {toastUndo && (
+        <button
+          className="toast-undo"
+          onClick={() => {
+            toastUndo();
+            setToast('');
+            setToastUndo(null);
+          }}
+        >
+          {t('Undo')}
+        </button>
+      )}
+    </div>
+  );
   useNewStripe((count) => flash(stripeMessage(count)));
   // Drag a tab by its header to move it (desktop); the arrows still work everywhere
   const boardRef = useRef<HTMLElement>(null);
@@ -667,6 +698,37 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const setColumns = (fn: (cols: Column[]) => Column[]) => setState((s) => ({ ...s, columns: fn(s.columns) }));
+
+  // Several boards (boards.ts): only once you make a second one
+  const [boardLatest, setBoardLatest] = useState<Record<string, number>>({}); // newest reply or mention, per board you're not on
+  const [managingBoards, setManagingBoards] = useState(false);
+  const toBoard = (id: string) => {
+    setState((s) => switchBoard(s, id));
+    boardRef.current?.scrollTo({ left: 0 });
+  };
+  const startBoard = (name: string) => {
+    setState((s) => {
+      const { state: next, id } = addBoard(s, name);
+      return switchBoard(next, id);
+    });
+    boardRef.current?.scrollTo({ left: 0 });
+    flash(t('New board: {name}', { name }));
+  };
+  const moveTabTo = (col: Column, index: number, to: string, toName: string) => {
+    const back = openBoard(state)?.id ?? '';
+    setState((s) => moveTab(s, col.id, to));
+    flash(t('Moved to {name}', { name: toName }), () => setState((s) => unmoveTab(s, col, index, to, back)));
+  };
+  const moveTabToNew = (col: Column, index: number, name: string) => {
+    const made = { id: '', back: '' };
+    setState((s) => {
+      const { state: next, id } = addBoard(s, name);
+      made.id = id;
+      made.back = openBoard(next)?.id ?? '';
+      return moveTab(next, col.id, id);
+    });
+    flash(t('Moved to {name}', { name }), () => made.id && setState((s) => unmoveTab(s, col, index, made.id, made.back)));
+  };
 
   // New feeds are set up in the New feed dialog first, then land on the board
   const [draft, setDraft] = useState<Column | null>(null);
@@ -762,6 +824,7 @@ export default function App() {
     }
   }, [signInHere]);
   const stillToSignIn = signInHere.filter((a) => accounts[a.network]?.fid !== a.fid);
+  const boardTabs = board && !('error' in board) ? (board.boards ? board.boards.reduce((n, b) => n + b.columns.length, 0) : board.columns.length) : 0;
   const boardModal = board && (
     <Window label={t('Board from another device')} className="shared-feed" onClose={() => setBoard(null)}>
         <div className="shared-emoji">🐾</div>
@@ -777,22 +840,24 @@ export default function App() {
           </>
         ) : (
           <>
-            <h2>{t('Your board from another device')}</h2>
+            <h2>{t(board.boards ? 'Your boards from another device' : 'Your board from another device')}</h2>
             <p className="shared-description">
-              {board.columns.map((c) => `${c.emoji} ${c.name}`).join(' · ')}
+              {board.boards
+                ? board.boards.map((b) => `${b.emoji} ${b.name} (${b.columns.length})`).join(' · ')
+                : board.columns.map((c) => `${c.emoji} ${c.name}`).join(' · ')}
             </p>
             <p className="hint">
               {/* one sentence per count, so each language can order it its own way */}
               {t(
                 board.muted.length === 0
-                  ? board.columns.length === 1 ? '{n} tab.' : '{n} tabs.'
-                  : board.columns.length === 1
+                  ? boardTabs === 1 ? '{n} tab.' : '{n} tabs.'
+                  : boardTabs === 1
                     ? board.muted.length === 1 ? '{n} tab, {m} muted account.' : '{n} tab, {m} muted accounts.'
                     : board.muted.length === 1 ? '{n} tabs, {m} muted account.' : '{n} tabs, {m} muted accounts.',
-                { n: board.columns.length, m: board.muted.length },
+                { n: boardTabs, m: board.muted.length },
               )}
               {board.packs.length > 0 && t(board.packs.length === 1 ? ' 1 sticker pack.' : ' {n} sticker packs.', { n: board.packs.length })}
-              {state.onboarded && state.columns.length > 0 && t(' This replaces the tabs on this device.')}
+              {state.onboarded && allColumns(state).length > 0 && t(' This replaces the tabs on this device.')}
             </p>
             <div className="shared-actions">
               <button className="btn-quiet" onClick={() => setBoard(null)}>
@@ -801,7 +866,14 @@ export default function App() {
               <button
                 className="btn"
                 onClick={() => {
-                  setState((s) => ({ ...s, onboarded: true, columns: board.columns, muted: board.muted }));
+                  // every board it had (fresh ids), the one that was open there open here
+                  const boards = board.boards?.map((b, i) => ({ id: newId(), name: b.name, emoji: b.emoji, ...(i === (board.open ?? 0) ? {} : { columns: b.columns }) }));
+                  setState((s) => {
+                    const { boards: _was, board: _open, ...rest } = s;
+                    void _was;
+                    void _open;
+                    return { ...rest, onboarded: true, columns: board.columns, muted: board.muted, ...(boards ? { boards, board: boards[board.open ?? 0].id } : {}) };
+                  });
                   setSignInHere(board.signedIn);
                   addPacks(board.packs).catch(() => {}); // added to this device's packs (none removed)
                   addMutedApps(board.apps); // and its muted mini apps
@@ -819,7 +891,7 @@ export default function App() {
                   }
                 }}
               >
-                {state.onboarded && state.columns.length > 0 ? t('Replace my tabs') : t('Use this board')}
+                {state.onboarded && allColumns(state).length > 0 ? t('Replace my tabs') : t('Use this board')}
               </button>
             </div>
             <p className="hint">
@@ -1024,7 +1096,7 @@ export default function App() {
         {stickerPack && <StickerPackModal manifestUrl={stickerPack} onClose={() => setStickerPack(null)} />}
         {receiving && <ReceiveModal onClose={() => setReceiving(false)} />}
         {threadModal}
-        {toast && <div className="toast">{toast}</div>}
+        {toastView}
       </div>
     );
   }
@@ -1039,6 +1111,7 @@ export default function App() {
           </span>
           <span className="wordmark">TabbyCats</span>
         </button>
+        {hasBoards(state) && <BoardSwitcher state={state} latest={boardLatest} onSwitch={toBoard} onNew={startBoard} onManage={() => setManagingBoards(true)} />}
         <div className="prefs">
           <button
             className="btn-quiet small add-tab-btn"
@@ -1159,6 +1232,10 @@ export default function App() {
             onMute={(fid, username) => mute(col.source === 'hypersnap' ? 'hypersnap' : 'farcaster', fid, username)}
             onChange={(patch) => setColumns((cols) => cols.map((c) => (c.id === col.id ? { ...c, ...patch } : c)))}
             onRemove={() => setColumns((cols) => cols.filter((c) => c.id !== col.id))}
+            boards={state.boards}
+            boardId={openBoard(state)?.id}
+            onMoveTo={(to) => moveTabTo(col, i, to, state.boards?.find((b) => b.id === to)?.name ?? '')}
+            onMoveToNew={(name) => moveTabToNew(col, i, name)}
             onMove={(dir) =>
               setColumns((cols) => {
                 const next = [...cols];
@@ -1169,7 +1246,7 @@ export default function App() {
             }
           />
         ))}
-        <AddColumn board={state} source={state.lastSource} onSource={(src) => setState((s) => ({ ...s, lastSource: src }))} onAdd={add}
+        <AddColumn board={state} onNewBoard={startBoard} source={state.lastSource} onSource={(src) => setState((s) => ({ ...s, lastSource: src }))} onAdd={add}
           myFids={myFids}
           openLists={openLists}
           onLink={async (href) => {
@@ -1181,6 +1258,15 @@ export default function App() {
       </main>
 
       {stickerPack && <StickerPackModal manifestUrl={stickerPack} onClose={() => setStickerPack(null)} />}
+      {managingBoards && hasBoards(state) && (
+        <BoardsWindow
+          state={state}
+          onRename={(id, name, emoji) => setState((s) => renameBoard(s, id, name, emoji))}
+          onDelete={(id) => setState((s) => deleteBoard(s, id))}
+          onClose={() => setManagingBoards(false)}
+        />
+      )}
+      <BackgroundNotifications state={state} accounts={accounts} muted={mutedSet} onLatest={(b, ts) => setBoardLatest((l) => (l[b] === ts ? l : { ...l, [b]: ts }))} />
       {receiving && <ReceiveModal onClose={() => setReceiving(false)} />}
       <TipHost />
       {threadModal}
@@ -1279,7 +1365,7 @@ export default function App() {
           />
         </Suspense>
       )}
-      {toast && <div className="toast">{toast}</div>}
+      {toastView}
     </div>
     </WriteContext.Provider>
   );

@@ -346,7 +346,7 @@ const newBoardId = () => newFeedId() + newFeedId().slice(0, 4);
 
 async function createBoard(request, env) {
   const raw = await request.text();
-  if (raw.length > 200_000) return json({ error: 'Too big to move' }, 413);
+  if (raw.length > 600_000) return json({ error: 'Too big to move' }, 413);
   let board;
   try {
     board = JSON.parse(raw);
@@ -355,6 +355,10 @@ async function createBoard(request, env) {
   }
   if (!Array.isArray(board?.columns) || board.columns.length > 100 || (board.muted && !Array.isArray(board.muted))) return json({ error: 'Invalid board' }, 400);
   if (board.signedIn && (!Array.isArray(board.signedIn) || board.signedIn.length > 2)) return json({ error: 'Invalid board' }, 400);
+  // Several boards: at most 20, each with at most 100 tabs (the app checks every field again)
+  if (board.boards && (!Array.isArray(board.boards) || board.boards.length > 20 || board.boards.some((b) => !Array.isArray(b?.columns) || b.columns.length > 100))) return json({ error: 'Invalid board' }, 400);
+  const boards = Array.isArray(board.boards) && board.boards.length > 1 ? board.boards.map((b) => ({ name: b.name, emoji: b.emoji, columns: b.columns })) : undefined;
+  const open = boards && Number.isSafeInteger(board.open) ? board.open : undefined;
   if (!(await spendWrites(request))) return json({ error: "TabbyCats has hit today's limit for this. Try again tomorrow." }, 429);
   const id = newBoardId();
   // The app checks every field again when the board is opened
@@ -367,7 +371,7 @@ async function createBoard(request, env) {
   // Appearance and language, as picked in Settings (only known values)
   const theme = ['light', 'dark', 'device'].includes(board.theme) ? board.theme : undefined;
   const lang = ['en', 'ja', 'ko'].includes(board.lang) ? board.lang : undefined;
-  await env.FEEDS.put(`board:${id}`, JSON.stringify({ columns: board.columns, muted: board.muted ?? [], signedIn, packs, apps: Array.isArray(board.apps) ? board.apps.slice(0, 500) : [], theme, lang }), { expirationTtl: 3600 });
+  await env.FEEDS.put(`board:${id}`, JSON.stringify({ columns: board.columns, muted: board.muted ?? [], signedIn, packs, apps: Array.isArray(board.apps) ? board.apps.slice(0, 500) : [], theme, lang, boards, open }), { expirationTtl: 3600 });
   return json({ url: `https://${CANONICAL}/b/${id}` });
 }
 

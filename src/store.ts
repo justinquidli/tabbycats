@@ -66,11 +66,23 @@ export interface MutedAccount {
   username?: string;
 }
 
+/** One of your boards. The open board's tabs live in AppState.columns (so everything that adds or changes
+ *  a tab works on the board you're looking at); the others keep theirs here, resting. */
+export interface BoardMeta {
+  id: string;
+  name: string;
+  emoji: string;
+  columns?: Column[]; // only for boards that aren't open
+  seen?: number; // when you last left it (its Notifications tab shows a dot for anything newer)
+}
+
 export interface AppState {
   columns: Column[];
   muted: MutedAccount[];
   onboarded: boolean;
   lastSource: Source; // default for the next "Create a new feed"
+  boards?: BoardMeta[]; // only once you've made a second board: before that, there's just the board
+  board?: string; // the open board's id
 }
 
 const KEY = 'tabbycats:v3';
@@ -123,15 +135,17 @@ function initial(): AppState {
       // Swap the first default icons for the network ones, unless someone picked their own
       const icons: Record<string, [string, string]> = { farcaster: ['🟣', '⛩️'], hypersnap: ['🟠', '🫰'] };
       const renamed: Record<string, [string, string]> = { farcaster: ['Farcaster only', 'Farcaster'], hypersnap: ['Hypersnap only', 'Hypersnap'] };
-      const columns = (saved.columns as Column[]).map((c) => {
+      const upgrade = (c: Column) => {
         if (c.kind === 'all' && c.source === 'combined' && (c.name === 'All' || c.name === 'Straight from the Tap')) return { ...c, name: 'Straight from Tap' };
         if (c.kind === 'links' && c.name === 'Links') return { ...c, name: 'Linkcast' };
         if (c.kind !== 'all' || !icons[c.source]) return c;
         const emoji = c.emoji === icons[c.source][0] ? icons[c.source][1] : c.emoji;
         const name = c.name === renamed[c.source][0] ? renamed[c.source][1] : c.name; // feeds now show where posts were written
         return { ...c, emoji, name };
-      });
-      return { ...fallback, ...saved, columns };
+      };
+      const columns = (saved.columns as Column[]).map(upgrade);
+      const boards = Array.isArray(saved.boards) ? (saved.boards as BoardMeta[]).map((b) => (b.columns ? { ...b, columns: b.columns.map(upgrade) } : b)) : undefined;
+      return { ...fallback, ...saved, columns, ...(boards ? { boards } : {}) };
     }
 
     // Upgrade from per-network feeds: start with the new defaults, keep one Following feed
