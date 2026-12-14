@@ -7,7 +7,7 @@ import { loadAccounts } from './account';
 import { cleanWords } from './keywords';
 import { upgradeLangs } from './lang';
 import { type MutedApp, clean as cleanApps, currentMutedApps as mutedApps } from './mutedApps';
-import type { AppState, Column, ColumnKind, Member, MutedAccount } from './store';
+import type { AppState, Column, ColumnKind, Credit, Member, MutedAccount } from './store';
 import type { Source } from './sources';
 import { packUrls } from './stickers';
 import { type Theme, chosenTheme } from './theme';
@@ -112,14 +112,6 @@ function cleanColumn(c: any): Column | null {
       const only = cleanWords(c.only.filter((w: unknown) => typeof w === 'string'));
       if (only.length) col.only = only;
     }
-    const d = str(c.description, 200);
-    if (d) col.description = d;
-    if (c.by && (c.by.network === 'farcaster' || c.by.network === 'hypersnap') && isFid(c.by.fid))
-      col.by = { network: c.by.network, fid: c.by.fid, ...(username(c.by.username) ? { username: username(c.by.username) } : {}) };
-    if (c.live && /^[A-Za-z0-9]{8}$/.test(c.live.id)) {
-      col.live = { id: c.live.id };
-      if (typeof c.live.token === 'string' && /^[A-Za-z0-9_-]{20,64}$/.test(c.live.token)) col.live.token = c.live.token;
-    }
   }
   if (c.kind === 'keywords') col.words = cleanWords(Array.isArray(c.words) ? c.words.filter((w: unknown) => typeof w === 'string') : []);
   if (c.kind === 'channel') {
@@ -127,8 +119,56 @@ function cleanColumn(c: any): Column | null {
     if (!url) return null;
     col.channel = { id: str(c.channel.id, 64) ?? '', name: str(c.channel.name, 60) ?? '', url, image: https(c.channel.image) };
   }
+  // Where a shared tab came from, so it keeps syncing (or stays a fork) on the new device
+  const d = str(c.description, 200);
+  if (d) col.description = d;
+  const by = credit(c.by);
+  if (by) col.by = by;
+  if (c.live && SHARE_ID.test(c.live.id)) {
+    col.live = { id: c.live.id };
+    if (typeof c.live.token === 'string' && /^[A-Za-z0-9_-]{20,64}$/.test(c.live.token)) col.live.token = c.live.token;
+  }
+  if (typeof c.from === 'string' && SHARE_ID.test(c.from)) col.from = c.from;
+  if (c.forked === true) col.forked = true;
+  if (Number.isSafeInteger(c.rev) && c.rev > 0) col.rev = c.rev;
+  if (c.listed === false || c.listed === true) col.listed = c.listed;
+  const remote = https(c.remote);
+  if (remote) col.remote = remote;
+  if (isFid(c.signedBy)) col.signedBy = c.signedBy;
+  const fb = credit(c.forkedFrom?.by);
+  if (fb) {
+    col.forkedFrom = { by: fb };
+    if (typeof c.forkedFrom.id === 'string' && SHARE_ID.test(c.forkedFrom.id)) col.forkedFrom.id = c.forkedFrom.id;
+    const u = https(c.forkedFrom.url);
+    if (u) col.forkedFrom.url = u;
+    if (Number.isSafeInteger(c.forkedFrom.rev) && c.forkedFrom.rev > 0) col.forkedFrom.rev = c.forkedFrom.rev;
+  }
+  if (c.own && typeof c.own === 'object') {
+    const own = Object.fromEntries((['hideReplies', 'hideVia', 'langs'] as const).filter((k) => c.own[k] === true).map((k) => [k, true]));
+    if (Object.keys(own).length) col.own = own;
+  }
+  if (c.pending === true) col.pending = true;
+  if (Number.isSafeInteger(c.addedAt) && c.addedAt > 0) col.addedAt = c.addedAt;
+  if (c.curatorAsked === true) col.curatorAsked = true;
+  if (c.packOwner === true) col.packOwner = true;
+  if (c.kind === 'strays' && typeof c.strays?.day === 'string' && Array.isArray(c.strays.fids))
+    col.strays = { day: c.strays.day.slice(0, 10), fids: c.strays.fids.filter(isFid).slice(0, 100) };
   return col;
 }
+
+// Every Column field must be handled above: adding one to Column without listing it here fails the build,
+// so a moved board never quietly drops a setting again
+const MOVED: Record<keyof Column, true> = {
+  id: true, source: true, kind: true, name: true, emoji: true, icon: true, handle: true, members: true, description: true,
+  channel: true, words: true, only: true, by: true, from: true, forked: true, rev: true, listed: true, remote: true, live: true,
+  hideReplies: true, threadReplies: true, stickerUses: true, stickerPin: true, packOwner: true, addedAt: true, curatorAsked: true,
+  hideVia: true, langs: true, forkedFrom: true, pending: true, signedBy: true, own: true, onlyVia: true, shareMode: true, strays: true,
+};
+void MOVED;
+const SHARE_ID = /^[A-Za-z0-9]{8}$/;
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const credit = (b: any): Credit | undefined =>
+  b && NETS.includes(b.network) && isFid(b.fid) ? { network: b.network, fid: b.fid, ...(username(b.username) ? { username: username(b.username) } : {}) } : undefined;
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 function cleanBoard(d: any): Board | null {
