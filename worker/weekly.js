@@ -20,10 +20,15 @@ const DAY = 86400000;
 const BASE = 8453;
 const USDC = '0x833589fcd6edb6e08f4c7c32d4f71b54bda02913';
 const UNITS = '100000'; // 0.10 USDC
+const UNITS_FOR = { '2026-12-07': '1000000' }; // weeks Justin raised: 1 USDC each
+const unitsFor = (monday) => UNITS_FOR[monday] ?? UNITS;
 const MAX = 50;
 const SENDER = { fid: 8004, username: 'ahn.eth' };
 const SKIP = new Set([8004, 13950]); // the sender's own accounts (ahn.eth, quidli)
 export const WEEK_NOTE = '🐾 7 days in a row on TabbyCats! Sent automatically as a thank-you from me.';
+// Accounts Justin chose to reward for a week they nearly filled (paid with that week's run, with their own note)
+const EXTRA = { '2026-12-07': [4167] }; // nounishprof: 5 of 7 days
+export const EXTRA_NOTE = '🐾 Thanks for a great week on TabbyCats! Sent as a thank-you from me.';
 
 const iso = (t) => new Date(t).toISOString().slice(0, 10);
 /** The Monday (UTC date) of the week before `now` */
@@ -91,7 +96,7 @@ async function treatTimes(env, from, to) {
     for (const k of l.keys)
       for (const tr of JSON.parse((await env.FEEDS.get(k.name)) ?? '[]')) {
         const f = Number(tr?.from?.fid);
-        if (f && tr.ts >= from && tr.ts < to && tr.note !== WEEK_NOTE) (out[f] ??= []).push(tr.ts);
+        if (f && tr.ts >= from && tr.ts < to && tr.note !== WEEK_NOTE && tr.note !== EXTRA_NOTE) (out[f] ??= []).push(tr.ts);
       }
     cursor = l.list_complete ? undefined : l.cursor;
   } while (cursor);
@@ -146,6 +151,8 @@ export async function weeklyRewards(env, { monday = lastWeekMonday() } = {}) {
       run.qualified.sort((a, b) => b.actions - a.actions);
       const paid = run.qualified.slice(0, MAX);
       run.capped = Math.max(0, run.qualified.length - MAX);
+      for (const fid of EXTRA[monday] ?? []) if (!paid.some((q) => q.fid === fid)) paid.push({ fid, actions: 0, extra: true });
+      const extras = new Set(paid.filter((q) => q.extra).map((q) => q.fid));
       // Accounts made on Hypersnap are paid at the Connect wallet they registered for treats, or skipped
       const recipients = [];
       for (const q of paid) {
@@ -158,11 +165,18 @@ export async function weeklyRewards(env, { monday = lastWeekMonday() } = {}) {
       }
       // Connect can't mix accounts and wallets in one payment: separate batches, 10 at most each
       run.batches = [];
-      for (const type of ['farcaster', 'wallet']) {
-        const list = recipients.filter((r) => r.to.type === type);
-        for (let i = 0; i < list.length; i += 10)
-          run.batches.push({ fids: list.slice(i, i + 10).map((r) => r.fid), recipients: list.slice(i, i + 10).map((r) => r.to), key: await idemKey(`tabbycats-weekly-${monday}-${type}-${i}`) });
-      }
+      for (const extra of [false, true])
+        for (const type of ['farcaster', 'wallet']) {
+          const list = recipients.filter((r) => r.to.type === type && extras.has(r.fid) === extra);
+          for (let i = 0; i < list.length; i += 10)
+            run.batches.push({
+              fids: list.slice(i, i + 10).map((r) => r.fid),
+              recipients: list.slice(i, i + 10).map((r) => r.to),
+              key: await idemKey(`tabbycats-weekly-${monday}-${extra ? 'extra-' : ''}${type}-${i}`),
+              units: unitsFor(monday),
+              ...(extra ? { note: EXTRA_NOTE } : {}),
+            });
+        }
       delete run.treats;
       run.status = run.batches.length ? 'paying' : 'done';
     }
@@ -186,7 +200,7 @@ export async function weeklyRewards(env, { monday = lastWeekMonday() } = {}) {
     res = await fetch(`${CONNECT}/drop`, {
       method: 'POST',
       headers: { 'x-api-key': key, accept: 'application/json', 'content-type': 'application/json' },
-      body: JSON.stringify({ idempotencyKey: b.key, chainId: BASE, tokenContract: USDC, amountInWeiPerRecipient: UNITS, recipients: b.recipients }),
+      body: JSON.stringify({ idempotencyKey: b.key, chainId: BASE, tokenContract: USDC, amountInWeiPerRecipient: b.units ?? UNITS, recipients: b.recipients }),
       signal: AbortSignal.timeout(60000),
     });
   } catch {
@@ -203,7 +217,7 @@ export async function weeklyRewards(env, { monday = lastWeekMonday() } = {}) {
   const d = await res.json().catch(() => ({}));
   b.hash = d.transferHash ?? 'sent';
   // The note in each account's Notifications, like any treat
-  const treat = { from: SENDER, note: WEEK_NOTE, units: UNITS, decimals: 6, symbol: 'USDC', token: USDC, chainId: BASE, chain: 'Base', hash: /^0x[0-9a-f]{64}$/i.test(b.hash) ? b.hash : null, cast: null, ts: Date.now() };
+  const treat = { from: SENDER, note: b.note ?? WEEK_NOTE, units: b.units ?? UNITS, decimals: 6, symbol: 'USDC', token: USDC, chainId: BASE, chain: 'Base', hash: /^0x[0-9a-f]{64}$/i.test(b.hash) ? b.hash : null, cast: null, ts: Date.now() };
   for (const fid of b.fids) {
     const k = `treats:${fid}`;
     const cutoff = Date.now() - 30 * DAY;
