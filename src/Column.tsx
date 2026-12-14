@@ -1002,18 +1002,39 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
   const keyOf = (c: Column) => JSON.stringify([c.name, c.emoji, c.description, c.source, (c.members ?? []).map((m) => m.fid), c.words ?? [], c.only ?? [], !!c.hideReplies, (c.hideVia ?? []).map((a) => a.fid), c.langs ?? []]);
   const liveKey = curating ? keyOf(col) : '';
   const publishedKey = useRef(col.pending ? '' : liveKey); // what followers have (as far as this device knows)
+  // The accounts (or words) this device last synced: a save sends only what changed here since, applied on top
+  // of the latest saved version, so another of your devices' older copy never undoes what you changed elsewhere
+  const base = useRef({ fids: (col.members ?? []).map((m) => m.fid), words: col.words ?? [] });
+  const editingRef = useRef(editing);
+  editingRef.current = editing;
   const [notPublished, setNotPublished] = useState(false); // tapped Done signed out: say so before closing
   const publishing = useRef(false);
   const publish = async () => {
     if (!curating || !col.live || publishing.current || (liveKey === publishedKey.current && !col.pending)) return;
     if (!curatorAccount) return void (col.pending || onChange({ pending: true }));
     publishing.current = true;
-    const key = liveKey;
-    const ok = (await syncLiveFeed(credited)) || (await new Promise((r) => setTimeout(r, 3000)).then(() => syncLiveFeed(credited)));
+    let send = credited;
+    const latest = await fetchLiveFeed(col.live.id);
+    if (latest) {
+      const merge = <T,>(theirs: T[], mine: T[], was: T[]) => {
+        const added = mine.filter((x) => !was.includes(x));
+        const removed = new Set(was.filter((x) => !mine.includes(x)));
+        return [...theirs.filter((x) => !removed.has(x)), ...added.filter((x) => !theirs.includes(x))];
+      };
+      if (col.kind === 'list' && !latest.words) {
+        const fids = merge(latest.fids, (col.members ?? []).map((m) => m.fid), base.current.fids);
+        const known = new Map((col.members ?? []).map((m) => [m.fid, m]));
+        const members = await Promise.all(fids.map(async (fid) => known.get(fid) ?? (await getProfile(graphNetwork(source, fid), fid).then((p) => ({ fid, username: p.username ?? p.display }), () => ({ fid })))));
+        send = { ...credited, members };
+      } else if (col.kind === 'keywords' && latest.words) send = { ...credited, words: merge(latest.words, col.words ?? [], base.current.words) };
+    }
+    const ok = (await syncLiveFeed(send)) || (await new Promise((r) => setTimeout(r, 3000)).then(() => syncLiveFeed(send)));
     publishing.current = false;
     if (!ok) return;
-    publishedKey.current = key;
-    if (col.pending) onChange({ pending: undefined });
+    publishedKey.current = keyOf(send);
+    base.current = { fids: (send.members ?? []).map((m) => m.fid), words: send.words ?? [] };
+    const merged = keyOf(send) !== keyOf(credited) ? { members: send.members, words: send.words } : {};
+    if (col.pending || Object.keys(merged).length) onChange({ pending: undefined, ...merged });
     void claimShared(`https://tabbycats.party/f/${col.live.id}`, curatorAccount, col.listed !== false);
   };
   const publishRef = useRef(publish);
@@ -1033,16 +1054,20 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
   const current = useRef(col);
   current.current = col;
   const [unsigned, setUnsigned] = useState(false); // the curator's latest version didn't carry their signature
-  const signedOutCurator = curating && !curatorAccount;
   useEffect(() => {
-    if (!following && !signedOutCurator) return;
+    if (!following && !curating) return;
     let alive = true;
     const pull = async () => {
       const col = current.current;
-      if (signedOutCurator && (col.pending || keyOf(col) !== publishedKey.current)) return; // your unpublished edits stay
+      // Your own list: another of your devices may have changed it. Taken in only while nothing here is unsaved
+      if (curating && (editingRef.current || publishing.current || col.pending || keyOf(col) !== publishedKey.current)) return;
       // (your own list, signed out here: what comes in is already published, so it isn't yours to publish again)
       const apply = (patch: Partial<Column>) => {
-        if (signedOutCurator) publishedKey.current = keyOf({ ...col, ...patch });
+        if (curating) {
+          const next = { ...col, ...patch };
+          publishedKey.current = keyOf(next);
+          base.current = { fids: (next.members ?? []).map((m) => m.fid), words: next.words ?? [] };
+        }
         onChange(patch);
       };
       const feed = col.remote ? await fetchListByLink(col.remote).catch(() => null) : await fetchLiveFeed(col.live!.id);
@@ -1099,7 +1124,7 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
       document.removeEventListener('visibilitychange', onShow);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [following, signedOutCurator, col.live?.id, col.remote]);
+  }, [following, curating, col.live?.id, col.remote]);
 
   const catPhotos = useCatPhotos(fh.casts, col.kind === 'cats');
   const knownStickers = useKnownStickers();
