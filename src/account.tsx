@@ -3,7 +3,7 @@ import { noteCasted } from './badges';
 import { countSignin } from './signincount';
 import { t } from './i18n';
 import { type Cast, NETWORKS, type Network, getCast, getProfile, keyActive } from './api';
-import { FIRST_NATIVE_FID } from './sources';
+import { FIRST_NATIVE_FID, useOrigins } from './sources';
 import { CAST_LIMIT, MAX_EMBEDS, type SignAs, canChooseSigner, castEmbeds, getSignAs, postCast, setSignAs, targetsFor, writerFor } from './write';
 import { CastText, LinkCard } from './CastCard';
 import { MAX_PHOTOS, isVideoFile, uploadPhoto, uploadVideo } from './upload';
@@ -465,6 +465,8 @@ function systemEmojiShortcut(): string | null {
   return null;
 }
 
+const NO_CAST = { network: 'farcaster', hash: '', fid: 0, ts: 0, text: '', mentions: [], mentionsPositions: [], embeds: [] } as unknown as Cast;
+
 export function Composer({
   accounts,
   parent,
@@ -511,7 +513,14 @@ export function Composer({
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [parent?.hash]);
-  const targets = targetsFor(accounts, parent ? parentOn : (['farcaster', 'hypersnap'] as Network[]), network); // new casts: everywhere you can write
+  // …except Hypersnap when the cast was written on Farcaster only. Hypersnap's node keeps most Farcaster casts
+  // too (same keys), but Hypersnap apps show only casts written there, so the reply would hang under "a cast
+  // that doesn't exist". (Farcaster apps do show casts written with Hypersnap keys, so Farcaster stays.)
+  // Until its origin is known (rare: the card has usually looked it up already), every network that has it.
+  const parentWritten = useOrigins(parent ?? NO_CAST, !!parent);
+  const farcasterOnly = parentWritten.length === 1 && parentWritten[0] === 'farcaster';
+  const replyOn = farcasterOnly && parentOn.includes('farcaster') ? parentOn.filter((n) => n !== 'hypersnap') : parentOn;
+  const targets = targetsFor(accounts, parent ? replyOn : (['farcaster', 'hypersnap'] as Network[]), network); // new casts: everywhere you can write
   const everywhere = targets.length > 1;
 
   // @mention autocomplete
@@ -963,7 +972,7 @@ export function Composer({
         </div>
       ) : (
         <p className="hint">
-          {t('Casting to {networks} as @{name}', { networks: NETWORKS[network].label, name: account.username ?? account.fid })}
+          {t('Casting to {networks} as @{name}', { networks: NETWORKS[targets[0]?.network ?? network].label, name: account.username ?? account.fid })}
         </p>
       )}
     </Modal>
