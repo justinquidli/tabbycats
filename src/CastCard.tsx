@@ -12,6 +12,7 @@ import { ProfileHover } from './ProfileCard';
 import { openLinks, primaryLink } from './clients';
 import { findLinks } from './links';
 import { useWrite } from './account';
+import { copyToHypersnap } from './write';
 import { createPortal } from 'react-dom';
 import { openThread } from './ThreadView';
 import { useOrigins } from './sources';
@@ -1398,6 +1399,33 @@ function CastCardBody({ cast, onMute, linkcast, inThread, branch, under, shownBe
       alive = false;
     };
   }, [moreMenu, cast]);
+  // Your own cast that Hypersnap doesn't have (sent from the Farcaster app with a key Hypersnap doesn't know):
+  // offer to send the same cast there with your Hypersnap key (write.ts copyToHypersnap). Asked when the menu opens.
+  const hsMe = write.accounts.hypersnap;
+  const mine = !!hsMe && hsMe.fid === cast.fid && hsMe.fid < 2 ** 32;
+  const [missingOnHs, setMissingOnHs] = useState(false);
+  const [hsCopy, setHsCopy] = useState<'' | 'sending' | 'sent' | string>('');
+  useEffect(() => {
+    if (!moreMenu || !mine || hsCopy === 'sent') return;
+    let alive = true;
+    getCast('hypersnap', { fid: cast.fid, hash: cast.hash }).then(
+      (c) => alive && setMissingOnHs(!c),
+      () => {},
+    );
+    return () => {
+      alive = false;
+    };
+  }, [moreMenu, mine, cast.fid, cast.hash, hsCopy]);
+  const sendToHs = async () => {
+    setHsCopy('sending');
+    try {
+      await copyToHypersnap(hsMe!, { fid: cast.fid, hash: cast.hash });
+      setHsCopy('sent');
+      setMissingOnHs(false);
+    } catch (e) {
+      setHsCopy((e as Error).message || "Couldn't send to Hypersnap");
+    }
+  };
   useEffect(() => {
     if (!moreMenu) return;
     const close = (e: PointerEvent) => !(e.target as Element).closest?.('.more-wrap') && setMoreMenu(false);
@@ -1538,6 +1566,16 @@ function CastCardBody({ cast, onMute, linkcast, inThread, branch, under, shownBe
                   <button role="menuitem" onClick={() => (setMoreMenu(false), setOpenMenu(!openMenu))}>
                     ↗ {t('Open in…')}
                   </button>
+                  {mine && missingOnHs && (
+                    <button
+                      role="menuitem"
+                      disabled={hsCopy === 'sending'}
+                      title={t("Hypersnap doesn't have this cast, so replies to it show as unavailable there. This sends the same cast to Hypersnap.")}
+                      onClick={sendToHs}
+                    >
+                      🫰 {hsCopy === 'sending' ? t('Sending…') : t('Send to Hypersnap')}
+                    </button>
+                  )}
                   {miniApp && (
                     <button
                       role="menuitem"
@@ -1569,6 +1607,8 @@ function CastCardBody({ cast, onMute, linkcast, inThread, branch, under, shownBe
           </div>
         )}
         {failed && <div className="error">{failed}</div>}
+        {hsCopy === 'sent' && <div className="hint">{t('🫰 Sent to Hypersnap')}</div>}
+        {hsCopy && hsCopy !== 'sent' && hsCopy !== 'sending' && <div className="error">{t(hsCopy)}</div>}
         {/* The cast a thread is about: who liked it and who recast it */}
         {inThread && !branch && counts && <ReactedBy cast={cast} likes={counts.likes + plus('like')} recasts={counts.recasts + plus('recast')} />}
         {/* In a thread, a cast above or below the focus with replies of its own: open them (Back comes back here) */}

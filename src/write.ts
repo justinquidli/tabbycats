@@ -202,3 +202,39 @@ export async function follow(targets: Target[], targetFid: number, on: boolean):
   if (!targets.length) throw new Error('Sign in first');
   return sendEverywhere(targets, on ? MessageType.LINK_ADD : MessageType.LINK_REMOVE, 14, () => linkBody(targetFid));
 }
+
+// ── Your own cast that's on Farcaster but missing on Hypersnap ──
+// Casts sent from the Farcaster app after its key changed (keys registered on Optimism after the 12 Nov
+// split) never reach Hypersnap, which doesn't know those keys; replies under them then hang below
+// "earlier post unavailable" there. The same cast signed with your Hypersnap key has the same ID (the ID
+// covers the content and time, not the key), so sending that fills the gap for every Hypersnap app.
+// Rebuilt from Farcaster's copy and sent only if the ID comes out identical: never a second, different cast.
+const CAST_TYPES: Record<string, number> = { CAST: 0, LONG_CAST: 1, TEN_K_CAST: 2 };
+const isHash = (h: unknown): h is string => typeof h === 'string' && /^0x[0-9a-f]{40}$/i.test(h);
+export async function copyToHypersnap(account: WriteAccount, cast: CastId): Promise<void> {
+  const r = await fetch(`${NETWORKS.farcaster.node}/v1/castById?fid=${cast.fid}&hash=${cast.hash}`);
+  if (!r.ok) throw new Error("Couldn't load this cast from Farcaster");
+  const m = await r.json();
+  const b = m?.data?.castAddBody;
+  if (!b || m.data.fid !== account.fid || m.hash?.toLowerCase() !== cast.hash.toLowerCase()) throw new Error('Only your own casts can be sent');
+  const castIdOf = (c: any) => {
+    if (!Number.isSafeInteger(c?.fid) || !isHash(c?.hash)) throw new Error("This cast can't be copied exactly");
+    return { fid: c.fid, hash: hexToBytes(c.hash) };
+  };
+  if (!(b.type in CAST_TYPES) || b.embedsDeprecated?.length) throw new Error("This cast can't be copied exactly");
+  const body = castAddBody({
+    text: String(b.text ?? ''),
+    mentions: b.mentions ?? [],
+    mentionsPositions: b.mentionsPositions ?? [],
+    parentCastId: b.parentCastId ? castIdOf(b.parentCastId) : undefined,
+    parentUrl: typeof b.parentUrl === 'string' ? b.parentUrl : undefined,
+    embeds: (b.embeds ?? []).map((e: any) => (typeof e?.url === 'string' ? e.url : castIdOf(e?.castId))),
+    type: CAST_TYPES[b.type],
+  });
+  // The ID first, without your key: a cast that wouldn't come out identical is refused before anything is signed
+  const unsigned = { sign: async () => new Uint8Array(64), pub: new Uint8Array(32) } as unknown as Awaited<ReturnType<typeof signerFor>>;
+  const check = await buildMessage(MessageType.CAST_ADD, account.fid, 5, body, unsigned, m.data.timestamp);
+  if (bytesToHex(check.hash) !== cast.hash.toLowerCase()) throw new Error("This cast can't be copied exactly, so it wasn't sent");
+  const msg = await buildMessage(MessageType.CAST_ADD, account.fid, 5, body, await signerFor(account), m.data.timestamp);
+  await submit('hypersnap', msg.bytes);
+}
