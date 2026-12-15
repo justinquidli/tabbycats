@@ -3,6 +3,7 @@
 // cast signed with a TabbyCats key (as metadata too, so one list reads every date). Signing in alone
 // doesn't earn it, and it lapses after 14 days without a TabbyCats cast.
 const DAYS = 14;
+const since14 = (at = Date.now()) => new Date(at - DAYS * 86400000).toISOString().slice(0, 10);
 // It's public anyway (Farcaster sign-in keys name TabbyCats' app account onchain); an account can hide
 // its own badge (nobadge:<fid>), asked with a message signed by one of its posting keys.
 import { ed25519 } from '@noble/curves/ed25519.js';
@@ -11,7 +12,12 @@ import { spendWrites } from './budget.js';
 import { keyExists, tabbycatsKey } from './signins.js';
 import { nodeFetch } from './nodes.js';
 
-const CACHE = new Request('https://badges.tabbycats.party/v4'); // v4: cast in the last 14 days
+// The list is cached per Cloudflare data center, and clearing a cache only reaches the one data center
+// that runs the request. So every badge change writes a new stamp (badges:v) and the cached copy is kept
+// under that stamp: every data center sees the change within a minute (KV's own spread), not 2 hours.
+const STAMP = 'badges:v';
+const cacheFor = (v) => new Request(`https://badges.tabbycats.party/v5?v=${encodeURIComponent(v)}`); // v5: stamped
+const changed = (env) => env.FEEDS.put(STAMP, String(Date.now()));
 const reply = (data, status = 200, maxAge = 0) =>
   new Response(JSON.stringify(data), { status, headers: { 'content-type': 'application/json', 'cache-control': maxAge ? `public, max-age=${maxAge}` : 'no-store' } });
 
@@ -31,9 +37,10 @@ export async function badges(env, ctx) {
   // Kept 2 hours at the edge, but browsers must ask again each time (Cloudflare had stretched their
   // copy to 4 hours, so a new badge took that long to show): an edge hit costs no KV reads
   const fresh = (res) => new Response(res.body, { status: res.status, headers: { 'content-type': 'application/json', 'cache-control': 'no-cache' } });
+  const CACHE = cacheFor((await env.FEEDS.get(STAMP, { cacheTtl: 60 })) ?? '0');
   const hit = await caches.default.match(CACHE);
   if (hit) return fresh(hit);
-  const since = new Date(Date.now() - DAYS * 86400000).toISOString().slice(0, 10);
+  const since = since14();
   const recent = (k) => typeof k.metadata?.d === 'string' && k.metadata.d >= since;
   const [casters, hidden] = await Promise.all([keys(env, 'cast:', recent), keys(env, 'nobadge:')]);
   const off = new Set(hidden);
@@ -60,10 +67,10 @@ export async function setBadge(request, env) {
   if (!(await keyActive(fid, signer))) return reply({ error: "That key isn't this account's." }, 403);
   const hiddenNow = !!(await env.FEEDS.get(`nobadge:${fid}`));
   if (hiddenNow !== show) return reply({ show }); // already that way: no write
-  if (!(await spendWrites(request))) return reply({ error: "TabbyCats has hit today's limit for this. Try again tomorrow." }, 429);
+  if (!(await spendWrites(request, 2))) return reply({ error: "TabbyCats has hit today's limit for this. Try again tomorrow." }, 429);
   if (show) await env.FEEDS.delete(`nobadge:${fid}`);
   else await env.FEEDS.put(`nobadge:${fid}`, '1');
-  await caches.default.delete(CACHE); // this location sees it right away; others within 2 hours
+  await changed(env);
   return reply({ show });
 }
 
@@ -85,7 +92,8 @@ export async function noteCast(request, env) {
   const hash = String(body?.hash ?? '').toLowerCase();
   if (!Number.isSafeInteger(fid) || fid <= 0 || !/^0x[0-9a-f]{40}$/.test(hash)) return reply({}, 400);
   const today = new Date().toISOString().slice(0, 10);
-  if ((await env.FEEDS.get(`cast:${fid}`)) === today) return reply({ ok: true }); // already counted today: no write
+  const had = await env.FEEDS.get(`cast:${fid}`);
+  if (had === today) return reply({ ok: true }); // already counted today: no write
   // The page asks right after sending, often before the cast is in a block yet: look again after a short wait
   let m = null;
   for (const wait of [0, 2000, 5000]) {
@@ -99,9 +107,10 @@ export async function noteCast(request, env) {
   const signer = String(m?.signer ?? '').toLowerCase();
   if (!m?.data?.castAddBody || !/^0x[0-9a-f]{64}$/.test(signer)) return reply({}, 404);
   if (!((await tabbycatsKey(fid, signer)) || (await keyExists(fid, signer)))) return reply({}, 404);
-  if (!(await spendWrites(request))) return reply({}, 429);
+  if (!(await spendWrites(request, 2))) return reply({}, 429);
   await env.FEEDS.put(`cast:${fid}`, today, { metadata: { d: today } });
-  await caches.default.delete(CACHE);
+  // Only a new badge changes the list; a badge renewed for another day is already in it
+  if (!had || had < since14()) await changed(env);
   return reply({ ok: true });
 }
 
@@ -185,7 +194,7 @@ export async function sweepBadges(env, at = Date.now()) {
   const day = await latestTabbyCast(fid);
   if (day && (!had || day > had)) {
     await env.FEEDS.put(`cast:${fid}`, day, { metadata: { d: day } });
-    await caches.default.delete(CACHE);
+    if (!had || had < since14(at)) await changed(env);
   }
   return { fid, day, had };
 }

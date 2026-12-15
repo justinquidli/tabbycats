@@ -1,6 +1,6 @@
-// The TabbyCats badge: a small TabbyCats mark beside the name of every account that has signed in to
-// TabbyCats (worker/badges.js), shown only here. One list for the whole page, fetched once and every
-// 30 minutes after. An account can hide its own badge in Settings (signed with its posting key).
+// The TabbyCats badge: a small TabbyCats mark beside the name of every account that has cast from
+// TabbyCats in the last 14 days (worker/badges.js), shown only here. One list for the whole page,
+// fetched once and again every 5 minutes while the page is open. An account can hide its own badge in Settings (signed with its posting key).
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { t } from './i18n';
 import { getSigner } from './vault';
@@ -22,9 +22,11 @@ async function load() {
     /* no badges this time */
   }
 }
+const EVERY = 5 * 60 * 1000;
+if (typeof window !== 'undefined') setInterval(() => document.visibilityState === 'visible' && subs.size && void load(), EVERY);
 const subscribe = (f: () => void) => {
   subs.add(f);
-  if (!loaded || Date.now() - loaded > 30 * 60 * 1000) void load();
+  if (!loaded || Date.now() - loaded > EVERY) void load();
   return () => subs.delete(f);
 };
 export const useHasBadge = (fid?: number) => useSyncExternalStore(subscribe, () => (fid ? fids.has(fid) : false));
