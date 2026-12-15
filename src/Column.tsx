@@ -1143,8 +1143,10 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
         (col.own?.hideVia || (col.hideVia ?? []).map((a) => a.fid).join() === (feed.view?.hideVia ?? []).map((a) => a.fid).join()) &&
         (col.own?.langs || (col.langs ?? []).join() === (feed.view?.langs ?? []).join());
       // A synced copy mirrors the curator's list exactly: name, icon and network too
-      const looks = { name: feed.name, emoji: feed.emoji, icon: undefined, source: feed.source, forkedFrom: feed.forkedFrom, ...rev };
-      const sameLooks = feed.name === col.name && feed.emoji === col.emoji && !col.icon && feed.source === col.source && (!feed.revision || feed.revision === col.rev) && JSON.stringify(feed.forkedFrom ?? null) === JSON.stringify(col.forkedFrom ?? null);
+      // …and another app's list credits its curator as that list names them (tabs that lost it get it back here)
+      const curator = col.remote && feed.by && feed.by.fid !== (accounts[feed.by.network]?.fid ?? -1) ? { by: feed.by } : {};
+      const looks = { name: feed.name, emoji: feed.emoji, icon: undefined, source: feed.source, forkedFrom: feed.forkedFrom, ...curator, ...rev };
+      const sameLooks = feed.name === col.name && feed.emoji === col.emoji && !col.icon && feed.source === col.source && (!feed.revision || feed.revision === col.rev) && JSON.stringify(feed.forkedFrom ?? null) === JSON.stringify(col.forkedFrom ?? null) && (!curator.by || (col.by?.fid === curator.by.fid && col.by?.network === curator.by.network));
       if (feed.words) {
         if (feed.words.join('\n') !== (col.words ?? []).join('\n') || feed.description !== col.description || !sameLooks || !sameView || 'signedBy' in signedNow) apply({ words: feed.words, description: feed.description, ...looks, ...view, ...signedNow });
         return;
