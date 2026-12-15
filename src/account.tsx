@@ -513,13 +513,15 @@ export function Composer({
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [parent?.hash]);
-  // …except Hypersnap when the cast was written on Farcaster only. Hypersnap's node keeps most Farcaster casts
-  // too (same keys), but Hypersnap apps show only casts written there, so the reply would hang under "a cast
-  // that doesn't exist". (Farcaster apps do show casts written with Hypersnap keys, so Farcaster stays.)
-  // Until its origin is known (rare: the card has usually looked it up already), every network that has it.
+  // …but only on the networks it was written on. Each network's node keeps most of the other's casts too
+  // (same keys), but each network's apps show only casts written there: Hypersnap apps hide casts signed with
+  // Farcaster (Optimism) keys, and Farcaster's app says "not available" for ones signed with Hypersnap keys.
+  // A reply sent anywhere else hangs under a cast nobody there can see. A cast written on both (TabbyCats'
+  // own) takes replies on both. Until its origin is known (rare: the card has usually looked it up), every
+  // network that has it.
   const parentWritten = useOrigins(parent ?? NO_CAST, !!parent);
-  const farcasterOnly = parentWritten.length === 1 && parentWritten[0] === 'farcaster';
-  const replyOn = farcasterOnly && parentOn.includes('farcaster') ? parentOn.filter((n) => n !== 'hypersnap') : parentOn;
+  const writtenOn = parentOn.filter((n) => parentWritten.includes(n));
+  const replyOn = writtenOn.length ? writtenOn : parentOn;
   const targets = targetsFor(accounts, parent ? replyOn : (['farcaster', 'hypersnap'] as Network[]), network); // new casts: everywhere you can write
   const everywhere = targets.length > 1;
 
