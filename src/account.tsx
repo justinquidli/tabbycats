@@ -3,7 +3,7 @@ import { noteCasted } from './badges';
 import { countSignin } from './signincount';
 import { t } from './i18n';
 import { type Cast, NETWORKS, type Network, getCast, getProfile, keyActive } from './api';
-import { FIRST_NATIVE_FID, useOrigins } from './sources';
+import { FIRST_NATIVE_FID } from './sources';
 import { CAST_LIMIT, MAX_EMBEDS, type SignAs, canChooseSigner, castEmbeds, getSignAs, postCast, setSignAs, targetsFor, writerFor } from './write';
 import { CastText, LinkCard } from './CastCard';
 import { MAX_PHOTOS, isVideoFile, uploadPhoto, uploadVideo } from './upload';
@@ -465,8 +465,6 @@ function systemEmojiShortcut(): string | null {
   return null;
 }
 
-const NO_CAST = { network: 'farcaster', hash: '', fid: 0, ts: 0, text: '', mentions: [], mentionsPositions: [], embeds: [] } as unknown as Cast;
-
 export function Composer({
   accounts,
   parent,
@@ -513,16 +511,7 @@ export function Composer({
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [parent?.hash]);
-  // …but only on the networks it was written on. Each network's node keeps most of the other's casts too
-  // (same keys), but each network's apps show only casts written there: Hypersnap apps hide casts signed with
-  // Farcaster (Optimism) keys, and Farcaster's app says "not available" for ones signed with Hypersnap keys.
-  // A reply sent anywhere else hangs under a cast nobody there can see. A cast written on both (TabbyCats'
-  // own) takes replies on both. Until its origin is known (rare: the card has usually looked it up), every
-  // network that has it.
-  const parentWritten = useOrigins(parent ?? NO_CAST, !!parent);
-  const writtenOn = parentOn.filter((n) => parentWritten.includes(n));
-  const replyOn = writtenOn.length ? writtenOn : parentOn;
-  const targets = targetsFor(accounts, parent ? replyOn : (['farcaster', 'hypersnap'] as Network[]), network); // new casts: everywhere you can write
+  const targets = targetsFor(accounts, parent ? parentOn : (['farcaster', 'hypersnap'] as Network[]), network); // new casts: everywhere you can write
   const everywhere = targets.length > 1;
 
   // @mention autocomplete
