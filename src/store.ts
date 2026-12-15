@@ -135,7 +135,11 @@ function initial(): AppState {
       // Swap the first default icons for the network ones, unless someone picked their own
       const icons: Record<string, [string, string]> = { farcaster: ['🟣', '⛩️'], hypersnap: ['🟠', '🫰'] };
       const renamed: Record<string, [string, string]> = { farcaster: ['Farcaster only', 'Farcaster'], hypersnap: ['Hypersnap only', 'Hypersnap'] };
-      const upgrade = (c: Column) => {
+      const upgrade = (raw: Column) => {
+        // Other apps' lists added before Dec 15 filed their curator as "forked from" (no credit line, no ✓):
+        // a followed list's curator is its credit
+        const c: Column =
+          raw.remote && !raw.by && raw.forkedFrom?.by && raw.forkedFrom.url === raw.remote ? (({ forkedFrom: _, ...rest }) => ({ ...rest, by: raw.forkedFrom!.by }))(raw) : raw;
         if (c.kind === 'all' && c.source === 'combined' && (c.name === 'All' || c.name === 'Straight from the Tap')) return { ...c, name: 'Straight from Tap' };
         if (c.kind === 'links' && c.name === 'Links') return { ...c, name: 'Linkcast' };
         if (c.kind !== 'all' || !icons[c.source]) return c;

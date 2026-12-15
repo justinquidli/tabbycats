@@ -92,8 +92,9 @@ function lookup(fid: number, signer: string) {
       };
       // Farcaster's node knows every key, Hypersnap ones included. If it can't be reached (some
       // networks block its port) or doesn't know the key, Hypersnap's node is asked too.
+      // (a Hypersnap-native account, from 2^32 up, only on Hypersnap's: Farcaster's would wrap its number to another account)
       const source =
-        (await ask(NETWORKS.farcaster.node).catch(() => undefined)) ?? (await ask(NETWORKS.hypersnap.node).catch(() => undefined));
+        (fid >= FIRST_NATIVE_FID ? undefined : await ask(NETWORKS.farcaster.node).catch(() => undefined)) ?? (await ask(NETWORKS.hypersnap.node).catch(() => undefined));
       if (source) {
         origins.set(k, source === 'SIGNER_SOURCE_OFFCHAIN' ? 'hypersnap' : 'farcaster');
         persist();

@@ -150,7 +150,7 @@ function cleanList(d) {
   const only = Array.isArray(d.only) ? [...new Set(d.only.map((w) => text(w, 40).toLowerCase()).filter(Boolean))].slice(0, 20) : [];
   if (!accounts.length && !words.length) throw new Error('That list is empty');
   const c = d.curator;
-  const curator = c && Number.isSafeInteger(Number(c.fid)) && Number(c.fid) > 0 ? { network: c.network === 'hypersnap' ? 'hypersnap' : 'farcaster', fid: Number(c.fid), ...(typeof c.username === 'string' && /^[a-z0-9][a-z0-9._-]{0,40}$/i.test(c.username) ? { username: c.username } : {}) } : null;
+  const curator = c && Number.isSafeInteger(Number(c.fid)) && Number(c.fid) > 0 ? { network: c.network === 'hypersnap' || Number(c.fid) >= 2 ** 32 ? 'hypersnap' : 'farcaster', fid: Number(c.fid), ...(typeof c.username === 'string' && /^[a-z0-9][a-z0-9._-]{0,40}$/i.test(c.username) ? { username: c.username } : {}) } : null;
   const id = typeof d.id === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(d.id) ? d.id : undefined;
   const revision = Number.isSafeInteger(d.revision) && d.revision > 0 ? d.revision : undefined;
   return {

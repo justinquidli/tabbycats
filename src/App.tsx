@@ -995,9 +995,10 @@ export default function App() {
               ...(incoming.words ? { words: incoming.words } : { members, ...(incoming.only ? { only: incoming.only } : {}) }),
               // the curator's view settings (hide replies, hidden apps, languages): where you start, yours to change
               ...incoming.view,
-              // following: credit its curator; a copy is yours, with whose it was kept in its data (unless it was yours)
+              // following: credit its curator; a copy is yours, with whose it was kept in its data (unless it was yours).
+              // Another app's list (a Quilcast link) is always followed, so its curator is credited too (with its ✓)
               ...(incoming.by && incoming.by.fid !== (accounts[incoming.by.network]?.fid ?? -1)
-                ? incoming.live && !fork
+                ? (incoming.live || incoming.remote) && !fork
                   ? { by: incoming.by, ...(incoming.forkedFrom ? { forkedFrom: incoming.forkedFrom } : {}) }
                   : { forkedFrom: { by: incoming.by, ...(incoming.from ? { id: incoming.from } : {}), ...(incoming.remote ? { url: incoming.remote } : {}), ...(incoming.revision ? { rev: incoming.revision } : {}) } }
                 : {}),

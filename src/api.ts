@@ -135,6 +135,9 @@ const idsAsNumbers = (key: string, value: unknown) =>
   ID_KEYS.has(key) ? asId(value) : key === 'mentions' && Array.isArray(value) ? value.map(asId) : value;
 
 async function get<T>(network: Network, path: string): Promise<T> {
+  // Account numbers from 2^32 up are Hypersnap-native. Farcaster's nodes read fids as 32-bit and wrap them
+  // (asked about 4294967425 they answer for fid 129, @phil), so those questions always go to Hypersnap.
+  if (network === 'farcaster' && [...path.matchAll(/[?&](?:fid|target_fid)=(\d+)/g)].some((m) => Number(m[1]) >= 2 ** 32)) network = 'hypersnap';
   await (network === 'hypersnap' ? hypersnapReady : farcasterReady);
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), 15000);
