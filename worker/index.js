@@ -417,6 +417,12 @@ async function channelById(env, ctx) {
   if (!channelIndex || channelIndex.list !== list) channelIndex = { list, byId: new Map(list.map((c) => [c.id, c])) };
   return channelIndex.byId;
 }
+let channelUrls; // URL → id, built once per list
+async function channelByUrl(env, ctx) {
+  const list = await channelList(env, ctx);
+  if (!channelUrls || channelUrls.list !== list) channelUrls = { list, byUrl: new Map(list.map((c) => [c.u, c.id])) };
+  return channelUrls.byUrl;
+}
 const CHANNEL_ID = /^[a-z0-9][a-z0-9-]{0,31}$/;
 const channelOut = ({ id, n, u, i, f }) => ({ id, name: n, url: u, image: i, followers: f });
 const cachedJson = (data, maxAge) =>
@@ -437,6 +443,14 @@ async function searchChannels(url, env, ctx) {
     const byId = await channelById(env, ctx);
     const ids = [...new Set(many.toLowerCase().split(',').filter((x) => CHANNEL_ID.test(x)))].slice(0, 40);
     return cachedJson(ids.filter((x) => byId.has(x)), 86400);
+  }
+  // ?url=…&url=…: the channel each of these URLs belongs to (a cast names its channel by URL), as { url: id }
+  const urls = url.searchParams.getAll('url');
+  if (urls.length) {
+    const byUrl = await channelByUrl(env, ctx);
+    const out = {};
+    for (const u of [...new Set(urls)].slice(0, 20)) if (u.length <= 256 && byUrl.has(u)) out[u] = byUrl.get(u);
+    return cachedJson(out, 86400);
   }
   const q = (url.searchParams.get('q') ?? '').trim().toLowerCase().replace(/^\//, '').slice(0, 40);
   const list = await channelList(env, ctx);

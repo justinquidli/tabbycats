@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { createContext, useContext, useEffect, useState } from 'react';
 import type { Channel } from './store';
 import { t } from './i18n';
 
@@ -123,5 +123,71 @@ export function ChannelPicker({ onPick }: { onPick: (c: Channel) => void }) {
         {!results.length && <li className="hint">{t('No channels found.')}</li>}
       </ul>
     </div>
+  );
+}
+
+// ── A cast's channel, shown as "/base" in its header (tap: the channel's window) ──
+// Nearly every channel's URL ends in its name (farcaster.xyz/~/channel/memes, or the older
+// warpcast.com one), read right here. A few use another URL (/base is onchainsummer.xyz, /memes an NFT
+// address): those are asked of the Worker in small batches and remembered for this visit.
+const CHANNEL_URL = /^https:\/\/(?:www\.)?(?:warpcast\.com|farcaster\.xyz)\/~\/channel\/([a-z0-9][a-z0-9-]{0,31})\/?$/i;
+const byUrl = new Map<string, string | null>(); // URL → channel name (null: not a channel)
+const askingUrls = new Set<string>();
+const waitingUrls = new Set<() => void>();
+let urlBatch: ReturnType<typeof setTimeout> | undefined;
+function askUrl(u: string) {
+  if (byUrl.has(u) || askingUrls.has(u)) return;
+  askingUrls.add(u);
+  if (urlBatch) return;
+  urlBatch = setTimeout(async () => {
+    urlBatch = undefined;
+    const now = [...askingUrls].slice(0, 20);
+    now.forEach((x) => askingUrls.delete(x));
+    const qs = now.map((x) => `url=${encodeURIComponent(x)}`).join('&');
+    const found: Record<string, string> = await fetch(`/api/channels?${qs}`)
+      .then((r) => (r.ok ? r.json() : {}))
+      .catch(() => ({}));
+    now.forEach((x) => byUrl.set(x, typeof found[x] === 'string' ? found[x] : null));
+    waitingUrls.forEach((w) => w());
+    if (askingUrls.size) {
+      const next = [...askingUrls][0];
+      askingUrls.delete(next);
+      askUrl(next);
+    }
+  }, 150);
+}
+function useChannelOf(url: string | undefined): string | null {
+  const direct = url?.match(CHANNEL_URL)?.[1]?.toLowerCase();
+  const [, redraw] = useState(0);
+  useEffect(() => {
+    if (!url || direct || byUrl.has(url)) return;
+    const w = () => byUrl.has(url) && redraw((n) => n + 1);
+    waitingUrls.add(w);
+    askUrl(url);
+    return () => {
+      waitingUrls.delete(w);
+    };
+  }, [url, direct]);
+  return direct ?? (url ? byUrl.get(url) ?? null : null);
+}
+
+/** The channel a tab shows: its casts don't each repeat "/memes" */
+export const InChannel = createContext<string | undefined>(undefined);
+
+export function ChannelLabel({ url }: { url?: string }) {
+  const id = useChannelOf(url);
+  const here = useContext(InChannel);
+  if (!url || !id || url === here) return null;
+  return (
+    <button
+      className="cast-channel"
+      title={t('Cast in /{id}. Tap to open the channel.', { id })}
+      onClick={(e) => {
+        e.stopPropagation();
+        openChannel(id);
+      }}
+    >
+      /{id}
+    </button>
   );
 }

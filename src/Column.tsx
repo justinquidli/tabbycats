@@ -11,7 +11,7 @@ import { ProfileHover } from './ProfileCard';
 import { FIRST_NATIVE_FID, SOURCES, type Source, mergeByHash, useCombinedFirehose, useSourceFilter } from './sources';
 import { CAT_CHANNELS, isCatCast, talksAboutCats, useCatPhotos, useCatTargets } from './cats';
 import { useKnownStickers } from './stickers';
-import { channelLink } from './channels';
+import { InChannel, channelLink } from './channels';
 import { appAccount, appLabel, useViaFor, viaOf } from './via';
 import { LANGS, type Lang, everyTabLangs, langOf, setEveryTabLangs, upgradeLangs, useEveryTabLangs } from './lang';
 import { hasMutedApp, useMutedApps } from './mutedApps';
@@ -1703,6 +1703,7 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
         {!notice && shown.length === 0 && (
           <div className="empty">{col.kind === 'keywords' && !loading ? (plusWords(col.words).length ? t("Watching for {words}. Matching casts show up here as they're posted.", { words: describeWords(col.words ?? []) }) : t("Everything as it's posted, except casts that mention {words}.", { words: minusWords(col.words).join(', ') })) : loading || checking ? t('Pouncing on the latest casts…') : source === 'hypersnap' ? t('Quiet as a cat nap. Nobody has posted from a Hypersnap app in this window yet.') : t('Quiet as a cat nap. No casts yet.')}</div>
         )}
+        <InChannel.Provider value={col.kind === 'channel' ? col.channel?.url : undefined}>
         {items.slice(0, limit).map((item, i, all) => {
           if (isConvo(item))
             return (
@@ -1739,6 +1740,7 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
             </Fragment>
           );
         })}
+        </InChannel.Provider>
         {items.length > limit && (
           <button className="btn-quiet more" onClick={() => setLimit(limit + PAGE)}>
             {t('Show more')}

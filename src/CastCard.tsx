@@ -3,7 +3,7 @@ import { span, t } from './i18n';
 import { PackCard, SHORTCODE, ipfsRetry, isStickerUrl, openStickerPack, stickerPackOf, useKnownStickers, useSharedPack } from './stickers';
 import { ThankButton, TipButton } from './treat';
 import { CASHTAG, HASHTAG, openHashtag } from './keywords';
-import { openChannel, useRealChannels } from './channels';
+import { ChannelLabel, openChannel, useRealChannels } from './channels';
 import { backdropHandlers } from './Window';
 import { appEmoji, useVia } from './via';
 import { useCounts } from './counts';
@@ -1472,6 +1472,7 @@ function CastCardBody({ cast, onMute, linkcast, inThread, branch, under, shownBe
           >
             {timeAgo(cast.ts)}
           </time>
+          {cast.parentUrl && !cast.parent && <ChannelLabel url={cast.parentUrl} />}
           <Origin cast={cast} />
         </header>
         {cast.parent && !inThread && !under && <ReplyTo cast={cast} />}

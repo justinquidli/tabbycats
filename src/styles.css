@@ -4334,6 +4334,28 @@ html.black-cat article {
   text-underline-offset: 2px;
 }
 
+/* The channel a cast was posted in, after its time: "/base". Shortens after the handle, before the time */
+.cast-head .cast-channel {
+  flex: 0 1 auto;
+  min-width: 2.5em;
+  max-width: 120px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--dark-orange);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.cast-head .cast-channel:hover {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
 /* Tab settings: "Hide casts via" — one line of app chips; a hidden app is struck through */
 .via-chips {
   display: flex;
