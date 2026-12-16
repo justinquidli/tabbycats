@@ -490,7 +490,8 @@ export default function App() {
     history.replaceState(null, '', '/');
     (fid ? Promise.resolve(fid) : castAuthor(hash))
       .then((fid) => (fid ? findCast({ fid, hash }, fid >= 2 ** 32 ? 'hypersnap' : 'farcaster') : null))
-      .then((c) => (c ? openThread(c) : flash(t("That cast can't be found. It may have been deleted."), undefined, true)));
+      // An older link (no fid) can only ask Hypersnap, so a cast that's on Farcaster only is missed too: say so
+      .then((c) => (c ? openThread(c) : flash(fid ? t("That cast can't be found. It may have been deleted.") : t("This older link can't open that cast. The cast may be on Farcaster only, which older links can't reach, or deleted."), undefined, true)));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   useEffect(() => {
