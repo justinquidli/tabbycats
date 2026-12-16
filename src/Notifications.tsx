@@ -29,6 +29,11 @@ import { type PackUses, useMyStickerUses } from './stickeruse';
 
 const OWN_CASTS = 25; // how many of your latest casts to check for likes and replies
 const PAGE = 40;
+// Replies to older casts come from Hypersnap's notifications list, which never has casts signed with Farcaster
+// keys added after the split (TabbyCats' own Farcaster sign-ins among them). Farcaster has no such list, so
+// on Farcaster the replies under your casts from the last two weeks (up to 100) are looked up directly.
+const OLDER_CASTS = 100;
+const OLDER_DAYS = 14;
 const FOLLOWUP_CHECKS = 40; // direct replies to look under for the replier's own follow-ups
 
 interface Actor {
@@ -104,6 +109,20 @@ async function loadBacklog(networks: Network[], fid: number, threads: boolean, o
           await Promise.all(direct.map((r) => followUps(n, r)));
         }),
       ),
+      // Replies on Farcaster to your older casts (see OLDER_CASTS)
+      ...(networks.includes('farcaster')
+        ? [
+            (async () => {
+              const since = Date.now() - OLDER_DAYS * 86400000;
+              const older = (await quiet(getCastsByFid('farcaster', fid, OLDER_CASTS), [])).slice(OWN_CASTS).filter((c) => c.ts >= since);
+              await Promise.all(
+                older.map(async (c) => {
+                  for (const r of await quiet(getReplies('farcaster', { fid: c.fid, hash: c.hash }), [])) if (r.fid !== fid) casts.push({ cast: r, why: 'reply' });
+                }),
+              );
+            })(),
+          ]
+        : []),
       // Replies, mentions and quotes on any of your casts (not only the latest few), from the node's notifications
       (async () => {
         const ids = await quiet(getNotificationIds(fid), []);
