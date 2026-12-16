@@ -2,8 +2,8 @@ import { type CSSProperties, createContext, useContext, useEffect, useRef, useSt
 import { noteCasted } from './badges';
 import { countSignin } from './signincount';
 import { t } from './i18n';
-import { type Cast, NETWORKS, type Network, getCast, getProfile, keyActive } from './api';
-import { FIRST_NATIVE_FID } from './sources';
+import { type Cast, type CastId, NETWORKS, type Network, getCast, getProfile, keyActive } from './api';
+import { FIRST_NATIVE_FID, writtenOnHypersnap } from './sources';
 import { CAST_LIMIT, MAX_EMBEDS, type SignAs, canChooseSigner, castEmbeds, getSignAs, postCast, setSignAs, targetsFor, writerFor } from './write';
 import { CastText, LinkCard } from './CastCard';
 import { MAX_PHOTOS, isVideoFile, uploadPhoto, uploadVideo } from './upload';
@@ -484,7 +484,7 @@ export function Composer({
   replyNetwork?: Network; // replies go to the network chosen for the cast
   initialText?: string;
   onClose: () => void;
-  onSent: (note?: string) => void;
+  onSent: (note?: string, unreached?: { name: string; reply: CastId }) => void;
 }) {
   const available = (Object.keys(NETWORKS) as Network[]).filter((n) => accounts[n]);
   const [network, setNetwork] = useState<Network>(replyNetwork ?? (accounts.farcaster ? 'farcaster' : available[0]));
@@ -687,7 +687,13 @@ export function Composer({
       noteCasted(targets, sent);
       // Say why, in the network's own words, so a miss can be understood (and reported)
       const why = sent.failed[0]?.error.replace(/^[^:]*rejected it:\s*/, '').trim();
-      onSent(missed.length ? t('Sent, but not to {networks} this time', { networks: missed.join(t(' or ')) }) + (why ? ` (${why})` : '') : undefined);
+      // A reply to someone who writes from a Hypersnap app, sent from a Farcaster sign-in only: Hypersnap doesn't
+      // know TabbyCats' Farcaster keys (added after the split), so they won't see it there. Say so, with a way to fix it.
+      const unreached =
+        parent && !missed.length && !accounts.hypersnap && sent.posted.includes('farcaster') && !sent.posted.includes('hypersnap') && writtenOnHypersnap(parent)
+          ? { name: parentName ?? String(parent.fid), reply: { fid: targets[0].account.fid, hash: sent.hash } }
+          : undefined;
+      onSent(missed.length ? t('Sent, but not to {networks} this time', { networks: missed.join(t(' or ')) }) + (why ? ` (${why})` : '') : undefined, unreached);
       onClose();
     } catch (e) {
       setError((e as Error).message);

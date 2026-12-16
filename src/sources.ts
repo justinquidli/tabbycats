@@ -117,6 +117,8 @@ function copiesOf(c: Cast): [Network, string][] {
 
 // Where any copy of a cast was written: a cast sent to both networks with each one's own key
 // belongs in both tabs
+/** Written in a Hypersnap app (or by a Hypersnap-native account), as far as is known yet */
+export const writtenOnHypersnap = (c: Cast) => writtenFor(c, 'hypersnap') === true;
 function writtenFor(c: Cast, source: Network): boolean | undefined {
   if (c.fid >= FIRST_NATIVE_FID) return source === 'hypersnap';
   let unknown = false;

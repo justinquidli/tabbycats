@@ -8,7 +8,7 @@ import { LINKCAST_ICON } from './store';
 import { StickerPackModal, addPacks, packFromShareLink } from './stickers';
 import { NewFeed } from './NewFeed';
 import { type Cast, NETWORKS, type Network, castAuthor, getCast, getProfile, peekProfile } from './api';
-import { react, targetsFor, writerFor } from './write';
+import { copyToHypersnap, react, targetsFor, writerFor } from './write';
 import { AboutModal, MoveBoardLink, PasteBoardLink } from './About';
 import { type Board, type SignedIn, boardIdFromUrl, takeBoard } from './board';
 import { type SharedFeed, SharedFeedModal, clearSharedFeedFromUrl, fetchListByLink, fetchSharedFeed, fetchSharedFeedById, isOtherAppListLink, readSharedFeed, sharedFeedId } from './share';
@@ -413,6 +413,7 @@ export default function App() {
   const [signingIn, setSigningInRaw] = useState<Network | 'choose' | null>(null);
   // Why the sign-in opened, when it isn't obvious (e.g. you're signed in, but to the other network)
   const [signInNote, setSignInNote] = useState('');
+  const pendingHsReply = useRef<{ fid: number; hash: string } | null>(null); // a reply to send to Hypersnap once signed in
   // Why it opened (a like, a reply, the top bar…): titles the chooser, and is counted anonymously (funnel.ts)
   const signInWhy = useRef<Why | ''>('');
   const [chooserWhy, setChooserWhy] = useState<Why | ''>(''); // the same, as state, so the chooser's title redraws
@@ -491,7 +492,7 @@ export default function App() {
     (fid ? Promise.resolve(fid) : castAuthor(hash))
       .then((fid) => (fid ? findCast({ fid, hash }, fid >= 2 ** 32 ? 'hypersnap' : 'farcaster') : null))
       // An older link (no fid) can only ask Hypersnap, so a cast that's on Farcaster only is missed too: say so
-      .then((c) => (c ? openThread(c) : flash(fid ? t("That cast can't be found. It may have been deleted.") : t("This older link can't open that cast. The cast may be on Farcaster only, which older links can't reach, or deleted."), undefined, true)));
+      .then((c) => (c ? openThread(c) : flash(fid ? t("That cast can't be found. It may have been deleted.") : t("This older link can't open that cast. The cast may be on Farcaster only, which older links can't reach, or deleted."), undefined, { hold: true })));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   useEffect(() => {
@@ -568,7 +569,7 @@ export default function App() {
       const id = a && sharedFeedId(a.href);
       if (!id) return;
       e.preventDefault();
-      fetchSharedFeedById(id).then((f) => (f ? setIncoming(f) : flash(t("That shared feed isn't available anymore"), undefined, true)));
+      fetchSharedFeedById(id).then((f) => (f ? setIncoming(f) : flash(t("That shared feed isn't available anymore"), undefined, { hold: true })));
     };
     document.addEventListener('click', onClick, true);
     return () => document.removeEventListener('click', onClick, true);
@@ -590,16 +591,19 @@ export default function App() {
   // hold: a link that couldn't open says so for 8 seconds, and messages that come up meanwhile (the board
   // loading) wait their turn instead of replacing it; otherwise a dead link just looked like the board
   const held = useRef<{ until: number; next?: [string, (() => void) | undefined] }>({ until: 0 });
-  const flash = (msg: string, undo?: () => void, hold?: boolean) => {
+  const [toastLabel, setToastLabel] = useState('');
+  const flash = (msg: string, undo?: () => void, opts: { hold?: boolean; label?: string } = {}) => {
+    const { hold, label } = opts;
     if (!hold && Date.now() < held.current.until) {
       held.current.next = [msg, undo];
       return;
     }
     setToast(msg);
     setToastUndo(() => undo ?? null);
+    setToastLabel(label ?? '');
     clearTimeout(toastTimer.current);
     // long ones (a reason after a miss) stay long enough to read; one with Undo stays long enough to use it
-    const ms = hold ? 8000 : undo ? 6000 : msg.length > 60 ? 8000 : 2500;
+    const ms = hold ? (undo ? 12000 : 8000) : undo ? 6000 : msg.length > 60 ? 8000 : 2500; // a held one with a button: time to decide
     if (hold) held.current.until = Date.now() + ms;
     toastTimer.current = setTimeout(() => {
       setToast('');
@@ -616,12 +620,13 @@ export default function App() {
         <button
           className="toast-undo"
           onClick={() => {
+            held.current.until = 0; // answered: whatever was waiting may show
             toastUndo();
             setToast('');
             setToastUndo(null);
           }}
         >
-          {t('Undo')}
+          {toastLabel || t('Undo')}
         </button>
       )}
     </div>
@@ -1305,12 +1310,20 @@ export default function App() {
       {signingIn === 'hypersnap' && (
         <HypersnapSignIn
           note={signInNote}
-          onClose={() => setSigningIn(null)}
+          onClose={() => ((pendingHsReply.current = null), setSigningIn(null))}
           onDone={(a) => {
             setAccount('hypersnap', a);
             track('hypersnap_done', signInWhy.current);
             setSigningIn(null);
-            flash(t('Hypersnap unlocked, @{name} 🐾', { name: a.username ?? a.fid }));
+            // Signed in to send a reply there ("Send it there too"): the same reply, same ID, now on Hypersnap
+            const reply = pendingHsReply.current;
+            pendingHsReply.current = null;
+            if (reply && reply.fid === a.fid)
+              copyToHypersnap(a, reply).then(
+                () => flash(t('Your reply is on Hypersnap too 🐾')),
+                () => flash(t("Couldn't send your reply to Hypersnap. Try ··· → Send to Hypersnap on it.")),
+              );
+            else flash(t('Hypersnap unlocked, @{name} 🐾', { name: a.username ?? a.fid }));
           }}
         />
       )}
@@ -1324,7 +1337,18 @@ export default function App() {
           quote={composing.quote}
           quoteName={composing.quote ? peekProfile(composing.quote.network, composing.quote.fid)?.username : undefined}
           onClose={() => setComposing(null)}
-          onSent={(note) => flash(note ?? (composing.parent ? t('Reply sent 🐾') : composing.quote ? t('Quote sent 🐾') : t('Cast sent 🐾')))}
+          onSent={(note, unreached) =>
+            unreached
+              ? flash(
+                  t("@{name} is on Hypersnap and won't see this yet 🐾", { name: unreached.name }),
+                  () => {
+                    pendingHsReply.current = unreached.reply;
+                    setSigningIn('hypersnap', t('Sign in to Hypersnap to send your reply there too.'), 'nudge');
+                  },
+                  { hold: true, label: t('Send it there too') },
+                )
+              : flash(note ?? (composing.parent ? t('Reply sent 🐾') : composing.quote ? t('Quote sent 🐾') : t('Cast sent 🐾')))
+          }
         />
       )}
       {showAbout && <AboutModal state={state} onClose={() => setShowAbout(false)} />}

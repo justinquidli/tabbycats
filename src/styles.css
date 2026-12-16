@@ -1001,10 +1001,14 @@ time {
   bottom: 20px;
   left: 50%;
   transform: translateX(-50%);
+  /* its own width, up to the screen's: centred from the middle it used to shrink to half a phone and run off the edge */
+  width: max-content;
+  max-width: calc(100vw - 32px);
+  box-sizing: border-box;
   background: var(--ink);
   color: #fff;
   padding: 8px 16px;
-  border-radius: 999px;
+  border-radius: 18px; /* a pill on one line, rounded corners when a long message wraps */
   font-weight: 600;
   font-size: 14px;
   z-index: 60;
@@ -5399,6 +5403,8 @@ html.black-cat .move-board .chip.on {
   gap: 12px;
 }
 .toast-undo {
+  flex: none;
+  white-space: nowrap; /* "Send it there too" stays on one line beside a long message */
   border: 0;
   background: transparent;
   color: var(--light-orange);
