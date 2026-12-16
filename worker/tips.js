@@ -143,7 +143,7 @@ export async function tipStatus(request) {
   if (!key) return reply({ error: 'Paste your Connect API key.' }, 400);
   const [me, bal] = await Promise.all([connect('/account/me', key), connect(`/drop/balance?chainId=${BASE}`, key)]);
   if (me.status === 401 || me.status === 403 || me.status === 404)
-    return reply({ error: "That key didn't work. Copy it again from connect.quid.li (API access)." }, 401);
+    return reply({ error: "That key didn't work. Copy it again from connect.quidli.xyz (API access)." }, 401);
   if (!me.ok) return reply({ error: "Couldn't reach Quidli Connect. Try again in a moment." }, 502);
   const { profile, accounts } = await me.json();
   let usdc = null;
@@ -282,9 +282,9 @@ export async function receiveTips(request, env) {
   if (!active) return reply({ error: "Couldn't confirm you own this Hypersnap account. Sign in again with your recovery phrase." }, 400);
   // Their Connect wallet (where Connect would send their tips by default)
   const me = await connect('/account/me', key);
-  if (!me.ok) return reply({ error: "Your Connect key didn't work. Copy it again from connect.quid.li." }, 401);
+  if (!me.ok) return reply({ error: "Your Connect key didn't work. Copy it again from connect.quidli.xyz." }, 401);
   const wallet = (await me.json())?.profile?.defaultEthWalletAddress;
-  if (!EVM_ADDRESS.test(String(wallet ?? ''))) return reply({ error: "Your Connect account has no wallet yet. Open connect.quid.li once, then try again." }, 400);
+  if (!EVM_ADDRESS.test(String(wallet ?? ''))) return reply({ error: "Your Connect account has no wallet yet. Open connect.quidli.xyz once, then try again." }, 400);
   if (!(await spendWrites(request))) return reply({ error: "TabbyCats has hit today's limit for this. Try again tomorrow." }, 429);
   await env.FEEDS.put(`tipto:${fid}`, JSON.stringify({ wallet, at: new Date().toISOString() }));
   return reply({ wallet });
@@ -381,7 +381,7 @@ export async function sendTip(request, env, ctx) {
   if (res.status === 401 || res.status === 403) return reply({ error: 'Your Connect key stopped working. Set up treats again.' }, 401);
   if (/no active delegation/i.test(why)) return reply({ error: `${chain.name} needs an onchain rule before you can send treats there. Add one at connect.quidli.xyz/agents.` }, 400);
   if (/insufficient|balance|funds|gas|rent/i.test(why))
-    return reply({ error: chain.sponsored ? `Not enough in your Connect wallet on ${chain.name}. Top it up at connect.quid.li.` : `Not enough in your Connect wallet on ${chain.name}. Remember you pay network fees there in ${chain.native}.` }, 400);
+    return reply({ error: chain.sponsored ? `Not enough in your Connect wallet on ${chain.name}. Top it up at connect.quidli.xyz.` : `Not enough in your Connect wallet on ${chain.name}. Remember you pay network fees there in ${chain.native}.` }, 400);
   return reply({ error: why || "The treat didn't go through. Try again." }, 502);
 }
 

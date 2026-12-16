@@ -24,9 +24,9 @@ export const ja: Record<string, string> = {
   // Receiving treats
   'Receive treats': 'おやつを受け取る',
   '✓ Treats to you arrive at {wallet}, the wallet Connect uses for your account.': '✓ もらったおやつは {wallet} に届きます。Connect でこのアカウントに使っているウォレットです。',
-  'Change it at connect.quid.li ↗': 'connect.quid.li で変更 ↗',
-  'Treats reach you through Quidli Connect automatically. Sign in at connect.quid.li to see them.':
-    'おやつは Quidli Connect 経由で自動で届きます。connect.quid.li にログインすると見られます。',
+  'Change it at connect.quidli.xyz ↗': 'connect.quidli.xyz で変更 ↗',
+  'Treats reach you through Quidli Connect automatically. Sign in at connect.quidli.xyz to see them.':
+    'おやつは Quidli Connect 経由で自動で届きます。connect.quidli.xyz にログインすると見られます。',
   'Sign in to Hypersnap again, then try this.': 'Hypersnap にもう一度ログインしてから試してください。',
   '✓ Treats to you go to your Connect wallet ({wallet}).': '✓ もらったおやつは Connect ウォレット（{wallet}）に届きます。',
   '✓ Treats to you go to your Connect wallet.': '✓ もらったおやつは Connect ウォレットに届きます。',
@@ -35,8 +35,8 @@ export const ja: Record<string, string> = {
   'Confirming…': '設定中…',
   'Receive treats at my Connect wallet': 'Connect ウォレットでおやつを受け取る',
   "You're all set": '準備できました',
-  'Your account is on both Farcaster and Hypersnap, so treats reach you through Quidli Connect automatically. Sign in at connect.quid.li to see them.':
-    'このアカウントは Farcaster と Hypersnap の両方にあるので、おやつは Quidli Connect 経由で自動で届きます。connect.quid.li にログインすると見られます。',
+  'Your account is on both Farcaster and Hypersnap, so treats reach you through Quidli Connect automatically. Sign in at connect.quidli.xyz to see them.':
+    'このアカウントは Farcaster と Hypersnap の両方にあるので、おやつは Quidli Connect 経由で自動で届きます。connect.quidli.xyz にログインすると見られます。',
   'Sign in to TabbyCats with Hypersnap first, then open this link again.': 'まず Hypersnap で TabbyCats にログインしてから、このリンクをもう一度開いてください。',
   'Sign in with Hypersnap': 'Hypersnap でログイン',
   // Last treat and note
@@ -62,8 +62,8 @@ export const ja: Record<string, string> = {
   '✓ Connected as {name}': '✓ {name} で接続しています',
   '✓ Connected as your Connect account': '✓ Connect アカウントで接続しています',
   'Daily treat limit': '1日に送れるおやつの上限',
-  'Your key stays in this browser and is only passed to Connect when you send a treat. It can spend everything in your Connect wallet, so think of that wallet as a treat jar. Rotate the key at connect.quid.li to cut TabbyCats off anytime, and only ever paste it on tabbycats.party.':
-    'キーはこのブラウザにだけ保存され、おやつを送るときだけ Connect に渡されます。このキーで Connect ウォレットの中身をすべて使えるので、おやつ専用のウォレットとして使ってください。connect.quid.li でキーを再発行すれば、いつでも TabbyCats からの利用を止められます。キーは tabbycats.party 以外には絶対に貼り付けないでください。',
+  'Your key stays in this browser and is only passed to Connect when you send a treat. It can spend everything in your Connect wallet, so think of that wallet as a treat jar. Rotate the key at connect.quidli.xyz to cut TabbyCats off anytime, and only ever paste it on tabbycats.party.':
+    'キーはこのブラウザにだけ保存され、おやつを送るときだけ Connect に渡されます。このキーで Connect ウォレットの中身をすべて使えるので、おやつ専用のウォレットとして使ってください。connect.quidli.xyz でキーを再発行すれば、いつでも TabbyCats からの利用を止められます。キーは tabbycats.party 以外には絶対に貼り付けないでください。',
   'Turn on treats': 'おやつをオンにする',
   // Wallet and deposits
   'In your Connect wallet': 'Connect ウォレットの中身',
@@ -120,7 +120,7 @@ export const ja: Record<string, string> = {
   // Manage
   'Connected as {name}': '{name} で接続しています',
   'Connected as your Connect account': 'Connect アカウントで接続しています',
-  'Choose where treats to you arrive, see your history, or rotate your key at connect.quid.li ↗': 'おやつの届け先、履歴、キーの再発行は connect.quid.li から ↗',
+  'Choose where treats to you arrive, see your history, or rotate your key at connect.quidli.xyz ↗': 'おやつの届け先、履歴、キーの再発行は connect.quidli.xyz から ↗',
   'Turn off treats in this browser?': 'このブラウザでおやつをオフにしますか？',
   // Treat every account that engaged
   'Treat every account that engaged': '反応してくれた全員におやつを送る',
@@ -200,9 +200,9 @@ export const ko: Record<string, string> = {
   // Receiving treats
   'Receive treats': '선물 받기',
   '✓ Treats to you arrive at {wallet}, the wallet Connect uses for your account.': '✓ 받은 선물은 {wallet} 지갑으로 와요. Connect에서 내 계정에 쓰는 지갑이에요.',
-  'Change it at connect.quid.li ↗': 'connect.quid.li에서 바꾸기 ↗',
-  'Treats reach you through Quidli Connect automatically. Sign in at connect.quid.li to see them.':
-    '선물은 Quidli Connect를 통해 자동으로 들어와요. connect.quid.li에 로그인하면 볼 수 있어요.',
+  'Change it at connect.quidli.xyz ↗': 'connect.quidli.xyz에서 바꾸기 ↗',
+  'Treats reach you through Quidli Connect automatically. Sign in at connect.quidli.xyz to see them.':
+    '선물은 Quidli Connect를 통해 자동으로 들어와요. connect.quidli.xyz에 로그인하면 볼 수 있어요.',
   'Sign in to Hypersnap again, then try this.': 'Hypersnap에 다시 로그인하고 다시 시도해 주세요.',
   '✓ Treats to you go to your Connect wallet ({wallet}).': '✓ 받은 선물은 내 Connect 지갑({wallet})으로 와요.',
   '✓ Treats to you go to your Connect wallet.': '✓ 받은 선물은 내 Connect 지갑으로 와요.',
@@ -211,8 +211,8 @@ export const ko: Record<string, string> = {
   'Confirming…': '설정 중…',
   'Receive treats at my Connect wallet': '내 Connect 지갑으로 선물 받기',
   "You're all set": '준비됐어요',
-  'Your account is on both Farcaster and Hypersnap, so treats reach you through Quidli Connect automatically. Sign in at connect.quid.li to see them.':
-    '내 계정은 Farcaster와 Hypersnap 둘 다에 있어서, 선물이 Quidli Connect를 통해 자동으로 들어와요. connect.quid.li에 로그인하면 볼 수 있어요.',
+  'Your account is on both Farcaster and Hypersnap, so treats reach you through Quidli Connect automatically. Sign in at connect.quidli.xyz to see them.':
+    '내 계정은 Farcaster와 Hypersnap 둘 다에 있어서, 선물이 Quidli Connect를 통해 자동으로 들어와요. connect.quidli.xyz에 로그인하면 볼 수 있어요.',
   'Sign in to TabbyCats with Hypersnap first, then open this link again.': '먼저 Hypersnap으로 TabbyCats에 로그인하고, 이 링크를 다시 열어 주세요.',
   'Sign in with Hypersnap': 'Hypersnap으로 로그인',
   // Last treat and note
@@ -238,8 +238,8 @@ export const ko: Record<string, string> = {
   '✓ Connected as {name}': '✓ {name} 계정으로 연결됐어요',
   '✓ Connected as your Connect account': '✓ Connect 계정에 연결됐어요',
   'Daily treat limit': '하루 선물 한도',
-  'Your key stays in this browser and is only passed to Connect when you send a treat. It can spend everything in your Connect wallet, so think of that wallet as a treat jar. Rotate the key at connect.quid.li to cut TabbyCats off anytime, and only ever paste it on tabbycats.party.':
-    '키는 이 브라우저에만 저장되고, 선물할 때만 Connect에 전달돼요. 이 키로 Connect 지갑에 있는 모든 걸 쓸 수 있으니, 그 지갑은 선물용으로만 쓰는 게 좋아요. connect.quid.li에서 키를 새로 발급하면 언제든 TabbyCats의 접근을 끊을 수 있어요. 키는 tabbycats.party 말고 다른 곳에는 절대 붙여넣지 마세요.',
+  'Your key stays in this browser and is only passed to Connect when you send a treat. It can spend everything in your Connect wallet, so think of that wallet as a treat jar. Rotate the key at connect.quidli.xyz to cut TabbyCats off anytime, and only ever paste it on tabbycats.party.':
+    '키는 이 브라우저에만 저장되고, 선물할 때만 Connect에 전달돼요. 이 키로 Connect 지갑에 있는 모든 걸 쓸 수 있으니, 그 지갑은 선물용으로만 쓰는 게 좋아요. connect.quidli.xyz에서 키를 새로 발급하면 언제든 TabbyCats의 접근을 끊을 수 있어요. 키는 tabbycats.party 말고 다른 곳에는 절대 붙여넣지 마세요.',
   'Turn on treats': '선물 켜기',
   // Wallet and deposits
   'In your Connect wallet': '내 Connect 지갑',
@@ -296,7 +296,7 @@ export const ko: Record<string, string> = {
   // Manage
   'Connected as {name}': '{name} 계정으로 연결됐어요',
   'Connected as your Connect account': 'Connect 계정에 연결됐어요',
-  'Choose where treats to you arrive, see your history, or rotate your key at connect.quid.li ↗': '선물 받을 곳 바꾸기, 기록 보기, 키 재발급은 connect.quid.li에서 할 수 있어요 ↗',
+  'Choose where treats to you arrive, see your history, or rotate your key at connect.quidli.xyz ↗': '선물 받을 곳 바꾸기, 기록 보기, 키 재발급은 connect.quidli.xyz에서 할 수 있어요 ↗',
   'Turn off treats in this browser?': '이 브라우저에서 선물하기를 끌까요?',
   // Treat every account that engaged
   'Treat every account that engaged': '반응한 모든 계정에 선물하기',

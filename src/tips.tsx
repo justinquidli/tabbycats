@@ -14,7 +14,7 @@ import { noteAction } from './stripes';
 import { Window } from './Window';
 
 const STORE = 'tabbycats:tips';
-const CONNECT = 'https://connect.quid.li';
+const CONNECT = 'https://connect.quidli.xyz';
 const LIMITS = [1, 5, 10, 25];
 
 interface Saved {
@@ -151,11 +151,11 @@ function ReceiveFound({ saved, fid }: { saved: Saved; fid: number }) {
         <p className="tip-ok">
           {t('✓ Treats to you arrive at {wallet}, the wallet Connect uses for your account.', { wallet: `${wallet.slice(0, 6)}…${wallet.slice(-4)}` })}{' '}
           <a href={CONNECT} target="_blank" rel="noreferrer noopener">
-            {t('Change it at connect.quid.li ↗')}
+            {t('Change it at connect.quidli.xyz ↗')}
           </a>
         </p>
       ) : (
-        <p className="hint">{t('Treats reach you through Quidli Connect automatically. Sign in at connect.quid.li to see them.')}</p>
+        <p className="hint">{t('Treats reach you through Quidli Connect automatically. Sign in at connect.quidli.xyz to see them.')}</p>
       )}
     </div>
   );
@@ -431,7 +431,7 @@ function Setup({ onDone, onCancel }: { onDone: (s: Saved, st: Status) => void; o
       </ol>
       {status && <ReceiveTips saved={{ key: key.trim(), limit, day: today(), spent: 0 }} />}
       <p className="tip-fine">
-        {t('Your key stays in this browser and is only passed to Connect when you send a treat. It can spend everything in your Connect wallet, so think of that wallet as a treat jar. Rotate the key at connect.quid.li to cut TabbyCats off anytime, and only ever paste it on tabbycats.party.')}
+        {t('Your key stays in this browser and is only passed to Connect when you send a treat. It can spend everything in your Connect wallet, so think of that wallet as a treat jar. Rotate the key at connect.quidli.xyz to cut TabbyCats off anytime, and only ever paste it on tabbycats.party.')}
       </p>
       <div className="tip-actions">
         <button className="btn-quiet" onClick={onCancel}>
@@ -830,7 +830,7 @@ function Manage({ saved, status, onLimit, onBack, onDisconnect }: { saved: Saved
       </div>
       <p className="hint">
         <a href={CONNECT} target="_blank" rel="noreferrer noopener">
-          {t('Choose where treats to you arrive, see your history, or rotate your key at connect.quid.li ↗')}
+          {t('Choose where treats to you arrive, see your history, or rotate your key at connect.quidli.xyz ↗')}
         </a>
       </p>
       <div className="tip-actions">
@@ -1193,7 +1193,7 @@ export function ReceiveModal({ onClose }: { onClose: () => void }) {
           <>
             <div className="tip-icon">🐟</div>
             <h2>{t("You're all set")}</h2>
-            <p className="hint">{t('Your account is on both Farcaster and Hypersnap, so treats reach you through Quidli Connect automatically. Sign in at connect.quid.li to see them.')}</p>
+            <p className="hint">{t('Your account is on both Farcaster and Hypersnap, so treats reach you through Quidli Connect automatically. Sign in at connect.quidli.xyz to see them.')}</p>
           </>
         ) : !native ? (
           <>
