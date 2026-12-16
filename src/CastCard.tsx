@@ -562,10 +562,12 @@ const getPreview = (url: string) => {
   if (!p) {
     // TabbyCats' own links change as we change them: always ask fresh (other sites' cards may be reused)
     const own = /^https:\/\/(www\.)?tabbycats?\.party\//i.test(url);
-    p = fetch(`/api/unfurl?v=7&url=${encodeURIComponent(url)}`, own ? { cache: 'no-cache' } : undefined)
+    p = fetch(`/api/unfurl?v=8&url=${encodeURIComponent(url)}`, own ? { cache: 'no-cache' } : undefined)
       .then((r) => (r.ok ? r.json() : {}))
       .catch(() => ({}));
     previews.set(url, p);
+    // The site was busy (the Worker says retry): forget it, so the card asks again in a little while
+    void p.then((d: Preview & { retry?: boolean }) => d.retry && previews.delete(url));
   }
   return p;
 };
@@ -587,7 +589,13 @@ export function LinkCard({ url, host, onPicture }: { url: string; host: string; 
       (entries) => {
         if (!entries.some((e) => e.isIntersecting)) return;
         io.disconnect();
-        getPreview(url).then((p) => alive && setPreview(p));
+        const load = (tries: number) =>
+          getPreview(url).then((p: Preview & { retry?: boolean }) => {
+            if (!alive) return;
+            if (p.retry && tries > 0) setTimeout(() => alive && load(tries - 1), 20000);
+            else setPreview(p);
+          });
+        load(2);
       },
       { rootMargin: '300px' },
     );

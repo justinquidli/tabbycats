@@ -158,14 +158,24 @@ async function readCapped(res) {
   return new TextDecoder().decode(all);
 }
 
+const BUSY = new Set([408, 425, 429, 500, 502, 503, 504]);
+
+// A page that's busy or slow gets one more try a moment later
 async function lookup(start) {
+  const first = await lookupOnce(start).catch(() => ({ busy: true }));
+  if (!first.busy) return first;
+  await new Promise((r) => setTimeout(r, 1200));
+  return lookupOnce(start).catch(() => ({ busy: true }));
+}
+
+async function lookupOnce(start) {
   let url = start;
   for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
     const res = await fetch(url.href, {
       redirect: 'manual',
       headers: { 'user-agent': UA, accept: 'text/html,application/xhtml+xml;q=0.9,*/*;q=0.5' },
       signal: AbortSignal.timeout(5000),
-      cf: { cacheTtl: 3600 },
+      cf: { cacheTtlByStatus: { '200-299': 3600 } }, // only good pages: a refusal must not be kept
     });
     if (res.status >= 300 && res.status < 400) {
       const next = res.headers.get('location');
@@ -174,7 +184,11 @@ async function lookup(start) {
       if (!url) return {};
       continue;
     }
-    if (!res.ok) return {};
+    if (!res.ok) {
+      res.body?.cancel();
+      // Busy or refusing for now (Substack sends 429s to Cloudflare's shared addresses now and then): say so, so it isn't kept
+      return BUSY.has(res.status) ? { busy: true } : {};
+    }
     const type = res.headers.get('content-type') ?? '';
     if (!/text\/html|application\/xhtml/i.test(type)) {
       res.body?.cancel();
@@ -289,7 +303,7 @@ export async function unfurl(request, env, ctx, channel) {
   }
   const target = publicUrl(asked);
   if (!target) return reply({}, 86400);
-  const cacheKey = new Request(`https://tabbycats.party/api/unfurl?v=7&url=${encodeURIComponent(target.href)}`);
+  const cacheKey = new Request(`https://tabbycats.party/api/unfurl?v=8&url=${encodeURIComponent(target.href)}`);
   const cached = await caches.default.match(cacheKey);
   if (cached) return cached;
   let data = {};
@@ -297,8 +311,10 @@ export async function unfurl(request, env, ctx, channel) {
     const h = target.hostname.toLowerCase();
     data = isYouTube(h) ? await youtube(target) : isX(h) ? await xPost(target) : await lookup(target);
   } catch {
-    data = {};
+    data = { busy: true };
   }
+  // The site was busy or slow: an empty answer the page may ask again for soon, and nothing kept
+  if (data.busy) return new Response(JSON.stringify({ retry: true }), { headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
   const res = reply(data, data.title ? 86400 : 600); // retry empty ones sooner
   ctx.waitUntil(caches.default.put(cacheKey, res.clone()));
   return res;
