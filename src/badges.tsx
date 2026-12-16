@@ -1,5 +1,5 @@
 // The TabbyCats badge: a small TabbyCats mark beside the name of every account that has cast from
-// TabbyCats in the last 14 days (worker/badges.js), shown only here. One list for the whole page,
+// TabbyCats in the last 7 days (worker/badges.js), shown only here. One list for the whole page,
 // fetched once and again every 5 minutes while the page is open. An account can hide its own badge in Settings (signed with its posting key).
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { t } from './i18n';
@@ -105,7 +105,7 @@ export function BadgeSetting({ account }: { account: Account }) {
   );
 }
 
-// A cast from TabbyCats keeps the badge going for 14 days: tell the Worker once a day per account (it
+// A cast from TabbyCats keeps the badge going for 7 days: tell the Worker once a day per account (it
 // checks the cast on the network itself). Remembered on this device so it's one request a day, not one per cast.
 const NOTED = 'tabbycats:badge-noted-day';
 export function noteCasted(targets: Target[], sent: Sent) {

@@ -1,9 +1,9 @@
-// The TabbyCats badge: accounts that have cast from TabbyCats in the last 14 days get a small TabbyCats
+// The TabbyCats badge: accounts that have cast from TabbyCats in the last 7 days get a small TabbyCats
 // paw beside their name, shown only in TabbyCats. KV cast:<fid> holds the day of the latest confirmed
 // cast signed with a TabbyCats key (as metadata too, so one list reads every date). Signing in alone
-// doesn't earn it, and it lapses after 14 days without a TabbyCats cast.
-const DAYS = 14;
-const since14 = (at = Date.now()) => new Date(at - DAYS * 86400000).toISOString().slice(0, 10);
+// doesn't earn it, and it lapses after 7 days without a TabbyCats cast.
+const DAYS = 7;
+const sinceWindow = (at = Date.now()) => new Date(at - DAYS * 86400000).toISOString().slice(0, 10);
 // It's public anyway (Farcaster sign-in keys name TabbyCats' app account onchain); an account can hide
 // its own badge (nobadge:<fid>), asked with a message signed by one of its posting keys.
 import { ed25519 } from '@noble/curves/ed25519.js';
@@ -16,7 +16,7 @@ import { nodeFetch } from './nodes.js';
 // that runs the request. So every badge change writes a new stamp (badges:v) and the cached copy is kept
 // under that stamp: every data center sees the change within a minute (KV's own spread), not 2 hours.
 const STAMP = 'badges:v';
-const cacheFor = (v) => new Request(`https://badges.tabbycats.party/v5?v=${encodeURIComponent(v)}`); // v5: stamped
+const cacheFor = (v) => new Request(`https://badges.tabbycats.party/v6?v=${encodeURIComponent(v)}`); // v6: 7-day window
 const changed = (env) => env.FEEDS.put(STAMP, String(Date.now()));
 const reply = (data, status = 200, maxAge = 0) =>
   new Response(JSON.stringify(data), { status, headers: { 'content-type': 'application/json', 'cache-control': maxAge ? `public, max-age=${maxAge}` : 'no-store' } });
@@ -40,7 +40,7 @@ export async function badges(env, ctx) {
   const CACHE = cacheFor((await env.FEEDS.get(STAMP, { cacheTtl: 60 })) ?? '0');
   const hit = await caches.default.match(CACHE);
   if (hit) return fresh(hit);
-  const since = since14();
+  const since = sinceWindow();
   const recent = (k) => typeof k.metadata?.d === 'string' && k.metadata.d >= since;
   const [casters, hidden] = await Promise.all([keys(env, 'cast:', recent), keys(env, 'nobadge:')]);
   const off = new Set(hidden);
@@ -110,7 +110,7 @@ export async function noteCast(request, env) {
   if (!(await spendWrites(request, 2))) return reply({}, 429);
   await env.FEEDS.put(`cast:${fid}`, today, { metadata: { d: today } });
   // Only a new badge changes the list; a badge renewed for another day is already in it
-  if (!had || had < since14()) await changed(env);
+  if (!had || had < sinceWindow()) await changed(env);
   return reply({ ok: true });
 }
 
@@ -118,8 +118,8 @@ export async function noteCast(request, env) {
 // The page's report above gives the badge at once, but a report can be lost (a lagging node, a closed
 // tab). So every signed-in account is also checked against the network on a schedule: one account per
 // cron tick (every 2 minutes), each about every 2 hours. The rule: a cast signed with a TabbyCats key
-// in the last 14 days. Nothing else gives or keeps it; it lapses on its own when the latest such cast
-// is over 14 days old. KV writes only when an account's latest TabbyCats cast day moves forward.
+// in the last 7 days. Nothing else gives or keeps it; it lapses on its own when the latest such cast
+// is over 7 days old. KV writes only when an account's latest TabbyCats cast day moves forward.
 const APP_FID = 3359500n; // TabbyCats' app account on Farcaster (requests its onchain keys)
 const EPOCH = 1609459200; // Farcaster timestamps count seconds from 2021-01-01
 const ACCOUNTS = new Request('https://badges.tabbycats.party/accounts-v1');
@@ -135,7 +135,7 @@ async function signedInFids(env) {
 
 const getJson = (url) => nodeFetch(url, {}, 8000).then((r) => (r.ok ? r.json() : null), () => null);
 
-// Casts from the last 14 days, newest first (a few pages at most)
+// Casts from the last 7 days, newest first (a few pages at most)
 async function recentCasts(base, fid, since) {
   const out = [];
   let token = '';
@@ -194,7 +194,7 @@ export async function sweepBadges(env, at = Date.now()) {
   const day = await latestTabbyCast(fid);
   if (day && (!had || day > had)) {
     await env.FEEDS.put(`cast:${fid}`, day, { metadata: { d: day } });
-    if (!had || had < since14(at)) await changed(env);
+    if (!had || had < sinceWindow(at)) await changed(env);
   }
   return { fid, day, had };
 }

@@ -1,6 +1,6 @@
 # What happens to your stuff
 
-*Last updated 13 December 2026*
+*Last updated 16 December 2026*
 
 TabbyCats is an app for reading and writing on Farcaster and Hypersnap. It doesn't own those networks, and it doesn't host your casts, photos or videos. This page says plainly where everything goes.
 
@@ -49,7 +49,7 @@ TabbyCats runs on Cloudflare. Its server handles these things:
 - **Link previews.** The server reads the page, so that site sees the TabbyCats server and not you. The preview's picture then loads straight from the site, like any picture in a cast.
 - **Translations, when you tap Translate.** The cast's text is sent to Cloudflare's AI service.
 - **Finding cat photos.** Public pictures in casts are checked by an AI model. The latest 300 cat casts are kept as a list for the cat feeds.
-- **The TabbyCats paw.** Accounts that cast from TabbyCats in the last 14 days get a small paw beside their name, shown only in TabbyCats. You can hide yours.
+- **The TabbyCats paw.** Accounts that cast from TabbyCats in the last 7 days get a small paw beside their name, shown only in TabbyCats. You can hide yours.
 - **Weekly rewards.** Every Monday, accounts that used TabbyCats on all 7 days of the past week get a small USDC reward (up to 50 accounts a week, most active first). This is worked out from public network activity, not from tracking you in the app.
 - **GIF search**, as described above.
 - **Treats (tips)**, if you set them up. Treats go through Quidli Connect using your own Connect key, which is passed along with each treat and never stored. Treats are sent from your own Connect wallet. TabbyCats never holds your money.
@@ -89,7 +89,7 @@ Pictures, videos and embeds in casts load straight from wherever they're hosted,
 
 # Terms
 
-*Last updated 13 December 2026. In these terms, "TabbyCats" means both the app and the people who run it.*
+*Last updated 16 December 2026. In these terms, "TabbyCats" means both the app and the people who run it.*
 
 ## The short version
 
