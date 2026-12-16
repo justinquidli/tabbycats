@@ -1,4 +1,4 @@
-// 🐟 Tips with Quidli Connect. You connect your own Connect API key once (Smart Send on), and
+// 🐟 Tips with Quidli Connect. You connect your own Connect API key once (Payments on), and
 // then tipping is one tap from your Connect wallet to theirs, no signing step. USDC on Base by
 // default; any real token on Connect's other chains. The sender's Connect wallet pays the network fee
 // (gas) in the chain's own coin, Base included, so it needs a little of that too.
@@ -56,7 +56,7 @@ const money = (n: number) => (n % 1 ? `$${n.toFixed(2)}` : `$${n}`);
 const rich = (s: string, parts: Record<string, ReactNode>) => s.split(/\{(\w+)\}/).map((p, i) => (i % 2 ? <Fragment key={i}>{parts[p]}</Fragment> : p));
 
 // A send that failed for sure, so retrying is a new payment: the Worker turned it down with a reason
-// (bad amount, not enough funds, Smart Send off...) before Connect accepted anything. Anything else
+// (bad amount, not enough funds, Payments off...) before Connect accepted anything. Anything else
 // (a dropped connection, rate limit, timeout, outage) might have gone through, so keep the same id.
 const definitelyNotSent = (e: unknown, accepted: boolean) => {
   const { status, clear } = e as { status?: number; clear?: boolean };
@@ -387,7 +387,7 @@ function Setup({ onDone, onCancel }: { onDone: (s: Saved, st: Status) => void; o
             {t('Open Quidli Connect ↗')}
           </a>
           <span>
-            {rich(t('{signIn}, turn on {smartSend}, then copy your {apiKey}.'), { signIn, smartSend: <b>Smart Send</b>, apiKey: <b>{t('API key')}</b> })}
+            {rich(t('{signIn}, turn on {payments} on the Agents page, then copy your {apiKey} from the Developers page.'), { signIn, payments: <b>Payments</b>, apiKey: <b>{t('API key')}</b> })}
           </span>
         </li>
         <li>
@@ -445,7 +445,7 @@ function Setup({ onDone, onCancel }: { onDone: (s: Saved, st: Status) => void; o
   );
 }
 
-// Chains you can tip on (Connect's Smart Send chains). The sender pays gas on every chain.
+// Chains you can tip on (Connect's Payments chains). The sender pays gas on every chain.
 const CHAINS: { id: number; name: string }[] = [
   { id: 8453, name: 'Base' },
   { id: 1, name: 'Ethereum' },
@@ -695,7 +695,7 @@ function Tip({ saved, fid, cast, onClose, who, onSpent, onPay, onManage, onRecon
       setState('idle');
       if (definitelyNotSent(e, accepted)) attempt.current = null; // a clear failure: a retry is a new tip
       const m = (e as Error).message;
-      setError(m === 'smart-send-off' ? t('Smart Send is off. Turn it on at connect.quid.li, then try again.') : m);
+      setError(m === 'smart-send-off' ? t('Payments is off. Turn it on at connect.quidli.xyz/agents, then try again.') : m);
     }
   };
 
@@ -1017,7 +1017,7 @@ function Thank({ saved, cast, onClose, onSpent }: { saved: Saved; cast: Cast; on
     } catch (e) {
       setState('idle');
       const m = (e as Error).message;
-      setError(m === 'smart-send-off' ? t('Smart Send is off. Turn it on at connect.quid.li, then try again.') : m);
+      setError(m === 'smart-send-off' ? t('Payments is off. Turn it on at connect.quidli.xyz/agents, then try again.') : m);
     }
   };
 

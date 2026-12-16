@@ -1,4 +1,4 @@
-// Tips with Quidli Connect. Each tipper brings their own Connect API key (with Smart Send on),
+// Tips with Quidli Connect. Each tipper brings their own Connect API key (with Payments on),
 // so tips go from *their* Connect wallet with no signing step. Connect doesn't accept calls
 // from other websites, so the page sends the key here with each request and this forwards it.
 // The key is never stored or logged. Only daily totals are kept, to see whether tipping gets used.
@@ -17,7 +17,7 @@ const MAX_USD = 100;
 // Chains Connect can send on. Gas is covered on Base only; elsewhere the tipper pays fees in the
 // chain's own coin. `dex` is DexScreener's name for the chain (prices, and spotting real tokens).
 const CHAINS = {
-  8453: { name: 'Base', dex: 'base', native: 'ETH' }, // Smart Send pays gas from the sender's own wallet, Base included
+  8453: { name: 'Base', dex: 'base', native: 'ETH' }, // Payments pays gas from the sender's own wallet, Base included
   1: { name: 'Ethereum', dex: 'ethereum', native: 'ETH' },
   10: { name: 'OP Mainnet', dex: 'optimism', native: 'ETH' },
   42161: { name: 'Arbitrum', dex: 'arbitrum', native: 'ETH' },
@@ -379,7 +379,7 @@ export async function sendTip(request, env, ctx) {
   console.log('tip failed', res.status, why); // never the key
   if (/smart send is disabled|payouts are off|payments are off/i.test(why)) return reply({ error: 'smart-send-off' }, 400);
   if (res.status === 401 || res.status === 403) return reply({ error: 'Your Connect key stopped working. Set up treats again.' }, 401);
-  if (/no active delegation/i.test(why)) return reply({ error: `Smart Send isn't set up for ${chain.name} yet. Turn it on for ${chain.name} at connect.quid.li.` }, 400);
+  if (/no active delegation/i.test(why)) return reply({ error: `${chain.name} needs an onchain rule before you can send treats there. Add one at connect.quidli.xyz/agents.` }, 400);
   if (/insufficient|balance|funds|gas|rent/i.test(why))
     return reply({ error: chain.sponsored ? `Not enough in your Connect wallet on ${chain.name}. Top it up at connect.quid.li.` : `Not enough in your Connect wallet on ${chain.name}. Remember you pay network fees there in ${chain.native}.` }, 400);
   return reply({ error: why || "The treat didn't go through. Try again." }, 502);

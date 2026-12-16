@@ -56,7 +56,7 @@ export const ja: Record<string, string> = {
   "Treats come from your Quidli Connect wallet: USDC on Base by default, or any token on Connect's other chains. Keep a little of the chain's own coin there too (a few cents of ETH on Base) for network fees. Set it up once, then every treat is one tap.":
     'おやつは Quidli Connect ウォレットから送ります。ふだんは Base の USDC ですが、Connect が対応するほかのネットワークのトークンも使えます。手数料（ガス代）用に、そのネットワークのコインも少し入れておいてください（Base なら数セント分の ETH）。最初に一度設定すれば、あとはワンタップで送れます。',
   'Open Quidli Connect ↗': 'Quidli Connect を開く ↗',
-  '{signIn}, turn on {smartSend}, then copy your {apiKey}.': '{signIn}して、{smartSend} をオンにしたら、{apiKey}をコピーしてください。',
+  '{signIn}, turn on {payments} on the Agents page, then copy your {apiKey} from the Developers page.': '{signIn}して、Agents ページで {payments} をオンにしたら、Developers ページで{apiKey}をコピーしてください。',
   'Paste your API key': 'API キーを貼り付け',
   'Your Connect API key': 'Connect の API キー',
   '✓ Connected as {name}': '✓ {name} で接続しています',
@@ -94,7 +94,7 @@ export const ja: Record<string, string> = {
   'Leave a little {native} for the network fee.': 'ネットワーク手数料用に {native} を少し残してください。',
   'Still working on it. Check your Connect history in a minute; trying again sends the same treat, not a second one.':
     'まだ処理中です。少ししたら Connect の履歴を見てください。もう一度試しても同じおやつとして扱われるので、二重には送られません。',
-  'Smart Send is off. Turn it on at connect.quid.li, then try again.': 'Smart Send がオフです。connect.quid.li でオンにしてから、もう一度お試しください。',
+  'Payments is off. Turn it on at connect.quidli.xyz/agents, then try again.': 'Payments がオフです。connect.quidli.xyz/agents でオンにしてから、もう一度お試しください。',
   'Sent {amount} {symbol}': '{amount} {symbol} を送りました',
   'Sent {amount} {symbol} to {who}': '{who} に {amount} {symbol} を送りました',
   'On {chain} (≈ {usd}), from your Connect wallet.': 'Connect ウォレットから {chain} で送りました（≈ {usd}）。',
@@ -232,7 +232,7 @@ export const ko: Record<string, string> = {
   "Treats come from your Quidli Connect wallet: USDC on Base by default, or any token on Connect's other chains. Keep a little of the chain's own coin there too (a few cents of ETH on Base) for network fees. Set it up once, then every treat is one tap.":
     '선물은 내 Quidli Connect 지갑에서 나가요. 기본은 Base의 USDC이고, Connect가 지원하는 다른 네트워크의 토큰도 쓸 수 있어요. 수수료(가스비)로 쓸 그 네트워크의 코인도 조금 넣어 두세요(Base라면 ETH 몇 센트어치). 한 번만 설정하면 그다음부터는 탭 한 번으로 보낼 수 있어요.',
   'Open Quidli Connect ↗': 'Quidli Connect 열기 ↗',
-  '{signIn}, turn on {smartSend}, then copy your {apiKey}.': '{signIn}하고 {smartSend}를 켠 다음 {apiKey}를 복사해 주세요.',
+  '{signIn}, turn on {payments} on the Agents page, then copy your {apiKey} from the Developers page.': '{signIn}하고 Agents 페이지에서 {payments}를 켠 다음, Developers 페이지에서 {apiKey}를 복사해 주세요.',
   'Paste your API key': 'API 키 붙여넣기',
   'Your Connect API key': 'Connect API 키',
   '✓ Connected as {name}': '✓ {name} 계정으로 연결됐어요',
@@ -270,7 +270,7 @@ export const ko: Record<string, string> = {
   'Leave a little {native} for the network fee.': '네트워크 수수료로 쓸 {native} 조금은 남겨 두세요.',
   'Still working on it. Check your Connect history in a minute; trying again sends the same treat, not a second one.':
     '아직 처리 중이에요. 잠시 후 Connect 기록을 확인해 주세요. 다시 시도해도 같은 선물로 처리돼서 두 번 보내지지 않아요.',
-  'Smart Send is off. Turn it on at connect.quid.li, then try again.': 'Smart Send가 꺼져 있어요. connect.quid.li에서 켜고 다시 시도해 주세요.',
+  'Payments is off. Turn it on at connect.quidli.xyz/agents, then try again.': 'Payments가 꺼져 있어요. connect.quidli.xyz/agents에서 켜고 다시 시도해 주세요.',
   'Sent {amount} {symbol}': '{amount} {symbol} 선물했어요',
   'Sent {amount} {symbol} to {who}': '{who}님에게 {amount} {symbol} 선물했어요',
   'On {chain} (≈ {usd}), from your Connect wallet.': 'Connect 지갑에서 {chain} 네트워크로 보냈어요 (≈ {usd}).',
