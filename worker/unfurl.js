@@ -271,9 +271,10 @@ async function ownLink(url, env, channel) {
   // The app icon, small beside the text (the big banner says nothing about the link itself)
   const base = { site: 'TabbyCats', image: 'https://tabbycats.party/icon-512.png', small: true };
   // A cast link: show the cast
-  const cast = url.pathname.match(/^\/c\/(?:0x)?([0-9a-fA-F]{40})$/)?.[1];
+  const [, castFid, cast] = url.pathname.match(/^\/c\/(?:(\d{1,20})\/)?(?:0x)?([0-9a-fA-F]{40})$/) ?? [];
   if (cast) {
-    const c = await castPreview(cast.toLowerCase());
+    const fid = Number(castFid);
+    const c = await castPreview(cast.toLowerCase(), Number.isSafeInteger(fid) && fid > 0 ? fid : undefined);
     if (c) return { ...base, title: `${c.name}${c.username ? ` (@${c.username})` : ''}`, description: c.text || 'A cast on TabbyCats', ...(c.image ? { image: c.image, small: undefined } : c.pfp ? { image: c.pfp } : {}) };
   }
   // A channel link: the channel's name and picture

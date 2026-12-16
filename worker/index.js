@@ -315,13 +315,17 @@ async function feedPage(request, env, id) {
   return withSecurityHeaders(rewritten);
 }
 
-// ---- Cast links: tabbycats.party/c/<hash> opens the cast's thread in TabbyCats ----
-// The page is the app; the link preview shows who cast it and what they said. Looked up by hash on
-// the Hypersnap node (casts from both networks are there), cached an hour.
-const CAST_HASH = /^(?:0x)?([0-9a-f]{40})$/i;
-async function castPage(request, env, hash) {
+// ---- Cast links: tabbycats.party/c/<fid>/<hash> (or the older /c/<hash>) opens the cast's thread ----
+// The page is the app; the link preview shows who cast it and what they said (worker/casts.js: Hypersnap
+// first, then Farcaster when the link names the author), cached an hour.
+// The preview card's id: "<fid>-<hash>" or just "<hash>"
+const CAST_CARD = /^(?:(\d{1,20})-)?([0-9a-f]{40})$/;
+const fidOf = (s) => (s && Number.isSafeInteger(Number(s)) && Number(s) > 0 ? Number(s) : undefined);
+async function castPage(request, env, hash, fid) {
   const page = await env.ASSETS.fetch(new Request(new URL('/', request.url)));
-  const c = await castPreview(hash);
+  const c = await castPreview(hash, fid);
+  const path = fid ? `${fid}/${hash}` : hash;
+  const card = `https://${CANONICAL}/og/c/${fid ? `${fid}-` : ''}${hash}.png`;
   if (!c) return withSecurityHeaders(page);
   const title = `${c.name}${c.username ? ` (@${c.username})` : ''} on TabbyCats`;
   const desc = c.text || 'A cast on TabbyCats';
@@ -333,10 +337,10 @@ async function castPage(request, env, hash) {
     .on('meta[property="og:description"]', set(desc))
     .on('meta[name="twitter:description"]', set(desc))
     .on('meta[name="description"]', set(desc))
-    .on('meta[property="og:url"]', set(`https://${CANONICAL}/c/${hash}`));
+    .on('meta[property="og:url"]', set(`https://${CANONICAL}/c/${path}`));
   // The cast's picture, big; with none, the author's avatar on a full-size card (worker/og.js)
   if (c.image) rewriter = rewriter.on('meta[property="og:image"]', set(c.image)).on('meta[name="twitter:image"]', set(c.image)).on('meta[property="og:image:width"]', { element: (el) => el.remove() }).on('meta[property="og:image:height"]', { element: (el) => el.remove() }).on('meta[property="og:image:alt"]', set('A picture from the cast'));
-  else if (c.pfp) rewriter = rewriter.on('meta[property="og:image"]', set(`https://${CANONICAL}/og/c/${hash}.png`)).on('meta[name="twitter:image"]', set(`https://${CANONICAL}/og/c/${hash}.png`)).on('meta[property="og:image:width"]', set('800')).on('meta[property="og:image:height"]', set('419')).on('meta[property="og:image:alt"]', set(`${c.name}'s profile picture`));
+  else if (c.pfp) rewriter = rewriter.on('meta[property="og:image"]', set(card)).on('meta[name="twitter:image"]', set(card)).on('meta[property="og:image:width"]', set('800')).on('meta[property="og:image:height"]', set('419')).on('meta[property="og:image:alt"]', set(`${c.name}'s profile picture`));
   return withSecurityHeaders(rewriter.transform(page));
 }
 
@@ -720,12 +724,13 @@ export default {
     if (og) {
       const [, kind, id] = og;
       if (kind === 'e') return ogPng(request, ctx, 'emoji', id);
-      if (kind === 'c' && CAST_HASH.test(id)) return ogPng(request, ctx, 'picture', (await castPreview(id))?.pfp ?? '');
+      const cc = kind === 'c' && id.match(CAST_CARD);
+      if (cc) return ogPng(request, ctx, 'picture', (await castPreview(cc[2], fidOf(cc[1])))?.pfp ?? '');
       if (kind === 'ch') return ogPng(request, ctx, 'picture', (await channelById(env, ctx)).get(id)?.i ?? '');
       return new Response('Not found', { status: 404 });
     }
-    const castLink = url.pathname.match(/^\/c\/((?:0x)?[0-9a-fA-F]{40})$/);
-    if (request.method === 'GET' && castLink) return castPage(request, env, castLink[1].replace(/^0x/i, '').toLowerCase());
+    const castLink = url.pathname.match(/^\/c\/(?:(\d{1,20})\/)?(?:0x)?([0-9a-fA-F]{40})$/);
+    if (request.method === 'GET' && castLink) return castPage(request, env, castLink[2].toLowerCase(), fidOf(castLink[1]));
     const channelLink = url.pathname.match(/^\/ch\/([a-z0-9][a-z0-9-]{0,31})$/i);
     if (request.method === 'GET' && channelLink) return channelPage(request, env, ctx, channelLink[1].toLowerCase());
     // Portable lists: any shared list as JSON, open to every app (see worker/lists.js)

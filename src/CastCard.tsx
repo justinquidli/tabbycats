@@ -1039,8 +1039,8 @@ function Embeds({ cast, depth = 0 }: { cast: Cast; depth?: number }) {
         // Embeds are written by whoever posted the cast: only ever link to web pages,
         // never javascript: or other schemes that could run code on this page.
         if (!e.url || !/^https?:\/\//i.test(e.url)) return null;
-        const own = depth < 1 && e.url.match(/^https:\/\/(?:www\.)?tabbycats?\.party\/c\/(?:0x)?([0-9a-f]{40})\/?$/i);
-        if (own) return <QuotedCast key={i} network={cast.network} id={{ hash: `0x${own[1].toLowerCase()}` }} fallback={<LinkCard url={e.url} host="tabbycats.party" />} />;
+        const own = depth < 1 && e.url.match(CAST_LINK);
+        if (own) return <QuotedCast key={i} network={cast.network} id={{ fid: linkFid(own[1]), hash: `0x${own[2].toLowerCase()}` }} fallback={<LinkCard url={e.url} host="tabbycats.party" />} />;
         if (VIDEO_RE.test(e.url)) return <Video key={i} url={e.url} />;
         const knownPack = known?.images[e.url.split('#')[0]];
         if ((isStickerUrl(e.url) || knownPack) && IMG_RE.test(e.url)) {
@@ -1215,7 +1215,12 @@ function Article({ cast, startOpen }: { cast: Cast; startOpen: boolean }) {
 }
 
 const MAX_THREAD = 12;
-export const castLink = (hash: string) => `https://tabbycats.party/c/${hash.replace(/^0x/, '')}`;
+// tabbycats.party/c/<fid>/<hash>: with the author's fid the cast can be read from either network (Farcaster's
+// nodes can't find a cast by hash alone, and Hypersnap lacks casts signed with post-split Farcaster keys).
+// Older links are /c/<hash> and still open.
+export const castLink = (hash: string, fid?: number) => `https://tabbycats.party/c/${fid ? `${fid}/` : ''}${hash.replace(/^0x/, '')}`;
+export const CAST_LINK = /^https:\/\/(?:www\.)?tabbycats?\.party\/c\/(?:(\d{1,20})\/)?(?:0x)?([0-9a-f]{40})\/?$/i;
+export const linkFid = (s?: string) => (s && Number.isSafeInteger(Number(s)) && Number(s) > 0 ? Number(s) : undefined);
 
 export async function findCast(id: { fid: number; hash: string }, prefer: Network): Promise<Cast | null> {
   for (const n of [prefer, prefer === 'farcaster' ? 'hypersnap' : 'farcaster'] as Network[]) {
@@ -1457,7 +1462,7 @@ function CastCardBody({ cast, onMute, linkcast, inThread, branch, under, shownBe
   const copy = async () => {
     try {
       // TabbyCats' own link (opens the cast's thread here); in the Linkcast tab, Linkcast's
-      await navigator.clipboard.writeText(linkcastUrl ?? castLink(cast.hash));
+      await navigator.clipboard.writeText(linkcastUrl ?? castLink(cast.hash, cast.fid));
       setCopied(true);
       setTimeout(() => setCopied(false), 1200);
     } catch {

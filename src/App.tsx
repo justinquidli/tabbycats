@@ -1,7 +1,7 @@
 import { ProfileView } from './ProfileView';
 import { chosenLocale, setLocale, t } from './i18n';
 import { ThreadView, openThread } from './ThreadView';
-import { findCast } from './CastCard';
+import { findCast, linkFid } from './CastCard';
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ReceiveModal, TipHost } from './treat';
 import { LINKCAST_ICON } from './store';
@@ -481,13 +481,14 @@ export default function App() {
   const [composing, setComposing] = useState<{ parent?: Cast; network?: Network; text?: string; quote?: Cast } | null>(null);
   const hasAccount = Object.keys(accounts).length > 0;
   const myFids = useMemo(() => [...new Set((['farcaster', 'hypersnap'] as Network[]).map((n) => accounts[n]?.fid).filter((f): f is number => !!f))], [accounts]);
-  // A cast link (tabbycats.party/c/<hash>): open that cast's thread
+  // A cast link (tabbycats.party/c/<fid>/<hash>, or the older /c/<hash>): open that cast's thread
   useEffect(() => {
-    const m = location.pathname.match(/^\/c\/(?:0x)?([0-9a-fA-F]{40})$/);
+    const m = location.pathname.match(/^\/c\/(?:(\d{1,20})\/)?(?:0x)?([0-9a-fA-F]{40})$/);
     if (!m) return;
-    const hash = `0x${m[1].toLowerCase()}`;
+    const hash = `0x${m[2].toLowerCase()}`;
+    const fid = linkFid(m[1]);
     history.replaceState(null, '', '/');
-    castAuthor(hash)
+    (fid ? Promise.resolve(fid) : castAuthor(hash))
       .then((fid) => (fid ? findCast({ fid, hash }, fid >= 2 ** 32 ? 'hypersnap' : 'farcaster') : null))
       .then((c) => (c ? openThread(c) : flash(t("That cast can't be found. It may have been deleted."))));
     // eslint-disable-next-line react-hooks/exhaustive-deps
