@@ -377,7 +377,7 @@ export async function sendTip(request, env, ctx) {
   }
   const why = await errorText(res);
   console.log('tip failed', res.status, why); // never the key
-  if (/smart send is disabled/i.test(why)) return reply({ error: 'smart-send-off' }, 400);
+  if (/smart send is disabled|payouts are off|payments are off/i.test(why)) return reply({ error: 'smart-send-off' }, 400);
   if (res.status === 401 || res.status === 403) return reply({ error: 'Your Connect key stopped working. Set up treats again.' }, 401);
   if (/no active delegation/i.test(why)) return reply({ error: `Smart Send isn't set up for ${chain.name} yet. Turn it on for ${chain.name} at connect.quid.li.` }, 400);
   if (/insufficient|balance|funds|gas|rent/i.test(why))
