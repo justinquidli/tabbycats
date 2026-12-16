@@ -50,17 +50,17 @@ The app's own accounts are [@tabbycats](https://farcaster.xyz/tabbycats) on Farc
 Treat anyone on your feed with tokens, whether they're on Farcaster or Hypersnap, right from the cast, without leaving TabbyCats or switching wallets.
 
 - **One button.** 🐟 Treat on a cast (or a profile card, or a shared feed's "Paw-picked by" credit) sends that account a treat. On your own casts, the same button treats everyone who engaged in one go: replied and quoted start ticked, recast and liked start unticked, and you set one amount per person.
-- **Your spending wallet, not your account's.** Treats come from your [Quidli Connect](https://connect.quid.li) wallet, never the wallet that owns your Farcaster or Hypersnap account. Keep in it only what you want to spend.
+- **Your spending wallet, not your account's.** Treats come from your [Quidli Connect](https://connect.quidli.xyz) Agent wallet, never the wallet that owns your Farcaster or Hypersnap account. Keep in it only what you want to spend.
 - **Amounts in the token.** You type how much of the token to send ("0.5 USDC", "250 DEGEN"), with a dollar estimate underneath where there's a price.
 - **A daily limit you set.** TabbyCats won't send more than your limit (in dollars, by that estimate) in a day.
-- **Any token, any Connect chain.** USDC on Base by default, or any token you hold on Connect's other chains. Your Connect wallet also needs a little of the chain's own coin for network fees (a few cents of ETH on Base).
+- **Any token, any Connect chain.** USDC on Base by default, or any token you hold on Connect's other chains. Your Agent wallet also needs a little of the chain's own coin for network fees (a few cents of ETH on Base).
 - **Receiving.** Accounts that exist on both networks (everyone from before the Nov 12, 2026 split) receive automatically, wherever they've chosen in Connect. Accounts made on Hypersnap set up receiving once at `tabbycats.party/?treats=receive`. Until they do, senders get a "Let them know" link instead of paying.
 - **Treats you get, in Notifications.** "🐟 @x sent you 1 USDC (on Base) via Quidli Connect", with the sender's note if they added one (up to 140 characters), the transaction and the cast it was for. Only treats sent through TabbyCats show; only you can see yours.
 
-**Setting it up:** sign in at [connect.quid.li](https://connect.quid.li), turn on Smart Send, copy your API key, and paste it into TabbyCats the first time you press 🐟 Treat. After that, each treat is one tap, with no signing step.
+**Setting it up:** sign in at [connect.quidli.xyz/agents](https://connect.quidli.xyz/agents), tap Enable API access, turn on Payments, copy your API key, and paste it into TabbyCats the first time you press 🐟 Treat. After that, each treat is one tap, with no signing step.
 
 **Details for developers:**
-- **Payments.** Payments use Connect's Smart Send (`/drop`). Amounts are typed in the token and sent exactly as typed; DexScreener prices them for the daily limit and hides airdropped spam tokens (dollar stablecoins count as exactly $1).
+- **Payments.** Payments use Connect's `/drop` endpoint, sent from your Agent wallet. Amounts are typed in the token and sent exactly as typed; DexScreener prices them for the daily limit and hides airdropped spam tokens (dollar stablecoins count as exactly $1).
 - **Paying several accounts.** Treating every account that engaged pays up to 10 accounts per payment.
 - **No double payments.** Every payment has an idempotency key, so a retry after an unclear outcome never pays twice.
 - **The key.** Your Connect API key stays in your browser. The Worker only forwards it to Connect, which doesn't accept calls from other sites, and never stores or logs it (see `worker/tips.js`). Connect keys have no spending limits of their own, which is why TabbyCats enforces the daily limit.
