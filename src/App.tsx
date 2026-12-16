@@ -490,7 +490,7 @@ export default function App() {
     history.replaceState(null, '', '/');
     (fid ? Promise.resolve(fid) : castAuthor(hash))
       .then((fid) => (fid ? findCast({ fid, hash }, fid >= 2 ** 32 ? 'hypersnap' : 'farcaster') : null))
-      .then((c) => (c ? openThread(c) : flash(t("That cast can't be found. It may have been deleted."))));
+      .then((c) => (c ? openThread(c) : flash(t("That cast can't be found. It may have been deleted."), undefined, true)));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   useEffect(() => {
@@ -567,7 +567,7 @@ export default function App() {
       const id = a && sharedFeedId(a.href);
       if (!id) return;
       e.preventDefault();
-      fetchSharedFeedById(id).then((f) => (f ? setIncoming(f) : flash(t("That shared feed isn't available anymore"))));
+      fetchSharedFeedById(id).then((f) => (f ? setIncoming(f) : flash(t("That shared feed isn't available anymore"), undefined, true)));
     };
     document.addEventListener('click', onClick, true);
     return () => document.removeEventListener('click', onClick, true);
@@ -586,15 +586,27 @@ export default function App() {
     flash(t('Already on your board: {name}', { name: have.name }));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [incoming]);
-  const flash = (msg: string, undo?: () => void) => {
+  // hold: a link that couldn't open says so for 8 seconds, and messages that come up meanwhile (the board
+  // loading) wait their turn instead of replacing it; otherwise a dead link just looked like the board
+  const held = useRef<{ until: number; next?: [string, (() => void) | undefined] }>({ until: 0 });
+  const flash = (msg: string, undo?: () => void, hold?: boolean) => {
+    if (!hold && Date.now() < held.current.until) {
+      held.current.next = [msg, undo];
+      return;
+    }
     setToast(msg);
     setToastUndo(() => undo ?? null);
     clearTimeout(toastTimer.current);
     // long ones (a reason after a miss) stay long enough to read; one with Undo stays long enough to use it
+    const ms = hold ? 8000 : undo ? 6000 : msg.length > 60 ? 8000 : 2500;
+    if (hold) held.current.until = Date.now() + ms;
     toastTimer.current = setTimeout(() => {
       setToast('');
       setToastUndo(null);
-    }, undo ? 6000 : msg.length > 60 ? 8000 : 2500);
+      const next = held.current.next;
+      held.current.next = undefined;
+      if (hold && next) flash(...next);
+    }, ms);
   };
   const toastView = toast && (
     <div className="toast">
