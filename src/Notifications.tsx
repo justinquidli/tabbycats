@@ -34,7 +34,21 @@ const PAGE = 40;
 // on Farcaster the replies under your casts from the last two weeks (up to 100) are looked up directly.
 const OLDER_CASTS = 100;
 const OLDER_DAYS = 14;
-const FOLLOWUP_CHECKS = 40; // direct replies to look under for the replier's own follow-ups
+const FOLLOWUP_CHECKS = 40;
+// Replies, mentions and quotes that arrived live are kept on this device for two weeks: some can't be found
+// again later (a Farcaster-only quote is on no list Farcaster or Hypersnap offers), so a reload lost them
+const KEPT_DAYS = 14;
+const KEPT_MAX = 200;
+const keptKey = (fid: number) => `tabbycats:notifs-kept:${fid}`;
+function loadKept(fid: number): { cast: Cast; why: Why }[] {
+  try {
+    const since = Date.now() - KEPT_DAYS * 86400000;
+    const all = JSON.parse(localStorage.getItem(keptKey(fid)) ?? '[]');
+    return Array.isArray(all) ? all.filter((x) => typeof x?.cast?.hash === 'string' && x.cast.ts >= since && x.why) : [];
+  } catch {
+    return []; // storage unavailable: this visit only
+  }
+} // direct replies to look under for the replier's own follow-ups
 
 interface Actor {
   fid: number;
@@ -442,6 +456,25 @@ export function Notifications({
   const [done, setDone] = useState(false); // the backlog is all in (until then it fills in as it arrives)
   const [error, setError] = useState('');
   const [extra, setExtra] = useState<Map<string, Cast>>(new Map()); // your older casts that got a live like
+  const [kept, setKept] = useState<{ fid?: number; items: { cast: Cast; why: Why }[] }>({ items: [] });
+  if (fid && kept.fid !== fid) setKept({ fid, items: loadKept(fid) });
+  // Keep what arrives live (see KEPT_DAYS)
+  useEffect(() => {
+    if (!fid || kept.fid !== fid) return;
+    const have = new Set(kept.items.map((x) => x.cast.hash));
+    const fresh = fh.casts.flatMap((c) => {
+      const why = !have.has(c.hash) && c.fid !== fid ? whyFor(c, fid) : null;
+      return why ? [{ cast: c, why }] : [];
+    });
+    if (!fresh.length) return;
+    const items = [...fresh, ...kept.items].sort((a, b) => b.cast.ts - a.cast.ts).slice(0, KEPT_MAX);
+    setKept({ fid, items });
+    try {
+      localStorage.setItem(keptKey(fid), JSON.stringify(items));
+    } catch {
+      /* full or unavailable: this visit only */
+    }
+  }, [fh.casts, fid, kept]);
   const [limit, setLimit] = useState(PAGE);
   const uses = useMyStickerUses(fid);
   const [justOff, setJustOff] = useState(false);
@@ -571,7 +604,7 @@ export function Notifications({
     // The same cast often arrives from both networks: keep one, but remember every network it's
     // on, so replying to it reaches the same networks (a Hypersnap-only reply wouldn't show on Farcaster)
     const merged = new Map<string, { cast: Cast; why: Why }>();
-    for (const { cast, why } of [...liveCasts, ...backlog.casts]) {
+    for (const { cast, why } of [...liveCasts, ...(kept.fid === fid ? kept.items : []), ...backlog.casts]) {
       const prev = merged.get(cast.hash);
       const on = [...new Set([...(prev ? prev.cast.on ?? [prev.cast.network] : []), ...(cast.on ?? [cast.network])])];
       merged.set(cast.hash, { cast: { ...(prev?.cast ?? cast), on }, why: prev?.why ?? why });
@@ -603,7 +636,7 @@ export function Notifications({
     const rest = [...groups.values(), ...castItems.values(), ...days.values(), ...oldTreats];
     // Today's sticker card sits by its latest use, or on top if the tab is set to keep it there
     return [...newTreats, ...(pinStickers ? [...stickerItems, ...rest.sort((a, b) => b.ts - a.ts)] : [...rest, ...stickerItems].sort((a, b) => b.ts - a.ts))];
-  }, [pinStickers, fid, backlog, liveActions, fh.casts, fh.removed, muted, source, ownByHash, extra, treats, unpinned, threads, stickers, justOff, uses.packs]);
+  }, [pinStickers, fid, backlog, liveActions, fh.casts, fh.removed, muted, source, ownByHash, extra, treats, unpinned, threads, stickers, justOff, uses.packs, kept]);
 
   const latestCast = items.reduce((m, it) => (it.type === 'cast' && it.ts > m ? it.ts : m), 0);
   useEffect(() => {
