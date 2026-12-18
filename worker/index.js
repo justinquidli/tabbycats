@@ -491,6 +491,29 @@ async function channelPage(request, env, ctx, id) {
   return withSecurityHeaders(rewriter.transform(page));
 }
 
+// Other apps reading TabbyCats' shared lists (Quilcast, Vibeshift, Terminus…): which app read which list,
+// counted once per app, list and day (a day's repeat syncs aren't counted again). The app is the site a
+// browser app runs on (its Origin) or a server's own name (the first word of its User-Agent). TabbyCats'
+// own reads (same-origin) aren't counted. Nothing about the reader is kept.
+async function noteListRead(request, env, list) {
+  try {
+    if (request.headers.get('sec-fetch-site') === 'same-origin') return;
+    const origin = request.headers.get('origin');
+    const ua = request.headers.get('user-agent') ?? '';
+    let app = '';
+    if (origin) app = new URL(origin).hostname;
+    else if (!/^Mozilla\//.test(ua)) app = (ua.match(/^[^/\s(]+(?:\s[a-z]+)?/i)?.[0] ?? 'unknown').slice(0, 40);
+    else return; // a person opening the .json link in a browser tab, not an app
+    if (app === CANONICAL || app.endsWith('.tabbycats.party')) return;
+    const seen = new Request(`https://tabbycats.party/__listreads/${new Date().toISOString().slice(0, 10)}/${encodeURIComponent(app)}/${list}`);
+    if (await caches.default.match(seen)) return;
+    await caches.default.put(seen, new Response('1', { headers: { 'cache-control': 'max-age=90000' } }));
+    env.FUNNEL?.writeDataPoint({ blobs: ['list_read', app, list], indexes: ['list_read'] });
+  } catch {
+    /* counting never gets in the way */
+  }
+}
+
 export default {
   // Every 2 minutes: new photos for cats (cats.js), and sticker counts (stickeruse.js)
   async scheduled(event, env, ctx) {
@@ -739,8 +762,14 @@ export default {
     if (request.method === 'GET' && channelLink) return channelPage(request, env, ctx, channelLink[1].toLowerCase());
     // Portable lists: any shared list as JSON, open to every app (see worker/lists.js)
     const listLink = url.pathname.match(/^\/f\/([A-Za-z0-9]{8})\.json$/);
-    if (request.method === 'GET' && listLink && FEED_ID.test(listLink[1])) return listJson(env, listLink[1]);
-    if (request.method === 'GET' && (url.pathname === '/api/lists' || url.pathname === '/.well-known/caster-lists')) return listsBy(env, Number(url.searchParams.get('curator')));
+    if (request.method === 'GET' && listLink && FEED_ID.test(listLink[1])) {
+      ctx.waitUntil(noteListRead(request, env, listLink[1]));
+      return listJson(env, listLink[1]);
+    }
+    if (request.method === 'GET' && (url.pathname === '/api/lists' || url.pathname === '/.well-known/caster-lists')) {
+      if (url.pathname === '/.well-known/caster-lists') ctx.waitUntil(noteListRead(request, env, `curator:${Number(url.searchParams.get('curator')) || 0}`));
+      return listsBy(env, Number(url.searchParams.get('curator')));
+    }
     if (request.method === 'GET' && url.pathname === '/api/lists/mine') {
       if (request.headers.get('sec-fetch-site') !== 'same-origin') return json({ error: 'Forbidden' }, 403);
       const ip = request.headers.get('cf-connecting-ip') ?? 'unknown';
