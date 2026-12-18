@@ -309,6 +309,19 @@ export function HypersnapSignIn({ note, onClose, onDone }: { note?: string; onCl
   const words = phrase.toLowerCase().replace(/[^a-z]+/g, ' ').trim().split(' ').filter(Boolean).length;
   const rightLength = [12, 15, 18, 21, 24].includes(words);
 
+  // Where the Hypersnap step stalls (anonymous counters, see funnel.ts): the wallet connected, or how it failed
+  const stepper = (via: 'wallet' | 'wc' | 'phrase') => {
+    let counted = false;
+    return (m: string) => {
+      if (m === 'Finding your account…' && !counted) (counted = true), track('hs_connected', via);
+      setBusy(m);
+    };
+  };
+  const failed = (via: 'wallet' | 'wc' | 'phrase', e: unknown) => {
+    const m = (e as Error)?.message ?? '';
+    track(/^No Hypersnap account/.test(m) ? 'hs_no_account' : /declined|rejected the request|user rejected/i.test(m) ? 'hs_declined' : 'hs_failed', via);
+  };
+
   const finish = async (key: { fid: number; signer: string; expiresAt: number; follow?: true }) => {
     // The key is live now; a slow profile lookup shouldn't undo the sign-in
     const p = await getProfile('hypersnap', key.fid).catch(() => null);
@@ -325,15 +338,17 @@ export function HypersnapSignIn({ note, onClose, onDone }: { note?: string; onCl
     setBusy(t('Connecting…'));
     try {
       const m = await import('./hypersnap');
-      if (wallet) await finish(await m.connectWalletHypersnap(setBusy));
+      if (wallet) await finish(await m.connectWalletHypersnap(stepper('wallet')));
       else
         await finish(
-          await m.connectWalletConnectHypersnap(setBusy, async (uri) => {
+          await m.connectWalletConnectHypersnap(stepper('wc'), async (uri) => {
+            track('hs_wc_shown', 'wc');
             setWcUri(uri);
             if (!phone) setWcQr(await (await import('qrcode')).default.toDataURL(uri, { margin: 1, width: 220, color: { dark: '#2b1700', light: '#fff8ea' } }));
           }),
         );
     } catch (e) {
+      failed(wallet ? 'wallet' : 'wc', e);
       setError((e as Error).message);
       setBusy('');
     } finally {
@@ -352,8 +367,9 @@ export function HypersnapSignIn({ note, onClose, onDone }: { note?: string; onCl
     setBusy(t('Checking your phrase…'));
     try {
       const { unlockHypersnap } = await import('./hypersnap');
-      await finish(await unlockHypersnap(phrase, setBusy, () => setPhrase(''))); // forgotten as soon as it's been used
+      await finish(await unlockHypersnap(phrase, stepper('phrase'), () => setPhrase(''))); // forgotten as soon as it's been used
     } catch (e) {
+      failed('phrase', e);
       setError((e as Error).message);
       setBusy('');
     }
