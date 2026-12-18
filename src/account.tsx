@@ -698,9 +698,9 @@ export function Composer({
       const attached = castEmbeds(text, ready, removedLinks).slice(0, slots);
       const sent = await postCast(targets, text, parent ? { fid: parent.fid, hash: parent.hash } : undefined, quote ? [...attached, { fid: quote.fid, hash: quote.hash }] : attached, channel?.url);
       const missed = targets.filter((tg) => !sent.posted.includes(tg.network)).map((tg) => NETWORKS[tg.network].label);
-      // An old cheat code, cast from TabbyCats, unlocks NINE LIVES for one session 😼
-      // the word anywhere in the cast, any case ("iddqd 😼", "trying IDDQD"), but not inside other words or links
-      if (/(^|[^\p{L}\p{N}_/.])iddqd(?![\p{L}\p{N}_])/iu.test(text)) window.dispatchEvent(new Event('tabbycats:iddqd'));
+      // Old cheat codes, cast from TabbyCats, unlock NINE LIVES for one session 😼
+      // the word anywhere in the cast, any case ("iddqd 😼", "trying IDKFA"), but not inside other words or links
+      if (/(^|[^\p{L}\p{N}_/.])(iddqd|idkfa)(?![\p{L}\p{N}_])/iu.test(text)) window.dispatchEvent(new Event('tabbycats:iddqd'));
       noteCasted(targets, sent);
       // Say why, in the network's own words, so a miss can be understood (and reported)
       const why = sent.failed[0]?.error.replace(/^[^:]*rejected it:\s*/, '').trim();

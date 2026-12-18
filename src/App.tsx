@@ -27,7 +27,7 @@ import { setTheme } from './theme';
 import { type Why, track } from './funnel';
 import { Logo } from './logo';
 import { useColumnDrag } from './drag';
-// NINE LIVES: only downloaded when unlocked (cast iddqd)
+// NINE LIVES: only downloaded when unlocked (cast iddqd or idkfa)
 const NineLives = lazy(() => import('./NineLives'));
 import { Window } from './Window';
 import { appAccount } from './via';
@@ -493,7 +493,7 @@ export default function App() {
     const u = peekProfile(p.network, p.fid)?.username;
     return u ? `@${u}` : t('Profile');
   };
-  // Casting "iddqd" from TabbyCats opens NINE LIVES for one session (see NineLives.tsx)
+  // Casting "iddqd" or "idkfa" from TabbyCats opens NINE LIVES for one session (see NineLives.tsx)
   const [playing, setPlaying] = useState(false);
   useEffect(() => {
     const on = () => setPlaying(true);

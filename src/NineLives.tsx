@@ -1,4 +1,4 @@
-// NINE LIVES: a tiny 90s-style first-person game, unlocked for one session by casting "iddqd" from
+// NINE LIVES: a tiny 90s-style first-person game, unlocked for one session by casting "iddqd" or "idkfa" from
 // TabbyCats. All original: a raycaster, procedural textures, emoji enemies, and cat sounds made with
 // Web Audio (no files). Loaded only when unlocked, so it costs TabbyCats nothing otherwise.
 import { useEffect, useRef, useState } from 'react';
@@ -900,7 +900,7 @@ export default function NineLives({ onClose, onShare }: { onClose: () => void; o
             {left <= 0 && !ended ? (
               <>
                 <h2>Time's up 😿</h2>
-                <p>Cast iddqd again to play another round.</p>
+                <p>Cast iddqd or idkfa again to play another round.</p>
                 <button className="btn" onClick={onClose}>
                   Close
                 </button>
