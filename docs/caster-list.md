@@ -44,8 +44,8 @@ Serve the list as JSON with `Content-Type: application/caster-list+json; charset
 | `words` | Word lists | Lowercase word entries (max 10 plain + 10 minus words, each max 40 chars). |
 | `only` | No | Optional word filter on an account list; same syntax and limits as `words`. |
 | `network` | Signed lists | `"farcaster"`, `"hypersnap"`, or `"combined"`. Readers default to `"combined"` if omitted. |
-| `id` | Signed sync | Permanent lowercase UUID; stays the same across edits and mirrors. |
-| `revision` | Signed sync | Positive integer starting at `1`; increment on every content change. |
+| `id` | Signed lists | Permanent lowercase UUID; stays the same across edits and mirrors. Lists signed before ids existed have none. |
+| `revision` | With `id` | Positive integer starting at `1`; increment on every content change. |
 | `description` | No | Short description (max 200 chars). |
 | `emoji` | No | Icon string (max 8 chars). |
 | `hideReplies` | No | View setting: `true` hides replies. |
