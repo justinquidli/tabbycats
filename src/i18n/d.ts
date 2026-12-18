@@ -217,6 +217,10 @@ export const ja: Record<string, string> = {
   "Moved to {name}": "{name} に移動しました",
   "Undo": "元に戻す",
   "Your boards from another device": "ほかの端末のボード",
+  "· ➕ Added once": "· ➕ 1回追加されました",
+  "· ➕ Added {n} times": "· ➕ {n}回追加されました",
+  "· 📡 in {apps}": "· 📡 {apps}でも",
+  "Also loaded by {apps}": "{apps}でも読み込まれています",
 };
 
 export const ko: Record<string, string> = {
@@ -435,4 +439,8 @@ export const ko: Record<string, string> = {
   "Moved to {name}": "{name}(으)로 옮겼어요",
   "Undo": "되돌리기",
   "Your boards from another device": "다른 기기의 보드",
+  "· ➕ Added once": "· ➕ 1번 추가됨",
+  "· ➕ Added {n} times": "· ➕ {n}번 추가됨",
+  "· 📡 in {apps}": "· 📡 {apps}에서도",
+  "Also loaded by {apps}": "{apps}에서도 불러와요",
 };

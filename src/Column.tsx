@@ -731,6 +731,7 @@ function Credit({ by, col, onChange }: { by: NonNullable<Column['by']>; col: Col
         <span className="credit-kind" title={t('Synced: Your changes reach everyone who added it')}>
           {t('· 🔄 Synced')}
         </span>
+        <Reach id={col.live.id} />
         <ForkedFrom col={col} />
       </div>
     );
@@ -781,6 +782,29 @@ function Credit({ by, col, onChange }: { by: NonNullable<Column['by']>; col: Col
 // ✓ next to the curator when the list carries their signature (its proof, checked on our side and
 // checkable by anyone: see "Portable lists" in the README), with the network whose key signed it
 // (a list from another app's link is checked by TabbyCats' server the same way, against the list as that app publishes it)
+// Your synced list's reach: how many times it was added from its link, and which other apps load it
+function Reach({ id }: { id: string }) {
+  const [r, setR] = useState<{ adds: number; apps: string[] } | null>(null);
+  useEffect(() => {
+    let live = true;
+    fetch(`/api/lists/reach?id=${id}`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((d) => live && d && setR(d))
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [id]);
+  if (!r || (!r.adds && !r.apps.length)) return null;
+  const apps = r.apps.slice(0, 3).join(', ');
+  return (
+    <span className="credit-kind" title={r.apps.length ? t('Also loaded by {apps}', { apps: r.apps.join(', ') }) : undefined}>
+      {r.adds ? (r.adds === 1 ? t('· ➕ Added once') : t('· ➕ Added {n} times', { n: r.adds })) : null}
+      {r.apps.length ? ` ${t('· 📡 in {apps}', { apps })}` : null}
+    </span>
+  );
+}
+
 function Signed({ id, remote, by, label }: { id?: string; remote?: string; by: NonNullable<Column['by']>; label: string }) {
   const [keyOn, setKeyOn] = useState<'farcaster' | 'hypersnap' | 'yes' | null>(null);
   useEffect(() => {

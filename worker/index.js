@@ -212,7 +212,29 @@ async function countableAdd(request, env, id) {
   if (env.SHARE_LIMIT && !(await env.SHARE_LIMIT.limit({ key: `add:${ip}` })).success) return '';
   if (!(await env.FEEDS.get(id, { cacheTtl: 3600 }))) return '';
   await caches.default.put(seen, new Response('1', { headers: { 'cache-control': 'max-age=90000' } }));
+  await bumpReach(env, id);
   return id;
+}
+
+// A shared list's reach, for its curator: how many times it was added from its link, and which other apps
+// load it (days each). Counts only, nothing about who. reach:<id> = { a: adds, r: { app: days } }
+async function bumpReach(env, id, app) {
+  try {
+    const key = `reach:${id}`;
+    const r = (await env.FEEDS.get(key, 'json')) ?? { a: 0, r: {} };
+    if (app) r.r[app] = (r.r[app] ?? 0) + 1;
+    else r.a += 1;
+    await env.FEEDS.put(key, JSON.stringify(r));
+  } catch {
+    /* counting never gets in the way */
+  }
+}
+
+async function listReach(env, id) {
+  if (!/^[A-Za-z0-9]{8}$/.test(id ?? '')) return json({ error: 'Invalid id' }, 400);
+  const r = (await env.FEEDS.get(`reach:${id}`, 'json')) ?? { a: 0, r: {} };
+  const apps = Object.entries(r.r).sort((x, y) => y[1] - x[1]).map(([app]) => app);
+  return new Response(JSON.stringify({ adds: r.a, apps }), { headers: { 'content-type': 'application/json', 'cache-control': 'max-age=300' } });
 }
 
 async function createFeed(request, env) {
@@ -509,6 +531,7 @@ async function noteListRead(request, env, list) {
     if (await caches.default.match(seen)) return;
     await caches.default.put(seen, new Response('1', { headers: { 'cache-control': 'max-age=90000' } }));
     env.FUNNEL?.writeDataPoint({ blobs: ['list_read', app, list], indexes: ['list_read'] });
+    if (/^[A-Za-z0-9]{8}$/.test(list)) await bumpReach(env, list, app.replace(/\s(lists?|bot|fetcher)$/i, ''));
   } catch {
     /* counting never gets in the way */
   }
@@ -775,6 +798,10 @@ export default {
       const ip = request.headers.get('cf-connecting-ip') ?? 'unknown';
       if (env.UNFURL_LIMIT && !(await env.UNFURL_LIMIT.limit({ key: ip })).success) return json({ error: 'Slow down a little' }, 429);
       return listsMine(env, url.searchParams.get('fid'));
+    }
+    if (request.method === 'GET' && url.pathname === '/api/lists/reach') {
+      if (request.headers.get('sec-fetch-site') !== 'same-origin') return json({ error: 'Forbidden' }, 403);
+      return listReach(env, url.searchParams.get('id'));
     }
     if (request.method === 'GET' && url.pathname === '/api/lists/tosign') return toSign(env, url.searchParams.get('id'));
     if (request.method === 'POST' && url.pathname === '/api/lists/claim') {
