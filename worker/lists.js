@@ -219,6 +219,73 @@ export async function importList(env, raw, asIs = false) {
 
 
 const byKey = (fid) => `lists:${fid}`;
+const CURATORS_KEY = 'curators:lists';
+const CURATORS_CACHE = new Request('https://tabbycats.party/__curators/lists-v1');
+const listsCacheKey = (fid) => new Request(`https://tabbycats.party/__listsby/v1/${fid}`);
+const LISTS_TTL = 300; // 5 minutes
+let memCurators = null; // { set: Set<number>, exp: number }
+
+async function readCuratorIds(env) {
+  const raw = await env.FEEDS.get(CURATORS_KEY);
+  if (raw !== null) {
+    const parsed = JSON.parse(raw);
+    if (Array.isArray(parsed)) return parsed.map(Number).filter((n) => Number.isSafeInteger(n) && n > 0);
+  }
+  // One-time bootstrap from existing lists:<fid> keys so steady-state lookups never spend KV list ops
+  const fids = [];
+  let cursor;
+  do {
+    const page = await env.FEEDS.list({ prefix: 'lists:', cursor });
+    for (const k of page.keys) {
+      const n = Number(k.name.slice('lists:'.length));
+      if (Number.isSafeInteger(n) && n > 0) fids.push(n);
+    }
+    cursor = page.list_complete ? undefined : page.cursor;
+  } while (cursor);
+  fids.sort((a, b) => a - b);
+  await env.FEEDS.put(CURATORS_KEY, JSON.stringify(fids)).catch(() => {});
+  return fids;
+}
+
+// Active curators (accounts with listed lists), cached in isolate memory + edge cache so probes
+// for accounts without lists cost zero KV reads. Returns null on transient KV failure (falls back).
+async function knownCurators(env) {
+  const now = Date.now();
+  if (memCurators && memCurators.exp > now) return memCurators.set;
+  const hit = await caches.default.match(CURATORS_CACHE).catch(() => null);
+  if (hit) {
+    const fids = await hit.json().catch(() => null);
+    if (Array.isArray(fids)) {
+      const set = new Set(fids);
+      memCurators = { set, exp: now + 60_000 };
+      return set;
+    }
+  }
+  try {
+    const fids = await readCuratorIds(env);
+    await caches.default.put(CURATORS_CACHE, new Response(JSON.stringify(fids), { headers: { 'cache-control': `public, max-age=${LISTS_TTL}` } })).catch(() => {});
+    const set = new Set(fids);
+    memCurators = { set, exp: now + 60_000 };
+    return set;
+  } catch {
+    return null;
+  }
+}
+
+async function syncCurator(env, fid, hasLists) {
+  try {
+    const fids = await readCuratorIds(env);
+    const has = fids.includes(fid);
+    if (hasLists === has) return;
+    const next = hasLists ? [...fids, fid].sort((a, b) => a - b) : fids.filter((x) => x !== fid);
+    await env.FEEDS.put(CURATORS_KEY, JSON.stringify(next));
+    memCurators = null;
+    await caches.default.delete(CURATORS_CACHE).catch(() => {});
+  } catch {
+    /* index sync never blocks claiming a list */
+  }
+}
+
 const hexBytes = (h) => Uint8Array.from(h.slice(2).match(/../g).map((b) => parseInt(b, 16)));
 
 /** GET /api/lists/tosign?id=: the exact message for the curator to sign (the list's current content hash) */
@@ -263,15 +330,26 @@ export async function claimList(request, env) {
   const listed = ids.includes(id);
   const index = want && !listed ? [id, ...ids].slice(0, 200) : !want && listed ? ids.filter((x) => x !== id) : null;
   await Promise.all([...(already ? [] : [env.FEEDS.put(proofKey(id), JSON.stringify(proof))]), ...(index ? [env.FEEDS.put(byKey(fid), JSON.stringify(index))] : [])]);
+  await Promise.all([
+    ...(index ? [syncCurator(env, fid, index.length > 0)] : []),
+    caches.default.delete(listsCacheKey(fid)).catch(() => {}),
+  ]);
   return reply({ ok: true });
 }
 
 /** GET /api/lists?curator=<fid>: the lists an account has shared (and proved are theirs), open to any app */
 export async function listsBy(env, fid) {
-  const headers = { 'content-type': 'application/json', 'access-control-allow-origin': '*', 'cache-control': 'no-cache' }; // always current (a new share shows at once)
-  if (!Number.isSafeInteger(fid) || fid <= 0) return new Response(JSON.stringify({ error: 'Add ?curator=<fid>' }), { status: 400, headers });
+  const headers = { 'content-type': 'application/json', 'access-control-allow-origin': '*', 'cache-control': `public, max-age=${LISTS_TTL}` };
+  if (!Number.isSafeInteger(fid) || fid <= 0) return new Response(JSON.stringify({ error: 'Add ?curator=<fid>' }), { status: 400, headers: { ...headers, 'cache-control': 'no-store' } });
+  const curators = await knownCurators(env);
+  if (curators && !curators.has(fid)) return new Response(JSON.stringify({ curator: fid, lists: [] }), { headers });
+  const cacheKey = listsCacheKey(fid);
+  const hit = await caches.default.match(cacheKey).catch(() => null);
+  if (hit) return hit;
   // Only lists whose current contents carry the curator's proof
-  return new Response(JSON.stringify({ curator: fid, lists: await ourListsBy(env, fid) }), { headers });
+  const res = new Response(JSON.stringify({ curator: fid, lists: await ourListsBy(env, fid) }), { headers });
+  await caches.default.put(cacheKey, res.clone()).catch(() => {});
+  return res;
 }
 
 // ── Your lists, from every app ──
