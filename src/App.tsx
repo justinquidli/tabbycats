@@ -1294,7 +1294,7 @@ export default function App() {
       {receiving && <ReceiveModal onClose={() => setReceiving(false)} />}
       <TipHost />
       {threadModal}
-      {draft && <NewFeed key={draft.id} initial={draft} muted={mutedSet} onMute={(fid, username) => mute(draft.source === 'hypersnap' ? 'hypersnap' : 'farcaster', fid, username)} onCreate={create} onCancel={() => setDraft(null)} />}
+      {draft && <NewFeed key={draft.id} initial={draft} muted={mutedSet} onMute={(fid, username) => mute(draft.source === 'hypersnap' ? 'hypersnap' : 'farcaster', fid, username)} onCreate={(col) => (col.kind === 'list' || col.kind === 'keywords' ? track('tab_made', col.kind) : undefined, create(col))} onCancel={() => setDraft(null)} />}
 
       {signingIn === 'choose' && (
         <SignInChooser accounts={accounts} why={chooserWhy} onPick={(n) => setSigningIn(n)} onClose={() => setSigningIn(null)} />
