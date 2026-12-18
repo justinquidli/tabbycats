@@ -1,4 +1,5 @@
 import { spendWrites } from './budget.js';
+import { decodeAbiParameters, decodeEventLog, encodeEventTopics, parseAbiItem, toHex } from 'viem';
 // Counts Hypersnap sign-ins. They leave no record that names TabbyCats (unlike Farcaster's,
 // which are onchain), so after one succeeds the page tells us the fid. We keep only the fid
 // and dates (plus the public posting key, to count what it signs): no IP, no browser details.
@@ -99,4 +100,47 @@ export async function noteFarcasterSignin(request, env) {
   if (!(await spendWrites(request))) return new Response(null, { status: 429 });
   await env.FEEDS.put(`fc:${fid}`, JSON.stringify({ first: new Date().toISOString().slice(0, 10) }));
   return new Response(null, { status: 204 });
+}
+
+// ── Farcaster sign-ins, from the chain ──
+// The page only reports a sign-in it sees finish, so one approved after its tab closed (or whose report
+// never got through) went uncounted, and with it the badge and weekly rewards. Every 30 minutes the cron
+// reads the last 2 hours of KeyRegistry Add events on Optimism (a block every 2 seconds) and counts any key
+// TabbyCats requested. The overlap rides out a few failed runs; nothing is written unless an account is new.
+const KEY_REGISTRY = '0x00000000Fc1237824fb747aBDE0FF18990E59b7e';
+const ADD_EVENT = parseAbiItem('event Add(uint256 indexed fid, uint32 indexed keyType, bytes indexed key, bytes keyBytes, uint8 metadataType, bytes metadata)');
+const OPTIMISM_RPC = ['https://mainnet.optimism.io', 'https://optimism-rpc.publicnode.com'];
+const SCAN_BLOCKS = 3600n;
+
+async function rpc(method, params) {
+  for (const url of OPTIMISM_RPC) {
+    try {
+      const r = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }), signal: AbortSignal.timeout(10000) });
+      const j = await r.json();
+      if (j.result !== undefined) return j.result;
+    } catch {
+      /* try the other one */
+    }
+  }
+  throw new Error(`${method} failed on every Optimism RPC`);
+}
+
+export async function syncFarcasterSignins(env) {
+  const head = BigInt(await rpc('eth_blockNumber', []));
+  const logs = await rpc('eth_getLogs', [{ address: KEY_REGISTRY, topics: [encodeEventTopics({ abi: [ADD_EVENT], eventName: 'Add' })[0]], fromBlock: toHex(head - SCAN_BLOCKS), toBlock: toHex(head) }]);
+  const added = [];
+  for (const log of logs) {
+    try {
+      const { args } = decodeEventLog({ abi: [ADD_EVENT], data: log.data, topics: log.topics });
+      const fid = Number(args.fid);
+      if (fid === APP_FID) continue;
+      const [meta] = decodeAbiParameters([{ type: 'tuple', components: [{ type: 'uint256' }, { type: 'address' }, { type: 'bytes' }, { type: 'uint256' }] }], args.metadata);
+      if (meta[0] !== BigInt(APP_FID) || (await env.FEEDS.get(`fc:${fid}`))) continue;
+      await env.FEEDS.put(`fc:${fid}`, JSON.stringify({ first: new Date().toISOString().slice(0, 10), chain: true }));
+      added.push(fid);
+    } catch {
+      /* not a key request we can read: skip it */
+    }
+  }
+  return { scanned: logs.length, added };
 }
