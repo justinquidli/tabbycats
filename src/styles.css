@@ -3552,6 +3552,20 @@ button.link {
 .tv-focus > .cast {
   outline: 2px solid var(--burnt-orange);
 }
+.tv-invite {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 12px;
+  margin: 10px 4px 4px;
+  padding: 10px 12px 10px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  font-size: 14px;
+}
+.tv-invite span {
+  flex: 1 1 220px;
+}
 .tv-replies-head {
   margin: 8px 4px 0;
   font-size: 12px;

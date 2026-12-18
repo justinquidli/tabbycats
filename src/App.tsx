@@ -483,10 +483,13 @@ export default function App() {
   const hasAccount = Object.keys(accounts).length > 0;
   const myFids = useMemo(() => [...new Set((['farcaster', 'hypersnap'] as Network[]).map((n) => accounts[n]?.fid).filter((f): f is number => !!f))], [accounts]);
   // A cast link (tabbycats.party/c/<fid>/<hash>, or the older /c/<hash>): open that cast's thread
+  // (and, signed out, invite them in from it: shared links are how most new people arrive)
+  const [linkedCast, setLinkedCast] = useState('');
   useEffect(() => {
     const m = location.pathname.match(/^\/c\/(?:(\d{1,20})\/)?(?:0x)?([0-9a-fA-F]{40})$/);
     if (!m) return;
     const hash = `0x${m[2].toLowerCase()}`;
+    setLinkedCast(hash);
     const fid = linkFid(m[1]);
     history.replaceState(null, '', '/');
     (fid ? Promise.resolve(fid) : castAuthor(hash))
@@ -1080,6 +1083,7 @@ export default function App() {
         onBack={back}
         backLabel={label}
         onClose={closePeeks}
+        invite={!hasAccount && pk.cast.hash.toLowerCase() === linkedCast ? () => setSigningIn('choose', '', 'link') : undefined}
       />
     ) : (
       <ProfileView

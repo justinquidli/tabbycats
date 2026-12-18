@@ -3,7 +3,7 @@
 import { catsHistory, scanCatPhotos } from './cats.js';
 import { privateKeyToAccount } from 'viem/accounts';
 import { searchGifs } from './gifs.js';
-import { noteFarcasterSignin, noteSignin } from './signins.js';
+import { noteFarcasterSignin, noteSignin, syncFarcasterSignins } from './signins.js';
 import { spendWrites } from './budget.js';
 import { catPics } from './catpics.js';
 import { knownStickers, stickerDirectory, stickerPack } from './stickers.js';
@@ -499,6 +499,10 @@ export default {
     ctx.waitUntil(sweepBadges(env, event.scheduledTime).then((r) => r && console.log('badge sweep', JSON.stringify(r)), (e) => console.log('badge sweep failed', String(e))));
     // Sticker counts run as their own call, with their own request budget
     ctx.waitUntil(env.SELF.fetch('https://tabbycats.party/__internal/stickeruse', { method: 'POST', headers: { 'x-internal-key': env.INTERNAL_KEY ?? '' } }).catch(() => {}));
+    // Every 30 minutes: Farcaster sign-ins the page didn't report, from the chain (signins.js)
+    const at = new Date(event.scheduledTime ?? Date.now());
+    if (at.getUTCMinutes() % 30 < 2)
+      ctx.waitUntil(syncFarcasterSignins(env).then((r) => r.added.length && console.log('farcaster sign-ins from chain', JSON.stringify(r)), (e) => console.log('farcaster chain sync failed', String(e))));
     // Mondays from noon UTC (Sunday has ended everywhere), until the week's rewards are paid (weekly.js)
     const now = new Date(event.scheduledTime ?? Date.now());
     if ((now.getUTCDay() === 1 && now.getUTCHours() >= 12) || now.getUTCDay() === 2)
@@ -651,7 +655,7 @@ export default {
       if (request.headers.get('sec-fetch-site') !== 'same-origin') return new Response(null, { status: 403 });
       const d = await request.json().catch(() => null);
       const steps = ['chooser', 'open_farcaster', 'open_hypersnap', 'fc_qr', 'farcaster_done', 'hypersnap_done', 'nudge_shown', 'nudge_dismissed', 'share_added'];
-      const whys = ['', 'topbar', 'like', 'recast', 'reply', 'quote', 'follow', 'treat', 'personal', 'nudge', 'other', 'new'];
+      const whys = ['', 'topbar', 'like', 'recast', 'reply', 'quote', 'follow', 'treat', 'personal', 'nudge', 'link', 'other', 'new'];
       // A tab added from a share link also says which shared tab (its /f/<id>; nothing about who added it)
       const list = d?.step === 'share_added' && /^[A-Za-z0-9]{8}$/.test(String(d.list ?? '')) ? await countableAdd(request, env, String(d.list)) : '';
       if (d && steps.includes(d.step) && whys.includes(d.why ?? '')) env.FUNNEL?.writeDataPoint({ blobs: [d.step, d.why ?? '', list], indexes: [d.step] });

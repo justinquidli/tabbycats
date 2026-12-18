@@ -158,6 +158,7 @@ const CHOOSER_TITLE: Partial<Record<Why, string>> = {
   quote: t('Sign in to quote this cast'),
   follow: t('Sign in to follow'),
   personal: t('Sign in to use your own'),
+  link: t('Sign in to join the conversation'),
 };
 
 export function SignInChooser({ accounts, why = '', onPick, onClose }: { accounts: Accounts; why?: Why | ''; onPick: (n: Network) => void; onClose: () => void }) {

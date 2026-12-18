@@ -20,6 +20,7 @@ export function ThreadView({
   backLabel,
   behind,
   onClose,
+  invite,
 }: {
   cast: Cast;
   muted: Set<string>;
@@ -28,6 +29,7 @@ export function ThreadView({
   backLabel?: string;
   behind?: boolean; // another window is showing over it: stay loaded, out of sight
   onClose: () => void;
+  invite?: () => void; // signed out and arrived by a shared cast link: an invitation to sign in and join in
 }) {
   const [above, setAbove] = useState<Cast[]>([]); // oldest first
   const [climbing, setClimbing] = useState(!!cast.parent);
@@ -112,6 +114,14 @@ export function ThreadView({
           <div className="tv-focus" ref={focus}>
             <CastCard cast={cast} onMute={onMute} inThread />
           </div>
+          {invite && (
+            <div className="tv-invite">
+              <span>{t('Join the conversation: sign in to reply, like and treat right here, on Farcaster and Hypersnap.')}</span>
+              <button className="btn small" onClick={invite}>
+                {t('Sign in')}
+              </button>
+            </div>
+          )}
           <div className="tv-replies-head">{replies === null ? t('Loading replies…') : shownReplies.length ? t(shownReplies.length === 1 ? '{n} reply' : '{n} replies', { n: shownReplies.length }) : t('No replies yet')}</div>
           {shownReplies.map((c) => (
             <CastCard key={c.hash} cast={c} onMute={onMute} inThread branch />
