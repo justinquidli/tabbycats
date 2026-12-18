@@ -20,11 +20,17 @@ function ask(key: string) {
     batch = undefined;
     const now = [...asking].slice(0, 40);
     now.forEach((k) => asking.delete(k));
-    const res: Record<string, ViaApp | null> = await fetch(`/api/via?v=3&k=${now.join(',')}`)
-      .then((r) => (r.ok ? r.json() : {}))
-      .catch(() => ({}));
-    now.forEach((k) => known.set(k, res[k] ?? null));
-    waiting.forEach((w) => w());
+    const res: Record<string, ViaApp | null> | null = await fetch(`/api/via?v=3&k=${now.join(',')}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .catch(() => null);
+    if (res) {
+      now.forEach((k) => known.set(k, res[k] ?? null));
+      waiting.forEach((w) => w());
+    } else {
+      // No answer (rate-limited, offline, a server error): that's not "no app". Ask again in a bit,
+      // instead of leaving these casts unlabelled for the rest of the visit.
+      setTimeout(() => now.forEach(ask), 30_000);
+    }
     if (asking.size) {
       const next = [...asking][0];
       asking.delete(next);
