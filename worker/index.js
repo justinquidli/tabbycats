@@ -654,8 +654,8 @@ export default {
       // Anonymous sign-in step counters (see src/funnel.ts): only known steps and reasons, from TabbyCats' pages
       if (request.headers.get('sec-fetch-site') !== 'same-origin') return new Response(null, { status: 403 });
       const d = await request.json().catch(() => null);
-      const steps = ['chooser', 'open_farcaster', 'open_hypersnap', 'fc_qr', 'farcaster_done', 'hypersnap_done', 'nudge_shown', 'nudge_dismissed', 'share_added'];
-      const whys = ['', 'topbar', 'like', 'recast', 'reply', 'quote', 'follow', 'treat', 'personal', 'nudge', 'link', 'other', 'new'];
+      const steps = ['chooser', 'open_farcaster', 'open_hypersnap', 'fc_qr', 'farcaster_done', 'hypersnap_done', 'nudge_shown', 'nudge_dismissed', 'share_added', 'tab_made'];
+      const whys = ['', 'topbar', 'like', 'recast', 'reply', 'quote', 'follow', 'treat', 'personal', 'nudge', 'link', 'other', 'new', 'list', 'keywords'];
       // A tab added from a share link also says which shared tab (its /f/<id>; nothing about who added it)
       const list = d?.step === 'share_added' && /^[A-Za-z0-9]{8}$/.test(String(d.list ?? '')) ? await countableAdd(request, env, String(d.list)) : '';
       if (d && steps.includes(d.step) && whys.includes(d.why ?? '')) env.FUNNEL?.writeDataPoint({ blobs: [d.step, d.why ?? '', list], indexes: [d.step] });

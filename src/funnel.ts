@@ -4,8 +4,9 @@
 // Engine (free; no storage writes). Lets us see where sign-ins stall instead of guessing.
 // Also counts shared tabs: links made (counted by the Worker) and tabs added from one ('new' = a first visit),
 // with which shared tab it was (its tabbycats.party/f/<id>), so curators can later see how often theirs is added.
-export type Why = 'topbar' | 'like' | 'recast' | 'reply' | 'quote' | 'follow' | 'treat' | 'personal' | 'nudge' | 'link' | 'other' | 'new';
-export type Step = 'chooser' | 'open_farcaster' | 'open_hypersnap' | 'fc_qr' | 'farcaster_done' | 'hypersnap_done' | 'nudge_shown' | 'nudge_dismissed' | 'share_added';
+// And lists and keyword tabs made from Create a new tab (just the kind: how many get made, shared or not).
+export type Why = 'topbar' | 'like' | 'recast' | 'reply' | 'quote' | 'follow' | 'treat' | 'personal' | 'nudge' | 'link' | 'other' | 'new' | 'list' | 'keywords';
+export type Step = 'chooser' | 'open_farcaster' | 'open_hypersnap' | 'fc_qr' | 'farcaster_done' | 'hypersnap_done' | 'nudge_shown' | 'nudge_dismissed' | 'share_added' | 'tab_made';
 
 export function track(step: Step, why: Why | '' = '', list?: string) {
   try {
