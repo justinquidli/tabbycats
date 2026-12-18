@@ -355,7 +355,7 @@ export async function listsBy(env, fid) {
 // ── Your lists, from every app ──
 // Apps that publish lists by curator at /.well-known/caster-lists?curator=<fid> (see docs/caster-list.md).
 // TabbyCats asks each, keeps only lists that really are that account's (signed by them), and merges copies.
-const LIST_APPS = ['https://quilcast.com', 'https://vibeshift.onchain.cooking'];
+const LIST_APPS = ['https://quilcast.com', 'https://vibeshift.onchain.cooking', 'https://app.onterminus.com']; // Terminus answers on its app's domain, not onterminus.com
 
 async function ourListsBy(env, fid) {
   const ids = JSON.parse((await env.FEEDS.get(byKey(fid))) ?? '[]');
