@@ -1,11 +1,11 @@
 // tabbycats.party/verify?list=<any list link>: checks a caster-list's proof in your own browser, step by
-// step, with links to the raw data. The same three checks the README describes, so anyone can redo them.
+// step, with links to the raw data. The same three checks docs/caster-list.md describes, so anyone can redo them.
 import { useEffect, useState } from 'react';
 import { getProfile } from './api';
 import { locale, t } from './i18n';
 
 type Step = { ok: boolean | null; title: string; detail: string; link?: { href: string; label: string } };
-const README = 'https://github.com/justinquidli/tabbycats#portable-lists-for-any-app';
+const README = 'https://github.com/justinquidli/tabbycats/blob/main/docs/caster-list.md#verification';
 const FARCASTER = 'https://snap.farcaster.xyz:3381';
 const HYPERSNAP = 'https://haatz.quilibrium.com';
 const bytes = (hex: string) => Uint8Array.from((hex.replace(/^0x/, '').match(/../g) ?? []).map((b) => parseInt(b, 16)));
@@ -18,9 +18,14 @@ export async function check(L: any): Promise<Step[]> {
   if (!p) return [{ ok: false, title: t('Not signed'), detail: t("This list doesn't carry a curator's signature (yet). It may have been edited since it was signed.") }];
   // 1. the contents' fingerprint
   // (a list with an id also signs its id and revision; lists signed before ids existed don't)
+  // A list with view settings (hide replies, hidden apps, languages) signs those too: the same three
+  // extra entries worker/lists.js adds, so a list without any hashes as it did before they existed
+  const hasView = L.hideReplies === true || (Array.isArray(L.hideApps) && L.hideApps.length > 0) || (Array.isArray(L.languages) && L.languages.length > 0);
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const view = hasView ? [L.hideReplies === true, Array.isArray(L.hideApps) ? L.hideApps.map((a: any) => Number(a?.fid)) : [], L.languages ?? []] : [];
   const canonical = L.id
-    ? JSON.stringify(['caster-list', 1, L.id, L.revision, L.name, L.description ?? '', L.emoji ?? '', L.network, L.accounts ?? [], L.words ?? [], L.only ?? []])
-    : JSON.stringify(['caster-list', 1, L.name, L.description ?? '', L.emoji ?? '', L.network, L.accounts ?? [], L.words ?? [], L.only ?? []]);
+    ? JSON.stringify(['caster-list', 1, L.id, L.revision, L.name, L.description ?? '', L.emoji ?? '', L.network, L.accounts ?? [], L.words ?? [], L.only ?? [], ...view])
+    : JSON.stringify(['caster-list', 1, L.name, L.description ?? '', L.emoji ?? '', L.network, L.accounts ?? [], L.words ?? [], L.only ?? [], ...view]);
   const hash = hexOf(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(canonical)));
   steps.push({ ok: `sha256:${hash}` === p.contentHash, title: t('The contents match what was signed'), detail: L.id
     ? t('SHA-256 of the list (id, revision {rev}, name, description, emoji, network, {n} accounts, words) is {hash}…, the hash in the proof is {proof}…', { rev: L.revision, n: L.accounts?.length ?? 0, hash: hash.slice(0, 16), proof: String(p.contentHash).slice(7, 23) })
@@ -30,7 +35,8 @@ export async function check(L: any): Promise<Step[]> {
   let sigOk = false;
   try {
     const { ed25519 } = await import('@noble/curves/ed25519');
-    sigOk = message === p.message && ed25519.verify(bytes(p.signature), new TextEncoder().encode(message), bytes(p.signer), { zip215: false });
+    // proof.message is a readable copy of what was signed: optional, but if it's there it has to match
+    sigOk = (p.message === undefined || message === p.message) && ed25519.verify(bytes(p.signature), new TextEncoder().encode(message), bytes(p.signer), { zip215: false });
   } catch {
     sigOk = false;
   }
