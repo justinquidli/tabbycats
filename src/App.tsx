@@ -394,7 +394,28 @@ const bumpTabsMade = () => {
   }
   return n;
 };
-const nudgeSeen = () => !!localStorage.getItem(NUDGED);
+// Days this device has opened TabbyCats while signed out (a second day is a good moment to ask)
+const VISIT_DAYS = 'tabbycats:visit-days';
+const countVisitDay = () => {
+  try {
+    const today = new Date().toISOString().slice(0, 10);
+    const prev = JSON.parse(localStorage.getItem(VISIT_DAYS) ?? 'null') as { last: string; days: number } | null;
+    if (prev?.last === today) return prev.days;
+    const days = (prev?.days ?? 0) + 1;
+    localStorage.setItem(VISIT_DAYS, JSON.stringify({ last: today, days }));
+    return days;
+  } catch {
+    return 1;
+  }
+};
+const READ_BEFORE_NUDGE = 3 * 60_000; // three minutes of reading with the tab in view
+const nudgeSeen = () => {
+  try {
+    return !!localStorage.getItem(NUDGED);
+  } catch {
+    return true; // can't remember it was shown: don't ask on every visit
+  }
+};
 const markNudgeSeen = () => {
   try {
     localStorage.setItem(NUDGED, '1');
@@ -818,15 +839,28 @@ export default function App() {
     window.addEventListener('tabbycats:board', onBoard);
     return () => window.removeEventListener('tabbycats:board', onBoard);
   }, []);
-  // Signed out, after making a couple of tabs of your own: one gentle line about signing in, shown once
+  // Signed out: one gentle line about signing in, shown once, after making a couple of tabs of your own,
+  // on a second day's visit, or after a few minutes of reading (most readers never make a tab)
   const [tabsMade, setTabsMade] = useState(readTabsMade);
+  const [visitDays] = useState(() => (hasAccount ? 0 : countVisitDay()));
+  const [readLong, setReadLong] = useState(false);
   const [nudge, setNudge] = useState(false);
   useEffect(() => {
-    if (hasAccount || tabsMade < 2 || nudgeSeen()) return;
+    if (hasAccount || nudgeSeen()) return;
+    let seen = 0;
+    const tick = setInterval(() => {
+      if (document.visibilityState !== 'visible') return;
+      seen += 15_000;
+      if (seen >= READ_BEFORE_NUDGE) (clearInterval(tick), setReadLong(true));
+    }, 15_000);
+    return () => clearInterval(tick);
+  }, [hasAccount]);
+  useEffect(() => {
+    if (hasAccount || nudgeSeen() || (tabsMade < 2 && visitDays < 2 && !readLong)) return;
     markNudgeSeen();
     setNudge(true);
     track('nudge_shown', 'nudge');
-  }, [hasAccount, tabsMade]);
+  }, [hasAccount, tabsMade, visitDays, readLong]);
 
   // After moving a board in: the accounts the other device was signed in with, to sign in here too
   // (kept for this visit, so it survives the reload a new language needs)
@@ -1361,7 +1395,7 @@ export default function App() {
       {boardModal}
       {nudge && !hasAccount && !signingIn && !stillToSignIn.length && (
         <div className="also-farcaster" role="dialog" aria-label={t('Sign in')}>
-          <span>{t('Sign in to cast, like and treat right from your tabs.')}</span>
+          <span>{t('Sign in to reply, like and treat on Farcaster and Hypersnap, right from your tabs.')}</span>
           <button className="btn small" onClick={() => (setNudge(false), setSigningIn('choose', '', 'nudge'))}>
             {t('Sign in')}
           </button>
