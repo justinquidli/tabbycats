@@ -7,7 +7,7 @@ import { noteFarcasterSignin, noteSignin, syncFarcasterSignins } from './signins
 import { spendWrites } from './budget.js';
 import { catPics } from './catpics.js';
 import { knownStickers, stickerDirectory, stickerPack } from './stickers.js';
-import { alternateLink, cleanView, emojiPicture, signedCurator, claimList, contentHash, importList, listJson, listsBy, listsMine, toSign } from './lists.js';
+import { alternateLink, cleanView, emojiPicture, signedCurator, claimList, contentHash, importList, listJson, listsBy, listCurators, listsMine, toSign } from './lists.js';
 import { countStickers, stickerMine, stickerUsesPublic, stickerWeek } from './stickeruse.js';
 import { filledWeek, weeklyRewards } from './weekly.js';
 import { latestLinks, topLinks } from './links.js';
@@ -790,8 +790,9 @@ export default {
       return listJson(env, listLink[1]);
     }
     if (request.method === 'GET' && (url.pathname === '/api/lists' || url.pathname === '/.well-known/caster-lists')) {
-      if (url.pathname === '/.well-known/caster-lists') ctx.waitUntil(noteListRead(request, env, `curator:${Number(url.searchParams.get('curator')) || 0}`));
-      return listsBy(env, Number(url.searchParams.get('curator')));
+      const asked = url.searchParams.has('curator');
+      if (url.pathname === '/.well-known/caster-lists') ctx.waitUntil(noteListRead(request, env, asked ? `curator:${Number(url.searchParams.get('curator')) || 0}` : 'index'));
+      return asked ? listsBy(env, Number(url.searchParams.get('curator'))) : listCurators(env);
     }
     if (request.method === 'GET' && url.pathname === '/api/lists/mine') {
       if (request.headers.get('sec-fetch-site') !== 'same-origin') return json({ error: 'Forbidden' }, 403);
