@@ -63,6 +63,7 @@ export const hypersnapNodeReady = () => hypersnapReady;
 // minute behind the best of them, else read from whichever is furthest along. Rechecked every 5 min.
 export const FARCASTER_NODES = ['https://snap.farcaster.xyz:3381', 'https://crackle.farcaster.xyz:3381', 'https://rho.farcaster.xyz:3381'];
 const BEHIND = 60; // blocks (about a minute)
+let farcasterUp = true; // false when all public Farcaster nodes failed /v1/info (e.g. port 3381 blocked)
 async function pickFarcasterNode() {
   const heights = await Promise.all(
     FARCASTER_NODES.map(async (url) => {
@@ -80,6 +81,8 @@ async function pickFarcasterNode() {
       }
     }),
   );
+  farcasterUp = heights.some(Boolean);
+  if (!farcasterUp) return;
   const best = new Map<number, number>();
   for (const h of heights) for (const [s, n] of h ?? []) best.set(s, Math.max(best.get(s) ?? 0, n));
   // How far each node trails the best on its worst shard (a shard it doesn't report counts as far behind)
@@ -92,6 +95,10 @@ async function pickFarcasterNode() {
   }
 }
 const farcasterReady: Promise<void> = pickFarcasterNode();
+/** Resolves once the Farcaster node health check has run. */
+export const farcasterNodeReady = () => farcasterReady;
+/** False when all public Farcaster nodes failed their last check (port 3381 blocked or down). */
+export const farcasterReachable = () => farcasterUp;
 if (typeof window !== 'undefined') setInterval(() => document.visibilityState === 'visible' && pickFarcasterNode(), 5 * 60_000);
 
 const FC_EPOCH = 1609459200; // Farcaster timestamps count seconds from 2021-01-01
@@ -134,16 +141,34 @@ const asId = (v: unknown) => (typeof v === 'string' && /^\d{1,16}$/.test(v) ? Nu
 const idsAsNumbers = (key: string, value: unknown) =>
   ID_KEYS.has(key) ? asId(value) : key === 'mentions' && Array.isArray(value) ? value.map(asId) : value;
 
+/** An HTTP error from a node, marking genuine "not found" responses separately from timeouts or outages. */
+export class NodeError extends Error {
+  constructor(
+    message: string,
+    public status?: number,
+    public notFound = false,
+  ) {
+    super(message);
+  }
+}
+
 async function get<T>(network: Network, path: string): Promise<T> {
   // Account numbers from 2^32 up are Hypersnap-native. Farcaster's nodes read fids as 32-bit and wrap them
   // (asked about 4294967425 they answer for fid 129, @phil), so those questions always go to Hypersnap.
   if (network === 'farcaster' && [...path.matchAll(/[?&](?:fid|target_fid)=(\d+)/g)].some((m) => Number(m[1]) >= 2 ** 32)) network = 'hypersnap';
   await (network === 'hypersnap' ? hypersnapReady : farcasterReady);
   const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), 15000);
+  // When Farcaster already failed its reachability check, fail faster (5s) while still allowing recovery (e.g. VPN on)
+  const timer = setTimeout(() => ctrl.abort(), network === 'farcaster' && !farcasterUp ? 5000 : 15000);
   try {
     const res = await fetch(NETWORKS[network].node + path, { signal: ctrl.signal });
-    if (!res.ok) throw new Error(`Node returned ${res.status}`);
+    if (!res.ok) {
+      const body = await res.text().catch(() => '');
+      // Snapchain returns HTTP 400 with "status: NotFound" on /v1/*; v2 endpoints return HTTP 404
+      const notFound = res.status === 404 || (res.status === 400 && /not\s*found/i.test(body));
+      throw new NodeError(`Node returned ${res.status}`, res.status, notFound);
+    }
+    if (network === 'farcaster') farcasterUp = true;
     return JSON.parse(await res.text(), idsAsNumbers) as T;
   } catch (e) {
     // A timeout reads "signal is aborted without reason": say what happened instead
@@ -168,23 +193,28 @@ export async function getCastCounts(hashes: string[], viewer?: number): Promise<
   return out;
 }
 
-// Shared concurrency limit so a big Following column doesn't flood the node.
+// Per-network concurrency limit so a big Following column doesn't flood a node, and a stalled or
+// port-blocked Farcaster node never starves Hypersnap lookups.
 const MAX_ACTIVE = 8;
-let active = 0;
-const waiting: (() => void)[] = [];
-function limited<T>(fn: () => Promise<T>): Promise<T> {
+const pools: Record<Network, { active: number; waiting: (() => void)[] }> = {
+  farcaster: { active: 0, waiting: [] },
+  hypersnap: { active: 0, waiting: [] },
+};
+const poolFor = (network: Network, fid?: number): Network => (network === 'farcaster' && fid !== undefined && fid >= 2 ** 32 ? 'hypersnap' : network);
+function limited<T>(network: Network, fn: () => Promise<T>): Promise<T> {
+  const pool = pools[network];
   return new Promise((resolve, reject) => {
     const run = () => {
-      active++;
+      pool.active++;
       fn()
         .then(resolve, reject)
         .finally(() => {
-          active--;
-          waiting.shift()?.();
+          pool.active--;
+          pool.waiting.shift()?.();
         });
     };
-    if (active < MAX_ACTIVE) run();
-    else waiting.push(run);
+    if (pool.active < MAX_ACTIVE) run();
+    else pool.waiting.push(run);
   });
 }
 
@@ -239,7 +269,7 @@ function chainOf(c: any, castId: (c: any) => CastId | undefined): Cast['chain'] 
 }
 
 export async function getCastsByFid(network: Network, fid: number, pageSize: number): Promise<Cast[]> {
-  const d = await limited(() =>
+  const d = await limited(poolFor(network, fid), () =>
     get<{ messages: unknown[] }>(network, `/v1/castsByFid?fid=${fid}&pageSize=${pageSize}&reverse=true`),
   );
   return (d.messages ?? []).map((m) => toCast(network, m)).filter((c): c is Cast => !!c);
@@ -254,7 +284,7 @@ export async function signedSince(network: Network, fid: number, since: number):
     paths.map(async (path) => {
       let token = '';
       for (let page = 0; page < 5; page++) {
-        const d = await limited(() =>
+        const d = await limited(poolFor(network, fid), () =>
           get<{ messages?: { signer?: string; data?: { timestamp?: number } }[]; nextPageToken?: string }>(
             network,
             `${path}&pageSize=100&reverse=true${token ? `&pageToken=${encodeURIComponent(token)}` : ''}`,
@@ -294,7 +324,7 @@ export async function follows(network: Network, fid: number, target: number): Pr
 
 /** Replies to a cast, newest first. */
 export async function getReplies(network: Network, c: CastId, pageSize = 50): Promise<Cast[]> {
-  const d = await limited(() =>
+  const d = await limited(poolFor(network, c.fid), () =>
     get<{ messages: unknown[] }>(network, `/v1/castsByParent?fid=${c.fid}&hash=${c.hash}&pageSize=${pageSize}&reverse=true`),
   );
   return (d.messages ?? []).map((m) => toCast(network, m)).filter((x): x is Cast => !!x);
@@ -302,14 +332,14 @@ export async function getReplies(network: Network, c: CastId, pageSize = 50): Pr
 
 /** Casts that @mention an account, newest first. */
 export async function getMentions(network: Network, fid: number, pageSize = 40): Promise<Cast[]> {
-  const d = await limited(() => get<{ messages: unknown[] }>(network, `/v1/castsByMention?fid=${fid}&pageSize=${pageSize}&reverse=true`));
+  const d = await limited(poolFor(network, fid), () => get<{ messages: unknown[] }>(network, `/v1/castsByMention?fid=${fid}&pageSize=${pageSize}&reverse=true`));
   return (d.messages ?? []).map((m) => toCast(network, m)).filter((x): x is Cast => !!x);
 }
 
 /** Past casts mentioning `q`, newest first, from Hypersnap's search (the same one Quilcast uses).
  *  Search results are fetched again as real casts, so they carry signatures like everything else. */
 export async function searchCasts(q: string, limit = 25): Promise<Cast[]> {
-  const d = await limited(() =>
+  const d = await limited('hypersnap', () =>
     get<{ result?: { casts?: unknown[] }; casts?: unknown[] }>('hypersnap', `/v2/farcaster/cast/search?q=${encodeURIComponent(q)}&limit=${limit}&sort_type=desc_chronological`),
   );
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -327,7 +357,7 @@ export async function getNotificationIds(fid: number, pages = 4): Promise<{ fid:
   let cursor = '';
   for (let i = 0; i < pages; i++) {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const d = await limited(() => get<{ notifications?: any[]; next?: { cursor?: string } }>('hypersnap', `/v2/farcaster/notifications?fid=${fid}&limit=100${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`));
+    const d = await limited('hypersnap', () => get<{ notifications?: any[]; next?: { cursor?: string } }>('hypersnap', `/v2/farcaster/notifications?fid=${fid}&limit=100${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`));
     for (const n of d.notifications ?? [])
       if (['reply', 'mention', 'quote'].includes(n?.type) && okId(n?.cast?.author?.fid) && typeof n?.cast?.hash === 'string')
         out.push({ fid: Number(n.cast.author.fid), hash: n.cast.hash.startsWith('0x') ? n.cast.hash : `0x${n.cast.hash}` });
@@ -364,13 +394,19 @@ export function getProfileCard(fid: number): Promise<ProfileCard | null> {
 /** Who quoted a cast (accounts only), from Hypersnap's v2 API. */
 export async function getQuoters(hash: string): Promise<number[]> {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const d = await limited(() => get<{ casts?: any[]; result?: { casts?: any[] } }>('hypersnap', `/v2/farcaster/cast/quotes?identifier=${hash}&type=hash&limit=100`));
+  const d = await limited('hypersnap', () => get<{ casts?: any[]; result?: { casts?: any[] } }>('hypersnap', `/v2/farcaster/cast/quotes?identifier=${hash}&type=hash&limit=100`));
   return (d.casts ?? d.result?.casts ?? []).map((c) => c?.author?.fid).filter(okId);
 }
 
+/** Load one cast. Returns null only when the node explicitly reports NotFound; throws on timeouts/network errors. */
 export async function getCast(network: Network, c: CastId): Promise<Cast | null> {
-  const d = await limited(() => get<unknown>(network, `/v1/castById?fid=${c.fid}&hash=${c.hash}`)).catch(() => null);
-  return d ? toCast(network, d) : null;
+  try {
+    const d = await limited(poolFor(network, c.fid), () => get<unknown>(network, `/v1/castById?fid=${c.fid}&hash=${c.hash}`));
+    return d ? toCast(network, d) : null;
+  } catch (e) {
+    if (e instanceof NodeError && e.notFound) return null;
+    throw e;
+  }
 }
 
 const okId = (n: unknown): n is number => Number.isSafeInteger(n) && (n as number) > 0;
@@ -378,7 +414,7 @@ const okId = (n: unknown): n is number => Number.isSafeInteger(n) && (n as numbe
 /** Likes and recasts on a cast (who, which, when). */
 export async function getReactions(network: Network, c: CastId): Promise<{ kind: 'like' | 'recast'; fid: number; ts: number }[]> {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const d = await limited(() => get<{ messages: any[] }>(network, `/v1/reactionsByCast?target_fid=${c.fid}&target_hash=${c.hash}&pageSize=100&reverse=true`));
+  const d = await limited(poolFor(network, c.fid), () => get<{ messages: any[] }>(network, `/v1/reactionsByCast?target_fid=${c.fid}&target_hash=${c.hash}&pageSize=100&reverse=true`));
   return (d.messages ?? []).flatMap((m) => {
     const t = m?.data?.reactionBody?.type;
     const kind = t === 'REACTION_TYPE_LIKE' ? 'like' : t === 'REACTION_TYPE_RECAST' ? 'recast' : null;
@@ -389,7 +425,7 @@ export async function getReactions(network: Network, c: CastId): Promise<{ kind:
 /** Newest followers of an account. */
 export async function getFollowers(network: Network, fid: number, pageSize = 40): Promise<{ fid: number; ts: number }[]> {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const d = await limited(() => get<{ messages: any[] }>(network, `/v1/linksByTargetFid?target_fid=${fid}&link_type=follow&pageSize=${pageSize}&reverse=true`));
+  const d = await limited(poolFor(network, fid), () => get<{ messages: any[] }>(network, `/v1/linksByTargetFid?target_fid=${fid}&link_type=follow&pageSize=${pageSize}&reverse=true`));
   return (d.messages ?? []).flatMap((m) =>
     okId(m?.data?.fid) && Number.isSafeInteger(m.data.timestamp) ? [{ fid: m.data.fid, ts: (FC_EPOCH + m.data.timestamp) * 1000 }] : [],
   );
@@ -397,23 +433,29 @@ export async function getFollowers(network: Network, fid: number, pageSize = 40)
 
 // Casts posted in a channel (identified by its parent URL), newest first
 export async function getCastsByChannel(network: Network, url: string, pageSize: number): Promise<Cast[]> {
-  const d = await limited(() =>
+  const d = await limited(network, () =>
     get<{ messages: unknown[] }>(network, `/v1/castsByParent?url=${encodeURIComponent(url)}&pageSize=${pageSize}&reverse=true`),
   );
   return (d.messages ?? []).map((m) => toCast(network, m)).filter((c): c is Cast => !!c);
 }
 
-/** Who wrote a cast, from its hash alone (Hypersnap's API has casts from both networks). */
+/** Who wrote a cast, from its hash alone (Hypersnap's API has casts from both networks).
+ *  Returns null only when Hypersnap explicitly says NotFound; throws on network/timeout errors. */
 export async function castAuthor(hash: string): Promise<number | null> {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const d = await get<{ cast?: any }>('hypersnap', `/v2/farcaster/cast?identifier=0x${hash.replace(/^0x/, '')}&type=hash`).catch(() => null);
-  const fid = Number(d?.cast?.author?.fid);
-  return Number.isSafeInteger(fid) && fid > 0 ? fid : null;
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const d = await get<{ cast?: any }>('hypersnap', `/v2/farcaster/cast?identifier=0x${hash.replace(/^0x/, '')}&type=hash`);
+    const fid = Number(d?.cast?.author?.fid);
+    return Number.isSafeInteger(fid) && fid > 0 ? fid : null;
+  } catch (e) {
+    if (e instanceof NodeError && e.notFound) return null;
+    throw e;
+  }
 }
 
 /** Whose casts someone liked lately (one page of their likes): fids, most-liked first. */
 export async function getRecentlyLiked(network: Network, fid: number, pageSize = 150): Promise<number[]> {
-  const d = await limited(() =>
+  const d = await limited(poolFor(network, fid), () =>
     get<{ messages?: { data: { reactionBody?: { targetCastId?: { fid: number } } } }[] }>(network, `/v1/reactionsByFid?fid=${fid}&reaction_type=Like&pageSize=${pageSize}&reverse=true`),
   );
   const counts = new Map<number, number>();
@@ -522,11 +564,12 @@ function fetchProfile(network: Network, fid: number, key: string): Promise<Profi
   type UserData = { messages: { data: { userDataBody: { type: string; value: string } } }[] };
   // If Farcaster's node can't be reached (some networks block its port), Hypersnap's node has
   // the same profile for accounts from before the split.
-  return limited(() =>
-    get<UserData>(network, `/v1/userDataByFid?fid=${fid}`).catch((e) =>
-      network === 'farcaster' && fid < 2 ** 32 ? get<UserData>('hypersnap', `/v1/userDataByFid?fid=${fid}`) : Promise.reject(e),
-    ),
-  )
+  const canFallback = network === 'farcaster' && fid < 2 ** 32;
+  const first: Network = canFallback && !farcasterUp ? 'hypersnap' : poolFor(network, fid);
+  const second: Network | null = canFallback ? (first === 'hypersnap' ? 'farcaster' : 'hypersnap') : null;
+  const load = (n: Network) => limited(n, () => get<UserData>(n, `/v1/userDataByFid?fid=${fid}`));
+  return load(first)
+    .catch((e) => (second ? load(second) : Promise.reject(e)))
     .then((d) => {
       const p: Profile = { fid };
       for (const m of d.messages ?? []) {

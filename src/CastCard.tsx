@@ -7,7 +7,7 @@ import { ChannelLabel, openChannel, useRealChannels } from './channels';
 import { backdropHandlers } from './Window';
 import { appEmoji, useVia } from './via';
 import { useCounts } from './counts';
-import { type Cast, NETWORKS, type Network, type Profile, castAuthor, getCast, getProfile, getReplies, peekProfile } from './api';
+import { type Cast, NETWORKS, type Network, type Profile, castAuthor, farcasterNodeReady, farcasterReachable, getCast, getProfile, getReplies, peekProfile } from './api';
 import { ProfileHover } from './ProfileCard';
 import { openLinks, primaryLink } from './clients';
 import { findLinks } from './links';
@@ -1222,12 +1222,31 @@ export const castLink = (hash: string, fid?: number) => `https://tabbycats.party
 export const CAST_LINK = /^https:\/\/(?:www\.)?tabbycats?\.party\/c\/(?:(\d{1,20})\/)?(?:0x)?([0-9a-f]{40})\/?$/i;
 export const linkFid = (s?: string) => (s && Number.isSafeInteger(Number(s)) && Number(s) > 0 ? Number(s) : undefined);
 
-export async function findCast(id: { fid: number; hash: string }, prefer: Network): Promise<Cast | null> {
-  for (const n of [prefer, prefer === 'farcaster' ? 'hypersnap' : 'farcaster'] as Network[]) {
-    const c = await getCast(n, id).catch(() => null);
-    if (c) return c;
+export type CastLookup = { status: 'ok'; cast: Cast } | { status: 'missing' } | { status: 'error' };
+
+export async function lookupCast(id: { fid: number; hash: string }, prefer: Network): Promise<CastLookup> {
+  await farcasterNodeReady();
+  const order: Network[] =
+    id.fid >= 2 ** 32
+      ? ['hypersnap']
+      : !farcasterReachable()
+        ? ['hypersnap', 'farcaster']
+        : [prefer, prefer === 'farcaster' ? 'hypersnap' : 'farcaster'];
+  let failed = false;
+  for (const n of order) {
+    try {
+      const c = await getCast(n, id);
+      if (c) return { status: 'ok', cast: c };
+    } catch {
+      failed = true;
+    }
   }
-  return null;
+  return failed ? { status: 'error' } : { status: 'missing' };
+}
+
+export async function findCast(id: { fid: number; hash: string }, prefer: Network): Promise<Cast | null> {
+  const r = await lookupCast(id, prefer);
+  return r.status === 'ok' ? r.cast : null;
 }
 
 function ReplyTo({ cast }: { cast: Cast }) {
@@ -1239,13 +1258,14 @@ function ReplyTo({ cast }: { cast: Cast }) {
   const replyingTo = toYou ? t('↳ replying to you') : t('↳ replying to {who}', { who });
   const [chain, setChain] = useState<Cast[] | null>(null); // nearest first
   const [busy, setBusy] = useState(false);
-  const [gone, setGone] = useState(false);
+  const [status, setStatus] = useState<'' | 'missing' | 'error'>('');
   const climb = async (from: { fid: number; hash: string }) => {
     setBusy(true);
-    const c = await findCast(from, cast.network);
+    setStatus('');
+    const r = await lookupCast(from, cast.network);
     setBusy(false);
-    if (c) setChain((ch) => [...(ch ?? []), c]);
-    else if (!chain?.length) setGone(true);
+    if (r.status === 'ok') setChain((ch) => [...(ch ?? []), r.cast]);
+    else setStatus(r.status);
   };
   const top = chain?.[chain.length - 1];
   return (
@@ -1274,7 +1294,8 @@ function ReplyTo({ cast }: { cast: Cast }) {
           </button>
         </>
       )}
-      {gone && <span className="hint">{t(" (that cast was deleted or can't be found)")}</span>}
+      {status === 'missing' && <span className="hint">{t(" (that cast was deleted or can't be found)")}</span>}
+      {status === 'error' && <span className="hint">{t(" (couldn't load right now)")}</span>}
     </div>
   );
 }
@@ -1327,12 +1348,10 @@ function QuotedCast({ network, id, fallback }: { network: Network; id: { fid?: n
   useEffect(() => {
     if (!near) return;
     let live = true;
-    const other: Network = network === 'farcaster' ? 'hypersnap' : 'farcaster';
     (async () => {
-      const fid = id.fid ?? (await castAuthor(id.hash)); // a TabbyCats cast link has only the hash
+      const fid = id.fid ?? (await castAuthor(id.hash).catch(() => null)); // a TabbyCats cast link has only the hash
       if (!fid) return null;
-      const ref = { fid, hash: id.hash };
-      return (await getCast(network, ref).catch(() => null)) ?? (await getCast(other, ref).catch(() => null));
+      return findCast({ fid, hash: id.hash }, network);
     })().then((c) => live && setQuoted(c));
     return () => {
       live = false;

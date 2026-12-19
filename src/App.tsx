@@ -1,7 +1,7 @@
 import { ProfileView } from './ProfileView';
 import { chosenLocale, setLocale, t } from './i18n';
 import { ThreadView, openThread } from './ThreadView';
-import { findCast, linkFid } from './CastCard';
+import { linkFid, lookupCast } from './CastCard';
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ReceiveModal, TipHost } from './treat';
 import { LINKCAST_ICON } from './store';
@@ -513,10 +513,27 @@ export default function App() {
     setLinkedCast(hash);
     const fid = linkFid(m[1]);
     history.replaceState(null, '', '/');
-    (fid ? Promise.resolve(fid) : castAuthor(hash))
-      .then((fid) => (fid ? findCast({ fid, hash }, fid >= 2 ** 32 ? 'hypersnap' : 'farcaster') : null))
+    (async () => {
+      try {
+        const resolved = fid ?? (await castAuthor(hash));
+        if (!resolved) return { status: 'missing' as const };
+        return await lookupCast({ fid: resolved, hash }, resolved >= 2 ** 32 ? 'hypersnap' : 'farcaster');
+      } catch {
+        return { status: 'error' as const };
+      }
+    })().then((r) => {
+      if (r.status === 'ok') openThread(r.cast);
+      else if (r.status === 'error') flash(t("Couldn't load that cast right now. Try again in a moment."), undefined, { hold: true });
       // An older link (no fid) can only ask Hypersnap, so a cast that's on Farcaster only is missed too: say so
-      .then((c) => (c ? openThread(c) : flash(fid ? t("That cast can't be found. It may have been deleted.") : t("This older link can't open that cast. The cast may be on Farcaster only, which older links can't reach, or deleted."), undefined, { hold: true })));
+      else
+        flash(
+          fid
+            ? t("That cast can't be found. It may have been deleted.")
+            : t("This older link can't open that cast. The cast may be on Farcaster only, which older links can't reach, or deleted."),
+          undefined,
+          { hold: true },
+        );
+    });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   useEffect(() => {

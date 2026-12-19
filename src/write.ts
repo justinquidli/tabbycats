@@ -1,6 +1,6 @@
 import { findLinks } from './links';
 // Posting to Farcaster and Hypersnap. Both use the same message format.
-import { NETWORKS } from './api';
+import { NETWORKS, farcasterNodeReady, farcasterReachable, hypersnapNodeReady } from './api';
 import type { CastId, Network } from './api';
 import { MessageType, ReactionType, buildMessage, castAddBody, linkBody, reactionBody } from './message';
 import { getSigner } from './vault';
@@ -62,14 +62,32 @@ async function extractMentions(network: Network, text: string) {
     const start = m.index! + m[1].length;
     found.push({ start, end: start + 1 + m[2].length, name: m[2].toLowerCase() });
   }
-  const fids = await Promise.all(
-    found.map((f) =>
-      fetch(`${NETWORKS[network].node}/v1/userNameProofByName?name=${encodeURIComponent(f.name)}`)
-        .then((r) => (r.ok ? r.json() : null))
-        .then((d) => (d?.fid as number | undefined) ?? null)
-        .catch(() => null),
-    ),
-  );
+  await (network === 'farcaster' ? farcasterNodeReady() : hypersnapNodeReady());
+  const resolveName = async (name: string): Promise<number | null> => {
+    const order: Network[] =
+      network === 'farcaster'
+        ? farcasterReachable()
+          ? ['farcaster', 'hypersnap']
+          : ['hypersnap', 'farcaster']
+        : ['hypersnap'];
+    for (const n of order) {
+      await (n === 'hypersnap' ? hypersnapNodeReady() : farcasterNodeReady());
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), n === 'farcaster' && !farcasterReachable() ? 5000 : 8000);
+      try {
+        const r = await fetch(`${NETWORKS[n].node}/v1/userNameProofByName?name=${encodeURIComponent(name)}`, { signal: ctrl.signal });
+        if (r.ok) return ((await r.json())?.fid as number | undefined) ?? null;
+        const body = await r.text().catch(() => '');
+        if (r.status === 404 || (r.status === 400 && /not\s*found/i.test(body))) return null;
+      } catch {
+        /* try fallback node */
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+    return null;
+  };
+  const fids = await Promise.all(found.map((f) => resolveName(f.name)));
   let out = '';
   let last = 0;
   const mentions: number[] = [];

@@ -520,7 +520,7 @@ export function Composer({
     if (!parent) return;
     let live = true;
     const missing = (['farcaster', 'hypersnap'] as Network[]).filter((n) => writerFor(accounts, n) && !parentOn.includes(n));
-    Promise.all(missing.map((n) => getCast(n, { fid: parent.fid, hash: parent.hash }).then((c) => (c ? n : null)))).then(
+    Promise.all(missing.map((n) => getCast(n, { fid: parent.fid, hash: parent.hash }).then((c) => (c ? n : null), () => null))).then(
       (found) => live && found.some(Boolean) && setParentOn((on) => [...new Set([...on, ...(found.filter(Boolean) as Network[])])]),
     );
     return () => {

@@ -6,7 +6,7 @@
 //    ("offchain") key system, which is what Hypersnap apps like Quorum and Quilcast use.
 //  - Farcaster: posts signed with keys registered on Optimism, which Farcaster-side apps use.
 import { useEffect, useMemo, useState } from 'react';
-import { type Cast, NETWORKS, type Network, getCast } from './api';
+import { type Cast, NETWORKS, type Network, farcasterNodeReady, farcasterReachable, getCast, hypersnapNodeReady } from './api';
 import { useFirehose } from './firehose';
 
 export type Source = 'combined' | 'farcaster' | 'hypersnap';
@@ -78,30 +78,64 @@ const slot = (fn: () => Promise<void>) => {
   else queue.push(run);
 };
 
-const missed = new Set<string>(); // keys neither node knows (removed ones): not asked again this visit
+const missed = new Set<string>(); // keys every needed node confirmed absent (removed ones): not asked again this visit
+const retryAt = new Map<string, number>(); // keys whose lookup failed (timeout/offline): retry after cooldown
+const RETRY_MS = 30_000;
+
+async function askSigner(net: Network, fid: number, signer: string): Promise<{ source?: string; answered: boolean }> {
+  await (net === 'hypersnap' ? hypersnapNodeReady() : farcasterNodeReady());
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), net === 'farcaster' && !farcasterReachable() ? 5000 : 10000);
+  try {
+    const r = await fetch(`${NETWORKS[net].node}/v1/signer?fid=${fid}&signer=${encodeURIComponent(signer)}`, { signal: ctrl.signal });
+    if (r.ok) return { source: (await r.json()).signer?.source as string | undefined, answered: true };
+    const body = await r.text().catch(() => '');
+    const notFound = r.status === 404 || (r.status === 400 && /not\s*found/i.test(body));
+    return { answered: notFound };
+  } catch {
+    return { answered: false };
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
 function lookup(fid: number, signer: string) {
   const k = `${fid}:${signer}`;
   if (origins.has(k) || pending.has(k) || missed.has(k)) return;
+  if ((retryAt.get(k) ?? 0) > Date.now()) return;
   pending.add(k);
   slot(async () => {
     try {
-      const ask = async (node: string) => {
-        const r = await fetch(`${node}/v1/signer?fid=${fid}&signer=${encodeURIComponent(signer)}`);
-        return r.ok ? ((await r.json()).signer?.source as string | undefined) : undefined;
-      };
-      // Farcaster's node knows every key, Hypersnap ones included. If it can't be reached (some
-      // networks block its port) or doesn't know the key, Hypersnap's node is asked too.
+      await farcasterNodeReady();
+      // Farcaster's node knows every key, Hypersnap ones included. When Farcaster is unreachable
+      // (e.g. port 3381 blocked), ask Hypersnap first so pre-split Farcaster and Hypersnap keys
+      // resolve right away without stalling on dead port 3381.
       // (a Hypersnap-native account, from 2^32 up, only on Hypersnap's: Farcaster's would wrap its number to another account)
-      const source =
-        (fid >= FIRST_NATIVE_FID ? undefined : await ask(NETWORKS.farcaster.node).catch(() => undefined)) ?? (await ask(NETWORKS.hypersnap.node).catch(() => undefined));
-      if (source) {
-        origins.set(k, source === 'SIGNER_SOURCE_OFFCHAIN' ? 'hypersnap' : 'farcaster');
-        persist();
+      const order: Network[] =
+        fid >= FIRST_NATIVE_FID
+          ? ['hypersnap']
+          : !farcasterReachable()
+            ? ['hypersnap', 'farcaster']
+            : ['farcaster', 'hypersnap'];
+      let allAnswered = true;
+      for (const net of order) {
+        const res = await askSigner(net, fid, signer);
+        if (res.source) {
+          origins.set(k, res.source === 'SIGNER_SOURCE_OFFCHAIN' ? 'hypersnap' : 'farcaster');
+          retryAt.delete(k);
+          persist();
+          listeners.forEach((l) => l());
+          return;
+        }
+        if (!res.answered) allAnswered = false;
+      }
+      if (allAnswered) {
+        missed.add(k);
+        retryAt.delete(k);
         listeners.forEach((l) => l());
       } else {
-        missed.add(k);
-        listeners.forEach((l) => l());
+        // At least one node timed out or was unreachable: don't cache as missing; retry later
+        retryAt.set(k, Date.now() + RETRY_MS);
       }
     } finally {
       pending.delete(k);
@@ -135,7 +169,9 @@ function writtenFor(c: Cast, source: Network): boolean | undefined {
 const ORDER: Network[] = ['farcaster', 'hypersnap'];
 // A cast loaded on its own (a thread, a profile, Linkcast) carries one network's copy. TabbyCats signs each
 // network's copy with that network's kind of key, so for its casts the other copy is fetched once to show both.
-const otherCopy = new Map<string, string | null>(); // hash → the other network's key (null: not there)
+const otherCopy = new Map<string, string | null>(); // hash → the other network's key (null: confirmed not there)
+const otherPending = new Set<string>();
+const otherRetryAt = new Map<string, number>();
 const withOther = (c: Cast): Cast => {
   const k = otherCopy.get(c.hash);
   if (!k || (c.signers?.farcaster && c.signers?.hypersnap)) return c;
@@ -165,15 +201,23 @@ export function useOrigins(c: Cast, checkOther = false): Network[] {
       now();
     };
     ask();
-    if (checkOther && single && !otherCopy.has(c.hash)) {
+    if (checkOther && single && !otherCopy.has(c.hash) && !otherPending.has(c.hash) && (otherRetryAt.get(c.hash) ?? 0) <= Date.now()) {
       const other: Network = c.network === 'farcaster' ? 'hypersnap' : 'farcaster';
+      otherPending.add(c.hash);
       getCast(other, { fid: c.fid, hash: c.hash })
-        .then((x) => x?.signer ?? null, () => undefined)
-        .then((k) => {
-          if (k === undefined) return; // couldn't ask: try again next time it's shown
-          otherCopy.set(c.hash, k);
-          if (live) ask();
-        });
+        .then(
+          (x) => {
+            otherCopy.set(c.hash, x?.signer ?? null);
+            otherRetryAt.delete(c.hash);
+            if (live) ask();
+            else listeners.forEach((l) => l());
+          },
+          () => {
+            // couldn't ask (timeout/offline): don't cache as missing; try again after a short wait
+            otherRetryAt.set(c.hash, Date.now() + RETRY_MS);
+          },
+        )
+        .finally(() => otherPending.delete(c.hash));
     }
     return () => {
       live = false;

@@ -534,7 +534,10 @@ export function Notifications({
     for (const a of missing) {
       if (seen.has(a.target!.hash)) continue;
       seen.add(a.target!.hash);
-      getCast(a.network, a.target!).then((c) => c && setExtra((m) => new Map(m).set(c.hash, c)));
+      getCast(a.network, a.target!).then(
+        (c) => c && setExtra((m) => new Map(m).set(c.hash, c)),
+        () => {},
+      );
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [liveActions, ownByHash]);

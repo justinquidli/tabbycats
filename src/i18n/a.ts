@@ -166,6 +166,7 @@ export const ja: Record<string, string> = {
   "🍴 Fork this list": "🍴 このリストをフォーク",
   // Conversations in a tab (trial)
   "The cast these reply to was deleted or can't be found.": '返信先のキャストは削除されたか、見つかりません。',
+  "Couldn't load the cast these reply to.": '返信先のキャストを読み込めませんでした。',
   'Loading the conversation…': '会話を読み込み中…',
   '(a photo or link)': '(写真またはリンク)',
   'Show 1 earlier reply': '前の返信を1件表示',
@@ -329,6 +330,7 @@ export const ko: Record<string, string> = {
   "🍴 Fork this list": "🍴 이 리스트 포크하기",
   // Conversations in a tab (trial)
   "The cast these reply to was deleted or can't be found.": '답글이 달린 캐스트가 삭제되었거나 찾을 수 없어요.',
+  "Couldn't load the cast these reply to.": '답글이 달린 캐스트를 불러오지 못했어요.',
   'Loading the conversation…': '대화 불러오는 중…',
   '(a photo or link)': '(사진 또는 링크)',
   'Show 1 earlier reply': '이전 답글 1개 보기',
