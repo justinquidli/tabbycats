@@ -7,7 +7,7 @@ import { ReceiveModal, TipHost } from './treat';
 import { LINKCAST_ICON } from './store';
 import { StickerPackModal, addPacks, packFromShareLink } from './stickers';
 import { NewFeed } from './NewFeed';
-import { type Cast, NETWORKS, type Network, castAuthor, getCast, getProfile, peekProfile } from './api';
+import { type Cast, NETWORKS, type Network, castAuthor, farcasterNodeReady, farcasterReachable, getCast, getProfile, peekProfile } from './api';
 import { copyToHypersnap, react, targetsFor, writerFor } from './write';
 import { AboutModal, MoveBoardLink, PasteBoardLink } from './About';
 import { type Board, type SignedIn, boardIdFromUrl, takeBoard } from './board';
@@ -705,7 +705,19 @@ export default function App() {
     const on = cast.on ?? [cast.network];
     const missing = (['farcaster', 'hypersnap'] as Network[]).filter((n) => writerFor(accounts, n) && !on.includes(n));
     if (!missing.length) return cast;
-    const found = await Promise.all(missing.map((n) => getCast(n, { fid: cast.fid, hash: cast.hash }).then((c) => (c ? n : null), () => null)));
+    if (missing.includes('farcaster')) await farcasterNodeReady();
+    const found = await Promise.all(
+      missing.map((n) =>
+        // If Farcaster :3381 is unreachable, pre-split accounts' casts almost always live on Farcaster too,
+        // and /api/submit runs over port 443, so optimistically include Farcaster instead of dropping it
+        n === 'farcaster' && cast.fid < 2 ** 32 && !farcasterReachable()
+          ? Promise.resolve(n)
+          : getCast(n, { fid: cast.fid, hash: cast.hash }).then(
+              (c) => (c ? n : null),
+              () => (n === 'farcaster' && cast.fid < 2 ** 32 ? n : null),
+            ),
+      ),
+    );
     const extra = found.filter(Boolean) as Network[];
     return extra.length ? { ...cast, on: [...on, ...extra] } : cast;
   };
