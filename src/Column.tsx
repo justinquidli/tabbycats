@@ -63,7 +63,7 @@ function useColumnFids(source: Source, col: Column): FidState {
       return;
     }
     if (col.kind === 'strays') {
-      setState({ fids: col.strays?.fids ?? [], loading: !col.strays });
+      setState({ fids: col.strays?.fids ?? [], loading: !col.strays?.fids.length });
       return;
     }
     if ((col.kind !== 'following' && col.kind !== 'favorites') || !col.handle) {
@@ -895,6 +895,8 @@ function QuietLine({ newest }: { newest: number }) {
 export function ColumnView({ col, index, count, justAdded, onChange, onRemove, onMove, muted, onMute, preview, boards, boardId, onMoveTo, onMoveToNew }: Props) {
   const source = col.source;
   const fh = useCombinedFirehose();
+  const fhCastsRef = useRef(fh.casts);
+  fhCastsRef.current = fh.casts;
   const { accounts, signIn } = useWrite();
   const account = source === 'hypersnap' ? accounts.hypersnap ?? accounts.farcaster : accounts.farcaster ?? accounts.hypersnap;
   // A Following feed with no handle shows the signed-in user's follows.
@@ -903,7 +905,10 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
     () => (autoFollow ? { ...col, handle: String(account.fid) } : col),
     [col, autoFollow, account?.fid],
   );
-  const fids = useColumnFids(source, effective);
+  // Strays: why today's pick failed or came back empty, if it did
+  const [strayError, setStrayError] = useState<string>();
+  const colFids = useColumnFids(source, effective);
+  const fids = col.kind === 'strays' && strayError && !col.strays?.fids.length ? { loading: false, error: strayError } : colFids;
   const history = useHistory(source, col.kind === 'all' || col.kind === 'channel' || col.kind === 'notifications' || col.kind === 'cats' || col.kind === 'keywords' || col.kind === 'links' ? undefined : fids.fids);
   const channelHistory = useChannelHistory(col.kind === 'channel' && col.channel?.url ? [col.channel.url] : col.kind === 'cats' ? CAT_CHANNELS : undefined, col.kind === 'cats' ? 40 : 60);
   const [editing, setEditing] = useState(false);
@@ -912,19 +917,33 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
   const shuffleStrays = async () => {
     if (shuffling) return;
     setShuffling(true);
+    setStrayError(undefined);
     try {
-      const fids = await pickStrays({ network: graphNetwork(source), me: account?.fid, activeAuthors: fh.casts.map((c) => c.fid) });
+      const net = graphNetwork(source, account?.fid);
+      const fallback: Network | undefined = source === 'combined' && net === 'farcaster' ? 'hypersnap' : undefined;
+      const fids = await pickStrays({
+        network: net,
+        fallback,
+        me: account?.fid,
+        activeAuthors: fhCastsRef.current.map((c) => c.fid),
+      });
+      if (!fids.length) {
+        setStrayError(t("Couldn't round up any strays right now. Tap 🧶 to try again."));
+        return;
+      }
       onChange({ strays: { day: today(), fids } });
+    } catch (e) {
+      setStrayError(`${(e as Error)?.message || e} ${t('Tap 🧶 to try again.')}`);
     } finally {
       setShuffling(false);
     }
   };
   useEffect(() => {
-    if (col.kind !== 'strays' || col.strays?.day === today()) return;
+    if (col.kind !== 'strays' || (col.strays?.day === today() && col.strays.fids.length > 0)) return;
     const t = setTimeout(shuffleStrays, 2500);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [col.kind, col.strays?.day, account?.fid]);
+  }, [col.kind, col.strays?.day, col.strays?.fids.length, account?.fid]);
   // Custom and keyword tabs with something in them can be shared (from settings, or the header button)
   // Channel tabs share as tabbycats.party/ch/<id>: the channel itself, no saved copy needed
   const channelShare = col.kind === 'channel' && !!col.channel?.id && /^[a-z0-9][a-z0-9-]{0,31}$/.test(col.channel.id);
