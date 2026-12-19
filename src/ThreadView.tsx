@@ -2,8 +2,8 @@
 // one, then the replies to it. Each cast is full size (reply, like, recast, quote, treat). Thread on
 // any reply re-centres on it, so any branch can be followed; Back steps out again.
 import { useEffect, useRef, useState } from 'react';
-import { type Cast, type Network, getReplies } from './api';
-import { CastCard, findCast } from './CastCard';
+import { type Cast, type CastId, type Network, getReplies } from './api';
+import { CastCard, lookupCast } from './CastCard';
 import { mergeByHash } from './sources';
 import { Window } from './Window';
 import { t } from './i18n';
@@ -33,47 +33,83 @@ export function ThreadView({
 }) {
   const [above, setAbove] = useState<Cast[]>([]); // oldest first
   const [climbing, setClimbing] = useState(!!cast.parent);
-  const [missing, setMissing] = useState(false); // an earlier cast was deleted or can't be found
+  const [aboveState, setAboveState] = useState<'' | 'missing' | 'error'>(''); // missing: confirmed not found; error: timeout/network failure
+  const [aboveRetry, setAboveRetry] = useState(0);
   const [replies, setReplies] = useState<Cast[] | null>(null);
+  const [repliesError, setRepliesError] = useState(false);
+  const [repliesRetry, setRepliesRetry] = useState(0);
   const focus = useRef<HTMLDivElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
+  const climbFrom = useRef<CastId | undefined>(cast.parent);
+  const lastHash = useRef(cast.hash);
 
   // Climb to the start of the conversation, one cast at a time (the view fills in as it goes)
   useEffect(() => {
     let live = true;
-    setAbove([]);
-    setMissing(false);
-    setClimbing(!!cast.parent);
+    const resuming = lastHash.current === cast.hash && aboveRetry > 0;
+    if (!resuming) {
+      lastHash.current = cast.hash;
+      climbFrom.current = cast.parent;
+      setAbove([]);
+    }
+    setAboveState('');
+    setClimbing(!!climbFrom.current);
     (async () => {
-      let next = cast.parent;
+      let next = climbFrom.current;
       for (let i = 0; next && i < MAX_UP && live; i++) {
-        const c = await findCast(next, cast.network);
+        const r = await lookupCast(next, cast.network);
         if (!live) return;
-        if (!c) {
-          setMissing(true);
+        if (r.status !== 'ok') {
+          climbFrom.current = r.status === 'error' ? next : undefined;
+          setAboveState(r.status);
           break;
         }
-        setAbove((a) => [c, ...a]);
-        next = c.parent;
+        setAbove((a) => (a.some((x) => x.hash === r.cast.hash) ? a : [r.cast, ...a]));
+        next = r.cast.parent;
+        climbFrom.current = next;
       }
       if (live) setClimbing(false);
     })();
     return () => {
       live = false;
     };
-  }, [cast.hash, cast.network, cast.parent]);
+  }, [cast.hash, cast.network, cast.parent, aboveRetry]);
 
-  // Replies to this cast, from both networks, in the order they were written
+  // Replies to this cast, from both networks, in the order they were written.
+  // Fill in as each network answers so an unreachable node doesn't hold up the other;
+  // only show an error when every queried network failed.
   useEffect(() => {
     let live = true;
     setReplies(null);
-    Promise.all((['farcaster', 'hypersnap'] as Network[]).map((n) => getReplies(n, { fid: cast.fid, hash: cast.hash }, 100).then((casts) => ({ network: n, casts }), () => ({ network: n, casts: [] as Cast[] })))).then(
-      (lists) => live && setReplies(mergeByHash(lists).sort((a, b) => a.ts - b.ts)),
-    );
+    setRepliesError(false);
+    const nets: Network[] = cast.fid >= 2 ** 32 ? ['hypersnap'] : ['farcaster', 'hypersnap'];
+    const got: { network: Network; casts: Cast[] }[] = [];
+    let ok = 0;
+    let done = 0;
+    for (const n of nets) {
+      getReplies(n, { fid: cast.fid, hash: cast.hash }, 100).then(
+        (casts) => {
+          if (!live) return;
+          ok++;
+          done++;
+          got.push({ network: n, casts });
+          setRepliesError(false);
+          setReplies(mergeByHash(got).sort((a, b) => a.ts - b.ts));
+        },
+        () => {
+          if (!live) return;
+          done++;
+          if (done === nets.length && ok === 0) {
+            setReplies([]);
+            setRepliesError(true);
+          }
+        },
+      );
+    }
     return () => {
       live = false;
     };
-  }, [cast.hash, cast.fid]);
+  }, [cast.hash, cast.fid, repliesRetry]);
 
   // Keep this cast in view while earlier ones load in above it, until you scroll yourself
   const moved = useRef(false);
@@ -105,7 +141,15 @@ export function ThreadView({
         </header>
         <div className="tv-scroll" ref={scroller} onWheel={() => (moved.current = true)} onTouchMove={() => (moved.current = true)}>
           {climbing && <p className="tv-note">{t('Finding the start of the conversation…')}</p>}
-          {missing && <p className="tv-note">{t("An earlier cast in this thread was deleted or can't be found.")}</p>}
+          {aboveState === 'missing' && <p className="tv-note">{t("An earlier cast in this thread was deleted or can't be found.")}</p>}
+          {aboveState === 'error' && (
+            <p className="tv-note">
+              {t("Couldn't load earlier casts right now.")}{' '}
+              <button className="link" onClick={() => setAboveRetry((n) => n + 1)}>
+                {t('Try again')}
+              </button>
+            </p>
+          )}
           {above.map((c) => (
             <div key={c.hash} className="tv-above">
               {hidden(c) ? <p className="tv-note">{t('A cast from an account you muted')}</p> : <CastCard cast={c} onMute={onMute} inThread branch shownBelow={1} />}
@@ -122,7 +166,22 @@ export function ThreadView({
               </button>
             </div>
           )}
-          <div className="tv-replies-head">{replies === null ? t('Loading replies…') : shownReplies.length ? t(shownReplies.length === 1 ? '{n} reply' : '{n} replies', { n: shownReplies.length }) : t('No replies yet')}</div>
+          <div className="tv-replies-head">
+            {replies === null ? (
+              t('Loading replies…')
+            ) : repliesError ? (
+              <>
+                {t("Couldn't load replies right now.")}{' '}
+                <button className="link" onClick={() => setRepliesRetry((n) => n + 1)}>
+                  {t('Try again')}
+                </button>
+              </>
+            ) : shownReplies.length ? (
+              t(shownReplies.length === 1 ? '{n} reply' : '{n} replies', { n: shownReplies.length })
+            ) : (
+              t('No replies yet')
+            )}
+          </div>
           {shownReplies.map((c) => (
             <CastCard key={c.hash} cast={c} onMute={onMute} inThread branch />
           ))}

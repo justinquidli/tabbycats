@@ -2,7 +2,7 @@ import { type CSSProperties, createContext, useContext, useEffect, useRef, useSt
 import { noteCasted } from './badges';
 import { countSignin } from './signincount';
 import { t } from './i18n';
-import { type Cast, type CastId, NETWORKS, type Network, getCast, getProfile, keyActive } from './api';
+import { type Cast, type CastId, NETWORKS, type Network, farcasterNodeReady, farcasterReachable, getCast, getProfile, keyActive } from './api';
 import { FIRST_NATIVE_FID, writtenOnHypersnap } from './sources';
 import { CAST_LIMIT, MAX_EMBEDS, type SignAs, canChooseSigner, castEmbeds, getSignAs, postCast, setSignAs, targetsFor, writerFor } from './write';
 import { CastText, LinkCard } from './CastCard';
@@ -520,9 +520,21 @@ export function Composer({
     if (!parent) return;
     let live = true;
     const missing = (['farcaster', 'hypersnap'] as Network[]).filter((n) => writerFor(accounts, n) && !parentOn.includes(n));
-    Promise.all(missing.map((n) => getCast(n, { fid: parent.fid, hash: parent.hash }).then((c) => (c ? n : null)))).then(
-      (found) => live && found.some(Boolean) && setParentOn((on) => [...new Set([...on, ...(found.filter(Boolean) as Network[])])]),
-    );
+    if (!missing.length) return;
+    (async () => {
+      if (missing.includes('farcaster')) await farcasterNodeReady();
+      const found = await Promise.all(
+        missing.map((n) =>
+          n === 'farcaster' && parent.fid < 2 ** 32 && !farcasterReachable()
+            ? Promise.resolve(n)
+            : getCast(n, { fid: parent.fid, hash: parent.hash }).then(
+                (c) => (c ? n : null),
+                () => (n === 'farcaster' && parent.fid < 2 ** 32 ? n : null),
+              ),
+        ),
+      );
+      if (live && found.some(Boolean)) setParentOn((on) => [...new Set([...on, ...(found.filter(Boolean) as Network[])])]);
+    })();
     return () => {
       live = false;
     };

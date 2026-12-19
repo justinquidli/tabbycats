@@ -8,7 +8,7 @@
 // A reply to a reply keeps its "replying to" line, so it's clear who it answers.
 import { useEffect, useState } from 'react';
 import { type Cast, type CastId, type Network, getProfile } from './api';
-import { CastCard, findCast, useProfile } from './CastCard';
+import { CastCard, lookupCast, useProfile } from './CastCard';
 import { openThread } from './ThreadView';
 import { t } from './i18n';
 
@@ -77,23 +77,39 @@ export function gather(casts: Cast[]): Item[] {
   return out;
 }
 
-// The cast a conversation answers, when it's not in the tab (looked up once per session)
+// The cast a conversation answers, when it's not in the tab (looked up once per session; transient errors aren't cached)
 const found = new Map<string, Cast | null>();
-function useParent(g: Convo) {
-  const [c, setC] = useState<Cast | null | undefined>(g.head ?? found.get(g.key));
+type ParentState = { status: 'loading' } | { status: 'ok'; cast: Cast } | { status: 'missing' } | { status: 'error' };
+function useParent(g: Convo): ParentState & { retry: () => void } {
+  const initial = (): ParentState => {
+    if (g.head) return { status: 'ok', cast: g.head };
+    if (found.has(g.key)) {
+      const c = found.get(g.key);
+      return c ? { status: 'ok', cast: c } : { status: 'missing' };
+    }
+    return { status: 'loading' };
+  };
+  const [state, setState] = useState<ParentState>(initial);
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
-    if (g.head || found.has(g.key)) return void setC(g.head ?? found.get(g.key));
+    if (g.head) return void setState({ status: 'ok', cast: g.head });
+    if (found.has(g.key)) {
+      const c = found.get(g.key);
+      return void setState(c ? { status: 'ok', cast: c } : { status: 'missing' });
+    }
     let live = true;
-    findCast(g.parent, g.network).then((x) => {
-      found.set(g.key, x);
-      if (live) setC(x);
+    setState({ status: 'loading' });
+    lookupCast(g.parent, g.network).then((r) => {
+      if (r.status === 'ok') found.set(g.key, r.cast);
+      else if (r.status === 'missing') found.set(g.key, null);
+      if (live) setState(r);
     });
     return () => {
       live = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [g.key, g.head]); // (the tab regroups as casts arrive: same conversation, new object)
-  return c;
+  }, [g.key, g.head, attempt]); // (the tab regroups as casts arrive: same conversation, new object)
+  return { ...state, retry: () => setAttempt((n) => n + 1) };
 }
 
 const SHOWN = 2; // replies showing at first (the newest), the rest a tap away
@@ -142,7 +158,18 @@ export function ConvoCard({ g, onMute }: { g: Convo; onMute: (fid: number, usern
   const visible = (all ? g.replies : g.replies.slice(0, SHOWN)).slice().reverse(); // read top to bottom
   return (
     <div className="convo">
-      {parent ? <Context cast={parent} /> : <p className="convo-note">{parent === null ? t("The cast these reply to was deleted or can't be found.") : t('Loading the conversation…')}</p>}
+      {parent.status === 'ok' ? (
+        <Context cast={parent.cast} />
+      ) : parent.status === 'error' ? (
+        <p className="convo-note">
+          {t("Couldn't load the cast these reply to.")}{' '}
+          <button className="link" onClick={parent.retry}>
+            {t('Try again')}
+          </button>
+        </p>
+      ) : (
+        <p className="convo-note">{parent.status === 'missing' ? t("The cast these reply to was deleted or can't be found.") : t('Loading the conversation…')}</p>
+      )}
       <div className="convo-replies">
         {!all && n > SHOWN && (
           <button className="link convo-more" onClick={() => setAll(true)}>
