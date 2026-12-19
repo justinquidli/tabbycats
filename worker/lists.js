@@ -221,6 +221,7 @@ export async function importList(env, raw, asIs = false) {
 const byKey = (fid) => `lists:${fid}`;
 const CURATORS_KEY = 'curators:lists';
 const CURATORS_CACHE = new Request('https://tabbycats.party/__curators/lists-v1');
+const INDEX_CACHE = new Request('https://tabbycats.party/__curators/index-v1');
 const listsCacheKey = (fid) => new Request(`https://tabbycats.party/__listsby/v1/${fid}`);
 const LISTS_TTL = 300; // 5 minutes
 let memCurators = null; // { set: Set<number>, exp: number }
@@ -280,7 +281,10 @@ async function syncCurator(env, fid, hasLists) {
     const next = hasLists ? [...fids, fid].sort((a, b) => a - b) : fids.filter((x) => x !== fid);
     await env.FEEDS.put(CURATORS_KEY, JSON.stringify(next));
     memCurators = null;
-    await caches.default.delete(CURATORS_CACHE).catch(() => {});
+    await Promise.all([
+      caches.default.delete(CURATORS_CACHE),
+      caches.default.delete(INDEX_CACHE),
+    ]).catch(() => {});
   } catch {
     /* index sync never blocks claiming a list */
   }
@@ -349,6 +353,20 @@ export async function listsBy(env, fid) {
   // Only lists whose current contents carry the curator's proof
   const res = new Response(JSON.stringify({ curator: fid, lists: await ourListsBy(env, fid) }), { headers });
   await caches.default.put(cacheKey, res.clone()).catch(() => {});
+  return res;
+}
+
+/** GET /.well-known/caster-lists (no curator): the accounts with public lists here, so an app can ask for
+ *  just those instead of every account. Only curators with at least one signed, public list. */
+export async function listCurators(env) {
+  const headers = { 'content-type': 'application/json', 'access-control-allow-origin': '*', 'cache-control': `public, max-age=${LISTS_TTL}` };
+  const hit = await caches.default.match(INDEX_CACHE).catch(() => null);
+  if (hit) return hit;
+  const fids = await knownCurators(env);
+  if (!fids) return new Response(JSON.stringify({ error: 'Temporarily unavailable' }), { status: 503, headers: { ...headers, 'cache-control': 'no-store' } });
+  const withLists = (await Promise.all([...fids].map(async (fid) => ((await ourListsBy(env, fid).catch(() => [])).length ? fid : 0)))).filter(Boolean).sort((a, b) => a - b);
+  const res = new Response(JSON.stringify({ curators: withLists, updated: new Date().toISOString() }), { headers });
+  await caches.default.put(INDEX_CACHE, res.clone()).catch(() => {});
   return res;
 }
 

@@ -136,6 +136,19 @@ GET https://<app>/.well-known/caster-lists?curator=<fid>
 
 Clients reading this endpoint must keep only lists whose `proof` verifies for that `fid`, and treat the same `id` returned by multiple apps as one list (highest `revision` wins).
 
+#### Curator index
+
+To find every list an app hosts without asking about every account, an app can also answer the same endpoint without `curator`:
+
+```
+GET https://<app>/.well-known/caster-lists
+-> { "curators": [ 8004, 191503 ], "updated": "2026-12-19T10:00:00Z" }
+```
+
+- List the fids with at least one public list on this app, sorted ascending.
+- Set `Access-Control-Allow-Origin: *`; caching it for a few minutes is fine.
+- Apps discovering lists should fetch the index first, then ask `?curator=<fid>` only for those fids. If an app returns `400` or `404` here, it has no index: fall back to asking per account.
+
 ## Verification
 
 A signed list is content-addressed and self-verifying, so it can be mirrored anywhere (IPFS, GitHub, any host) without trusting the host. Quick browser check: [tabbycats.party/verify](https://tabbycats.party/verify).
@@ -273,6 +286,7 @@ async function readList(link) {
 ## Reference implementation (TabbyCats)
 
 - **List JSON:** `GET https://tabbycats.party/f/<id>.json` (`worker/lists.js`).
+- **Curator index:** `GET https://tabbycats.party/.well-known/caster-lists` (the fids with public lists here).
 - **Curator lists:** `GET https://tabbycats.party/.well-known/caster-lists?curator=<fid>` (also served at `/api/lists?curator=<fid>`). Lists only synced, signed lists with **Show on my profile** enabled (on by default; unshared tabs stay in the browser).
 - **Adding a list:** Create a new tab -> List from a link -> paste any TabbyCats link, HTML page with the `<link>` tag, or `.json` URL. Synced lists re-sign automatically when the curator edits them, credit the curator (with a Treat), and **Make it my own** forks a copy.
 - **Cross-app discovery:** when signed in, TabbyCats queries other hosts' `/.well-known/caster-lists` endpoints and shows your lists under **Your lists** in Create a new tab.
