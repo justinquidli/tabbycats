@@ -343,6 +343,10 @@ export interface ProfileCard {
   following: number | null;
 }
 const cards = new Map<number, Promise<ProfileCard | null>>();
+const cardValues = new Map<number, ProfileCard | null>();
+export function peekProfileCard(fid: number): ProfileCard | null | undefined {
+  return cardValues.get(fid);
+}
 /** Bio and follower counts for the hover card (Hypersnap's v2 API; null if it doesn't know them). */
 export function getProfileCard(fid: number): Promise<ProfileCard | null> {
   if (!cards.has(fid))
@@ -356,7 +360,11 @@ export function getProfileCard(fid: number): Promise<ProfileCard | null> {
           const n = (v: unknown) => (Number.isSafeInteger(v) ? (v as number) : null);
           return { bio: typeof u.profile?.bio?.text === 'string' ? u.profile.bio.text.slice(0, 400) : '', followers: n(u.follower_count), following: n(u.following_count) };
         })
-        .catch(() => null),
+        .catch(() => null)
+        .then((res) => {
+          cardValues.set(fid, res);
+          return res;
+        }),
     );
   return cards.get(fid)!;
 }
