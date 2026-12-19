@@ -50,7 +50,20 @@ const shuffle = <T>(a: T[]) => {
   return b;
 };
 
-export async function pickStrays({ network, me, activeAuthors }: { network: Network; me?: number; activeAuthors: number[] }): Promise<number[]> {
+export async function pickStrays({
+  network,
+  fallback,
+  me,
+  activeAuthors,
+}: {
+  network: Network;
+  fallback?: Network;
+  me?: number;
+  activeAuthors: number[];
+}): Promise<number[]> {
+  const withFallback = <T>(net: Network, fn: (n: Network) => Promise<T>, empty: T): Promise<T> =>
+    fn(net).catch(() => (fallback && fallback !== net ? fn(fallback).catch(() => empty) : empty));
+
   // Who dominates: the most frequent authors in what your board is showing right now
   const tally = new Map<number, number>();
   for (const f of activeAuthors) tally.set(f, (tally.get(f) ?? 0) + 1);
@@ -61,11 +74,13 @@ export async function pickStrays({ network, me, activeAuthors }: { network: Netw
   const pool = new Map<number, number>(); // candidate -> how many of your follows vouch for them
 
   if (me) {
-    const follows = await getFollowing(network, me).catch(() => [] as number[]);
+    const follows = await withFallback(network, (n) => getFollowing(n, me), [] as number[]);
     follows.forEach((f) => skip.add(f));
     // A dozen of your follows, at random: whose casts have they liked lately?
     const sample = shuffle(follows).slice(0, 12);
-    const liked = await Promise.all(sample.map((f) => getRecentlyLiked(network, f).catch(() => [] as number[])));
+    const liked = await Promise.all(
+      sample.map((f) => withFallback(f >= 2 ** 32 ? 'hypersnap' : network, (n) => getRecentlyLiked(n, f), [] as number[])),
+    );
     for (const list of liked) for (const f of list.slice(0, 40)) if (!skip.has(f)) pool.set(f, (pool.get(f) ?? 0) + 1);
   }
   // Thin? Add accounts posting right now (outside the dominant ones)
@@ -80,21 +95,26 @@ export async function pickStrays({ network, me, activeAuthors }: { network: Netw
   for (let i = 0; i < ranked.length && picked.length < STRAYS && i < STRAYS * 4; i += 6) {
     const batch = ranked.slice(i, i + 6);
     const ok = await Promise.all(
+      // One failed lookup just skips that account, not the whole pick
       batch.map(async (f) => {
-        const net = f >= 2 ** 32 ? 'hypersnap' : network;
-        const p = await getProfile(net, f);
-        if (!(p.username || p.display) || !p.pfp) return false;
-        const card = await getProfileCard(f);
-        if (card && card.followers !== null && card.followers < MIN_FOLLOWERS) return false;
-        // Active this week, but not at a bot's pace (25 posts inside 12 hours)
-        const recent = await getCastsByFid(net, f, 25).catch(() => []);
-        if (!recent.length || Date.now() - Math.max(...recent.map((c) => c.ts)) > 7 * 86400e3) return false;
-        const times = recent.map((c) => c.ts);
-        return !(recent.length >= 25 && Math.max(...times) - Math.min(...times) < 12 * 3600e3);
+        try {
+          const net = f >= 2 ** 32 ? 'hypersnap' : network;
+          const p = await getProfile(net, f);
+          if (!(p.username || p.display) || !p.pfp) return false;
+          const card = await getProfileCard(f);
+          if (card && card.followers !== null && card.followers < MIN_FOLLOWERS) return false;
+          // Active this week, but not at a bot's pace (25 posts inside 12 hours)
+          const recent = await withFallback(net, (n) => getCastsByFid(n, f, 25), []);
+          if (!recent.length || Date.now() - Math.max(...recent.map((c) => c.ts)) > 7 * 86400e3) return false;
+          const times = recent.map((c) => c.ts);
+          return !(recent.length >= 25 && Math.max(...times) - Math.min(...times) < 12 * 3600e3);
+        } catch {
+          return false;
+        }
       }),
     );
     batch.forEach((f, k) => ok[k] && picked.length < STRAYS && picked.push(f));
   }
-  saveSeen(picked);
+  if (picked.length) saveSeen(picked);
   return picked;
 }
