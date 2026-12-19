@@ -2,9 +2,9 @@
 // Only on devices that can hover (phones skip it rather than fighting taps).
 import { TabbyBadge } from './badges';
 import { openProfile } from './ProfileView';
-import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { type MouseEvent, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { type Network, type ProfileCard as Card, getProfileCard } from './api';
+import { type Network, type ProfileCard as Card, getProfileCard, peekProfileCard } from './api';
 import { useProfile } from './CastCard';
 import { openTip } from './treat';
 import { useWrite } from './account';
@@ -17,25 +17,35 @@ const count = (n: number | null) => (n === null ? '–' : n >= 10000 ? `${Math.r
 // Mute from a card that has no feed handler (e.g. a mention): App listens for this
 export const muteAccount = (network: Network, fid: number, username?: string) => window.dispatchEvent(new CustomEvent('tabbycats:mute', { detail: { network, fid, username } }));
 
+type Placement = { top: number; bottom?: undefined } | { top?: undefined; bottom: number };
+
 // A name, picture or @mention: tap or click opens the person's profile inside TabbyCats; on devices
 // that can hover, resting on it also shows a quick card (who they are, Treat, Mute)
 export function ProfileHover({ network, fid, onMute, children }: { network: Network; fid: number; onMute?: () => void; children: ReactNode }) {
   // The card is drawn on top of the page (the cast header clips anything inside it), under
   // the name; above it instead when the card wouldn't fit below (near the bottom of the screen)
   const [at, setAt] = useState<{ top: number; above: number; left: number } | null>(null);
-  const [top, setTop] = useState(0);
+  const [pos, setPos] = useState<Placement | null>(null);
   const anchor = useRef<HTMLSpanElement>(null);
+  const card = useRef<HTMLDivElement>(null);
   const timer = useRef<ReturnType<typeof setTimeout>>();
   const enter = () => {
     clearTimeout(timer.current);
+    if (card.current) return; // already open: keep it open without re-triggering placement
     timer.current = setTimeout(() => {
-      const r = anchor.current?.getBoundingClientRect();
-      if (r) setAt({ top: r.bottom + 6, above: r.top - 6, left: Math.max(8, Math.min(r.left, window.innerWidth - 316)) });
+      if (!anchor.current?.matches(':hover')) return;
+      const r = anchor.current.getBoundingClientRect();
+      setAt({ top: r.bottom + 6, above: r.top - 6, left: Math.max(8, Math.min(r.left, window.innerWidth - 316)) });
     }, 450); // a beat, so passing the mouse over doesn't flash cards
   };
-  const leave = () => {
+  const leave = (e?: MouseEvent) => {
     clearTimeout(timer.current);
-    timer.current = setTimeout(() => setAt(null), 200); // time to move onto the card
+    const next = e?.relatedTarget;
+    if (next instanceof Node && (anchor.current?.contains(next) || card.current?.contains(next))) return;
+    timer.current = setTimeout(() => {
+      if (anchor.current?.matches(':hover') || card.current?.matches(':hover')) return;
+      setAt(null);
+    }, 200); // time to move onto the card
   };
   useEffect(() => () => clearTimeout(timer.current), []);
   // Opening someone's profile view closes any hover card
@@ -44,15 +54,23 @@ export function ProfileHover({ network, fid, onMute, children }: { network: Netw
     window.addEventListener('tabbycats:profile', close);
     return () => window.removeEventListener('tabbycats:profile', close);
   }, []);
-  const card = useRef<HTMLDivElement>(null);
-  // Place it once its height is known, and again as it fills in (the profile loads after it opens)
+  // Place it once its height is known, and again as it fills in (the profile loads after it opens).
+  // Pin the bottom edge when above the anchor so loading bio/counts grows upward instead of over the pointer.
   useLayoutEffect(() => {
+    if (!at) {
+      setPos(null);
+      return;
+    }
     const el = card.current;
-    if (!at || !el) return;
+    if (!el) return;
     const place = () => {
       const h = el.offsetHeight;
-      const room = window.innerHeight - 8;
-      setTop(at.top + h <= room || at.above - h < 8 ? Math.min(at.top, Math.max(8, room - h)) : at.above - h);
+      const vh = window.innerHeight;
+      const belowRoom = vh - 8 - at.top;
+      const aboveRoom = at.above - 8;
+      const next: Placement =
+        h <= belowRoom ? { top: at.top } : h <= aboveRoom ? { bottom: vh - at.above } : aboveRoom >= belowRoom ? { top: 8 } : { bottom: 8 };
+      setPos((prev) => (prev && prev.top === next.top && prev.bottom === next.bottom ? prev : next));
     };
     place();
     const ro = new ResizeObserver(place);
@@ -105,7 +123,12 @@ export function ProfileHover({ network, fid, onMute, children }: { network: Netw
       {children}
       {at &&
         createPortal(
-          <div ref={card} style={{ position: 'fixed', top: top || at.top, left: at.left, zIndex: 50 }} onMouseEnter={() => clearTimeout(timer.current)} onMouseLeave={canHover ? leave : undefined}>
+          <div
+            ref={card}
+            style={{ position: 'fixed', left: at.left, zIndex: 50, ...(pos ?? { top: at.top, visibility: 'hidden' }) }}
+            onMouseEnter={() => clearTimeout(timer.current)}
+            onMouseLeave={canHover ? leave : undefined}
+          >
             <ProfileCard network={network} fid={fid} onMute={onMute} />
           </div>,
           document.body,
@@ -116,11 +139,21 @@ export function ProfileHover({ network, fid, onMute, children }: { network: Netw
 
 function ProfileCard({ network, fid, onMute }: { network: Network; fid: number; onMute?: () => void }) {
   const p = useProfile(network, fid);
-  const [card, setCard] = useState<Card | null | undefined>(undefined);
+  const [card, setCard] = useState<Card | null | undefined>(() => peekProfileCard(fid));
   const { accounts } = useWrite();
   const me = Object.values(accounts).some((a) => a?.fid === fid);
   useEffect(() => {
-    getProfileCard(fid).then(setCard);
+    let live = true;
+    const cached = peekProfileCard(fid);
+    if (cached !== undefined) {
+      setCard(cached);
+      return;
+    }
+    setCard(undefined);
+    getProfileCard(fid).then((c) => live && setCard(c));
+    return () => {
+      live = false;
+    };
   }, [fid]);
   const link = p?.username ? `https://farcaster.xyz/${p.username}` : `https://quilcast.com/u/${fid}`;
   return (
