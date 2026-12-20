@@ -58,16 +58,26 @@ function useNearScreen<T extends Element>(): [RefObject<T>, boolean] {
 export function useProfile(network: Network, fid: number): Profile | undefined {
   const near = useContext(NearScreen);
   const [profile, setProfile] = useState(() => peekProfile(network, fid));
+  const [retry, setRetry] = useState(0);
   useEffect(() => {
     const cached = peekProfile(network, fid);
     if (cached) return setProfile(cached);
+    setProfile(undefined);
     if (!near) return;
     let live = true;
-    getProfile(network, fid).then((p) => live && setProfile(p));
+    let again: ReturnType<typeof setTimeout> | undefined;
+    getProfile(network, fid).then((p) => {
+      if (!live) return;
+      // A lookup that failed (rate-limited, offline) isn't kept: ask again in 30s instead of showing a
+      // nameless profile ("replying to @…") for the whole visit
+      if (peekProfile(network, fid)) setProfile(p);
+      else again = setTimeout(() => setRetry((r) => r + 1), 30_000);
+    });
     return () => {
       live = false;
+      clearTimeout(again);
     };
-  }, [network, fid, near]);
+  }, [network, fid, near, retry]);
   return profile;
 }
 
@@ -1254,7 +1264,8 @@ function ReplyTo({ cast }: { cast: Cast }) {
   // A reply to your own cast says so ("replying to you"): you know what you said, so it stays folded
   const { accounts } = useWrite();
   const toYou = Object.values(accounts).some((a) => a?.fid === cast.parent!.fid);
-  const who = `@${p?.username ?? '…'}`;
+  // Still loading: @…; loaded: the username, else the display name (many Hypersnap-made accounts have only that), else the fid
+  const who = !p ? '@…' : p.username ? `@${p.username}` : p.display || `fid ${p.fid}`;
   const replyingTo = toYou ? t('↳ replying to you') : t('↳ replying to {who}', { who });
   const [chain, setChain] = useState<Cast[] | null>(null); // nearest first
   const [busy, setBusy] = useState(false);

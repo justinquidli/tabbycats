@@ -957,18 +957,54 @@ time {
 
 .composer {
   max-width: 520px;
+  height: min(540px, calc(100vh - 32px));
+  height: min(540px, calc(100dvh - 32px));
   align-items: stretch;
   text-align: left;
 }
 
+.composer > h2,
+.composer > .composer-foot,
+.composer > .composer-everywhere,
+.composer > .composer-network,
+.composer > .hint {
+  flex: none;
+}
+
+.composer-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 2px 4px;
+  margin: -2px -4px;
+  scrollbar-width: thin;
+}
+
+.composer-body > * {
+  flex: none;
+}
+
+.composer-body .composer-photos,
+.composer-body .composer-links,
+.composer-body .composer-channel {
+  margin: 0;
+}
+
 .composer textarea {
-  max-height: 40vh; /* dragging it taller can't push the buttons and Cast off the window */
-  max-height: 40dvh;
+  width: 100%;
+  height: min(180px, 30vh);
+  height: min(180px, 30dvh);
+  min-height: 96px;
+  flex: none;
   font: inherit;
   border: 1px solid var(--line);
   border-radius: 12px;
   padding: 10px 12px;
-  resize: vertical;
+  resize: none;
+  overflow-y: auto;
   background: var(--paper);
 }
 
@@ -990,6 +1026,8 @@ time {
   display: flex;
   align-items: center;
   gap: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
 }
 
 .composer-foot .btn {
@@ -3780,6 +3818,7 @@ main.board > section.column:not(.add-column):nth-of-type(even) .credit-tip {
   overscroll-behavior-y: contain;
 }
 .modal,
+.composer-body,
 .tv-scroll,
 .nf-body,
 .gif-scroll,
@@ -4784,27 +4823,15 @@ html.black-cat article {
   background: #000;
 }
 
-/* Composer: the @mention / channel list floats over the window, so the window keeps its size while
-   you pick (it used to push the buttons down and grow the window) */
-.composer .composer-box {
-  position: relative;
-}
-.composer .composer-box .mention-list {
+/* Composer: fixed height with a scrolling body and pinned footer; @mention / channel suggestions
+   float over the window without clipping or resizing it */
+.composer .composer-mentions {
   position: absolute;
-  left: 0;
-  right: 0;
-  top: calc(100% + 2px);
   margin: 0;
   z-index: 30;
-  max-height: 240px;
 }
 .modal.composer {
-  overflow: visible; /* let the list spill past the window's edge instead of growing or clipping it */
-}
-@media (max-height: 620px) {
-  .modal.composer {
-    overflow-y: auto; /* short screens: keep everything reachable by scrolling */
-  }
+  overflow: visible; /* let floating pickers and suggestions spill past the window's edge without clipping */
 }
 
 /* Everything that scrolls keeps its content centered: the scrollbar's room is kept on both sides (nothing
@@ -5216,7 +5243,6 @@ body { text-wrap: pretty; }
 .composer-link .x-card-photos img { max-height: 140px; }
 .composer-link .x-card-photos.n2 img, .composer-link .x-card-photos.n3 img, .composer-link .x-card-photos.n4 img { max-height: 90px; }
 .composer-link .x-video { max-height: 200px; }
-.composer-links, .composer .quote-attached { max-height: min(320px, 38dvh); overflow-y: auto; flex: none; }
 .composer-link .x-card-logo { margin-right: 30px; } /* room for the remove × in the corner */
 /* Link cards whose page asks for a small picture (an icon or avatar): picture beside the text */
 .link-card.link-card-small { display: flex; align-items: center; }
