@@ -575,6 +575,7 @@ export function Composer({
   };
   // Where the emoji / GIF / sticker / channel panel fits: above the buttons if there's room under the
   // window's title, otherwise below them (over the page), never resizing the window
+  const bodyRef = useRef<HTMLDivElement>(null);
   const footRef = useRef<HTMLDivElement>(null);
   const popRef = useRef<HTMLDivElement>(null);
   const [popPlace, setPopPlace] = useState<{ below: boolean; max: number }>({ below: false, max: 360 });
@@ -596,6 +597,46 @@ export function Composer({
     window.addEventListener('resize', place);
     return () => window.removeEventListener('resize', place);
   }, [popOpen]);
+
+  // Keep @mention / channel suggestions floating outside the scrollable body, anchored to the text box
+  const [listPos, setListPos] = useState<{ top?: number; bottom?: number; left: number; width: number; max: number } | null>(null);
+  useLayoutEffect(() => {
+    if (!showList) {
+      setListPos(null);
+      return;
+    }
+    const place = () => {
+      const ta = box.current;
+      const modal = ta?.closest('.modal');
+      if (!ta || !modal) return;
+      const t = ta.getBoundingClientRect();
+      const b = bodyRef.current?.getBoundingClientRect();
+      if (b && (t.bottom <= b.top || t.top >= b.bottom)) {
+        setListPos(null);
+        return;
+      }
+      const m = modal.getBoundingClientRect();
+      const topEdge = b ? Math.max(t.top, b.top) : t.top;
+      const bottomEdge = b ? Math.min(t.bottom, b.bottom) : t.bottom;
+      const below = window.innerHeight - bottomEdge - 12;
+      const above = topEdge - 12;
+      const left = t.left - m.left;
+      const width = t.width;
+      if (below >= 160 || below >= above) {
+        setListPos({ top: bottomEdge - m.top + 4, left, width, max: Math.max(120, Math.min(240, below)) });
+      } else {
+        setListPos({ bottom: m.bottom - topEdge + 4, left, width, max: Math.max(120, Math.min(240, above)) });
+      }
+    };
+    place();
+    const body = bodyRef.current;
+    body?.addEventListener('scroll', place, { passive: true });
+    window.addEventListener('resize', place);
+    return () => {
+      body?.removeEventListener('scroll', place);
+      window.removeEventListener('resize', place);
+    };
+  }, [showList]);
 
   // A tap anywhere outside the buttons and the panel (the text box included) closes it; so does Escape,
   // before it would close the window
@@ -733,120 +774,127 @@ export function Composer({
   return (
     <Modal label={parent ? t('Reply') : quote ? t('Quote cast') : t('New cast')} onClose={onClose} className="composer">
       <h2>{parent ? t('Reply to @{name}', { name: parentName ?? parent.fid }) : quote ? (quoteName ? t('Quote @{name}', { name: quoteName }) : t('Quote cast')) : t('New cast')}</h2>
-      {parent && (
-        <blockquote className="quote">
-          <CastText cast={parent} />
-        </blockquote>
-      )}
-      <div className="composer-box">
-        <textarea
-          ref={box}
-          autoFocus={canAutoFocus}
-          value={text}
-          onChange={(e) => {
-            setText(e.target.value);
-            setCaret(e.target.selectionStart);
-          }}
-          onSelect={(e) => setCaret(e.currentTarget.selectionStart)}
-          onPaste={(e) => {
-            const files = [...e.clipboardData.files];
-            if (files.some((f) => f.type.startsWith('image/') || isVideoFile(f))) {
-              e.preventDefault();
-              addPhotos(files);
-            }
-          }}
-          onDragOver={(e) => e.preventDefault()}
-          onDrop={(e) => {
-            const files = [...e.dataTransfer.files];
-            if (files.length) {
-              e.preventDefault();
-              addPhotos(files);
-            }
-          }}
-          onKeyDown={(e) => {
-            if (showList) {
-              if (e.key === 'ArrowDown') return e.preventDefault(), setPicked((picked + 1) % suggestions.length);
-              if (e.key === 'ArrowUp') return e.preventDefault(), setPicked((picked - 1 + suggestions.length) % suggestions.length);
-              if (e.key === 'Enter' || e.key === 'Tab') return e.preventDefault(), choose(suggestions[picked].insert);
-              if (e.key === 'Escape') return e.stopPropagation(), setDismissed(open!.start);
-            }
-            if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) send();
-          }}
-          placeholder={parent ? t('Write your reply…') : quote ? t('Add your take…') : t('What has your whiskers twitching?')}
-          rows={5}
-          aria-autocomplete="list"
-        />
-        {showList && (
-          <ul className="mention-list" role="listbox" aria-label={at ? t('Mention suggestions') : t('Channel suggestions')}>
-            {suggestions.map((s, i) => (
-              <li key={s.key}>
-                <button
-                  role="option"
-                  aria-selected={i === picked}
-                  className={i === picked ? 'on' : ''}
-                  onMouseDown={(e) => {
-                    e.preventDefault(); // keep the cursor in the box
-                    choose(s.insert);
-                  }}
-                >
-                  {s.img ? <img src={s.img} alt="" referrerPolicy="no-referrer" /> : <span className="mention-dot">{s.dot}</span>}
-                  <b>{s.label}</b>
-                  {s.sub && <span>{s.sub}</span>}
-                </button>
-              </li>
-            ))}
-          </ul>
+      <div className="composer-body" ref={bodyRef}>
+        {parent && (
+          <blockquote className="quote">
+            <CastText cast={parent} />
+          </blockquote>
         )}
-      </div>
-      {photos.length > 0 && (
-        <div className="composer-photos" style={{ '--photos': photos.length } as CSSProperties}>
-          {photos.map((p) => (
-            <figure key={p.id} className={p.error ? 'failed' : p.url ? '' : 'loading'}>
-              {p.video ? <video src={p.preview} muted playsInline preload="metadata" /> : <img src={p.preview} alt="" />}
-              {p.video && <span className="photo-video" aria-hidden="true">▶</span>}
-              <button className="photo-remove" aria-label={p.video ? t('Remove video') : t('Remove photo')} onClick={() => removePhoto(p.id)}>
-                ×
-              </button>
-              <figcaption>{p.error ? t(p.error) : p.url ? t('via {host}', { host: p.host ?? '' }) : t('Uploading…')}</figcaption>
-            </figure>
-          ))}
+        <div className="composer-box">
+          <textarea
+            ref={box}
+            autoFocus={canAutoFocus}
+            value={text}
+            onChange={(e) => {
+              setText(e.target.value);
+              setCaret(e.target.selectionStart);
+            }}
+            onSelect={(e) => setCaret(e.currentTarget.selectionStart)}
+            onPaste={(e) => {
+              const files = [...e.clipboardData.files];
+              if (files.some((f) => f.type.startsWith('image/') || isVideoFile(f))) {
+                e.preventDefault();
+                addPhotos(files);
+              }
+            }}
+            onDragOver={(e) => e.preventDefault()}
+            onDrop={(e) => {
+              const files = [...e.dataTransfer.files];
+              if (files.length) {
+                e.preventDefault();
+                addPhotos(files);
+              }
+            }}
+            onKeyDown={(e) => {
+              if (showList) {
+                if (e.key === 'ArrowDown') return e.preventDefault(), setPicked((picked + 1) % suggestions.length);
+                if (e.key === 'ArrowUp') return e.preventDefault(), setPicked((picked - 1 + suggestions.length) % suggestions.length);
+                if (e.key === 'Enter' || e.key === 'Tab') return e.preventDefault(), choose(suggestions[picked].insert);
+                if (e.key === 'Escape') return e.stopPropagation(), setDismissed(open!.start);
+              }
+              if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) send();
+            }}
+            placeholder={parent ? t('Write your reply…') : quote ? t('Add your take…') : t('What has your whiskers twitching?')}
+            rows={5}
+            aria-autocomplete="list"
+          />
         </div>
-      )}
-      {quote && (
-        <blockquote className="quote quote-attached">
-          <b>{quoteName ? `@${quoteName}` : t('Quoted cast')}</b>
-          <CastText cast={quote} />
-        </blockquote>
-      )}
-      {linkCards.length > 0 && (
-        <div className="composer-links">
-          {linkCards.map((url) => {
-            let host = url;
-            try {
-              host = new URL(url).hostname.replace(/^www\./, '');
-            } catch {
-              /* keep raw */
-            }
-            return (
-              <div key={url} className="composer-link">
-                <LinkCard url={url} host={host} />
-                <button className="photo-remove" aria-label={t('Remove link preview')} onClick={() => setRemovedLinks((r) => new Set(r).add(url))}>
+        {photos.length > 0 && (
+          <div className="composer-photos" style={{ '--photos': photos.length } as CSSProperties}>
+            {photos.map((p) => (
+              <figure key={p.id} className={p.error ? 'failed' : p.url ? '' : 'loading'}>
+                {p.video ? <video src={p.preview} muted playsInline preload="metadata" /> : <img src={p.preview} alt="" />}
+                {p.video && <span className="photo-video" aria-hidden="true">▶</span>}
+                <button className="photo-remove" aria-label={p.video ? t('Remove video') : t('Remove photo')} onClick={() => removePhoto(p.id)}>
                   ×
                 </button>
-              </div>
-            );
-          })}
-        </div>
-      )}
-      {channel && !parent && (
-        <div className="composer-channel">
-          <span className="hint">{t('In')}</span>
-          {channel.image ? <img src={channel.image} alt="" referrerPolicy="no-referrer" /> : <span>📺</span>}
-          <b>/{channel.id}</b>
-          <button aria-label={t("Don't cast in /{id}", { id: channel.id })} title={t('Remove channel')} onClick={() => setChannel(undefined)}>
-            ×
-          </button>
-        </div>
+                <figcaption>{p.error ? t(p.error) : p.url ? t('via {host}', { host: p.host ?? '' }) : t('Uploading…')}</figcaption>
+              </figure>
+            ))}
+          </div>
+        )}
+        {quote && (
+          <blockquote className="quote quote-attached">
+            <b>{quoteName ? `@${quoteName}` : t('Quoted cast')}</b>
+            <CastText cast={quote} />
+          </blockquote>
+        )}
+        {linkCards.length > 0 && (
+          <div className="composer-links">
+            {linkCards.map((url) => {
+              let host = url;
+              try {
+                host = new URL(url).hostname.replace(/^www\./, '');
+              } catch {
+                /* keep raw */
+              }
+              return (
+                <div key={url} className="composer-link">
+                  <LinkCard url={url} host={host} />
+                  <button className="photo-remove" aria-label={t('Remove link preview')} onClick={() => setRemovedLinks((r) => new Set(r).add(url))}>
+                    ×
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        )}
+        {channel && !parent && (
+          <div className="composer-channel">
+            <span className="hint">{t('In')}</span>
+            {channel.image ? <img src={channel.image} alt="" referrerPolicy="no-referrer" /> : <span>📺</span>}
+            <b>/{channel.id}</b>
+            <button aria-label={t("Don't cast in /{id}", { id: channel.id })} title={t('Remove channel')} onClick={() => setChannel(undefined)}>
+              ×
+            </button>
+          </div>
+        )}
+      </div>
+      {showList && listPos && (
+        <ul
+          className="mention-list composer-mentions"
+          role="listbox"
+          aria-label={at ? t('Mention suggestions') : t('Channel suggestions')}
+          style={{ top: listPos.top, bottom: listPos.bottom, left: listPos.left, width: listPos.width, maxHeight: listPos.max }}
+        >
+          {suggestions.map((s, i) => (
+            <li key={s.key}>
+              <button
+                role="option"
+                aria-selected={i === picked}
+                className={i === picked ? 'on' : ''}
+                onMouseDown={(e) => {
+                  e.preventDefault(); // keep the cursor in the box
+                  choose(s.insert);
+                }}
+              >
+                {s.img ? <img src={s.img} alt="" referrerPolicy="no-referrer" /> : <span className="mention-dot">{s.dot}</span>}
+                <b>{s.label}</b>
+                {s.sub && <span>{s.sub}</span>}
+              </button>
+            </li>
+          ))}
+        </ul>
       )}
       <div className="composer-foot" ref={footRef}>
         {/* Pickers float above the buttons, over the text box, so the window keeps its size */}
