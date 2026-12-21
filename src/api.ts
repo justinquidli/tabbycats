@@ -131,6 +131,7 @@ export interface Profile {
   username?: string;
   display?: string;
   pfp?: string;
+  bio?: string;
 }
 
 // Hypersnap nodes send account ids over 2^32 (accounts made on Hypersnap) as strings, e.g.
@@ -194,14 +195,15 @@ export async function getCastCounts(hashes: string[], viewer?: number): Promise<
 }
 
 // Per-network concurrency limit so a big Following column doesn't flood a node, and a stalled or
-// port-blocked Farcaster node never starves Hypersnap lookups.
+// port-blocked Farcaster node never starves Hypersnap lookups. Profile lookups jump ahead of
+// background feed fetches so handles in view don't sit behind dozens of column requests.
 const MAX_ACTIVE = 8;
-const pools: Record<Network, { active: number; waiting: (() => void)[] }> = {
-  farcaster: { active: 0, waiting: [] },
-  hypersnap: { active: 0, waiting: [] },
+const pools: Record<Network, { active: number; high: (() => void)[]; low: (() => void)[] }> = {
+  farcaster: { active: 0, high: [], low: [] },
+  hypersnap: { active: 0, high: [], low: [] },
 };
 const poolFor = (network: Network, fid?: number): Network => (network === 'farcaster' && fid !== undefined && fid >= 2 ** 32 ? 'hypersnap' : network);
-function limited<T>(network: Network, fn: () => Promise<T>): Promise<T> {
+function limited<T>(network: Network, fn: () => Promise<T>, priority = false): Promise<T> {
   const pool = pools[network];
   return new Promise((resolve, reject) => {
     const run = () => {
@@ -210,11 +212,11 @@ function limited<T>(network: Network, fn: () => Promise<T>): Promise<T> {
         .then(resolve, reject)
         .finally(() => {
           pool.active--;
-          pool.waiting.shift()?.();
+          (pool.high.shift() ?? pool.low.shift())?.();
         });
     };
     if (pool.active < MAX_ACTIVE) run();
-    else pool.waiting.push(run);
+    else (priority ? pool.high : pool.low).push(run);
   });
 }
 
@@ -476,7 +478,8 @@ export async function getRecentlyLiked(network: Network, fid: number, pageSize =
 
 /** Accounts matching a name, from Hypersnap's user search (which covers both networks): usernames by
  *  prefix, best matches and most-followed first. Accounts made on Hypersnap have no @username and
- *  are matched by display name (a few are kept even when further down the list). */
+ *  are matched by display name (a few are kept even when further down the list). Post-split Farcaster
+ *  accounts come back from Hypersnap as "fid:<n>" without profile data, so fill those from Farcaster. */
 export async function searchAccounts(q: string): Promise<{ fid: number; username?: string; display?: string; pfp?: string }[]> {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const d = await get<{ users?: any[]; result?: { users?: any[] } }>('hypersnap', `/v2/farcaster/user/search?q=${encodeURIComponent(q)}&limit=50`);
@@ -488,6 +491,17 @@ export async function searchAccounts(q: string): Promise<{ fid: number; username
       pfp: typeof u?.pfp_url === 'string' ? u.pfp_url : undefined,
     }))
     .filter((u) => Number.isSafeInteger(u.fid) && u.fid > 0);
+  const missingFc = all.filter((u) => !u.username && u.fid < 2 ** 32).slice(0, 5);
+  if (missingFc.length) {
+    await Promise.all(
+      missingFc.map(async (u) => {
+        const p = await getProfile('farcaster', u.fid);
+        if (p.username) u.username = p.username;
+        if (!u.display && p.display) u.display = p.display;
+        if (!u.pfp && p.pfp) u.pfp = p.pfp;
+      }),
+    );
+  }
   return [...all.filter((u) => u.username).slice(0, 8), ...all.filter((u) => !u.username).slice(0, 3)];
 }
 
@@ -546,12 +560,19 @@ export async function getMostLiked(network: Network, fid: number, n = 37, days =
 
 const profiles = new Map<string, Profile>();
 const profileRequests = new Map<string, Promise<Profile>>();
+const hasProfile = (p?: Profile) => !!(p && (p.username || p.display || p.pfp));
 
 /** Every profile loaded so far on this page (used for @mention suggestions). */
 export const loadedProfiles = (): Profile[] => [...profiles.values()];
 
 export function peekProfile(network: Network, fid: number): Profile | undefined {
-  return profiles.get(`${network}:${fid}`) ?? (fid < 2 ** 32 ? profiles.get(`${network === 'farcaster' ? 'hypersnap' : 'farcaster'}:${fid}`) : undefined);
+  const own = profiles.get(`${network}:${fid}`);
+  if (own) return own;
+  if (fid < 2 ** 32) {
+    const other = profiles.get(`${network === 'farcaster' ? 'hypersnap' : 'farcaster'}:${fid}`);
+    if (hasProfile(other)) return other;
+  }
+  return undefined;
 }
 
 export function getProfile(network: Network, fid: number): Promise<Profile> {
@@ -562,37 +583,74 @@ export function getProfile(network: Network, fid: number): Promise<Profile> {
   // (unless it came back empty, then look it up here too)
   const other = fid < 2 ** 32 ? profileRequests.get(`${network === 'farcaster' ? 'hypersnap' : 'farcaster'}:${fid}`) : undefined;
   req = other
-    ? other.then((p) => (p.username || p.display || p.pfp ? (profiles.set(key, p), p) : fetchProfile(network, fid, key)))
+    ? other.then((p) => (hasProfile(p) ? (profiles.set(key, p), p) : fetchProfile(network, fid, key)))
     : fetchProfile(network, fid, key);
   profileRequests.set(key, req);
   return req;
 }
 
-function fetchProfile(network: Network, fid: number, key: string): Promise<Profile> {
+async function proofUsername(network: Network, fid: number): Promise<string | undefined> {
+  const d = await limited(
+    network,
+    () => get<{ proofs?: { name?: string; type?: string; timestamp?: number }[] }>(network, `/v1/userNameProofsByFid?fid=${fid}`),
+    true,
+  );
+  const proofs = d.proofs ?? [];
+  if (!proofs.length) return undefined;
+  const best = [...proofs].sort(
+    (a, b) => Number(b.type === 'USERNAME_TYPE_FNAME') - Number(a.type === 'USERNAME_TYPE_FNAME') || (b.timestamp ?? 0) - (a.timestamp ?? 0),
+  )[0];
+  return typeof best?.name === 'string' && best.name ? best.name : undefined;
+}
+
+async function fetchProfile(network: Network, fid: number, key: string): Promise<Profile> {
   type UserData = { messages: { data: { userDataBody: { type: string; value: string } } }[] };
-  // If Farcaster's node can't be reached (some networks block its port), Hypersnap's node has
-  // the same profile for accounts from before the split.
-  const canFallback = network === 'farcaster' && fid < 2 ** 32;
-  const first: Network = canFallback && !farcasterUp ? 'hypersnap' : poolFor(network, fid);
-  const second: Network | null = canFallback ? (first === 'hypersnap' ? 'farcaster' : 'hypersnap') : null;
-  const load = (n: Network) => limited(n, () => get<UserData>(n, `/v1/userDataByFid?fid=${fid}`));
-  return load(first)
-    .catch((e) => (second ? load(second) : Promise.reject(e)))
-    .then((d) => {
-      const p: Profile = { fid };
-      for (const m of d.messages ?? []) {
-        const { type, value } = m.data.userDataBody;
-        if (type === 'USER_DATA_TYPE_USERNAME') p.username = value;
-        else if (type === 'USER_DATA_TYPE_DISPLAY') p.display = value;
-        else if (type === 'USER_DATA_TYPE_PFP') p.pfp = value;
-      }
-      profiles.set(key, p);
-      return p;
-    })
-    .catch(() => {
-      profileRequests.delete(key); // try again next time
-      return { fid };
-    });
+  // Post-split Farcaster accounts (< 2^32) have no USER_DATA_ADD on Hypersnap, and Farcaster's
+  // port 3381 can be blocked on some networks: try the primary network first, fall back to the
+  // other network if it failed or came back empty, and fall back to Hypersnap's username proofs
+  // so @handles still resolve even when Farcaster is unreachable.
+  const isFc = fid < 2 ** 32;
+  const first: Network = isFc && network === 'farcaster' && !farcasterUp ? 'hypersnap' : poolFor(network, fid);
+  const second: Network | null = isFc ? (first === 'hypersnap' ? (farcasterUp ? 'farcaster' : null) : 'hypersnap') : null;
+  const load = async (n: Network): Promise<Profile> => {
+    const d = await limited(n, () => get<UserData>(n, `/v1/userDataByFid?fid=${fid}`), true);
+    const p: Profile = { fid };
+    for (const m of d.messages ?? []) {
+      const { type, value } = m.data.userDataBody;
+      if (type === 'USER_DATA_TYPE_USERNAME') p.username = value;
+      else if (type === 'USER_DATA_TYPE_DISPLAY') p.display = value;
+      else if (type === 'USER_DATA_TYPE_PFP') p.pfp = value;
+      else if (type === 'USER_DATA_TYPE_BIO') p.bio = value.slice(0, 400);
+    }
+    return p;
+  };
+  let p: Profile | null = null;
+  let farcasterOk = false;
+  let anyErr = false;
+  for (const n of second ? [first, second] : [first]) {
+    try {
+      const got = await load(n);
+      if (n === 'farcaster') farcasterOk = true;
+      p = p ? { fid, username: p.username || got.username, display: p.display || got.display, pfp: p.pfp || got.pfp, bio: p.bio || got.bio } : got;
+      if (p.username || (n === 'farcaster' && hasProfile(p))) break;
+    } catch {
+      anyErr = true;
+    }
+  }
+  if (isFc && !farcasterOk && !p?.username) {
+    try {
+      const name = await proofUsername('hypersnap', fid);
+      if (name) p = { ...(p ?? { fid }), username: name };
+    } catch {
+      anyErr = true;
+    }
+  }
+  if (!p || (!hasProfile(p) && (anyErr || (isFc && !farcasterUp)))) {
+    profileRequests.delete(key); // try again next time
+    return { fid };
+  }
+  profiles.set(key, p);
+  return p;
 }
 
 export async function getShardHeads(network: Network): Promise<{ shard: number; height: number }[]> {

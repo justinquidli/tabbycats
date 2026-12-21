@@ -169,8 +169,8 @@ function ProfileCard({ network, fid, onMute }: { network: Network; fid: number; 
           <FollowsYou fid={fid} quiet />
         </div>
       </div>
-      {card === undefined && <p className="hint">…</p>}
-      {card?.bio && <p className="profile-card-bio">{card.bio}</p>}
+      {card === undefined && !p?.bio && <p className="hint">…</p>}
+      {(card?.bio || p?.bio) && <p className="profile-card-bio">{card?.bio || p?.bio}</p>}
       {/* Follow sits with the counts, so the name and handle get the card's full width */}
       <div className="profile-card-follow">
         {card && (
