@@ -411,6 +411,7 @@ export async function getQuoters(hash: string): Promise<number[]> {
 
 /** Load one cast. Returns null only when the node explicitly reports NotFound; throws on timeouts/network errors. */
 export async function getCast(network: Network, c: CastId): Promise<Cast | null> {
+  if (network === 'farcaster' && c.fid >= 2 ** 32) return null; // Hypersnap-native accounts can't exist on Farcaster
   try {
     const d = await limited(poolFor(network, c.fid), () => get<unknown>(network, `/v1/castById?fid=${c.fid}&hash=${c.hash}`));
     return d ? toCast(network, d) : null;

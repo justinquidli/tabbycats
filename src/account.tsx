@@ -2,7 +2,7 @@ import { type CSSProperties, createContext, useContext, useEffect, useRef, useSt
 import { noteCasted } from './badges';
 import { countSignin } from './signincount';
 import { t } from './i18n';
-import { type Cast, type CastId, NETWORKS, type Network, farcasterNodeReady, farcasterReachable, getCast, getProfile } from './api';
+import { type Cast, type CastId, NETWORKS, type Network, type Profile, farcasterNodeReady, farcasterReachable, getCast, getProfile, peekProfile } from './api';
 import { FIRST_NATIVE_FID, writtenOnHypersnap } from './sources';
 import { CAST_LIMIT, MAX_EMBEDS, type SignAs, canChooseSigner, castEmbeds, getSignAs, postCast, setSignAs, targetsFor, writerFor } from './write';
 import { CastText, LinkCard } from './CastCard';
@@ -473,27 +473,43 @@ function systemEmojiShortcut(): string | null {
   return null;
 }
 
+function useCastAuthor(cast?: Cast): Profile | undefined {
+  const net: Network | undefined = cast ? (cast.fid >= FIRST_NATIVE_FID ? 'hypersnap' : cast.network) : undefined;
+  const [p, setP] = useState<Profile | undefined>(() => (cast && net ? peekProfile(net, cast.fid) : undefined));
+  useEffect(() => {
+    if (!cast || !net) return setP(undefined);
+    const cached = peekProfile(net, cast.fid);
+    if (cached) return setP(cached);
+    let live = true;
+    getProfile(net, cast.fid).then((got) => live && setP(got), () => {});
+    return () => {
+      live = false;
+    };
+  }, [net, cast?.fid]);
+  return p;
+}
+
 export function Composer({
   accounts,
   parent,
-  parentName,
   replyNetwork,
   initialText,
   quote,
-  quoteName,
   onClose,
   onSent,
 }: {
   accounts: Accounts;
   parent?: Cast;
-  parentName?: string;
   quote?: Cast; // quote this cast: it's attached below your text
-  quoteName?: string;
   replyNetwork?: Network; // replies go to the network chosen for the cast
   initialText?: string;
   onClose: () => void;
   onSent: (note?: string, unreached?: { name: string; reply: CastId }) => void;
 }) {
+  const parentProfile = useCastAuthor(parent);
+  const quoteProfile = useCastAuthor(quote);
+  const parentWho = parent ? (parentProfile?.username ? `@${parentProfile.username}` : parentProfile?.display || `fid ${parent.fid}`) : '';
+  const quoteWho = quoteProfile?.username ? `@${quoteProfile.username}` : quoteProfile?.display || undefined;
   const available = (Object.keys(NETWORKS) as Network[]).filter((n) => accounts[n]);
   const [network, setNetwork] = useState<Network>(replyNetwork ?? (accounts.farcaster ? 'farcaster' : available[0]));
   const [text, setText] = useState(initialText ?? '');
@@ -506,11 +522,15 @@ export function Composer({
   // Where this goes: a reply goes where its cast lives; when both sign-ins are the same account, it goes to both.
   // Feeds don't always know every network a cast is on (older casts are loaded from one), so check
   // the other networks you're signed in to before replying.
-  const [parentOn, setParentOn] = useState<Network[]>(() => (parent ? parent.on ?? [parent.network] : []));
+  const [parentOn, setParentOn] = useState<Network[]>(() =>
+    parent ? (parent.on ?? [parent.network]).filter((n) => !(n === 'farcaster' && parent.fid >= FIRST_NATIVE_FID)) : [],
+  );
   useEffect(() => {
     if (!parent) return;
     let live = true;
-    const missing = (['farcaster', 'hypersnap'] as Network[]).filter((n) => writerFor(accounts, n) && !parentOn.includes(n));
+    const missing = (['farcaster', 'hypersnap'] as Network[]).filter(
+      (n) => !(n === 'farcaster' && parent.fid >= FIRST_NATIVE_FID) && writerFor(accounts, n) && !parentOn.includes(n),
+    );
     if (!missing.length) return;
     (async () => {
       if (missing.includes('farcaster')) await farcasterNodeReady();
@@ -752,7 +772,7 @@ export function Composer({
       // know TabbyCats' Farcaster keys (added after the split), so they won't see it there. Say so, with a way to fix it.
       const unreached =
         parent && !missed.length && !accounts.hypersnap && sent.posted.includes('farcaster') && !sent.posted.includes('hypersnap') && writtenOnHypersnap(parent)
-          ? { name: parentName ?? String(parent.fid), reply: { fid: targets[0].account.fid, hash: sent.hash } }
+          ? { name: parentProfile?.username ?? parentProfile?.display ?? String(parent.fid), reply: { fid: targets[0].account.fid, hash: sent.hash } }
           : undefined;
       onSent(missed.length ? t('Sent, but not to {networks} this time', { networks: missed.join(t(' or ')) }) + (why ? ` (${why})` : '') : undefined, unreached);
       onClose();
@@ -764,7 +784,7 @@ export function Composer({
 
   return (
     <Modal label={parent ? t('Reply') : quote ? t('Quote cast') : t('New cast')} onClose={onClose} className="composer">
-      <h2>{parent ? t('Reply to @{name}', { name: parentName ?? parent.fid }) : quote ? (quoteName ? t('Quote @{name}', { name: quoteName }) : t('Quote cast')) : t('New cast')}</h2>
+      <h2>{parent ? t('Reply to {who}', { who: parentWho }) : quote ? (quoteWho ? t('Quote {who}', { who: quoteWho }) : t('Quote cast')) : t('New cast')}</h2>
       <div className="composer-body" ref={bodyRef}>
         {parent && (
           <blockquote className="quote">
@@ -826,7 +846,7 @@ export function Composer({
         )}
         {quote && (
           <blockquote className="quote quote-attached">
-            <b>{quoteName ? `@${quoteName}` : t('Quoted cast')}</b>
+            <b>{quoteWho ?? t('Quoted cast')}</b>
             <CastText cast={quote} />
           </blockquote>
         )}
