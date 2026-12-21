@@ -708,7 +708,9 @@ export default function App() {
   );
   // Most casts live on both networks; act on the first one you're signed in to (Farcaster first).
   const writableNetwork = (cast: Cast): Network | undefined =>
-    (['farcaster', 'hypersnap'] as Network[]).find((n) => (cast.on ?? [cast.network]).includes(n) && writerFor(accounts, n));
+    (['farcaster', 'hypersnap'] as Network[]).find(
+      (n) => !(n === 'farcaster' && cast.fid >= FIRST_NATIVE_FID) && (cast.on ?? [cast.network]).includes(n) && writerFor(accounts, n),
+    );
   // Signed in, but only to the other network: say so, instead of a sign-in that looks like a glitch
   const needOtherNetwork = (cast: Cast, action: string, why: Why) => {
     const signedInTo = (Object.keys(accounts) as Network[])[0];
@@ -725,9 +727,11 @@ export default function App() {
   // Feeds don't always know every network a cast is on (older casts are loaded from one), so before
   // replying or reacting, ask the other networks you're signed in to whether they have it too
   const withAllNetworks = async (cast: Cast): Promise<Cast> => {
-    const on = cast.on ?? [cast.network];
-    const missing = (['farcaster', 'hypersnap'] as Network[]).filter((n) => writerFor(accounts, n) && !on.includes(n));
-    if (!missing.length) return cast;
+    const on = (cast.on ?? [cast.network]).filter((n) => !(n === 'farcaster' && cast.fid >= FIRST_NATIVE_FID));
+    const missing = (['farcaster', 'hypersnap'] as Network[]).filter(
+      (n) => !(n === 'farcaster' && cast.fid >= FIRST_NATIVE_FID) && writerFor(accounts, n) && !on.includes(n),
+    );
+    if (!missing.length) return on.length === (cast.on ?? [cast.network]).length ? cast : { ...cast, on };
     if (missing.includes('farcaster')) await farcasterNodeReady();
     const found = await Promise.all(
       missing.map((n) =>
@@ -1421,11 +1425,9 @@ export default function App() {
         <Composer
           accounts={accounts}
           parent={composing.parent}
-          parentName={composing.parent ? peekProfile(composing.parent.network, composing.parent.fid)?.username : undefined}
           replyNetwork={composing.network}
           initialText={composing.text}
           quote={composing.quote}
-          quoteName={composing.quote ? peekProfile(composing.quote.network, composing.quote.fid)?.username : undefined}
           onClose={() => setComposing(null)}
           onSent={(note, unreached) =>
             unreached
