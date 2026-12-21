@@ -304,13 +304,14 @@ export async function signedSince(network: Network, fid: number, since: number):
   return out;
 }
 
-/** Is this key an active posting key for the account on that network? */
-export async function keyActive(network: Network, fid: number, signer: string): Promise<boolean> {
+/** Is this key an active posting key for the account on that network?
+ *  Returns null when the node can't be reached so outages aren't mistaken for absent keys. */
+export async function keyActive(network: Network, fid: number, signer: string): Promise<boolean | null> {
   try {
     const d = await get<{ signer?: { key?: string } }>(network, `/v1/signer?fid=${fid}&signer=${signer}`);
     return d.signer?.key?.toLowerCase() === signer.toLowerCase();
-  } catch {
-    return false; // not found, or the node is unreachable: don't offer
+  } catch (e) {
+    return e instanceof NodeError && e.notFound ? false : null;
   }
 }
 

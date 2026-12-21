@@ -2,7 +2,7 @@ import { type CSSProperties, createContext, useContext, useEffect, useRef, useSt
 import { noteCasted } from './badges';
 import { countSignin } from './signincount';
 import { t } from './i18n';
-import { type Cast, type CastId, NETWORKS, type Network, farcasterNodeReady, farcasterReachable, getCast, getProfile, keyActive } from './api';
+import { type Cast, type CastId, NETWORKS, type Network, farcasterNodeReady, farcasterReachable, getCast, getProfile } from './api';
 import { FIRST_NATIVE_FID, writtenOnHypersnap } from './sources';
 import { CAST_LIMIT, MAX_EMBEDS, type SignAs, canChooseSigner, castEmbeds, getSignAs, postCast, setSignAs, targetsFor, writerFor } from './write';
 import { CastText, LinkCard } from './CastCard';
@@ -25,6 +25,7 @@ export interface Account {
   username?: string;
   expiresAt?: number; // Hypersnap keys expire (ms)
   follow?: true; // a Hypersnap key made with follow permission (keys from before it can't follow)
+  farcaster?: boolean; // Hypersnap key confirmed active on Farcaster too (pre-Dec 4 self-approved keys)
 }
 
 export type Accounts = Partial<Record<Network, Account>>;
@@ -80,26 +81,16 @@ const ALSO_NO = (fid: number) => `tabbycats:also-farcaster-no:${fid}`;
 
 export function AlsoFarcaster({ accounts, onAdd }: { accounts: Accounts; onAdd: (a: Account) => void }) {
   const hs = accounts.hypersnap;
-  const [offer, setOffer] = useState(false);
-  const eligible = !!hs && !accounts.farcaster && hs.fid < FIRST_NATIVE_FID && !localStorage.getItem(ALSO_NO(hs.fid));
-  useEffect(() => {
-    setOffer(false);
-    if (!eligible || !hs) return;
-    let live = true;
-    keyActive('farcaster', hs.fid, hs.signer).then((ok) => live && setOffer(ok));
-    return () => {
-      live = false;
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [eligible, hs?.fid, hs?.signer]);
-  if (!offer || !eligible || !hs) return null;
+  const [dismissed, setDismissed] = useState<number | null>(null);
+  const eligible = !!hs && !accounts.farcaster && hs.fid < FIRST_NATIVE_FID && hs.farcaster === true && dismissed !== hs.fid && !localStorage.getItem(ALSO_NO(hs.fid));
+  if (!eligible || !hs) return null;
   const no = () => {
     try {
       localStorage.setItem(ALSO_NO(hs.fid), '1');
     } catch {
       /* asks again next visit */
     }
-    setOffer(false);
+    setDismissed(hs.fid);
   };
   return (
     <div className="also-farcaster" role="dialog" aria-label={t('Cast to Farcaster as well')}>
@@ -322,7 +313,7 @@ export function HypersnapSignIn({ note, onClose, onDone }: { note?: string; onCl
     track(/^No Hypersnap account/.test(m) ? 'hs_no_account' : /declined|rejected the request|user rejected/i.test(m) ? 'hs_declined' : 'hs_failed', via);
   };
 
-  const finish = async (key: { fid: number; signer: string; expiresAt: number; follow?: true }) => {
+  const finish = async (key: { fid: number; signer: string; expiresAt: number; follow?: true; farcaster?: boolean }) => {
     // The key is live now; a slow profile lookup shouldn't undo the sign-in
     const p = await getProfile('hypersnap', key.fid).catch(() => null);
     onDone({ ...key, username: p?.username ?? p?.display });

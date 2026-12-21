@@ -21,6 +21,7 @@ export interface HypersnapKey {
   signer: string; // public key; the private half stays in this browser's vault
   expiresAt: number; // ms
   follow?: true; // made with follow permission
+  farcaster?: boolean; // false when vouched by TabbyCats' native Hypersnap fid (unknown to Farcaster)
 }
 
 // ---- small helpers ----
@@ -387,7 +388,8 @@ async function addKey(custody: Custody, onStep: (msg: string) => void): Promise<
     if (r.ok) {
       // counts the sign-in (fid and date only); never holds anything up if it fails
       countSignin('/api/hypersnap-signin', { fid, signer: toHex(pub) });
-      return { fid, signer: signerHex, expiresAt: Date.now() + KEY_TTL * 1000, follow: true as const };
+      // Keys vouched by TabbyCats' native Hypersnap fid (>= 2^32) aren't recognized by Farcaster
+      return { fid, signer: signerHex, expiresAt: Date.now() + KEY_TTL * 1000, follow: true as const, ...(vouch ? { farcaster: false } : {}) };
     }
     await new Promise((res) => setTimeout(res, 2000));
   }
