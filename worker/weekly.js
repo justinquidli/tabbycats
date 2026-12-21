@@ -20,14 +20,17 @@ const DAY = 86400000;
 const BASE = 8453;
 const USDC = '0x833589fcd6edb6e08f4c7c32d4f71b54bda02913';
 const UNITS = '100000'; // 0.10 USDC
-const UNITS_FOR = { '2026-12-07': '1000000' }; // weeks Justin raised: 1 USDC each
+const UNITS_FOR = { '2026-12-07': '1000000', '2026-12-14': '1000000' }; // weeks Justin raised: 1 USDC each
 const unitsFor = (monday) => UNITS_FOR[monday] ?? UNITS;
 const MAX = 50;
 const SENDER = { fid: 8004, username: 'ahn.eth' };
 const SKIP = new Set([8004, 13950]); // the sender's own accounts (ahn.eth, quidli)
 export const WEEK_NOTE = '🐾 7 days in a row on TabbyCats! Sent automatically as a thank-you from me.';
 // Accounts Justin chose to reward for a week they nearly filled (paid with that week's run, with their own note)
-const EXTRA = { '2026-12-07': [4167] }; // nounishprof: 5 of 7 days
+const EXTRA = {
+  '2026-12-07': [4167], // nounishprof: 5 of 7 days
+  '2026-12-14': [249647, 15211, 2282, 3115, 8109], // je11yf15h, statuette, gokhan, ghostlinkz.eth (6/7), victoctero (5/7)
+};
 export const EXTRA_NOTE = '🐾 Thanks for a great week on TabbyCats! Sent as a thank-you from me.';
 
 const iso = (t) => new Date(t).toISOString().slice(0, 10);
