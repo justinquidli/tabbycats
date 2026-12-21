@@ -5,7 +5,26 @@
   "assets": {
     "directory": "./dist",
     "binding": "ASSETS",
-    "run_worker_first": true,
+    // Keep HTML pages, APIs, link previews, canonical redirects, and probe 404s on the Worker,
+    // while serving static assets directly from Cloudflare's free Static Assets layer (0 Worker requests).
+    "run_worker_first": [
+      "/*",
+      "!/assets/*",
+      "!/stickers/*",
+      "!/approve.js",
+      "!/terms.js",
+      "!/favicon.png",
+      "!/icon-192.png",
+      "!/icon-512.png",
+      "!/icon-maskable-512.png",
+      "!/manifest.webmanifest",
+      "!/og-5.png",
+      "!/pfp.png",
+      "!/pfp-2.png",
+      "!/pfp-black.png",
+      "!/quidli-squid.svg",
+      "!/robots.txt"
+    ],
     "not_found_handling": "single-page-application"
   },
   "workers_dev": false,
