@@ -8,6 +8,7 @@ import { ed25519 } from '@noble/curves/ed25519.js';
 import { keyActive } from './tips.js';
 import { spendWrites } from './budget.js';
 import { nodeFetch } from './nodes.js';
+import { farcasterUser } from './casts.js';
 
 const TYPE = 'application/caster-list+json';
 const MAX_BYTES = 256 * 1024;
@@ -437,7 +438,7 @@ export async function signedCurator(env, id, f) {
   const portable = await toPortable(id, f, await readProof(env, id));
   if (!portable.verified) return null;
   const fid = portable.proof.fid;
-  const req = new Request(`https://curators.tabbycats.party/v1/${fid}`);
+  const req = new Request(`https://curators.tabbycats.party/v2/${fid}`);
   const hit = await caches.default.match(req);
   if (hit) return hit.json();
   let who = null;
@@ -447,7 +448,15 @@ export async function signedCurator(env, id, f) {
     if (u?.fid === fid && typeof u.username === 'string' && !u.username.startsWith('fid:'))
       who = { fid, username: u.username.slice(0, 40), pfp: typeof u.pfp_url === 'string' && /^https:\/\//.test(u.pfp_url) ? u.pfp_url.slice(0, 500) : '' };
   } catch {
-    /* no name: the preview just says it's a list */
+    /* try Farcaster below */
+  }
+  if (!who && fid < 2 ** 32) {
+    try {
+      const u = await farcasterUser(fid);
+      if (u.username) who = { fid, username: u.username.slice(0, 40), pfp: typeof u.pfp_url === 'string' && /^https:\/\//.test(u.pfp_url) ? u.pfp_url.slice(0, 500) : '' };
+    } catch {
+      /* no name: the preview just says it's a list */
+    }
   }
   await caches.default.put(req, new Response(JSON.stringify(who), { headers: { 'cache-control': `public, max-age=${who ? 86400 : 600}` } }));
   return who;

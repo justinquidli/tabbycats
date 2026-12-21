@@ -1,4 +1,4 @@
-import { FARCASTER_NODES, nodeFetch } from './nodes.js';
+import { FARCASTER_NODES, HYPERSNAP_NODES, nodeFetch } from './nodes.js';
 // A cast's preview (who, what they said, its first picture), looked up by hash on the Hypersnap
 // node and cached an hour. Used for /c/<fid>/<hash> (and older /c/<hash>) link previews and for link
 // cards of those links. Hypersnap lacks casts signed with Farcaster keys added after the split (about
@@ -61,12 +61,56 @@ async function toInfo(c) {
   };
 }
 
-// An account's name, username and picture from a Farcaster node
-async function farcasterUser(fid) {
+const NATIVE = 2 ** 32;
+const realHandle = (u) => typeof u?.username === 'string' && !!u.username && !u.username.startsWith('fid:');
+const fcFid = (v) => {
+  const n = Number(v);
+  return Number.isSafeInteger(n) && n > 0 && n < NATIVE ? n : null;
+};
+
+// Pick a handle from username proofs (preferring the fname, else the newest proof)
+function proofHandle(proofs) {
+  if (!Array.isArray(proofs) || !proofs.length) return undefined;
+  const best = [...proofs].sort((a, b) => Number(b?.type === 'USERNAME_TYPE_FNAME') - Number(a?.type === 'USERNAME_TYPE_FNAME') || (Number(b?.timestamp) || 0) - (Number(a?.timestamp) || 0))[0];
+  return typeof best?.name === 'string' && best.name ? best.name : undefined;
+}
+
+// An account's name, username and picture from a Farcaster node (with username proof fallback if Farcaster fails)
+export async function farcasterUser(fid) {
   const r = await nodeFetch(`${FARCASTER_NODES[0]}/v1/userDataByFid?fid=${fid}`, {}, 4000).catch(() => null);
   const d = r?.ok ? await r.json().catch(() => null) : null;
   const get = (t) => d?.messages?.find((m) => m.data?.userDataBody?.type === t)?.data.userDataBody.value;
-  return { display_name: get('USER_DATA_TYPE_DISPLAY'), username: get('USER_DATA_TYPE_USERNAME'), pfp_url: get('USER_DATA_TYPE_PFP') };
+  let username = get('USER_DATA_TYPE_USERNAME');
+  if (!r?.ok && !username) {
+    const pr = await nodeFetch(`${HYPERSNAP_NODES[0]}/v1/userNameProofsByFid?fid=${fid}`, {}, 3000).catch(() => null);
+    const pd = pr?.ok ? await pr.json().catch(() => null) : null;
+    username = proofHandle(pd?.proofs);
+  }
+  return { display_name: get('USER_DATA_TYPE_DISPLAY'), username, pfp_url: get('USER_DATA_TYPE_PFP') };
+}
+
+// Hypersnap lacks USER_DATA_ADD for post-split Farcaster accounts (returning "fid:<n>" and empty
+// display/pfp). Fill those author and mentioned profiles from Farcaster so link previews keep every @handle.
+async function fillMissingProfiles(c) {
+  const missing = new Set();
+  const aFid = c.author && !realHandle(c.author) ? fcFid(c.author.fid) : null;
+  if (aFid) missing.add(aFid);
+  const mentions = Array.isArray(c.mentioned_profiles) ? c.mentioned_profiles : [];
+  for (const p of mentions.slice(0, 10)) {
+    const f = !realHandle(p) ? fcFid(p?.fid) : null;
+    if (f) missing.add(f);
+  }
+  if (!missing.size) return c;
+  const filled = new Map(await Promise.all([...missing].map(async (f) => [f, await farcasterUser(f)])));
+  const fa = aFid ? filled.get(aFid) : null;
+  const author = fa
+    ? { ...c.author, display_name: c.author.display_name || fa.display_name, username: fa.username || c.author.username, pfp_url: c.author.pfp_url || fa.pfp_url }
+    : c.author;
+  const mentioned_profiles = mentions.map((p) => {
+    const f = !realHandle(p) ? filled.get(fcFid(p?.fid)) : null;
+    return f?.username ? { ...p, username: f.username, display_name: p.display_name || f.display_name } : p;
+  });
+  return { ...c, author, mentioned_profiles };
 }
 
 // The same cast read from Farcaster's nodes (needs the author's fid), in the Hypersnap API's shape
@@ -88,14 +132,14 @@ async function fromFarcaster(fid, hash) {
 
 /** fid: the author, when the link carries it (lets a cast Hypersnap lacks be read from Farcaster) */
 export async function castPreview(hash, fid) {
-  const req = new Request(`https://casts.tabbycats.party/v5/${fid ? `${fid}/` : ''}${hash}`); // v5: Farcaster fallback
+  const req = new Request(`https://casts.tabbycats.party/v6/${fid ? `${fid}/` : ''}${hash}`); // v6: fill post-split Farcaster handles
   const hit = await caches.default.match(req);
   if (hit) return hit.json();
   let info = null;
   try {
     const r = await nodeFetch(`https://haatz.quilibrium.com/v2/farcaster/cast?identifier=0x${hash}&type=hash`, {}, 5000);
     const c = r.ok ? (await r.json())?.cast : null;
-    if (c) info = await toInfo(c);
+    if (c) info = await toInfo(await fillMissingProfiles(c));
   } catch {
     /* try Farcaster */
   }
