@@ -9,6 +9,7 @@ import { noteAction } from './stripes';
 export interface WriteAccount {
   fid: number;
   signer: string; // public key of the posting key, which lives in this browser's vault
+  farcaster?: boolean; // Hypersnap key confirmed active on Farcaster too (pre-Dec 4 self-approved keys)
 }
 
 async function signerFor(account: WriteAccount) {
@@ -49,7 +50,13 @@ async function submit(network: Network, bytes: Uint8Array) {
     } catch {
       /* keep raw */
     }
-    throw new Error(`${NETWORKS[network].label} rejected it: ${String(detail).slice(0, 140)}`);
+    const raw = String(detail);
+    const tonic = raw.match(/\bmessage:\s*"([^"]+)"/)?.[1];
+    const msg = tonic ?? raw;
+    if (/invalid signer/i.test(msg)) {
+      throw new Error(`${NETWORKS[network].label} rejected it: your posting key isn't active there. Sign out and sign in again.`);
+    }
+    throw new Error(`${NETWORKS[network].label} rejected it: ${msg.slice(0, 140)}`);
   }
 }
 
@@ -138,13 +145,18 @@ export const setSignAs = (v: SignAs) => {
   }
 };
 export const canChooseSigner = (accounts: Partial<Record<Network, WriteAccount>>) =>
-  !!accounts.farcaster && !!accounts.hypersnap && accounts.farcaster.fid === accounts.hypersnap.fid && accounts.hypersnap.fid < 2 ** 32;
+  !!accounts.farcaster &&
+  !!accounts.hypersnap &&
+  accounts.farcaster.fid === accounts.hypersnap.fid &&
+  accounts.farcaster.signer !== accounts.hypersnap.signer &&
+  accounts.hypersnap.fid < 2 ** 32 &&
+  accounts.hypersnap.farcaster === true;
 
 export function writerFor<A extends WriteAccount>(accounts: Partial<Record<Network, A>>, network: Network): A | undefined {
   if (network === 'farcaster' && getSignAs() === 'hypersnap' && canChooseSigner(accounts)) return accounts.hypersnap;
   if (accounts[network]) return accounts[network];
   const hs = accounts.hypersnap;
-  return network === 'farcaster' && hs && hs.fid < 2 ** 32 ? hs : undefined;
+  return network === 'farcaster' && hs && hs.fid < 2 ** 32 && hs.farcaster === true ? hs : undefined;
 }
 
 export function targetsFor(accounts: Partial<Record<Network, WriteAccount>>, networks: Network[], primary?: Network): Target[] {

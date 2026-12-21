@@ -7,8 +7,8 @@ import { ReceiveModal, TipHost } from './treat';
 import { LINKCAST_ICON } from './store';
 import { StickerPackModal, addPacks, packFromShareLink } from './stickers';
 import { NewFeed } from './NewFeed';
-import { type Cast, NETWORKS, type Network, castAuthor, farcasterNodeReady, farcasterReachable, getCast, getProfile, peekProfile } from './api';
-import { copyToHypersnap, react, targetsFor, writerFor } from './write';
+import { type Cast, NETWORKS, type Network, castAuthor, farcasterNodeReady, farcasterReachable, getCast, getProfile, keyActive, peekProfile } from './api';
+import { copyToHypersnap, getSignAs, react, setSignAs, targetsFor, writerFor } from './write';
 import { AboutModal, MoveBoardLink, PasteBoardLink } from './About';
 import { type Board, type SignedIn, boardIdFromUrl, takeBoard } from './board';
 import { type SharedFeed, SharedFeedModal, clearSharedFeedFromUrl, fetchListByLink, fetchSharedFeed, fetchSharedFeedById, isOtherAppListLink, readSharedFeed, sharedFeedId } from './share';
@@ -18,7 +18,7 @@ import { ColumnView } from './Column';
 import { addBoard, allColumns, deleteBoard, hasBoards, moveTab, openBoard, renameBoard, switchBoard, unmoveTab } from './boards';
 import { BackgroundNotifications, BoardSwitcher, BoardsWindow, NewBoardLine } from './BoardSwitcher';
 import { type AppState, type Channel, type Column, type ColumnKind, STARTERS, type StarterKey, newId, presetColumn, starterColumns, useAppState } from './store';
-import { ALL_SOURCES, SOURCES, type Source } from './sources';
+import { ALL_SOURCES, FIRST_NATIVE_FID, SOURCES, type Source } from './sources';
 import { addMutedApps, unmuteApp, useMutedApps } from './mutedApps';
 import { Stripes, stripeMessage, useNewStripe } from './stripes';
 import { ChannelPicker, openChannel } from './channels';
@@ -546,8 +546,31 @@ export default function App() {
     migrateKeys(accounts).then((next) => next && setAccounts(next));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+  // Check once per Hypersnap key whether Farcaster recognizes it (pre-Dec 4 self-approved keys do;
+  // keys vouched by TabbyCats' native Hypersnap fid don't). Remember the answer so we never submit
+  // an unknown key to Farcaster or show a broken "sign as 🫰" toggle.
+  const hsAccount = accounts.hypersnap;
+  useEffect(() => {
+    if (!hsAccount || hsAccount.fid >= FIRST_NATIVE_FID || hsAccount.farcaster !== undefined) return;
+    let live = true;
+    keyActive('farcaster', hsAccount.fid, hsAccount.signer).then((ok) => {
+      if (!live || ok === null) return; // node unreachable: leave unchecked and retry next visit
+      if (!ok && getSignAs() === 'hypersnap') setSignAs('farcaster');
+      setAccounts((all) => {
+        if (all.hypersnap?.signer !== hsAccount.signer) return all;
+        const next = { ...all.hypersnap, farcaster: ok };
+        saveAccount('hypersnap', next);
+        return { ...all, hypersnap: next };
+      });
+    });
+    return () => {
+      live = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hsAccount?.fid, hsAccount?.signer, hsAccount?.farcaster]);
   const setAccount = (network: Network, a: Account | null) => {
     if (!a) forgetKey(accounts[network], ALL_NETWORKS.filter((n) => n !== network).map((n) => accounts[n])); // signing out deletes the key from this browser
+    if (network === 'hypersnap' && !a?.farcaster && getSignAs() === 'hypersnap') setSignAs('farcaster');
     saveAccount(network, a);
     setAccounts((all) => {
       const next = { ...all };
