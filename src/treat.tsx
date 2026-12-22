@@ -97,8 +97,17 @@ export function ReceiveModal({ onClose }: { onClose: () => void }) {
 const SOLANA = 1399811149;
 
 // ── Treats you received (through TabbyCats), for Notifications ─────────────────────────────────
+export interface TreatFrom {
+  fid?: number;
+  network?: 'farcaster' | 'hypersnap';
+  username?: string | null;
+  name?: string | null;
+  pfp?: string | null;
+  url?: string | null;
+}
+
 export interface ReceivedTreat {
-  from: { fid: number; username: string | null } | null;
+  from: TreatFrom | null;
   units: string;
   decimals: number | null;
   symbol: string | null;
