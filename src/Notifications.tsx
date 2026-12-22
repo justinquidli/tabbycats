@@ -20,7 +20,7 @@ import {
   resolveHandle,
 } from './api';
 import { CastBoundary, CastCard, TextWithNames, findCast, timeAgo, useProfile } from './CastCard';
-import { type ReceivedTreat, TurnOnTreats, treatAmount, treatTxLink, useReceivedTreats } from './treat';
+import { type ReceivedTreat, type TreatFrom, TurnOnTreats, treatAmount, treatTxLink, useReceivedTreats } from './treat';
 import { ProfileHover } from './ProfileCard';
 import { openThread } from './ThreadView';
 import { watchAccount } from './firehose';
@@ -271,23 +271,79 @@ function FollowsItem({ item }: { item: Extract<Item, { type: 'follows' }> }) {
   );
 }
 
-const rich = (s: string, parts: Record<string, ReactNode>) =>
-  s.split(/\{(\w+)\}/).map((p, i) => (i % 2 ? <Fragment key={i}>{parts[p]}</Fragment> : p));
+const safeHttps = (u?: string | null) => (u && /^https:\/\//.test(u) ? u : null);
 
-function TreatSender({ from }: { from: NonNullable<ReceivedTreat['from']> }) {
-  const p = useProfile('farcaster', from.fid);
+function monogramFor(label: string) {
+  const ch = label.replace(/^@/, '').trim().match(/[\p{L}\p{N}]/u)?.[0];
+  return ch ? ch.toUpperCase() : '?';
+}
+
+function AvatarImage({ src, label }: { src?: string | null; label: string }) {
+  const [brokenSrc, setBrokenSrc] = useState<string | null>(null);
+  if (src && brokenSrc !== src) {
+    return <img className="pfp" src={src} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => setBrokenSrc(src)} />;
+  }
   return (
-    <ProfileHover network="farcaster" fid={from.fid}>
-      <b className="notif-name">{p?.display || (from.username ? `@${from.username}` : `fid ${from.fid}`)}</b>
-    </ProfileHover>
+    <span className="pfp treat-monogram" aria-hidden="true">
+      {monogramFor(label)}
+    </span>
   );
 }
 
-// "🐟 @x sent you 1 USDC on Base", from TabbyCats' own record of treats
+// Separate component so useProfile is only invoked when the treat has a Farcaster/Hypersnap fid
+function TreatFidContent({
+  from,
+  ts,
+  amount,
+  chainText,
+  note,
+  footer,
+}: {
+  from: TreatFrom & { fid: number };
+  ts: number;
+  amount: string;
+  chainText: string;
+  note?: string | null;
+  footer: ReactNode;
+}) {
+  const net: Network = from.network ?? (from.fid >= FIRST_NATIVE_FID ? 'hypersnap' : 'farcaster');
+  const p = useProfile(net, from.fid);
+  const display = p?.display || p?.username || from.username || `fid ${from.fid}`;
+  const handle = p?.username || from.username || null;
+  return (
+    <div className="cast treat-card">
+      <ProfileHover network={net} fid={from.fid}>
+        <AvatarImage src={p?.pfp} label={display} />
+      </ProfileHover>
+      <div className="cast-body treat-body">
+        <header className="cast-head">
+          <ProfileHover network={net} fid={from.fid}>
+            <span className="who-name">
+              <span className="display">{display}</span>
+            </span>
+            {handle && <span className="handle">@{handle}</span>}
+          </ProfileHover>
+          <span className="dot">·</span>
+          <time title={new Date(ts).toLocaleString()}>{timeAgo(ts)}</time>
+        </header>
+        <div className="treat-amount-row">
+          <span className="treat-amount">
+            {amount}
+            {chainText && <span className="treat-chain">{chainText}</span>}
+          </span>
+        </div>
+        {note && <p className="treat-note-shown">“{tr(note)}”</p>}
+        {footer}
+      </div>
+    </div>
+  );
+}
+
+// Sent treat card: aligned with CastCard notifications (type explainer above, 36px avatar + body)
 function TreatItem({ treat: t, fid, onUnpin }: { treat: ReceivedTreat; fid: number; onUnpin?: () => void }) {
   const tx = treatTxLink(t);
-  const what = <b>{t.decimals === null ? tr('a treat') : `${treatAmount(t)} ${t.symbol ?? tr('tokens')}`}</b>;
-  const where = t.chain ? <span className="treat-chain">{tr(' on {chain}', { chain: t.chain })}</span> : null;
+  const amount = t.decimals === null ? tr('A treat') : `+${treatAmount(t)} ${t.symbol ?? tr('tokens')}`;
+  const chainText = t.chain ? tr(' on {chain}', { chain: t.chain }).trim() : '';
   const links: ReactNode[] = [];
   if (t.cast)
     links.push(
@@ -301,43 +357,21 @@ function TreatItem({ treat: t, fid, onUnpin }: { treat: ReceivedTreat; fid: numb
         {tr('Receipt ↗')}
       </a>,
     );
-  if (onUnpin)
-    links.push(
-      <button key="dismiss" className="link" onClick={onUnpin}>
-        {tr('Dismiss')}
-      </button>,
-    );
-  return (
-    <div className="notif">
-      <div className="notif-head">
-        {t.from ? (
-          <Faces actors={[{ fid: t.from.fid, network: 'farcaster', ts: t.ts }]} />
-        ) : (
-          <span className="notif-faces">
-            <span className="notif-face" aria-hidden="true">
-              🐈
-            </span>
-          </span>
-        )}
-        <span className="notif-head-end">
-          <time title={new Date(t.ts).toLocaleString()}>{timeAgo(t.ts)}</time>
-        </span>
-      </div>
-      <div className="notif-line">
-        🐟{' '}
-        {t.from
-          ? rich(tr('{who} sent you {what}{where}'), { who: <TreatSender from={t.from} />, what, where })
-          : rich(tr('Someone sent you {what}{where}'), { what, where })}
-      </div>
-      {t.note && <p className="treat-note-shown">“{tr(t.note)}”</p>}
-      {/* The foot, like the sticker card's: Quidli Wallet on the left to view or move what landed,
-          turn on treats if this browser hasn't, and receipt / cast / dismiss on the right. */}
+
+  const hasFid = typeof t.from?.fid === 'number' && t.from.fid > 0;
+  const connectDisplay = !hasFid && t.from ? t.from.name || t.from.username || null : null;
+  const connectHandle = !hasFid && t.from?.username && t.from.username !== connectDisplay ? t.from.username : null;
+  const connectUrl = !hasFid ? safeHttps(t.from?.url) : null;
+  const connectPfp = !hasFid ? safeHttps(t.from?.pfp) : null;
+  const hasSender = hasFid || !!connectDisplay;
+
+  const footer = (
+    <>
       <div className="notif-foot treat-foot">
         <a className="powered-by treat-wallet" href="https://wallet.quidli.xyz/wallet" target="_blank" rel="noreferrer noopener">
-          <img src="/quidli-wallet.svg" alt="" width={15} height={15} />
-          {tr('Quidli Wallet ↗')}
+          {hasSender && <img src="/quidli-wallet.svg" alt="" width={14} height={14} />}
+          {hasSender ? tr('Quidli Wallet ↗') : tr('Open in Quidli Wallet ↗')}
         </a>
-        <TurnOnTreats className="link treat-spend" />
         {links.length > 0 && (
           <span className="treat-foot-links">
             {links.map((el, i) => (
@@ -353,6 +387,77 @@ function TreatItem({ treat: t, fid, onUnpin }: { treat: ReceivedTreat; fid: numb
           </span>
         )}
       </div>
+      <div className="treat-setup">
+        <TurnOnTreats className="link treat-spend" />
+      </div>
+    </>
+  );
+
+  return (
+    <div className="notif-cast">
+      <div className="notif-why treat-why">
+        <span>🐟 {tr('Sent you a treat')}</span>
+        {onUnpin && (
+          <button className="link treat-dismiss" onClick={onUnpin}>
+            {tr('Dismiss')}
+          </button>
+        )}
+      </div>
+      {hasFid ? (
+        <TreatFidContent from={t.from as TreatFrom & { fid: number }} ts={t.ts} amount={amount} chainText={chainText} note={t.note} footer={footer} />
+      ) : (
+        <div className="cast treat-card">
+          {connectDisplay ? (
+            connectUrl ? (
+              <a className="treat-avatar-link" href={connectUrl} target="_blank" rel="noreferrer noopener">
+                <AvatarImage src={connectPfp} label={connectDisplay} />
+              </a>
+            ) : (
+              <AvatarImage src={connectPfp} label={connectDisplay} />
+            )
+          ) : (
+            <a className="treat-wallet-slot" href="https://wallet.quidli.xyz/wallet" target="_blank" rel="noreferrer noopener" aria-label="Quidli Wallet">
+              <img src="/quidli-wallet.svg" alt="" width={34} height={34} />
+            </a>
+          )}
+          <div className="cast-body treat-body">
+            {connectDisplay ? (
+              <>
+                <header className="cast-head">
+                  {connectUrl ? (
+                    <a className="treat-sender-link" href={connectUrl} target="_blank" rel="noreferrer noopener">
+                      <span className="display">{connectDisplay}</span>
+                      {connectHandle && <span className="handle">@{connectHandle}</span>}
+                    </a>
+                  ) : (
+                    <>
+                      <span className="display">{connectDisplay}</span>
+                      {connectHandle && <span className="handle">@{connectHandle}</span>}
+                    </>
+                  )}
+                  <span className="dot">·</span>
+                  <time title={new Date(t.ts).toLocaleString()}>{timeAgo(t.ts)}</time>
+                </header>
+                <div className="treat-amount-row">
+                  <span className="treat-amount">
+                    {amount}
+                    {chainText && <span className="treat-chain">{chainText}</span>}
+                  </span>
+                </div>
+              </>
+            ) : (
+              <header className="cast-head">
+                <span className="display">{amount}</span>
+                {chainText && <span className="handle">{chainText}</span>}
+                <span className="dot">·</span>
+                <time title={new Date(t.ts).toLocaleString()}>{timeAgo(t.ts)}</time>
+              </header>
+            )}
+            {t.note && <p className="treat-note-shown">“{tr(t.note)}”</p>}
+            {footer}
+          </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -654,7 +759,7 @@ export function Notifications({
       g.actors.push(f);
     }
 
-    const treatItems: Item[] = treats.filter((t) => !t.from || !isMuted(t.from.fid)).map((t) => ({ type: 'treat', key: treatKey(t), ts: t.ts, treat: t }));
+    const treatItems: Item[] = treats.filter((t) => !t.from?.fid || !isMuted(t.from.fid)).map((t) => ({ type: 'treat', key: treatKey(t), ts: t.ts, treat: t }));
     const isNew = (it: Item) => !seenBefore.current.keys.has(it.key) && !unpinned.has(it.key);
     const newTreats = treatItems.filter(isNew);
     const oldTreats = treatItems.filter((it) => !isNew(it));

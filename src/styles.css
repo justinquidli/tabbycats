@@ -3666,16 +3666,91 @@ main.board > section.column:not(.add-column):nth-of-type(even) .credit-tip {
   font-size: 14px;
   color: var(--ink);
 }
+.treat-why {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+.treat-why .treat-dismiss {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--dark-orange);
+  text-decoration: none;
+  opacity: 0.85;
+}
+.treat-why .treat-dismiss:hover {
+  opacity: 1;
+  text-decoration: underline;
+}
+.treat-body {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.treat-monogram {
+  display: grid;
+  place-items: center;
+  font-weight: 700;
+  font-size: 14px;
+  color: var(--dark-orange);
+  background: var(--light-orange);
+}
+.treat-wallet-slot {
+  width: 36px;
+  height: 36px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  text-decoration: none;
+}
+.treat-avatar-link {
+  flex: none;
+  display: flex;
+  text-decoration: none;
+}
+.treat-sender-link {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  min-width: 0;
+  overflow: hidden;
+  text-decoration: none;
+  color: inherit;
+}
+.treat-sender-link:hover .display {
+  text-decoration: underline;
+}
+.treat-amount-row {
+  display: flex;
+  align-items: center;
+}
+.treat-amount {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+  background: var(--peach);
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  padding: 2px 9px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+html.black-cat .treat-amount {
+  background: var(--light-orange);
+}
 .treat-chain {
+  font-weight: 500;
+  font-size: 11.5px;
   color: var(--dark-orange);
 }
 .treat-note-shown {
   margin: 0;
-  border-left: 3px solid var(--light-orange);
-  padding: 2px 0 2px 10px;
-  font-size: 13px;
-  line-height: 1.35;
-  color: var(--dark-orange);
+  font-size: 14px;
+  line-height: 1.4;
+  color: var(--ink);
   overflow-wrap: anywhere;
 }
 .notif-foot.treat-foot {
@@ -3686,6 +3761,7 @@ main.board > section.column:not(.add-column):nth-of-type(even) .credit-tip {
 .notif-foot.treat-foot .link {
   margin-left: 0;
   font-size: 12px;
+  font-weight: 400;
   text-decoration: none;
 }
 .notif-foot.treat-foot .link:hover {
@@ -3693,7 +3769,7 @@ main.board > section.column:not(.add-column):nth-of-type(even) .credit-tip {
 }
 .notif-foot.treat-foot .treat-wallet {
   margin-top: 0;
-  font-size: 11.5px;
+  font-size: 12px;
   opacity: 0.85;
   white-space: nowrap;
 }
@@ -3717,6 +3793,18 @@ main.board > section.column:not(.add-column):nth-of-type(even) .credit-tip {
 }
 .treat-sep {
   opacity: 0.45;
+}
+.treat-setup {
+  padding-top: 2px;
+  font-size: 12px;
+}
+.treat-setup:empty {
+  display: none;
+}
+.treat-setup .link.treat-spend {
+  margin-left: 0;
+  font-weight: 600;
+  color: var(--dark-orange);
 }
 .notif-foot .link.treat-spend {
   margin-left: 0;

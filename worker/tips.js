@@ -409,11 +409,78 @@ async function sentToken(key, chainId, token) {
   return { symbol: null, decimals: null };
 }
 
+const safeHttps = (u) => {
+  if (typeof u !== 'string') return null;
+  try {
+    const p = new URL(u);
+    return p.protocol === 'https:' ? p.href.slice(0, 500) : null;
+  } catch {
+    return null;
+  }
+};
+
+// Verify a signed TabbyCats sender proof (used when the sender's Connect key has no Farcaster account
+// linked, e.g. Hypersnap-native accounts or Connect accounts signed in with email/wallet).
+async function verifySender(sender, id) {
+  if (!sender || typeof sender !== 'object' || !UUID.test(String(id ?? ''))) return null;
+  const fid = Number(sender.fid);
+  const signer = String(sender.signer ?? '').toLowerCase();
+  const sig = String(sender.signature ?? '');
+  if (!Number.isSafeInteger(fid) || fid <= 0) return null;
+  if (!/^0x[0-9a-f]{64}$/.test(signer) || !/^0x[0-9a-f]{128}$/i.test(sig)) return null;
+  try {
+    const hex = (h) => Uint8Array.from(h.slice(2).match(/../g).map((b) => parseInt(b, 16)));
+    const msg = new TextEncoder().encode(`TabbyCats: treat ${id} from account ${fid}`);
+    if (!ed25519.verify(hex(sig), msg, hex(signer), { zip215: false })) return null;
+    const on = await keyActive(fid, signer);
+    if (!on) return null;
+    return {
+      fid,
+      network: on,
+      username: typeof sender.username === 'string' && sender.username.trim() ? sender.username.trim().slice(0, 40) : null,
+    };
+  } catch {
+    return null;
+  }
+}
+
+async function resolveSender(me, sender, id) {
+  // 1. Farcaster account linked on the sender's Connect profile
+  const fc = (me?.accounts ?? []).find((a) => a.platform === 'farcaster' && Number.isSafeInteger(Number(a.socialId)) && Number(a.socialId) > 0);
+  if (fc) {
+    return {
+      fid: Number(fc.socialId),
+      network: 'farcaster',
+      username: typeof fc.username === 'string' && fc.username.trim() ? fc.username.trim().slice(0, 40) : null,
+    };
+  }
+  // 2. Cryptographically verified TabbyCats account (Hypersnap-native or Farcaster)
+  const verified = await verifySender(sender, id);
+  if (verified) return verified;
+  // 3. Connect profile or first linked social account from /account/me
+  const p = me?.profile;
+  const social = (me?.accounts ?? []).find((a) => (typeof a.username === 'string' && a.username.trim()) || (typeof a.title === 'string' && a.title.trim()));
+  const name =
+    (typeof p?.displayName === 'string' && p.displayName.trim() ? p.displayName.trim().slice(0, 60) : null) ||
+    (typeof social?.title === 'string' && social.title.trim() ? social.title.trim().slice(0, 60) : null);
+  const username =
+    (typeof p?.username === 'string' && p.username.trim() ? p.username.trim().slice(0, 40) : null) ||
+    (typeof social?.username === 'string' && social.username.trim() ? social.username.trim().slice(0, 40) : null);
+  if (name || username) {
+    return {
+      name: name ?? username,
+      username,
+      pfp: safeHttps(p?.pfpUrl) ?? safeHttps(social?.imageUrl),
+      url: p?.publicProfileEnabled ? safeHttps(p?.publicProfileUrl) : null,
+    };
+  }
+  return null;
+}
+
 async function recordTreats(env, key, fids, { chainId, units, token, hash, body, request }) {
   if (!(await spendWrites(request, fids.length))) return; // today's writes are tight: the treat went out, it just isn't noted
   const [me, sent] = await Promise.all([connect('/account/me', key).then((r) => (r.ok ? r.json() : null), () => null), sentToken(key, chainId, token)]);
-  const fc = (me?.accounts ?? []).find((a) => a.platform === 'farcaster');
-  const from = fc ? { fid: Number(fc.socialId), username: typeof fc.username === 'string' ? fc.username.slice(0, 40) : null } : null;
+  const from = await resolveSender(me, body?.sender, body?.id);
   const castHash = /^0x[0-9a-f]{40}$/i.test(String(body?.cast ?? '')) ? String(body.cast).toLowerCase() : null;
   // The sender's note: plain text, one line, up to 140 characters
   const note = typeof body?.note === 'string' ? body.note.replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 140) : '';

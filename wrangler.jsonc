@@ -23,6 +23,7 @@
       "!/pfp-2.png",
       "!/pfp-black.png",
       "!/quidli-squid.svg",
+      "!/quidli-wallet.svg",
       "!/robots.txt"
     ],
     "not_found_handling": "single-page-application"

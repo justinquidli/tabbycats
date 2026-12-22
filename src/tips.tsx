@@ -8,13 +8,14 @@ import { t } from './i18n';
 import { useProfile } from './CastCard';
 import { type Cast, getProfile, getQuoters, getReactions, getReplies } from './api';
 import { type ReceivedTreat, treatAmount } from './treat';
-import { useWrite } from './account';
+import { type Accounts, useWrite } from './account';
 import { getSigner } from './vault';
 import { noteAction } from './stripes';
 import { Window } from './Window';
 
 const STORE = 'tabbycats:tips';
 const CONNECT = 'https://connect.quidli.xyz';
+const WALLET = 'https://wallet.quidli.xyz/wallet';
 const LIMITS = [1, 5, 10, 25];
 
 interface Saved {
@@ -69,6 +70,23 @@ async function api<T>(path: string, key: string, body?: unknown): Promise<T> {
   if (!r.ok) throw Object.assign(new Error(d.error || t('Something went wrong. Try again.')), { status: r.status, clear: !!d.error });
   if (path === 'send') noteAction();
   return d as T;
+}
+
+// Signed proof of which TabbyCats account sent a treat, used when the sender's Connect key isn't
+// linked to Farcaster (e.g. Hypersnap-native accounts or Connect accounts signed in with email/wallet).
+// Never blocks a payment if the user isn't signed in or their key isn't in this browser's vault.
+async function signSender(accounts: Accounts, id: string) {
+  const a = accounts.farcaster ?? accounts.hypersnap;
+  if (!a) return undefined;
+  try {
+    const signer = await getSigner(a.signer);
+    if (!signer) return undefined;
+    const sig = await signer.sign(new TextEncoder().encode(`TabbyCats: treat ${id} from account ${a.fid}`));
+    const hex = (b: Uint8Array) => '0x' + [...b].map((x) => x.toString(16).padStart(2, '0')).join('');
+    return { fid: a.fid, username: a.username ?? null, signer: hex(signer.pub), signature: hex(sig) };
+  } catch {
+    return undefined;
+  }
 }
 
 // Can these accounts receive tips? Farcaster accounts always can (through Connect); accounts made
@@ -155,7 +173,15 @@ function ReceiveFound({ saved, fid }: { saved: Saved; fid: number }) {
           </a>
         </p>
       ) : (
-        <p className="hint">{t('Treats reach you through Quidli Connect automatically. Sign in at connect.quidli.xyz to see them.')}</p>
+        <p className="hint">
+          {rich(t('Treats reach you through Quidli Connect automatically. Sign in at {wallet} to see them.'), {
+            wallet: (
+              <a href={WALLET} target="_blank" rel="noreferrer noopener">
+                wallet.quidli.xyz ↗
+              </a>
+            ),
+          })}
+        </p>
       )}
     </div>
   );
@@ -676,10 +702,11 @@ function Tip({ saved, fid, cast, onClose, who, onSpent, onPay, onManage, onRecon
     if (attempt.current?.what !== what) attempt.current = { what, id: crypto.randomUUID() };
     const id = attempt.current.id;
     const pay = { chainId, contract: asset.contract };
+    const sender = await signSender(write.accounts, id);
     let accepted = false; // Connect has this payment: from here on it's only ever the same one
     try {
       for (let i = 0; i < 8; i++) {
-        const r = await api<{ hash?: string; pending?: boolean }>('send', saved.key, { fid, usd, id, chainId, token: asset.contract, amount: unitsOf(amount, asset.decimals), symbol: asset.symbol, decimals: asset.decimals, cast: cast?.hash, note: note.trim() });
+        const r = await api<{ hash?: string; pending?: boolean }>('send', saved.key, { fid, usd, id, chainId, token: asset.contract, amount: unitsOf(amount, asset.decimals), symbol: asset.symbol, decimals: asset.decimals, cast: cast?.hash, note: note.trim(), sender });
         if (r.pending) accepted = true;
         if (!r.pending) {
           attempt.current = null;
@@ -994,10 +1021,11 @@ function Thank({ saved, cast, onClose, onSpent }: { saved: Saved; cast: Cast; on
         let accepted = false;
         if (!unresolved.current.includes(b)) unresolved.current.push(b);
         try {
+          const sender = await signSender(write.accounts, b.id);
           let r: { hash?: string; pending?: boolean } = { pending: true };
           for (let i = 0; i < 8 && r.pending; i++) {
             if (i) await new Promise((res) => setTimeout(res, 2500)); // Connect is setting up wallets for new people
-            r = await api('send', saved.key, { fids: b.fids, usd: b.usd, id: b.id, chainId: 8453, token: b.token, amount: b.amount, symbol: asset.symbol, decimals: asset.decimals, cast: cast.hash, note: note.trim() });
+            r = await api('send', saved.key, { fids: b.fids, usd: b.usd, id: b.id, chainId: 8453, token: b.token, amount: b.amount, symbol: asset.symbol, decimals: asset.decimals, cast: cast.hash, note: note.trim(), sender });
             if (r.pending) accepted = true;
           }
           if (r.pending) throw new Error(t('Still working on it. Check your Connect history in a minute; trying again sends the same payments, not new ones.'));
@@ -1193,7 +1221,15 @@ export function ReceiveModal({ onClose }: { onClose: () => void }) {
           <>
             <div className="tip-icon">🐟</div>
             <h2>{t("You're all set")}</h2>
-            <p className="hint">{t('Your account is on both Farcaster and Hypersnap, so treats reach you through Quidli Connect automatically. Sign in at connect.quidli.xyz to see them.')}</p>
+            <p className="hint">
+              {rich(t('Your account is on both Farcaster and Hypersnap, so treats reach you through Quidli Connect automatically. Sign in at {wallet} to see them.'), {
+                wallet: (
+                  <a href={WALLET} target="_blank" rel="noreferrer noopener">
+                    wallet.quidli.xyz ↗
+                  </a>
+                ),
+              })}
+            </p>
           </>
         ) : !native ? (
           <>
