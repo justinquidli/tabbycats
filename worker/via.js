@@ -16,18 +16,14 @@ const TABBY_SCOPES = [
   'MESSAGE_TYPE_CAST_ADD,MESSAGE_TYPE_CAST_REMOVE,MESSAGE_TYPE_REACTION_ADD,MESSAGE_TYPE_REACTION_REMOVE,MESSAGE_TYPE_LINK_ADD,MESSAGE_TYPE_LINK_REMOVE',
 ];
 
-// Quilcast's keys are also approved by the account itself, always for 90 days with these permissions
-// (straight from Quilcast's own code): counted as Quilcast, its account @quilcast.
-const QUILCAST = 3356316;
-const QUILCAST_SCOPES = 'MESSAGE_TYPE_CAST_ADD,MESSAGE_TYPE_CAST_REMOVE,MESSAGE_TYPE_REACTION_ADD,MESSAGE_TYPE_REACTION_REMOVE,MESSAGE_TYPE_LINK_ADD,MESSAGE_TYPE_LINK_REMOVE,MESSAGE_TYPE_USER_DATA_ADD';
-
 // Terminus's early keys (before it vouched for them as @terminusapp, in early Nov 2026) were approved by the
-// account itself: 90 days with these permissions, frame actions included. Confirmed by a Terminus user.
+// account itself: 90 days with these permissions, frame actions included. Only keys made before November,
+// since later self-approved keys like these may belong to another app.
 const TERMINUS = 3356928;
-const TERMINUS_SCOPES = QUILCAST_SCOPES + ',MESSAGE_TYPE_FRAME_ACTION';
-// …and, from the same days, the same set plus compact follow state (what its vouched 90-day keys carry):
-// only keys made before November, since later self-approved keys like these may be another app's
-const TERMINUS_SCOPES_2 = TERMINUS_SCOPES + ',MESSAGE_TYPE_LINK_COMPACT_STATE';
+const TERMINUS_SCOPES = [
+  'MESSAGE_TYPE_CAST_ADD,MESSAGE_TYPE_CAST_REMOVE,MESSAGE_TYPE_REACTION_ADD,MESSAGE_TYPE_REACTION_REMOVE,MESSAGE_TYPE_LINK_ADD,MESSAGE_TYPE_LINK_REMOVE,MESSAGE_TYPE_USER_DATA_ADD,MESSAGE_TYPE_FRAME_ACTION',
+  'MESSAGE_TYPE_CAST_ADD,MESSAGE_TYPE_CAST_REMOVE,MESSAGE_TYPE_REACTION_ADD,MESSAGE_TYPE_REACTION_REMOVE,MESSAGE_TYPE_LINK_ADD,MESSAGE_TYPE_LINK_REMOVE,MESSAGE_TYPE_USER_DATA_ADD,MESSAGE_TYPE_FRAME_ACTION,MESSAGE_TYPE_LINK_COMPACT_STATE',
+];
 const TERMINUS_EARLY = 1793491200; // 2026-11-01
 
 const cacheReq = (path) => new Request(`https://via.tabbycats.party/v1/${path}`);
@@ -56,9 +52,7 @@ async function requestFid(fid, signer) {
       if (Number(s.requestFid) === TABBYCATS_HYPERSNAP) return TABBYCATS; // vouched for by TabbyCats' Hypersnap account
       const own = Number(s.requestFid) === Number(fid);
       if (own && Number(s.ttl) === 7776000 && TABBY_SCOPES.includes((s.scopes ?? []).join(','))) return TABBYCATS;
-      if (own && Number(s.ttl) === 7776000 && (s.scopes ?? []).join(',') === QUILCAST_SCOPES) return QUILCAST;
-      if (own && Number(s.ttl) === 7776000 && (s.scopes ?? []).join(',') === TERMINUS_SCOPES) return TERMINUS;
-      if (own && Number(s.ttl) === 7776000 && (s.scopes ?? []).join(',') === TERMINUS_SCOPES_2 && Number(s.addedAt) < TERMINUS_EARLY) return TERMINUS;
+      if (own && Number(s.ttl) === 7776000 && TERMINUS_SCOPES.includes((s.scopes ?? []).join(',')) && Number(s.addedAt) < TERMINUS_EARLY) return TERMINUS;
       return Number(s.requestFid);
     }
     const meta = s.onChainEvent?.signerEventBody?.metadata; // onchain: SignedKeyRequest metadata (ABI)
@@ -96,7 +90,7 @@ export async function viaApps(url) {
     keys.map(async (k) => {
       const [, fid, signer] = k.match(KEY);
       try {
-        const app = await cached(`key5/${fid}/${signer}`, WEEK, () => requestFid(fid, signer)); // key5: since Terminus's early keys are named too
+        const app = await cached(`key6/${fid}/${signer}`, WEEK, () => requestFid(fid, signer)); // key6: dropped generic self-approved Quilcast guess and gated early Terminus scopes
         out[k] = app && app !== Number(fid) ? { fid: app, name: await appName(app) } : null;
       } catch (e) {
         // one bad lookup shouldn't sink the batch: this key just goes unlabelled (and isn't remembered)
@@ -109,5 +103,5 @@ export async function viaApps(url) {
 }
 
 /** The app (fid) that added this key, cached like the "via" labels: for the weekly streak check */
-export const appOfKey = (fid, signer) => cached(`key5/${fid}/${signer}`, WEEK, () => requestFid(fid, signer));
+export const appOfKey = (fid, signer) => cached(`key6/${fid}/${signer}`, WEEK, () => requestFid(fid, signer));
 export const TABBYCATS_APP = TABBYCATS;
