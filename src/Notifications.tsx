@@ -5,7 +5,7 @@
 import { ipfsRetry, isStickerUrl } from './stickers';
 import { locale, t } from './i18n';
 const tr = t; // (TreatItem's own `t` is the treat)
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import {
   type Cast,
   type CastId,
@@ -271,62 +271,86 @@ function FollowsItem({ item }: { item: Extract<Item, { type: 'follows' }> }) {
   );
 }
 
-// "🐟 @x sent you 1 USDC (on Base) via Quidli Connect", from TabbyCats' own record of treats
+const rich = (s: string, parts: Record<string, ReactNode>) =>
+  s.split(/\{(\w+)\}/).map((p, i) => (i % 2 ? <Fragment key={i}>{parts[p]}</Fragment> : p));
+
+function TreatSender({ from }: { from: NonNullable<ReceivedTreat['from']> }) {
+  const p = useProfile('farcaster', from.fid);
+  return (
+    <ProfileHover network="farcaster" fid={from.fid}>
+      <b className="notif-name">{p?.display || (from.username ? `@${from.username}` : `fid ${from.fid}`)}</b>
+    </ProfileHover>
+  );
+}
+
+// "🐟 @x sent you 1 USDC on Base", from TabbyCats' own record of treats
 function TreatItem({ treat: t, fid, onUnpin }: { treat: ReceivedTreat; fid: number; onUnpin?: () => void }) {
   const tx = treatTxLink(t);
+  const what = <b>{t.decimals === null ? tr('a treat') : `${treatAmount(t)} ${t.symbol ?? tr('tokens')}`}</b>;
+  const where = t.chain ? <span className="treat-chain">{tr(' on {chain}', { chain: t.chain })}</span> : null;
+  const links: ReactNode[] = [];
+  if (t.cast)
+    links.push(
+      <button key="cast" className="link" onClick={() => findCast({ fid, hash: t.cast! }, 'farcaster').then((c) => c && openThread(c))}>
+        {tr('On your cast')}
+      </button>,
+    );
+  if (tx)
+    links.push(
+      <a key="tx" href={tx} target="_blank" rel="noreferrer noopener">
+        {tr('Receipt ↗')}
+      </a>,
+    );
+  if (onUnpin)
+    links.push(
+      <button key="dismiss" className="link" onClick={onUnpin}>
+        {tr('Dismiss')}
+      </button>,
+    );
   return (
     <div className="notif">
       <div className="notif-head">
-        {t.from ? <Faces actors={[{ fid: t.from.fid, network: 'farcaster', ts: t.ts }]} /> : <span />}
+        {t.from ? (
+          <Faces actors={[{ fid: t.from.fid, network: 'farcaster', ts: t.ts }]} />
+        ) : (
+          <span className="notif-faces">
+            <span className="notif-face" aria-hidden="true">
+              🐈
+            </span>
+          </span>
+        )}
         <span className="notif-head-end">
           <time title={new Date(t.ts).toLocaleString()}>{timeAgo(t.ts)}</time>
         </span>
       </div>
       <div className="notif-line">
         🐟{' '}
-        {t.from ? (
-          <>
-            <ProfileHover network="farcaster" fid={t.from.fid}>
-              <b className="notif-name">@{t.from.username ?? `fid:${t.from.fid}`}</b>
-            </ProfileHover>{locale === 'ko' ? '' : ' '}
-            {tr('sent you {what}{where} via Quidli Connect', {
-              what: t.decimals === null ? tr('a treat') : `${treatAmount(t)} ${t.symbol ?? tr('tokens')}`,
-              where: t.chain ? tr(' (on {chain})', { chain: t.chain }) : '',
-            })}
-          </>
-        ) : (
-          tr('Someone sent you {what}{where} via Quidli Connect', {
-            what: t.decimals === null ? tr('a treat') : `${treatAmount(t)} ${t.symbol ?? tr('tokens')}`,
-            where: t.chain ? tr(' (on {chain})', { chain: t.chain }) : '',
-          })
-        )}
-        {t.cast && (
-          <>
-            {' · '}
-            <button className="link" onClick={() => findCast({ fid, hash: t.cast! }, 'farcaster').then((c) => c && openThread(c))}>
-              {tr('on your cast')}
-            </button>
-          </>
-        )}
-        {tx && (
-          <>
-            {' · '}
-            <a href={tx} target="_blank" rel="noreferrer noopener">
-              {tr('receipt ↗')}
-            </a>
-          </>
-        )}
+        {t.from
+          ? rich(tr('{who} sent you {what}{where}'), { who: <TreatSender from={t.from} />, what, where })
+          : rich(tr('Someone sent you {what}{where}'), { what, where })}
       </div>
       {t.note && <p className="treat-note-shown">“{tr(t.note)}”</p>}
-      {/* The foot, like the sticker card's: on the left, turn on treats if this browser hasn't (to see it
-          and pass treats on); on the right, dismiss a new treat once you've seen it (it goes back to its
-          place by time). Hidden when there's neither. */}
-      <div className="notif-foot">
+      {/* The foot, like the sticker card's: Quidli Wallet on the left to view or move what landed,
+          turn on treats if this browser hasn't, and receipt / cast / dismiss on the right. */}
+      <div className="notif-foot treat-foot">
+        <a className="powered-by treat-wallet" href="https://wallet.quidli.xyz/wallet" target="_blank" rel="noreferrer noopener">
+          <img src="/quidli-wallet.svg" alt="" width={15} height={15} />
+          {tr('Quidli Wallet ↗')}
+        </a>
         <TurnOnTreats className="link treat-spend" />
-        {onUnpin && (
-          <button className="link" onClick={onUnpin}>
-            {tr('Dismiss')}
-          </button>
+        {links.length > 0 && (
+          <span className="treat-foot-links">
+            {links.map((el, i) => (
+              <Fragment key={i}>
+                {i > 0 && (
+                  <span className="treat-sep" aria-hidden="true">
+                    ·
+                  </span>
+                )}
+                {el}
+              </Fragment>
+            ))}
+          </span>
         )}
       </div>
     </div>
