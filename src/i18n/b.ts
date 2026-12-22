@@ -25,8 +25,8 @@ export const ja: Record<string, string> = {
   'Receive treats': 'おやつを受け取る',
   '✓ Treats to you arrive at {wallet}, the wallet Connect uses for your account.': '✓ もらったおやつは {wallet} に届きます。Connect でこのアカウントに使っているウォレットです。',
   'Change it at connect.quidli.xyz ↗': 'connect.quidli.xyz で変更 ↗',
-  'Treats reach you through Quidli Connect automatically. Sign in at connect.quidli.xyz to see them.':
-    'おやつは Quidli Connect 経由で自動で届きます。connect.quidli.xyz にログインすると見られます。',
+  'Treats reach you through Quidli Connect automatically. Sign in at {wallet} to see them.':
+    'おやつは Quidli Connect 経由で自動で届きます。{wallet} にログインすると見られます。',
   'Sign in to Hypersnap again, then try this.': 'Hypersnap にもう一度ログインしてから試してください。',
   '✓ Treats to you go to your Connect wallet ({wallet}).': '✓ もらったおやつは Connect ウォレット（{wallet}）に届きます。',
   '✓ Treats to you go to your Connect wallet.': '✓ もらったおやつは Connect ウォレットに届きます。',
@@ -35,8 +35,8 @@ export const ja: Record<string, string> = {
   'Confirming…': '設定中…',
   'Receive treats at my Connect wallet': 'Connect ウォレットでおやつを受け取る',
   "You're all set": '準備できました',
-  'Your account is on both Farcaster and Hypersnap, so treats reach you through Quidli Connect automatically. Sign in at connect.quidli.xyz to see them.':
-    'このアカウントは Farcaster と Hypersnap の両方にあるので、おやつは Quidli Connect 経由で自動で届きます。connect.quidli.xyz にログインすると見られます。',
+  'Your account is on both Farcaster and Hypersnap, so treats reach you through Quidli Connect automatically. Sign in at {wallet} to see them.':
+    'このアカウントは Farcaster と Hypersnap の両方にあるので、おやつは Quidli Connect 経由で自動で届きます。{wallet} にログインすると見られます。',
   'Sign in to TabbyCats with Hypersnap first, then open this link again.': 'まず Hypersnap で TabbyCats にログインしてから、このリンクをもう一度開いてください。',
   'Sign in with Hypersnap': 'Hypersnap でログイン',
   // Last treat and note
@@ -201,8 +201,8 @@ export const ko: Record<string, string> = {
   'Receive treats': '선물 받기',
   '✓ Treats to you arrive at {wallet}, the wallet Connect uses for your account.': '✓ 받은 선물은 {wallet} 지갑으로 와요. Connect에서 내 계정에 쓰는 지갑이에요.',
   'Change it at connect.quidli.xyz ↗': 'connect.quidli.xyz에서 바꾸기 ↗',
-  'Treats reach you through Quidli Connect automatically. Sign in at connect.quidli.xyz to see them.':
-    '선물은 Quidli Connect를 통해 자동으로 들어와요. connect.quidli.xyz에 로그인하면 볼 수 있어요.',
+  'Treats reach you through Quidli Connect automatically. Sign in at {wallet} to see them.':
+    '선물은 Quidli Connect를 통해 자동으로 들어와요. {wallet}에 로그인하면 볼 수 있어요.',
   'Sign in to Hypersnap again, then try this.': 'Hypersnap에 다시 로그인하고 다시 시도해 주세요.',
   '✓ Treats to you go to your Connect wallet ({wallet}).': '✓ 받은 선물은 내 Connect 지갑({wallet})으로 와요.',
   '✓ Treats to you go to your Connect wallet.': '✓ 받은 선물은 내 Connect 지갑으로 와요.',
@@ -211,8 +211,8 @@ export const ko: Record<string, string> = {
   'Confirming…': '설정 중…',
   'Receive treats at my Connect wallet': '내 Connect 지갑으로 선물 받기',
   "You're all set": '준비됐어요',
-  'Your account is on both Farcaster and Hypersnap, so treats reach you through Quidli Connect automatically. Sign in at connect.quidli.xyz to see them.':
-    '내 계정은 Farcaster와 Hypersnap 둘 다에 있어서, 선물이 Quidli Connect를 통해 자동으로 들어와요. connect.quidli.xyz에 로그인하면 볼 수 있어요.',
+  'Your account is on both Farcaster and Hypersnap, so treats reach you through Quidli Connect automatically. Sign in at {wallet} to see them.':
+    '내 계정은 Farcaster와 Hypersnap 둘 다에 있어서, 선물이 Quidli Connect를 통해 자동으로 들어와요. {wallet}에 로그인하면 볼 수 있어요.',
   'Sign in to TabbyCats with Hypersnap first, then open this link again.': '먼저 Hypersnap으로 TabbyCats에 로그인하고, 이 링크를 다시 열어 주세요.',
   'Sign in with Hypersnap': 'Hypersnap으로 로그인',
   // Last treat and note

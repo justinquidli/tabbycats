@@ -15,6 +15,7 @@ import { Window } from './Window';
 
 const STORE = 'tabbycats:tips';
 const CONNECT = 'https://connect.quidli.xyz';
+const WALLET = 'https://wallet.quidli.xyz/wallet';
 const LIMITS = [1, 5, 10, 25];
 
 interface Saved {
@@ -155,7 +156,15 @@ function ReceiveFound({ saved, fid }: { saved: Saved; fid: number }) {
           </a>
         </p>
       ) : (
-        <p className="hint">{t('Treats reach you through Quidli Connect automatically. Sign in at connect.quidli.xyz to see them.')}</p>
+        <p className="hint">
+          {rich(t('Treats reach you through Quidli Connect automatically. Sign in at {wallet} to see them.'), {
+            wallet: (
+              <a href={WALLET} target="_blank" rel="noreferrer noopener">
+                wallet.quidli.xyz ↗
+              </a>
+            ),
+          })}
+        </p>
       )}
     </div>
   );
@@ -1193,7 +1202,15 @@ export function ReceiveModal({ onClose }: { onClose: () => void }) {
           <>
             <div className="tip-icon">🐟</div>
             <h2>{t("You're all set")}</h2>
-            <p className="hint">{t('Your account is on both Farcaster and Hypersnap, so treats reach you through Quidli Connect automatically. Sign in at connect.quidli.xyz to see them.')}</p>
+            <p className="hint">
+              {rich(t('Your account is on both Farcaster and Hypersnap, so treats reach you through Quidli Connect automatically. Sign in at {wallet} to see them.'), {
+                wallet: (
+                  <a href={WALLET} target="_blank" rel="noreferrer noopener">
+                    wallet.quidli.xyz ↗
+                  </a>
+                ),
+              })}
+            </p>
           </>
         ) : !native ? (
           <>
