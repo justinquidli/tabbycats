@@ -214,7 +214,7 @@ export function BackgroundNotifications({
         const account = col.source === 'hypersnap' ? accounts.hypersnap ?? accounts.farcaster : accounts.farcaster ?? accounts.hypersnap;
         const handle = col.handle ?? (account ? String(account.fid) : '');
         if (!handle) return null;
-        return <Notifications key={col.id} background source={col.source} handle={handle} muted={muted} onMute={() => {}} threads={!!col.threadReplies} stickers={false} onLatest={(ts) => onLatest(board, ts)} />;
+        return <Notifications key={col.id} background boardId={board} source={col.source} handle={handle} muted={muted} onMute={() => {}} threads={!!col.threadReplies} stickers={false} onLatest={(ts) => onLatest(board, ts)} />;
       })}
     </div>
   );

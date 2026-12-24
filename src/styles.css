@@ -5595,3 +5595,71 @@ html.black-cat .toast-undo {
     max-width: 130px;
   }
 }
+
+/* ---- Per-column catch-up pill & divider + Notifications desktop alerts toggle ---- */
+.col-unread-pill {
+  flex: none;
+  border: 1px solid rgba(204, 85, 0, 0.28);
+  background: var(--card);
+  color: var(--burnt-orange);
+  border-radius: 999px;
+  padding: 2px 8px;
+  font-size: 11.5px;
+  font-weight: 700;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+.col-unread-pill:hover {
+  background: var(--burnt-orange);
+  border-color: var(--burnt-orange);
+  color: #fff;
+}
+main.board > section.column:not(.add-column):nth-of-type(even) .col-unread-pill {
+  color: #6e2f00;
+}
+main.board > section.column:not(.add-column):nth-of-type(even) .col-unread-pill:hover {
+  color: #fff;
+}
+html.black-cat .col-unread-pill {
+  background: var(--paper);
+  color: var(--burnt-orange);
+  border-color: rgba(255, 160, 72, 0.35);
+}
+html.black-cat .col-unread-pill:hover {
+  background: var(--burnt-orange);
+  border-color: var(--burnt-orange);
+  color: #16100a;
+}
+
+.catchup-line {
+  justify-content: space-between;
+  font-weight: 600;
+  color: var(--burnt-orange);
+  background: rgba(204, 85, 0, 0.06);
+}
+main.board > section.column:not(.add-column):nth-of-type(even) .catchup-line {
+  color: #6e2f00;
+}
+html.black-cat .catchup-line {
+  color: var(--burnt-orange);
+  background: rgba(255, 160, 72, 0.08);
+}
+.catchup-dismiss {
+  flex: none;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1;
+  padding: 2px 6px;
+  border-radius: 6px;
+  opacity: 0.8;
+}
+.catchup-dismiss:hover {
+  opacity: 1;
+  background: var(--line);
+}
+.desktop-alerts-field .hint {
+  margin-top: 2px;
+}

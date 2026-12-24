@@ -5,7 +5,9 @@
 import { ipfsRetry, isStickerUrl } from './stickers';
 import { locale, t } from './i18n';
 const tr = t; // (TreatItem's own `t` is the treat)
-import { Fragment, type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, type ReactNode, type RefObject, useEffect, useMemo, useRef, useState } from 'react';
+import { reportAlert } from './alerts';
+import { sinceLabel } from './seen';
 import {
   type Cast,
   type CastId,
@@ -625,7 +627,12 @@ export function Notifications({
   onPinStickers,
   onOwner,
   onLatest,
+  boardId,
   background = false,
+  since,
+  catchupRef,
+  onUnread,
+  onDismissCatchup,
 }: {
   source: Source;
   handle: string;
@@ -638,8 +645,15 @@ export function Notifications({
   onPinStickers?: (on: boolean) => void;
   onOwner?: () => void;
   onLatest?: (ts: number) => void; // the newest reply, mention or quote (a board you're not on shows a dot for it)
+  boardId?: string;
   background?: boolean; // running out of sight for a board you're not on: nothing counts as seen
+  since?: number; // previous visit's watermark, for the "new since last visit" divider
+  catchupRef?: RefObject<HTMLDivElement>;
+  onUnread?: (count: number, newestTs: number) => void;
+  onDismissCatchup?: () => void;
 }) {
+  const mountedAt = useRef(Date.now());
+  const seededAlerts = useRef<{ fid?: number; done: boolean; keys: Set<string> }>({ done: false, keys: new Set() });
   const fh = useCombinedFirehose();
   const [fid, setFid] = useState<number>();
   const [backlog, setBacklog] = useState<Backlog | null>(null);
@@ -855,38 +869,113 @@ export function Notifications({
     if (latestCast) onLatest?.(latestCast);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [latestCast]);
+
+  // Report genuinely new high-signal notifications (replies, quotes, mentions, treats) for the tab
+  // badge, Dock/taskbar App Badge, and opt-in desktop alerts. Never alerts on historical backlog.
+  useEffect(() => {
+    if (!fid || !done) return;
+    if (seededAlerts.current.fid !== fid) {
+      seededAlerts.current = { fid, done: false, keys: new Set() };
+    }
+    const highSignal = items.filter((it): it is Extract<Item, { type: 'cast' | 'treat' }> => it.type === 'cast' || it.type === 'treat');
+    if (!seededAlerts.current.done) {
+      for (const it of highSignal) {
+        seededAlerts.current.keys.add(it.key);
+        // If something arrived strictly after this tab opened (while backlog was still loading), alert on it
+        if (it.ts > mountedAt.current) {
+          if (it.type === 'cast') {
+            reportAlert({ key: it.key, boardId: boardId ?? 'main', background, kind: it.why, cast: it.cast, body: it.cast.text });
+          } else {
+            const amt = it.treat.decimals === null ? tr('A treat') : `+${treatAmount(it.treat)}${it.treat.symbol ? ` ${it.treat.symbol}` : ''}`;
+            const who = it.treat.from?.username ? `@${it.treat.from.username}` : it.treat.from?.name ?? undefined;
+            reportAlert({ key: it.key, boardId: boardId ?? 'main', background, kind: 'treat', authorName: who, body: it.treat.note ? `${amt} · "${it.treat.note}"` : amt });
+          }
+        }
+      }
+      seededAlerts.current.done = true;
+      return;
+    }
+    for (const it of highSignal) {
+      if (seededAlerts.current.keys.has(it.key)) continue;
+      seededAlerts.current.keys.add(it.key);
+      // Guard against late-arriving historical items (e.g. initial treats fetch finishing after backlog)
+      if (it.ts < mountedAt.current - 5 * 60_000) continue;
+      if (it.type === 'cast') {
+        reportAlert({ key: it.key, boardId: boardId ?? 'main', background, kind: it.why, cast: it.cast, body: it.cast.text });
+      } else {
+        const amt = it.treat.decimals === null ? tr('A treat') : `+${treatAmount(it.treat)}${it.treat.symbol ? ` ${it.treat.symbol}` : ''}`;
+        const who = it.treat.from?.username ? `@${it.treat.from.username}` : it.treat.from?.name ?? undefined;
+        reportAlert({ key: it.key, boardId: boardId ?? 'main', background, kind: 'treat', authorName: who, body: it.treat.note ? `${amt} · "${it.treat.note}"` : amt });
+      }
+    }
+  }, [items, fid, done, boardId, background]);
+
   const pinnedTreats = useMemo(() => new Set(items.filter((it) => it.type === 'treat' && !seenBefore.current.keys.has(it.key) && !unpinned.has(it.key)).map((it) => it.key)), [items, unpinned]);
+
+  // Per-column "new since last visit" tracking for the Notifications column
+  const newestItemTs = useMemo(
+    () => items.reduce((m, it) => (it.type !== 'stickers' && it.ts > m ? it.ts : m), 0),
+    [items],
+  );
+  const unreadCount = useMemo(() => {
+    if (!since || background) return 0;
+    return items.filter((it) => it.type !== 'stickers' && (pinnedTreats.has(it.key) || it.ts > since)).length;
+  }, [items, since, background, pinnedTreats]);
+  const catchupIndex = useMemo(() => {
+    if (!since || background || unreadCount === 0) return -1;
+    const idx = items.findIndex((it) => it.type !== 'stickers' && !pinnedTreats.has(it.key) && it.ts <= since);
+    return idx > 0 ? idx : -1;
+  }, [items, since, background, unreadCount, pinnedTreats]);
+
+  useEffect(() => {
+    if (background || !done) return;
+    onUnread?.(unreadCount, newestItemTs);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [unreadCount, newestItemTs, done, background]);
+
   if (error) return <div className="empty error">{error}</div>;
   if (!backlog || (!done && !items.length)) return <div className="empty">{t("Sniffing out who's been talking to you…")}</div>;
   if (!items.length) return <div className="empty">{t('All quiet. Replies, likes, recasts, quotes and new followers will show up here.')}</div>;
   return (
     <>
-      {items.slice(0, limit).map((it) => (
-        <CastBoundary key={it.key}>
-          {it.type === 'reactions' ? (
-            <ReactionsItem item={it} />
-          ) : it.type === 'follows' ? (
-            <FollowsItem item={it} />
-          ) : it.type === 'stickers' ? (
-            <StickersItem
-              packs={it.packs}
-              off={!stickers}
-              pinned={pinStickers}
-              onPin={onPinStickers}
-              onOff={() => {
-                setJustOff(true);
-                onStickers?.(false);
-              }}
-            />
-          ) : it.type === 'treat' ? (
-            <TreatItem treat={it.treat} fid={fid!} onUnpin={pinnedTreats.has(it.key) ? () => setUnpinned((u) => new Set(u).add(it.key)) : undefined} />
-          ) : (
-            <div className="notif-cast">
-              <div className="notif-why">{whyLabel(it.why)}</div>
-              <CastCard cast={it.cast} onMute={onMute} />
+      {items.slice(0, limit).map((it, i) => (
+        <Fragment key={it.key}>
+          {i === catchupIndex && since && (
+            <div className="feed-section catchup-line" ref={catchupRef}>
+              <span>{sinceLabel(since)}</span>
+              {onDismissCatchup && (
+                <button className="catchup-dismiss" title={t('Mark caught up')} aria-label={t('Mark caught up')} onClick={onDismissCatchup}>
+                  ✓
+                </button>
+              )}
             </div>
           )}
-        </CastBoundary>
+          <CastBoundary>
+            {it.type === 'reactions' ? (
+              <ReactionsItem item={it} />
+            ) : it.type === 'follows' ? (
+              <FollowsItem item={it} />
+            ) : it.type === 'stickers' ? (
+              <StickersItem
+                packs={it.packs}
+                off={!stickers}
+                pinned={pinStickers}
+                onPin={onPinStickers}
+                onOff={() => {
+                  setJustOff(true);
+                  onStickers?.(false);
+                }}
+              />
+            ) : it.type === 'treat' ? (
+              <TreatItem treat={it.treat} fid={fid!} onUnpin={pinnedTreats.has(it.key) ? () => setUnpinned((u) => new Set(u).add(it.key)) : undefined} />
+            ) : (
+              <div className="notif-cast">
+                <div className="notif-why">{whyLabel(it.why)}</div>
+                <CastCard cast={it.cast} onMute={onMute} />
+              </div>
+            )}
+          </CastBoundary>
+        </Fragment>
       ))}
       {items.length > limit && (
         <button className="btn-quiet more" onClick={() => setLimit(limit + PAGE)}>

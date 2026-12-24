@@ -31,6 +31,8 @@ import { useColumnDrag } from './drag';
 const NineLives = lazy(() => import('./NineLives'));
 import { Window } from './Window';
 import { appAccount } from './via';
+import { setActiveBoard } from './alerts';
+import { forgetSeen } from './seen';
 
 // After moving a board in: who to sign in as here (survives the reload a new language needs)
 const SIGN_IN_HERE = 'tabbycats:sign-in-here';
@@ -799,7 +801,11 @@ export default function App() {
   const setColumns = (fn: (cols: Column[]) => Column[]) => setState((s) => ({ ...s, columns: fn(s.columns) }));
 
   // Several boards (boards.ts): only once you make a second one
-  const [boardLatest, setBoardLatest] = useState<Record<string, number>>({}); // newest reply or mention, per board you're not on
+  const [boardLatest, setBoardLatest] = useState<Record<string, number>>({});
+  const currentBoardId = openBoard(state)?.id ?? 'main';
+  useEffect(() => {
+    setActiveBoard(currentBoardId);
+  }, [currentBoardId]); // newest reply or mention, per board you're not on
   const [managingBoards, setManagingBoards] = useState(false);
   const toBoard = (id: string) => {
     setState((s) => switchBoard(s, id));
@@ -1345,7 +1351,10 @@ export default function App() {
             muted={mutedSet}
             onMute={(fid, username) => mute(col.source === 'hypersnap' ? 'hypersnap' : 'farcaster', fid, username)}
             onChange={(patch) => setColumns((cols) => cols.map((c) => (c.id === col.id ? { ...c, ...patch } : c)))}
-            onRemove={() => setColumns((cols) => cols.filter((c) => c.id !== col.id))}
+            onRemove={() => {
+              forgetSeen(col.id);
+              setColumns((cols) => cols.filter((c) => c.id !== col.id));
+            }}
             boards={state.boards}
             boardId={openBoard(state)?.id}
             onMoveTo={(to) => moveTabTo(col, i, to, state.boards?.find((b) => b.id === to)?.name ?? '')}

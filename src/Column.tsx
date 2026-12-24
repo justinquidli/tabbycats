@@ -21,6 +21,8 @@ import { Notifications } from './Notifications';
 import { ConvoCard, type Item, convosOn, gather, isConvo } from './convos';
 import { MAX_BOARDS } from './boards';
 import { claimEdit, claimShared, fetchListByLink, fetchLiveFeed, liveShareLink, shareLink, syncLiveFeed } from './share';
+import { readSeen, sinceLabel, tracksSeen, writeSeen } from './seen';
+import { clearBoardUnread, setDesktopAlerts, useDesktopAlerts } from './alerts';
 
 const MAX_HISTORY_FIDS = 300;
 const PAGE = 50;
@@ -1336,6 +1338,78 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
   };
   const loading = fids.loading || history.loading || channelHistory.loading || keywordHistory.loading || catHistory.loading || links.loading || ((col.kind === 'all' || col.kind === 'cats' || col.kind === 'keywords') && fh.status === 'loading');
 
+  // Per-column "new since last visit" catch-up state: snapshotted on mount so the divider stays
+  // steady while reading, while the stored watermark advances for the next visit.
+  const desktopAlerts = useDesktopAlerts();
+  const trackCatchup = !preview && tracksSeen(col.kind);
+  const [since, setSince] = useState<number>(() => (trackCatchup ? readSeen(col.id) : 0));
+  const catchupRef = useRef<HTMLDivElement>(null);
+  const [notifUnread, setNotifUnread] = useState<{ count: number; newestTs: number }>({ count: 0, newestTs: 0 });
+  const itemTs = (it: Item) => (isConvo(it) ? Math.max(it.head?.ts ?? 0, ...it.replies.map((r) => r.ts)) : it.ts);
+  const feedNewestTs = useMemo(
+    () => (col.kind === 'notifications' ? 0 : items.reduce((m, it) => Math.max(m, itemTs(it)), 0)),
+    [items, col.kind],
+  );
+  const newestSeenTs = col.kind === 'notifications' ? notifUnread.newestTs : feedNewestTs;
+  const unreadCount = useMemo(() => {
+    if (!trackCatchup || !since) return 0;
+    if (col.kind === 'notifications') return notifUnread.count;
+    return items.filter((it) => itemTs(it) > since).length;
+  }, [trackCatchup, since, col.kind, notifUnread.count, items]);
+  const catchupIndex = useMemo(() => {
+    if (!trackCatchup || !since || col.kind === 'notifications' || unreadCount === 0) return -1;
+    const idx = items.findIndex((it) => itemTs(it) <= since);
+    return idx > 0 ? idx : -1;
+  }, [trackCatchup, since, col.kind, unreadCount, items]);
+
+  const newestRef = useRef(0);
+  newestRef.current = newestSeenTs;
+  // First visit to a column: save the baseline once items load so the next visit has a catch-up line
+  useEffect(() => {
+    if (!trackCatchup || since > 0 || newestSeenTs <= 0) return;
+    writeSeen(col.id, newestSeenTs);
+  }, [trackCatchup, since, newestSeenTs, col.id]);
+  // Returning visit: persist the newest seen timestamp when leaving/hiding or unmounting (without
+  // clearing the divider during this visit)
+  useEffect(() => {
+    if (!trackCatchup) return;
+    const flush = () => {
+      if (newestRef.current > 0) writeSeen(col.id, newestRef.current);
+    };
+    const onVis = () => {
+      if (document.hidden) flush();
+    };
+    document.addEventListener('visibilitychange', onVis);
+    window.addEventListener('pagehide', flush);
+    return () => {
+      document.removeEventListener('visibilitychange', onVis);
+      window.removeEventListener('pagehide', flush);
+      flush();
+    };
+  }, [trackCatchup, col.id]);
+
+  const dismissCatchup = () => {
+    const next = Math.max(newestRef.current, Date.now());
+    writeSeen(col.id, next);
+    setSince(next);
+    if (col.kind === 'notifications') clearBoardUnread(boardId ?? 'main');
+  };
+  const jumpToCatchup = () => {
+    if (newestRef.current > 0) writeSeen(col.id, newestRef.current);
+    if (catchupRef.current) {
+      catchupRef.current.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      return;
+    }
+    if (catchupIndex >= limit) {
+      setLimit(Math.min(items.length, catchupIndex + 5));
+      requestAnimationFrame(() => catchupRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }));
+      return;
+    }
+    // Every loaded item is newer than the previous visit: jump to the bottom of loaded items
+    const el = body.current;
+    if (el) el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' });
+  };
+
   const whose = col.kind === 'following' || col.kind === 'favorites' || col.kind === 'notifications';
   let notice: ReactNode = null;
   if (preview && col.kind === 'list' && !(col.members ?? []).length) {
@@ -1364,6 +1438,11 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
         onStickers={(on) => onChange({ stickerUses: on })}
         onPinStickers={(on) => onChange({ stickerPin: on })}
         onOwner={() => !col.packOwner && onChange({ packOwner: true })}
+        boardId={boardId}
+        since={since}
+        catchupRef={catchupRef}
+        onUnread={(c, ts) => setNotifUnread((prev) => (prev.count === c && prev.newestTs === ts ? prev : { count: c, newestTs: ts }))}
+        onDismissCatchup={dismissCatchup}
       />
     );
   } else if (col.kind === 'favorites' && !effective.handle) {
@@ -1439,6 +1518,15 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
           ))}
         </span>
         {col.kind === 'all' && fh.status === 'live' && <span className="live-dot" title={t('Live')} />}
+        {!preview && unreadCount > 0 && (
+          <button
+            className="col-unread-pill"
+            title={t('Jump to where you left off')}
+            onClick={jumpToCatchup}
+          >
+            {unreadCount > 20 ? t('20+ new') : t('{n} new', { n: unreadCount })}
+          </button>
+        )}
         {!preview && (
           <>
             <div className="col-tools">
@@ -1570,6 +1658,24 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
               <input type="checkbox" checked={!!col.threadReplies} onChange={(e) => onChange({ threadReplies: e.target.checked })} />
               {t('Replies anywhere in threads you started')}
             </label>
+          )}
+          {col.kind === 'notifications' && desktopAlerts.supported && (
+            <div className="field desktop-alerts-field">
+              <label className="check">
+                <input
+                  type="checkbox"
+                  checked={desktopAlerts.enabled}
+                  disabled={desktopAlerts.permission === 'denied'}
+                  onChange={(e) => void setDesktopAlerts(e.target.checked)}
+                />
+                {t('Desktop alerts for replies, mentions & treats')}
+              </label>
+              <p className="hint">
+                {desktopAlerts.permission === 'denied'
+                  ? t('Blocked in your browser or OS settings. Allow notifications for tabbycats.party to turn this on.')
+                  : t('Only when TabbyCats is in the background. Likes and follows stay quiet.')}
+              </p>
+            </div>
           )}
           {col.kind === 'notifications' && col.packOwner && (
             <label className="check">
@@ -1741,6 +1847,7 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
           const el = e.currentTarget;
           const next = el.scrollTop > el.clientHeight * 2;
           if (next !== far) setFar(next);
+          if (trackCatchup && newestRef.current > 0 && el.scrollTop > 40) writeSeen(col.id, newestRef.current);
         }}
       >
         {notice}
@@ -1750,11 +1857,22 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
         )}
         <InChannel.Provider value={col.kind === 'channel' ? col.channel?.url : undefined}>
         {items.slice(0, limit).map((item, i, all) => {
+          const catchupBar = i === catchupIndex && since > 0 && (
+            <div className="feed-section catchup-line" ref={catchupRef}>
+              <span>{sinceLabel(since)}</span>
+              <button className="catchup-dismiss" title={t('Mark caught up')} aria-label={t('Mark caught up')} onClick={dismissCatchup}>
+                ✓
+              </button>
+            </div>
+          );
           if (isConvo(item))
             return (
-              <CastBoundary key={`convo:${item.key}`}>
-                <ConvoCard g={item} onMute={onMute} />
-              </CastBoundary>
+              <Fragment key={`convo:${item.key}`}>
+                {catchupBar}
+                <CastBoundary>
+                  <ConvoCard g={item} onMute={onMute} />
+                </CastBoundary>
+              </Fragment>
             );
           const c = item;
           // Linkcast: label where new links end and the day's ranking begins
@@ -1773,6 +1891,7 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
                   : null;
           return (
             <Fragment key={c.hash}>
+              {catchupBar}
               {label && (
                 <div className="feed-section">
                   {label}
