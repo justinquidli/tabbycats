@@ -409,6 +409,19 @@ export async function getQuoters(hash: string): Promise<number[]> {
   return (d.casts ?? d.result?.casts ?? []).map((c) => c?.author?.fid).filter(okId);
 }
 
+/** Casts that quote a cast (ids only; load the casts yourself), from Hypersnap's v2 API. */
+export async function getQuoteIds(hash: string, limit = 50): Promise<CastId[]> {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const d = await limited('hypersnap', () => get<{ casts?: any[]; result?: { casts?: any[] } }>('hypersnap', `/v2/farcaster/cast/quotes?identifier=${hash}&type=hash&limit=${limit}`));
+  const out: CastId[] = [];
+  for (const c of d.casts ?? d.result?.casts ?? []) {
+    if (!okId(c?.author?.fid) || typeof c?.hash !== 'string') continue;
+    const h = (c.hash.startsWith('0x') ? c.hash : `0x${c.hash}`).toLowerCase();
+    if (/^0x[0-9a-f]{40}$/.test(h)) out.push({ fid: Number(c.author.fid), hash: h });
+  }
+  return out;
+}
+
 /** Load one cast. Returns null only when the node explicitly reports NotFound; throws on timeouts/network errors. */
 export async function getCast(network: Network, c: CastId): Promise<Cast | null> {
   if (network === 'farcaster' && c.fid >= 2 ** 32) return null; // Hypersnap-native accounts can't exist on Farcaster
