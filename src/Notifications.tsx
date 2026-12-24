@@ -15,6 +15,7 @@ import {
   getFollowers,
   getMentions,
   getNotificationIds,
+  getQuoteIds,
   getReactions,
   getReplies,
   resolveHandle,
@@ -34,13 +35,14 @@ const PAGE = 40;
 // on Farcaster the replies under your casts from the last two weeks (up to 100) are looked up directly.
 const OLDER_CASTS = 100;
 const OLDER_DAYS = 14;
-const FOLLOWUP_CHECKS = 40;
+const FOLLOWUP_CHECKS = 40; // direct replies to look under for the replier's own follow-ups
 // Replies, mentions and quotes that arrived live are kept on this device for two weeks: some can't be found
 // again later (a Farcaster-only quote is on no list Farcaster or Hypersnap offers), so a reload lost them
 const KEPT_DAYS = 14;
 const KEPT_MAX = 200;
 const keptKey = (fid: number) => `tabbycats:notifs-kept:${fid}`;
-function loadKept(fid: number): { cast: Cast; why: Why }[] {
+type KeptItem = { cast: Cast; why: Why };
+function loadKept(fid: number): KeptItem[] {
   try {
     const since = Date.now() - KEPT_DAYS * 86400000;
     const all = JSON.parse(localStorage.getItem(keptKey(fid)) ?? '[]');
@@ -48,7 +50,38 @@ function loadKept(fid: number): { cast: Cast; why: Why }[] {
   } catch {
     return []; // storage unavailable: this visit only
   }
-} // direct replies to look under for the replier's own follow-ups
+}
+function mergeKept(...lists: KeptItem[][]): KeptItem[] {
+  const since = Date.now() - KEPT_DAYS * 86400000;
+  const byHash = new Map<string, KeptItem>();
+  for (const list of lists) {
+    for (const item of list) {
+      if (typeof item?.cast?.hash !== 'string' || item.cast.ts < since || !item.why) continue;
+      const prev = byHash.get(item.cast.hash);
+      if (!prev) {
+        byHash.set(item.cast.hash, item);
+      } else {
+        const on = [...new Set([...(prev.cast.on ?? [prev.cast.network]), ...(item.cast.on ?? [item.cast.network])])];
+        const prevKeys = prev.cast.signers ?? (prev.cast.signer ? { [prev.cast.network]: prev.cast.signer } : {});
+        const nextKeys = item.cast.signers ?? (item.cast.signer ? { [item.cast.network]: item.cast.signer } : {});
+        const signers = { ...nextKeys, ...prevKeys };
+        const cast = item.cast.network === 'farcaster' && prev.cast.network !== 'farcaster' ? { ...item.cast, on, signers } : { ...prev.cast, on, signers };
+        byHash.set(item.cast.hash, { cast, why: prev.why });
+      }
+    }
+  }
+  return [...byHash.values()].sort((a, b) => b.cast.ts - a.cast.ts).slice(0, KEPT_MAX);
+}
+function sameKept(a: KeptItem[], b: KeptItem[]): boolean {
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i++) {
+    if (a[i].cast.hash !== b[i].cast.hash || a[i].why !== b[i].why) return false;
+    const an = a[i].cast.on ?? [a[i].cast.network];
+    const bn = b[i].cast.on ?? [b[i].cast.network];
+    if (an.length !== bn.length || an.some((n) => !bn.includes(n))) return false;
+  }
+  return true;
+}
 
 interface Actor {
   fid: number;
@@ -111,6 +144,29 @@ async function loadBacklog(networks: Network[], fid: number, threads: boolean, o
       if (r.fid === reply.fid) casts.push({ cast: r, why: 'followup' });
       else if (threads && r.fid !== fid) casts.push({ cast: r, why: 'thread' }); // someone else answering them, in your thread
   };
+  // Hypersnap's notifications list never includes quotes, so look up quotes directly on your casts
+  const seenQuotes = new Set<string>();
+  const loadQuotes = async (target: Cast) => {
+    const ids = await quiet(getQuoteIds(target.hash), []);
+    const todo = ids.filter((id) => {
+      if (id.fid === fid) return false;
+      if (!networks.includes('hypersnap') && id.fid >= FIRST_NATIVE_FID) return false;
+      if (seenQuotes.has(id.hash)) return false;
+      seenQuotes.add(id.hash);
+      return true;
+    });
+    const found = await Promise.all(todo.map((id) => findCast(id, networks[0]).catch(() => null)));
+    for (const c of found) {
+      if (!c) continue;
+      // Quotes come from Hypersnap's index, so Hypersnap has a copy too
+      const withOn =
+        networks.includes('hypersnap') && c.network !== 'hypersnap'
+          ? { ...c, on: [...new Set([...(c.on ?? [c.network]), 'hypersnap' as Network])] }
+          : c;
+      const why = whyFor(withOn, fid);
+      if (why) casts.push({ cast: withOn, why });
+    }
+  };
   try {
     await Promise.all([
       ...own.flatMap((c) =>
@@ -123,20 +179,25 @@ async function loadBacklog(networks: Network[], fid: number, threads: boolean, o
           await Promise.all(direct.map((r) => followUps(n, r)));
         }),
       ),
-      // Replies on Farcaster to your older casts (see OLDER_CASTS)
-      ...(networks.includes('farcaster')
-        ? [
-            (async () => {
-              const since = Date.now() - OLDER_DAYS * 86400000;
-              const older = (await quiet(getCastsByFid('farcaster', fid, OLDER_CASTS), [])).slice(OWN_CASTS).filter((c) => c.ts >= since);
-              await Promise.all(
-                older.map(async (c) => {
-                  for (const r of await quiet(getReplies('farcaster', { fid: c.fid, hash: c.hash }), [])) if (r.fid !== fid) casts.push({ cast: r, why: 'reply' });
-                }),
-              );
-            })(),
-          ]
-        : []),
+      ...own.map((c) => loadQuotes(c)),
+      // Older casts from the last two weeks (up to OLDER_CASTS): direct Farcaster replies and quotes on both networks
+      (async () => {
+        const since = Date.now() - OLDER_DAYS * 86400000;
+        const ownHashes = new Set(own.map((c) => c.hash));
+        const byNet = await Promise.all(
+          networks.map(async (n) => ({ network: n, casts: await quiet(getCastsByFid(n, fid, OLDER_CASTS), []) })),
+        );
+        const olderAll = mergeByHash(byNet).filter((c) => !ownHashes.has(c.hash) && c.ts >= since);
+        const olderFc = networks.includes('farcaster')
+          ? (byNet.find((x) => x.network === 'farcaster')?.casts ?? []).filter((c) => !ownHashes.has(c.hash) && c.ts >= since)
+          : [];
+        await Promise.all([
+          ...olderFc.map(async (c) => {
+            for (const r of await quiet(getReplies('farcaster', { fid: c.fid, hash: c.hash }), [])) if (r.fid !== fid) casts.push({ cast: r, why: 'reply' });
+          }),
+          ...olderAll.map((c) => loadQuotes(c)),
+        ]);
+      })(),
       // Replies, mentions and quotes on any of your casts (not only the latest few), from the node's notifications
       (async () => {
         const ids = await quiet(getNotificationIds(fid), []);
@@ -585,18 +646,28 @@ export function Notifications({
   const [done, setDone] = useState(false); // the backlog is all in (until then it fills in as it arrives)
   const [error, setError] = useState('');
   const [extra, setExtra] = useState<Map<string, Cast>>(new Map()); // your older casts that got a live like
-  const [kept, setKept] = useState<{ fid?: number; items: { cast: Cast; why: Why }[] }>({ items: [] });
+  const [kept, setKept] = useState<{ fid?: number; items: KeptItem[] }>({ items: [] });
   if (fid && kept.fid !== fid) setKept({ fid, items: loadKept(fid) });
-  // Keep what arrives live (see KEPT_DAYS)
+  // Keep what arrives live (see KEPT_DAYS); merge against localStorage before writing so multiple
+  // tabs or background boards never clobber each other, and update when a cast's second network arrives
   useEffect(() => {
     if (!fid || kept.fid !== fid) return;
-    const have = new Set(kept.items.map((x) => x.cast.hash));
-    const fresh = fh.casts.flatMap((c) => {
-      const why = !have.has(c.hash) && c.fid !== fid ? whyFor(c, fid) : null;
-      return why ? [{ cast: c, why }] : [];
-    });
+    const byHash = new Map(kept.items.map((x) => [x.cast.hash, x]));
+    const cutoff = kept.items.length >= KEPT_MAX ? kept.items[kept.items.length - 1].cast.ts : 0;
+    const fresh: KeptItem[] = [];
+    for (const c of fh.casts) {
+      if (c.fid === fid) continue;
+      const why = whyFor(c, fid);
+      if (!why) continue;
+      const prev = byHash.get(c.hash);
+      if (!prev && c.ts <= cutoff) continue;
+      const seen = c.on ?? [c.network];
+      const prevSeen = prev ? prev.cast.on ?? [prev.cast.network] : [];
+      if (!prev || seen.some((n) => !prevSeen.includes(n))) fresh.push({ cast: c, why });
+    }
     if (!fresh.length) return;
-    const items = [...fresh, ...kept.items].sort((a, b) => b.cast.ts - a.cast.ts).slice(0, KEPT_MAX);
+    const items = mergeKept(fresh, kept.items, loadKept(fid));
+    if (sameKept(items, kept.items)) return;
     setKept({ fid, items });
     try {
       localStorage.setItem(keptKey(fid), JSON.stringify(items));
@@ -604,6 +675,15 @@ export function Notifications({
       /* full or unavailable: this visit only */
     }
   }, [fh.casts, fid, kept]);
+  useEffect(() => {
+    if (!fid) return;
+    const key = keptKey(fid);
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === key) setKept((prev) => (prev.fid === fid ? { fid, items: mergeKept(prev.items, loadKept(fid)) } : prev));
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, [fid]);
   const [limit, setLimit] = useState(PAGE);
   const uses = useMyStickerUses(fid);
   const [justOff, setJustOff] = useState(false);
