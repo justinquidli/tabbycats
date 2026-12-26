@@ -115,34 +115,32 @@ export function DesktopAlertsSetting() {
 
   return (
     <div className="field desktop-alerts-field">
-      <label className="check">
-        <input
-          type="checkbox"
-          checked={alerts.enabled}
-          disabled={alerts.permission === 'denied'}
-          onChange={async (e) => {
-            setNote(null);
-            await setDesktopAlerts(e.target.checked);
-          }}
-        />
-        {t('Desktop alerts for replies, mentions & treats')}
-      </label>
+      <div className="desktop-alerts-row">
+        <label className="check">
+          <input
+            type="checkbox"
+            checked={alerts.enabled}
+            disabled={alerts.permission === 'denied'}
+            onChange={async (e) => {
+              setNote(null);
+              await setDesktopAlerts(e.target.checked);
+            }}
+          />
+          {t('Desktop alerts for replies, mentions & treats')}
+        </label>
+        <button className="link desktop-alerts-test" disabled={testing} onClick={() => void runTest()}>
+          {testing ? t('Sending…') : t('Test')}
+        </button>
+      </div>
       {alerts.enabled && (
         <label className="check desktop-alerts-sub">
           <input type="checkbox" checked={alerts.includeReactions} onChange={(e) => setIncludeReactions(e.target.checked)} />
           {t('Also alert for likes, recasts & new followers')}
         </label>
       )}
-      <div className="desktop-alerts-actions">
-        <button className="btn-quiet small" disabled={testing} onClick={() => void runTest()}>
-          {testing ? t('Sending…') : t('Send test alert')}
-        </button>
-      </div>
-      <p className="hint">
-        {alerts.permission === 'denied'
-          ? t('Blocked in your browser or OS settings. Allow notifications for tabbycats.party to turn this on.')
-          : t('Fires when TabbyCats is in the background or Notifications is out of view. Works while TabbyCats is open.')}
-      </p>
+      {alerts.permission === 'denied' && (
+        <p className="hint">{t('Blocked in your browser or OS settings. Allow notifications for tabbycats.party to turn this on.')}</p>
+      )}
       {note && <p className={note.ok ? 'hint' : 'error'}>{note.text}</p>}
     </div>
   );

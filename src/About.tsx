@@ -278,6 +278,13 @@ export function AboutModal({ state, onClose }: { state: AppState; onClose: () =>
               </div>
             </section>
 
+            {signedIn.length > 0 && (
+              <section className="about-section">
+                <h3>{t('Notifications & alerts')}</h3>
+                <DesktopAlertsSetting />
+              </section>
+            )}
+
           </div>
           <div className="about-col">
             <section className="about-section">
@@ -293,13 +300,6 @@ export function AboutModal({ state, onClose }: { state: AppState; onClose: () =>
             <MoveBoard state={state} />
 
             {/* Your TabbyCats badge: earned by casting from TabbyCats in the last 7 days, yours to hide */}
-            {signedIn.length > 0 && (
-              <section className="about-section">
-                <h3>{t('Notifications & alerts')}</h3>
-                <DesktopAlertsSetting />
-              </section>
-            )}
-
             {signedIn.length > 0 && (
               <section className="about-section">
                 <h3>{t('Your badge')}</h3>
