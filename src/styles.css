@@ -557,6 +557,15 @@ time {
   font-weight: 600;
 }
 
+button.mention {
+  padding: 0;
+  background: none;
+  border: 0;
+  font: inherit;
+  font-weight: 600;
+  text-align: inherit;
+}
+
 .embeds {
   display: flex;
   flex-direction: column;

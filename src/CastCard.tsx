@@ -7,8 +7,9 @@ import { ChannelLabel, openChannel, useRealChannels } from './channels';
 import { backdropHandlers } from './Window';
 import { appEmoji, useVia } from './via';
 import { useCounts } from './counts';
-import { type Cast, NETWORKS, type Network, type Profile, castAuthor, farcasterNodeReady, farcasterReachable, getCast, getProfile, getReplies, peekProfile } from './api';
+import { type Cast, NETWORKS, type Network, type Profile, castAuthor, farcasterNodeReady, farcasterReachable, getCast, getProfile, getReplies, lookupHandle, peekProfile, peekResolvedHandle } from './api';
 import { ProfileHover } from './ProfileCard';
+import { openProfile } from './ProfileView';
 import { openLinks, primaryLink } from './clients';
 import { findLinks } from './links';
 import { useWrite } from './account';
@@ -93,15 +94,61 @@ export function timeAgo(ts: number) {
 // Hashtags become buttons that open a keyword feed for them (only in TabbyCats: the cast is unchanged)
 // "/costco" starting a word: a channel mention (only once it's confirmed to be a real channel)
 const CHANNEL_MENTION = /(?<![\p{L}\p{N}_/:.])\/([a-z0-9][a-z0-9-]{1,31})(?![\p{L}\p{N}_/-])/giu;
+// "@handle" in plain text such as profile bios (only once it resolves to a real account)
+const HANDLE_MENTION = /(?<![\p{L}\p{N}_./@-])@([a-z0-9](?:[a-z0-9.-]{0,62}[a-z0-9])?)(?![\p{L}\p{N}_-]|\.[a-z0-9_-])/giu;
 
-function Tagged({ text }: { text: string }) {
+type MentionOpts = { network: Network; hover?: boolean };
+
+function useResolvedHandles(names: string[], network?: Network): Map<string, { network: Network; fid: number }> {
+  const key = names.join(',');
+  const unique = useMemo(() => [...new Set(names)], [key]);
+  const [, redraw] = useState(0);
+  useEffect(() => {
+    if (!network || !unique.length) return;
+    let live = true;
+    for (const name of unique) {
+      if (peekResolvedHandle(network, name) !== undefined) continue;
+      lookupHandle(network, name).then((hit) => {
+        if (live && hit) redraw((n) => n + 1);
+      });
+    }
+    return () => {
+      live = false;
+    };
+  }, [network, unique]);
+  const out = new Map<string, { network: Network; fid: number }>();
+  if (network) {
+    for (const name of unique) {
+      const hit = peekResolvedHandle(network, name);
+      if (hit) out.set(name, hit);
+    }
+  }
+  return out;
+}
+
+function Tagged({ text, mentions }: { text: string; mentions?: MentionOpts }) {
   const channels = [...text.matchAll(CHANNEL_MENTION)].map((m) => m[1].toLowerCase());
   const real = useRealChannels(channels);
-  // Hashtags and real channel mentions, in the order they appear
-  const hits = [
+  const handleMatches = mentions ? [...text.matchAll(HANDLE_MENTION)].filter((m) => /[a-z]/i.test(m[1])) : [];
+  const resolved = useResolvedHandles(
+    handleMatches.map((m) => m[1].toLowerCase()),
+    mentions?.network,
+  );
+  // Hashtags, cashtags, real channel mentions, and (in bios) resolved @handles, in the order they appear
+  const hits: (
+    | { at: number; len: number; tag: string }
+    | { at: number; len: number; channel: string }
+    | { at: number; len: number; mention: { network: Network; fid: number } }
+  )[] = [
     ...[...text.matchAll(HASHTAG)].map((m) => ({ at: m.index!, len: m[0].length, tag: m[0] })),
     ...[...text.matchAll(CASHTAG)].map((m) => ({ at: m.index!, len: m[0].length, tag: m[0] })),
     ...[...text.matchAll(CHANNEL_MENTION)].filter((m) => real.has(m[1].toLowerCase())).map((m) => ({ at: m.index!, len: m[0].length, channel: m[1].toLowerCase() })),
+    ...handleMatches
+      .map((m) => {
+        const hit = resolved.get(m[1].toLowerCase());
+        return hit ? { at: m.index!, len: m[0].length, mention: hit } : null;
+      })
+      .filter((x): x is { at: number; len: number; mention: { network: Network; fid: number } } => !!x),
   ].sort((a, b) => a.at - b.at);
   if (!hits.length) return <>{text}</>;
   const parts: ReactNode[] = [];
@@ -109,27 +156,51 @@ function Tagged({ text }: { text: string }) {
   for (const h of hits) {
     if (h.at < at) continue;
     parts.push(text.slice(at, h.at));
+    const raw = text.slice(h.at, h.at + h.len);
     parts.push(
-      'channel' in h ? (
+      'mention' in h ? (
+        mentions?.hover ? (
+          <ProfileHover key={h.at} network={h.mention.network} fid={h.mention.fid}>
+            <span className="mention" role="button" tabIndex={0} title={t('See profile')}>
+              {raw}
+            </span>
+          </ProfileHover>
+        ) : (
+          <button
+            key={h.at}
+            type="button"
+            className="mention"
+            title={t('See profile')}
+            onClick={(e) => {
+              e.stopPropagation();
+              openProfile(h.mention.network, h.mention.fid);
+            }}
+          >
+            {raw}
+          </button>
+        )
+      ) : 'channel' in h ? (
         <button
           key={h.at}
+          type="button"
           className="hashtag channel-mention"
-          title={t('Open /{id}', { id: h.channel! })}
+          title={t('Open /{id}', { id: h.channel })}
           onClick={(e) => {
             e.stopPropagation();
-            openChannel(h.channel!);
+            openChannel(h.channel);
           }}
         >
-          {text.slice(h.at, h.at + h.len)}
+          {raw}
         </button>
       ) : (
         <button
           key={h.at}
+          type="button"
           className="hashtag"
-          title={t('Open a feed for {tag}', { tag: h.tag! })}
+          title={t('Open a feed for {tag}', { tag: h.tag })}
           onClick={(e) => {
             e.stopPropagation();
-            openHashtag(h.tag!);
+            openHashtag(h.tag);
           }}
         >
           {h.tag}
@@ -142,13 +213,13 @@ function Tagged({ text }: { text: string }) {
   return <>{parts}</>;
 }
 
-function Linkified({ text }: { text: string }) {
+function Linkified({ text, mentions }: { text: string; mentions?: MentionOpts }) {
   const links = findLinks(text);
-  if (!links.length) return <Tagged text={text} />;
+  if (!links.length) return <Tagged text={text} mentions={mentions} />;
   const parts: ReactNode[] = [];
   let at = 0;
   links.forEach((l, i) => {
-    parts.push(<Tagged key={`t${i}`} text={text.slice(at, l.start)} />);
+    parts.push(<Tagged key={`t${i}`} text={text.slice(at, l.start)} mentions={mentions} />);
     parts.push(
       <a key={i} href={l.href} target="_blank" rel="noreferrer noopener">
         {l.label.replace(/^https?:\/\//, '')}
@@ -156,8 +227,13 @@ function Linkified({ text }: { text: string }) {
     );
     at = l.end;
   });
-  parts.push(<Tagged key="tail" text={text.slice(at)} />);
+  parts.push(<Tagged key="tail" text={text.slice(at)} mentions={mentions} />);
   return <>{parts}</>;
+}
+
+/** Profile bio text: links, #hashtags, $cashtags, verified /channels, and resolved @handles. */
+export function BioText({ text, network, hover }: { text: string; network: Network; hover?: boolean }) {
+  return <Linkified text={text} mentions={{ network, hover }} />;
 }
 
 function Mention({ network, fid }: { network: Network; fid: number }) {

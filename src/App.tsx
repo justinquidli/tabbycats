@@ -872,6 +872,7 @@ export default function App() {
 
   useEffect(() => {
     const onTag = (e: Event) => {
+      closePeeks();
       const tag = (e as CustomEvent<string>).detail;
       const have = latest.current.columns.find((c) => c.kind === 'keywords' && c.words?.length === 1 && c.words[0] === tag);
       if (have) document.getElementById(`col-${have.id}`)?.scrollIntoView({ behavior: 'smooth', inline: 'start', block: 'nearest' });

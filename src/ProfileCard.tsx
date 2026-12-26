@@ -5,7 +5,7 @@ import { openProfile } from './ProfileView';
 import { type MouseEvent, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { type Network, type ProfileCard as Card, getProfileCard, peekProfileCard } from './api';
-import { useProfile } from './CastCard';
+import { BioText, useProfile } from './CastCard';
 import { openTip } from './treat';
 import { useWrite } from './account';
 import { FollowButton, FollowsYou } from './follow';
@@ -48,11 +48,17 @@ export function ProfileHover({ network, fid, onMute, children }: { network: Netw
     }, 200); // time to move onto the card
   };
   useEffect(() => () => clearTimeout(timer.current), []);
-  // Opening someone's profile view closes any hover card
+  // Opening a profile, channel, or hashtag feed closes any hover card
   useEffect(() => {
     const close = () => setAt(null);
     window.addEventListener('tabbycats:profile', close);
-    return () => window.removeEventListener('tabbycats:profile', close);
+    window.addEventListener('tabbycats:channel', close);
+    window.addEventListener('tabbycats:hashtag', close);
+    return () => {
+      window.removeEventListener('tabbycats:profile', close);
+      window.removeEventListener('tabbycats:channel', close);
+      window.removeEventListener('tabbycats:hashtag', close);
+    };
   }, []);
   // Place it once its height is known, and again as it fills in (the profile loads after it opens).
   // Pin the bottom edge when above the anchor so loading bio/counts grows upward instead of over the pointer.
@@ -170,7 +176,11 @@ function ProfileCard({ network, fid, onMute }: { network: Network; fid: number; 
         </div>
       </div>
       {card === undefined && !p?.bio && <p className="hint">…</p>}
-      {(card?.bio || p?.bio) && <p className="profile-card-bio">{card?.bio || p?.bio}</p>}
+      {(card?.bio || p?.bio) && (
+        <p className="profile-card-bio">
+          <BioText text={card?.bio || p!.bio!} network={network} />
+        </p>
+      )}
       {/* Follow sits with the counts, so the name and handle get the card's full width */}
       <div className="profile-card-follow">
         {card && (
