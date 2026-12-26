@@ -576,6 +576,64 @@ export async function getMostLiked(network: Network, fid: number, n = 37, days =
 const profiles = new Map<string, Profile>();
 const profileRequests = new Map<string, Promise<Profile>>();
 const hasProfile = (p?: Profile) => !!(p && (p.username || p.display || p.pfp));
+const handleCache = new Map<string, { network: Network; fid: number } | null>();
+const handleRequests = new Map<string, Promise<{ network: Network; fid: number } | null>>();
+
+/** Cached handle lookup for plain-text @mentions (such as in profile bios). */
+export function peekResolvedHandle(network: Network, handle: string): { network: Network; fid: number } | null | undefined {
+  const name = handle.trim().replace(/^@/, '').toLowerCase();
+  if (!name || /^\d+$/.test(name)) return null;
+  const key = `${network}:${name}`;
+  if (handleCache.has(key)) return handleCache.get(key);
+  let fallback: Profile | undefined;
+  for (const [k, p] of profiles) {
+    if (p.username?.toLowerCase() !== name) continue;
+    if (k.startsWith(`${network}:`)) {
+      const hit = { network: (p.fid >= 2 ** 32 ? 'hypersnap' : network) as Network, fid: p.fid };
+      handleCache.set(key, hit);
+      return hit;
+    }
+    fallback ??= p;
+  }
+  if (fallback) {
+    const hit = { network: (fallback.fid >= 2 ** 32 ? 'hypersnap' : network) as Network, fid: fallback.fid };
+    handleCache.set(key, hit);
+    return hit;
+  }
+  return undefined;
+}
+
+/** Resolve a plain-text @handle across Farcaster and Hypersnap, caching confirmed hits and misses. */
+export function lookupHandle(network: Network, handle: string): Promise<{ network: Network; fid: number } | null> {
+  const name = handle.trim().replace(/^@/, '').toLowerCase();
+  if (!name || /^\d+$/.test(name)) return Promise.resolve(null);
+  const cached = peekResolvedHandle(network, name);
+  if (cached !== undefined) return Promise.resolve(cached);
+  const key = `${network}:${name}`;
+  let req = handleRequests.get(key);
+  if (req) return req;
+  req = (async () => {
+    const first: Network = network === 'farcaster' && !farcasterUp ? 'hypersnap' : network;
+    const second: Network | null = first === 'hypersnap' ? (farcasterUp ? 'farcaster' : null) : 'hypersnap';
+    let anyErr = false;
+    for (const n of second ? [first, second] : [first]) {
+      try {
+        const d = await limited(n, () => get<{ fid?: number }>(n, `/v1/userNameProofByName?name=${encodeURIComponent(name)}`), true);
+        if (okId(d.fid)) {
+          const hit = { network: (d.fid >= 2 ** 32 ? 'hypersnap' : network) as Network, fid: d.fid };
+          handleCache.set(key, hit);
+          return hit;
+        }
+      } catch (e) {
+        if (!(e instanceof NodeError && e.notFound)) anyErr = true;
+      }
+    }
+    if (!anyErr) handleCache.set(key, null);
+    return null;
+  })().finally(() => handleRequests.delete(key));
+  handleRequests.set(key, req);
+  return req;
+}
 
 /** Every profile loaded so far on this page (used for @mention suggestions). */
 export const loadedProfiles = (): Profile[] => [...profiles.values()];

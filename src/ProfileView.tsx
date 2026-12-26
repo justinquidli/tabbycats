@@ -4,7 +4,7 @@
 import { TabbyBadge } from './badges';
 import { useEffect, useMemo, useState } from 'react';
 import { type Network, type ProfileCard as Card, getProfileCard } from './api';
-import { useProfile } from './CastCard';
+import { BioText, useProfile } from './CastCard';
 import { ColumnView } from './Column';
 import { TipButton } from './treat';
 import { type Column, newId } from './store';
@@ -94,7 +94,11 @@ export function ProfileView({
             )}
           </div>
         </header>
-        {card?.bio && <p className="pv-bio">{card.bio}</p>}
+        {(card?.bio || p?.bio) && (
+          <p className="pv-bio">
+            <BioText text={card?.bio || p!.bio!} network={network} hover />
+          </p>
+        )}
         <div className="pv-actions">
           <div className="switch small" role="radiogroup" aria-label={t('Show')}>
             <button role="radio" aria-checked={!replies} className={replies ? '' : 'on'} onClick={() => setReplies(false)}>
