@@ -22,7 +22,8 @@ import { ConvoCard, type Item, convosOn, gather, isConvo } from './convos';
 import { MAX_BOARDS } from './boards';
 import { claimEdit, claimShared, fetchListByLink, fetchLiveFeed, liveShareLink, shareLink, syncLiveFeed } from './share';
 import { readSeen, sinceLabel, tracksSeen, writeSeen } from './seen';
-import { clearBoardUnread, setDesktopAlerts, useDesktopAlerts } from './alerts';
+import { clearBoardUnread } from './alerts';
+import { DesktopAlertsSetting } from './LiveAlerts';
 
 const MAX_HISTORY_FIDS = 300;
 const PAGE = 50;
@@ -1340,7 +1341,6 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
 
   // Per-column "new since last visit" catch-up state: snapshotted on mount so the divider stays
   // steady while reading, while the stored watermark advances for the next visit.
-  const desktopAlerts = useDesktopAlerts();
   const trackCatchup = !preview && tracksSeen(col.kind);
   const [since, setSince] = useState<number>(() => (trackCatchup ? readSeen(col.id) : 0));
   const catchupRef = useRef<HTMLDivElement>(null);
@@ -1490,7 +1490,7 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
   }
 
   return (
-    <section className={preview ? 'column column-preview' : 'column'} id={preview ? undefined : `col-${col.id}`} ref={section}>
+    <section className={preview ? 'column column-preview' : 'column'} data-kind={col.kind} id={preview ? undefined : `col-${col.id}`} ref={section}>
       <header className="col-head">
         {!preview && (
         <button className="col-move" title={t('Move tab left')} aria-label={t('Move tab left')} disabled={index === 0} onClick={() => onMove(-1)}>
@@ -1659,24 +1659,7 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
               {t('Replies anywhere in threads you started')}
             </label>
           )}
-          {col.kind === 'notifications' && desktopAlerts.supported && (
-            <div className="field desktop-alerts-field">
-              <label className="check">
-                <input
-                  type="checkbox"
-                  checked={desktopAlerts.enabled}
-                  disabled={desktopAlerts.permission === 'denied'}
-                  onChange={(e) => void setDesktopAlerts(e.target.checked)}
-                />
-                {t('Desktop alerts for replies, mentions & treats')}
-              </label>
-              <p className="hint">
-                {desktopAlerts.permission === 'denied'
-                  ? t('Blocked in your browser or OS settings. Allow notifications for tabbycats.party to turn this on.')
-                  : t('Only when TabbyCats is in the background. Likes and follows stay quiet.')}
-              </p>
-            </div>
-          )}
+          {col.kind === 'notifications' && <DesktopAlertsSetting />}
           {col.kind === 'notifications' && col.packOwner && (
             <label className="check">
               <input type="checkbox" checked={col.stickerUses !== false} onChange={(e) => onChange({ stickerUses: e.target.checked })} />

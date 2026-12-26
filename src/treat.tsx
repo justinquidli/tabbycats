@@ -139,8 +139,8 @@ export function useReceivedTreats(fid?: number, nudge = 0): ReceivedTreat[] {
       if (live && Array.isArray(d.treats)) setTreats(d.treats);
     };
     load().catch(() => {});
-    // New treats arrive while the tab is open: look again every 2 minutes, and when you come back to the page
-    const timer = setInterval(() => document.visibilityState === 'visible' && load().catch(() => {}), 2 * 60 * 1000);
+    // New treats arrive while the tab is open (including in the background, for badges & alerts)
+    const timer = setInterval(() => load().catch(() => {}), 2 * 60 * 1000);
     const onShow = () => document.visibilityState === 'visible' && load().catch(() => {});
     document.addEventListener('visibilitychange', onShow);
     return () => {

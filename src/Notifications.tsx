@@ -870,36 +870,18 @@ export function Notifications({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [latestCast]);
 
-  // Report genuinely new high-signal notifications (replies, quotes, mentions, treats) for the tab
-  // badge, Dock/taskbar App Badge, and opt-in desktop alerts. Never alerts on historical backlog.
+  // Report genuinely new live notifications (including followups, thread replies, and resting boards)
+  // without waiting for the full backlog to finish. Never alerts on historical items from before mount.
   useEffect(() => {
-    if (!fid || !done) return;
+    if (!fid) return;
     if (seededAlerts.current.fid !== fid) {
       seededAlerts.current = { fid, done: false, keys: new Set() };
     }
     const highSignal = items.filter((it): it is Extract<Item, { type: 'cast' | 'treat' }> => it.type === 'cast' || it.type === 'treat');
-    if (!seededAlerts.current.done) {
-      for (const it of highSignal) {
-        seededAlerts.current.keys.add(it.key);
-        // If something arrived strictly after this tab opened (while backlog was still loading), alert on it
-        if (it.ts > mountedAt.current) {
-          if (it.type === 'cast') {
-            reportAlert({ key: it.key, boardId: boardId ?? 'main', background, kind: it.why, cast: it.cast, body: it.cast.text });
-          } else {
-            const amt = it.treat.decimals === null ? tr('A treat') : `+${treatAmount(it.treat)}${it.treat.symbol ? ` ${it.treat.symbol}` : ''}`;
-            const who = it.treat.from?.username ? `@${it.treat.from.username}` : it.treat.from?.name ?? undefined;
-            reportAlert({ key: it.key, boardId: boardId ?? 'main', background, kind: 'treat', authorName: who, body: it.treat.note ? `${amt} · "${it.treat.note}"` : amt });
-          }
-        }
-      }
-      seededAlerts.current.done = true;
-      return;
-    }
     for (const it of highSignal) {
       if (seededAlerts.current.keys.has(it.key)) continue;
       seededAlerts.current.keys.add(it.key);
-      // Guard against late-arriving historical items (e.g. initial treats fetch finishing after backlog)
-      if (it.ts < mountedAt.current - 5 * 60_000) continue;
+      if (it.ts <= mountedAt.current) continue;
       if (it.type === 'cast') {
         reportAlert({ key: it.key, boardId: boardId ?? 'main', background, kind: it.why, cast: it.cast, body: it.cast.text });
       } else {
@@ -908,7 +890,7 @@ export function Notifications({
         reportAlert({ key: it.key, boardId: boardId ?? 'main', background, kind: 'treat', authorName: who, body: it.treat.note ? `${amt} · "${it.treat.note}"` : amt });
       }
     }
-  }, [items, fid, done, boardId, background]);
+  }, [items, fid, boardId, background]);
 
   const pinnedTreats = useMemo(() => new Set(items.filter((it) => it.type === 'treat' && !seenBefore.current.keys.has(it.key) && !unpinned.has(it.key)).map((it) => it.key)), [items, unpinned]);
 

@@ -5663,3 +5663,12 @@ html.black-cat .catchup-line {
 .desktop-alerts-field .hint {
   margin-top: 2px;
 }
+.desktop-alerts-sub {
+  margin-left: 20px;
+}
+.desktop-alerts-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+}
