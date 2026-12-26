@@ -34,8 +34,11 @@ function getSwRegistration(): Promise<ServiceWorkerRegistration | null> {
   if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return Promise.resolve(null);
   if (!swReady) {
     swReady = navigator.serviceWorker
-      .register('/sw.js', { scope: '/' })
-      .then(() => navigator.serviceWorker.ready)
+      .register('/sw.js', { scope: '/', updateViaCache: 'none' })
+      .then((reg) => {
+        void reg.update().catch(() => {});
+        return navigator.serviceWorker.ready;
+      })
       .catch(() => null);
   }
   return swReady;
@@ -434,6 +437,10 @@ export async function sendTestAlert(accounts: Accounts = loadAccounts()): Promis
     testBadgeTimer = null;
     applyBadge(totalUnread());
   }, 4000);
+
+  // Ensure the Service Worker is up to date before sending a test push (e.g. new badge icon)
+  const reg = await getSwRegistration();
+  if (reg) await reg.update().catch(() => {});
 
   // When Web Push is supported and configured on the Worker, test the real Apple/Google push path
   // and surface any real push error instead of masking it with a local notification
