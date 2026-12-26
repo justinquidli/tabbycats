@@ -462,7 +462,7 @@ export async function sendTestAlert(accounts: Accounts = loadAccounts()): Promis
   const res = await showOsNotification(BASE_TITLE, {
     body: t('Desktop alerts are working 🐾'),
     icon: '/icon-192.png',
-    badge: '/favicon.png',
+    badge: '/badge-96.png',
     tag: 'tabbycats-test',
   });
   if (!res.ok) return { ok: false, message: res.error };
@@ -550,7 +550,7 @@ async function flushDesktopAlerts() {
     {
       body,
       icon: '/icon-192.png',
-      badge: '/favicon.png',
+      badge: '/badge-96.png',
       tag: relevant.length > 1 ? 'tabbycats-alerts' : `tabbycats-${latest.key}`,
       data: relevant.length === 1 && latest.cast ? { cast: latest.cast } : undefined,
     },
