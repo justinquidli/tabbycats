@@ -8,6 +8,7 @@ import { Logo } from './logo';
 import { Window } from './Window';
 import { BadgeSetting } from './badges';
 import { loadAccounts } from './account';
+import { DesktopAlertsSetting } from './LiveAlerts';
 
 type Status = 'checking' | 'live' | 'down';
 
@@ -292,6 +293,13 @@ export function AboutModal({ state, onClose }: { state: AppState; onClose: () =>
             <MoveBoard state={state} />
 
             {/* Your TabbyCats badge: earned by casting from TabbyCats in the last 7 days, yours to hide */}
+            {signedIn.length > 0 && (
+              <section className="about-section">
+                <h3>{t('Notifications & alerts')}</h3>
+                <DesktopAlertsSetting />
+              </section>
+            )}
+
             {signedIn.length > 0 && (
               <section className="about-section">
                 <h3>{t('Your badge')}</h3>

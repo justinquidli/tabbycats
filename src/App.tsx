@@ -32,6 +32,7 @@ const NineLives = lazy(() => import('./NineLives'));
 import { Window } from './Window';
 import { appAccount } from './via';
 import { setActiveBoard } from './alerts';
+import { LiveAccountAlerts } from './LiveAlerts';
 import { forgetSeen } from './seen';
 
 // After moving a board in: who to sign in as here (survives the reload a new language needs)
@@ -1390,6 +1391,7 @@ export default function App() {
         />
       )}
       <BackgroundNotifications state={state} accounts={accounts} muted={mutedSet} onLatest={(b, ts) => setBoardLatest((l) => (l[b] === ts ? l : { ...l, [b]: ts }))} />
+      <LiveAccountAlerts accounts={accounts} muted={mutedSet} boardId={currentBoardId} />
       {receiving && <ReceiveModal onClose={() => setReceiving(false)} />}
       <TipHost />
       {threadModal}
