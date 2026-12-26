@@ -3,6 +3,8 @@
 // Never asks for notification permission on load; only when the user turns alerts on or tests them.
 import { useSyncExternalStore } from 'react';
 import { type Cast, getProfile, peekProfile } from './api';
+import { type Accounts, loadAccounts } from './account';
+import { getSigner } from './vault';
 import { openThread } from './ThreadView';
 import { t } from './i18n';
 
@@ -99,6 +101,7 @@ export async function setDesktopAlerts(on: boolean): Promise<AlertState> {
       /* ignore */
     }
     refreshPrefState();
+    void unsubscribePush();
     return prefState;
   }
   let perm = Notification.permission;
@@ -286,8 +289,113 @@ async function showOsNotification(
   }
 }
 
-/** Send a real test alert and flash the tab/Dock badge for 4s so the user can verify OS delivery. */
-export async function sendTestAlert(): Promise<{ ok: boolean; message: string }> {
+/** True on iOS Safari when NOT installed to Home Screen (Apple only exposes Web Push in standalone PWAs). */
+export function needsIosHomeScreen(): boolean {
+  if (typeof window === 'undefined' || hasNotificationApi()) return false;
+  const ua = navigator.userAgent || '';
+  const ios = /iP(hone|ad|od)/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const standalone = (navigator as Navigator & { standalone?: boolean }).standalone === true || matchMedia?.('(display-mode: standalone)').matches;
+  return ios && !standalone;
+}
+
+// ---- Web Push (VAPID) subscription sync for mobile PWAs and background desktop browsers ----
+let cachedVapidKey: string | null = null;
+async function fetchVapidKey(): Promise<string> {
+  if (cachedVapidKey !== null) return cachedVapidKey;
+  try {
+    const r = await fetch('/api/push/vapid');
+    if (!r.ok) return '';
+    const d = await r.json().catch(() => ({}));
+    const key = typeof d?.publicKey === 'string' ? d.publicKey : '';
+    cachedVapidKey = key;
+    return key;
+  } catch {
+    return '';
+  }
+}
+
+function b64uToUint8(str: string): Uint8Array {
+  const pad = str.length % 4 ? '='.repeat(4 - (str.length % 4)) : '';
+  const bin = atob(str.replace(/-/g, '+').replace(/_/g, '/') + pad);
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+
+const toHex = (b: Uint8Array) => '0x' + [...b].map((x) => x.toString(16).padStart(2, '0')).join('');
+
+async function signAccountProof(account: { fid: number; signer: string }, verb: 'enable' | 'test') {
+  const signer = await getSigner(account.signer);
+  if (!signer) return null;
+  const at = new Date().toISOString();
+  const msg = new TextEncoder().encode(`TabbyCats: ${verb} push alerts for account ${account.fid} (${at})`);
+  const sig = await signer.sign(msg);
+  return { fid: account.fid, signer: toHex(signer.pub), at, signature: toHex(sig) };
+}
+
+function uniqueAccounts(accounts: Accounts) {
+  return Object.values(accounts).filter(
+    (a, i, all): a is NonNullable<typeof a> => !!a?.fid && !!a?.signer && all.findIndex((b) => b?.fid === a.fid) === i,
+  );
+}
+
+export async function unsubscribePush(): Promise<void> {
+  if (typeof window === 'undefined' || !('serviceWorker' in navigator) || !('PushManager' in window)) return;
+  try {
+    const reg = await navigator.serviceWorker.getRegistration('/');
+    const sub = await reg?.pushManager?.getSubscription();
+    if (!sub) return;
+    await fetch('/api/push/unsubscribe', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ endpoint: sub.endpoint }),
+    }).catch(() => {});
+    await sub.unsubscribe().catch(() => {});
+  } catch {
+    /* best effort */
+  }
+}
+
+let lastSyncSig = '';
+/** Sync this device's Web Push subscription with the Worker (idempotent, 0 KV writes when unchanged). */
+export async function syncPushSubscription(accounts: Accounts = loadAccounts()): Promise<PushSubscription | null> {
+  if (typeof window === 'undefined' || !('PushManager' in window)) return null;
+  refreshPrefState();
+  if (!prefState.enabled) {
+    lastSyncSig = '';
+    return null;
+  }
+  const list = uniqueAccounts(accounts);
+  if (!list.length) return null;
+  const vapidKey = await fetchVapidKey();
+  if (!vapidKey) return null;
+
+  const reg = await getSwRegistration();
+  if (!reg?.pushManager) return null;
+  let sub = await reg.pushManager.getSubscription();
+  if (!sub) {
+    try {
+      sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64uToUint8(vapidKey) });
+    } catch {
+      return null;
+    }
+  }
+  const sig = `${sub.endpoint}|${list.map((a) => a.fid).sort().join(',')}|${prefState.includeReactions ? 1 : 0}`;
+  if (sig === lastSyncSig) return sub;
+
+  const proofs = (await Promise.all(list.map((a) => signAccountProof(a, 'enable')))).filter(Boolean);
+  if (!proofs.length) return sub;
+  const res = await fetch('/api/push/subscribe', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ accounts: proofs, subscription: sub.toJSON(), reactions: prefState.includeReactions }),
+  }).catch(() => null);
+  if (res?.ok) lastSyncSig = sig;
+  return sub;
+}
+
+/** Send a real test alert (via Web Push when subscribed, else local SW/browser alert) and flash the badge. */
+export async function sendTestAlert(accounts: Accounts = loadAccounts()): Promise<{ ok: boolean; message: string }> {
   const state = await setDesktopAlerts(true);
   if (!state.supported) return { ok: false, message: t('This browser does not support desktop notifications.') };
   if (state.permission === 'denied') {
@@ -295,13 +403,33 @@ export async function sendTestAlert(): Promise<{ ok: boolean; message: string }>
   }
   if (!state.enabled) return { ok: false, message: t('Notification permission was dismissed. Try again and choose Allow.') };
 
-  // Flash badge for 4s so tab title, favicon dot, and Dock badge can be verified immediately
+  // Flash badge for 4s so tab title, favicon dot, and Dock/home-screen badge can be verified immediately
   if (testBadgeTimer) clearTimeout(testBadgeTimer);
   applyBadge(Math.max(1, totalUnread()));
   testBadgeTimer = setTimeout(() => {
     testBadgeTimer = null;
     applyBadge(totalUnread());
   }, 4000);
+
+  // Try real Web Push round-trip first (verifies mobile PWA & background desktop push end to end)
+  const sub = await syncPushSubscription(accounts);
+  const first = uniqueAccounts(accounts)[0];
+  if (sub && first) {
+    const proof = await signAccountProof(first, 'test');
+    if (proof) {
+      const r = await fetch('/api/push/test', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ endpoint: sub.endpoint, ...proof }),
+      }).catch(() => null);
+      if (r?.ok) {
+        return {
+          ok: true,
+          message: t("Push test sent! Don't see a banner? Check your OS notification settings and Focus / Do Not Disturb."),
+        };
+      }
+    }
+  }
 
   const res = await showOsNotification(BASE_TITLE, {
     body: t('Desktop alerts are working 🐾'),

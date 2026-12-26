@@ -5,6 +5,7 @@
 import { ed25519 } from '@noble/curves/ed25519.js';
 import { spendWrites } from './budget.js';
 import { nodeFetch } from './nodes.js';
+import { pushTreats } from './push.js';
 
 const CONNECT = 'https://api.connect.quid.li';
 const BASE = 8453;
@@ -506,6 +507,7 @@ async function recordTreats(env, key, fids, { chainId, units, token, hash, body,
       await env.FEEDS.put(k, JSON.stringify(list.slice(-100)), { expirationTtl: TREATS_TTL });
     }),
   );
+  await pushTreats(env, fids, treat).catch(() => {});
 }
 
 // The account's own received treats. The page proves it's that account by signing with one of its
