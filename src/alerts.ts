@@ -2,7 +2,7 @@
 // opt-in desktop browser alerts for live notifications.
 // Never asks for notification permission on load; only when the user turns alerts on or tests them.
 import { useSyncExternalStore } from 'react';
-import { type Cast, getProfile, peekProfile } from './api';
+import { type Cast, getCast, getProfile, peekProfile } from './api';
 import { type Accounts, loadAccounts } from './account';
 import { getSigner } from './vault';
 import { openThread } from './ThreadView';
@@ -44,6 +44,17 @@ function getSwRegistration(): Promise<ServiceWorkerRegistration | null> {
 if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
   navigator.serviceWorker.addEventListener('message', (e) => {
     if (e.data?.type === 'tabbycats:open-thread' && e.data.cast) openThread(e.data.cast);
+    if (e.data?.type === 'tabbycats:open-url' && typeof e.data.url === 'string') {
+      const m = e.data.url.match(/^\/c\/(\d{1,20})\/(?:0x)?([0-9a-fA-F]{40})$/);
+      if (m) {
+        const fid = Number(m[1]);
+        const hash = `0x${m[2].toLowerCase()}`;
+        const net = fid >= 2 ** 32 ? 'hypersnap' : 'farcaster';
+        void getCast(net, { fid, hash })
+          .catch(() => (net === 'farcaster' ? getCast('hypersnap', { fid, hash }).catch(() => null) : null))
+          .then((c) => c && openThread(c));
+      }
+    }
   });
 }
 
@@ -249,10 +260,9 @@ export function setActiveBoard(boardId: string) {
   if (!isWindowAway()) clearBoardUnread(activeBoardId);
 }
 
-/** Clear unread count for a specific board (e.g. when returning to it or viewing its Notifications). */
+/** Clear unread count for a specific board (also clears any OS badge left by sw.js while closed). */
 export function clearBoardUnread(boardId: string) {
   const id = boardId || 'main';
-  if (!unreadByBoard.has(id)) return;
   unreadByBoard.delete(id);
   applyBadge(totalUnread());
 }
@@ -357,8 +367,10 @@ export async function unsubscribePush(): Promise<void> {
 }
 
 let lastSyncSig = '';
+let lastSyncError = '';
 /** Sync this device's Web Push subscription with the Worker (idempotent, 0 KV writes when unchanged). */
 export async function syncPushSubscription(accounts: Accounts = loadAccounts()): Promise<PushSubscription | null> {
+  lastSyncError = '';
   if (typeof window === 'undefined' || !('PushManager' in window)) return null;
   refreshPrefState();
   if (!prefState.enabled) {
@@ -371,12 +383,16 @@ export async function syncPushSubscription(accounts: Accounts = loadAccounts()):
   if (!vapidKey) return null;
 
   const reg = await getSwRegistration();
-  if (!reg?.pushManager) return null;
+  if (!reg?.pushManager) {
+    lastSyncError = 'Service worker push manager unavailable';
+    return null;
+  }
   let sub = await reg.pushManager.getSubscription();
   if (!sub) {
     try {
       sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64uToUint8(vapidKey) });
-    } catch {
+    } catch (e) {
+      lastSyncError = (e as Error)?.message || 'Push subscribe failed';
       return null;
     }
   }
@@ -384,17 +400,25 @@ export async function syncPushSubscription(accounts: Accounts = loadAccounts()):
   if (sig === lastSyncSig) return sub;
 
   const proofs = (await Promise.all(list.map((a) => signAccountProof(a, 'enable')))).filter(Boolean);
-  if (!proofs.length) return sub;
+  if (!proofs.length) {
+    lastSyncError = 'Posting key unavailable in this browser';
+    return null;
+  }
   const res = await fetch('/api/push/subscribe', {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ accounts: proofs, subscription: sub.toJSON(), reactions: prefState.includeReactions }),
   }).catch(() => null);
-  if (res?.ok) lastSyncSig = sig;
+  if (!res?.ok) {
+    const err = await res?.json().catch(() => ({}));
+    lastSyncError = err?.error || `Push subscribe failed (${res?.status ?? 'network'})`;
+    return null;
+  }
+  lastSyncSig = sig;
   return sub;
 }
 
-/** Send a real test alert (via Web Push when subscribed, else local SW/browser alert) and flash the badge. */
+/** Send a real test alert (via Web Push when configured, else local SW/browser alert) and flash the badge. */
 export async function sendTestAlert(accounts: Accounts = loadAccounts()): Promise<{ ok: boolean; message: string }> {
   const state = await setDesktopAlerts(true);
   if (!state.supported) return { ok: false, message: t('This browser does not support desktop notifications.') };
@@ -411,24 +435,28 @@ export async function sendTestAlert(accounts: Accounts = loadAccounts()): Promis
     applyBadge(totalUnread());
   }, 4000);
 
-  // Try real Web Push round-trip first (verifies mobile PWA & background desktop push end to end)
-  const sub = await syncPushSubscription(accounts);
+  // When Web Push is supported and configured on the Worker, test the real Apple/Google push path
+  // and surface any real push error instead of masking it with a local notification
+  const vapidKey = 'PushManager' in window ? await fetchVapidKey() : '';
   const first = uniqueAccounts(accounts)[0];
-  if (sub && first) {
+  if (vapidKey && first) {
+    const sub = await syncPushSubscription(accounts);
+    if (!sub) return { ok: false, message: lastSyncError || t("Couldn't register this device for push alerts.") };
     const proof = await signAccountProof(first, 'test');
-    if (proof) {
-      const r = await fetch('/api/push/test', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ endpoint: sub.endpoint, ...proof }),
-      }).catch(() => null);
-      if (r?.ok) {
-        return {
-          ok: true,
-          message: t("Push test sent! Don't see a banner? Check your OS notification settings and Focus / Do Not Disturb."),
-        };
-      }
+    if (!proof) return { ok: false, message: t("Couldn't sign with your posting key.") };
+    const r = await fetch('/api/push/test', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ endpoint: sub.endpoint, ...proof }),
+    }).catch(() => null);
+    if (!r?.ok) {
+      const err = await r?.json().catch(() => ({}));
+      return { ok: false, message: err?.error || t('Push test failed ({code}).', { code: r?.status ?? 'network' }) };
     }
+    return {
+      ok: true,
+      message: t("Push test sent! Don't see a banner? Check your OS notification settings and Focus / Do Not Disturb."),
+    };
   }
 
   const res = await showOsNotification(BASE_TITLE, {
@@ -568,9 +596,10 @@ export function reportAlert(ev: AlertEvent) {
   }
 }
 
-// Clear active board's unread badge when returning to TabbyCats; keep preference synced across tabs
+// Clear active board's unread badge (and any OS badge set by sw.js) on load & return
 if (typeof window !== 'undefined') {
   if (prefState.enabled) void getSwRegistration();
+  if (!isWindowAway()) applyBadge(0);
   const onReturn = () => {
     if (!isWindowAway()) clearBoardUnread(activeBoardId);
     refreshPrefState();

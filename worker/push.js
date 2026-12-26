@@ -17,6 +17,8 @@ const BLOCK_SHIFT = 16384;
 const LOOK_BACK_BLOCKS = 150; // ~2.5 minutes, overlapping the 2-minute cron slightly
 const FC_EPOCH = 1609459200;
 const SUBS_KEY = 'push:subs';
+const SENT_KEY = 'push:sent';
+const SENT_TTL_MS = 15 * 60 * 1000;
 const MAX_SUBS = 500;
 const VAPID_SUBJECT = 'mailto:hi@tabbycats.party';
 
@@ -32,13 +34,19 @@ function b64uEncode(bytes) {
   return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
 
-function b64uDecode(str) {
-  if (typeof str !== 'string' || !/^[A-Za-z0-9_-]+$/.test(str)) return null;
-  const pad = str.length % 4 ? '='.repeat(4 - (str.length % 4)) : '';
-  const bin = atob(str.replace(/-/g, '+').replace(/_/g, '/') + pad);
-  const out = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
-  return out;
+// Accepts both standard base64 (+, /, =) from PushSubscription.toJSON() and base64url (-, _)
+export function b64Decode(str) {
+  if (typeof str !== 'string' || !/^[A-Za-z0-9+/_-]+={0,2}$/.test(str)) return null;
+  const norm = str.replace(/-/g, '+').replace(/_/g, '/').replace(/=+$/, '');
+  const pad = norm.length % 4 ? '='.repeat(4 - (norm.length % 4)) : '';
+  try {
+    const bin = atob(norm + pad);
+    const out = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+    return out;
+  } catch {
+    return null;
+  }
 }
 
 function cat(...parts) {
@@ -80,9 +88,9 @@ function validEndpoint(raw) {
 }
 
 // ---- RFC 8292 VAPID ES256 JWT ----
-async function vapidHeader(endpointUrl, publicKeyB64u, privateKeyB64u) {
-  const pub = b64uDecode(publicKeyB64u);
-  const priv = b64uDecode(privateKeyB64u);
+export async function vapidHeader(endpointUrl, publicKeyB64u, privateKeyB64u) {
+  const pub = b64Decode(publicKeyB64u);
+  const priv = b64Decode(privateKeyB64u);
   if (!pub || pub.length !== 65 || pub[0] !== 0x04 || !priv || priv.length !== 32) {
     throw new Error('Invalid VAPID key configuration');
   }
@@ -112,9 +120,9 @@ async function vapidHeader(endpointUrl, publicKeyB64u, privateKeyB64u) {
 }
 
 // ---- RFC 8291 aes128gcm payload encryption ----
-export async function encryptWebPush(payloadBytes, uaPublicB64u, authB64u) {
-  const uaPubRaw = b64uDecode(uaPublicB64u);
-  const authSecret = b64uDecode(authB64u);
+export async function encryptWebPush(payloadBytes, uaPublicB64, authB64) {
+  const uaPubRaw = b64Decode(uaPublicB64);
+  const authSecret = b64Decode(authB64);
   if (!uaPubRaw || uaPubRaw.length !== 65 || uaPubRaw[0] !== 0x04) throw new Error('Invalid p256dh');
   if (!authSecret || authSecret.length !== 16) throw new Error('Invalid auth secret');
 
@@ -221,13 +229,15 @@ export async function pushSubscribe(request, env) {
   const body = await request.json().catch(() => null);
   const sub = body?.subscription;
   const endpointUrl = validEndpoint(sub?.endpoint);
-  const p256dh = typeof sub?.keys?.p256dh === 'string' ? sub.keys.p256dh : '';
-  const auth = typeof sub?.keys?.auth === 'string' ? sub.keys.auth : '';
-  const pubBytes = b64uDecode(p256dh);
-  const authBytes = b64uDecode(auth);
+  const rawP256dh = typeof sub?.keys?.p256dh === 'string' ? sub.keys.p256dh : '';
+  const rawAuth = typeof sub?.keys?.auth === 'string' ? sub.keys.auth : '';
+  const pubBytes = b64Decode(rawP256dh);
+  const authBytes = b64Decode(rawAuth);
   if (!endpointUrl || !pubBytes || pubBytes.length !== 65 || pubBytes[0] !== 0x04 || !authBytes || authBytes.length !== 16) {
     return reply({ error: 'Invalid push subscription' }, 400);
   }
+  const p256dh = b64uEncode(pubBytes);
+  const auth = b64uEncode(authBytes);
   const proofs = Array.isArray(body?.accounts) ? body.accounts.slice(0, 3) : [];
   if (!proofs.length) return reply({ error: 'Sign in first' }, 400);
   const verified = (await Promise.all(proofs.map((p) => verifyAccountProof(p, 'enable')))).filter((f) => !!f);
@@ -306,10 +316,11 @@ async function usernameFor(fid, network) {
   if (hit) return (await hit.text()) || `fid:${fid}`;
   const base = fid >= 2 ** 32 || network === 'hypersnap' ? HYPERSNAP : FARCASTER;
   try {
-    const r = await nodeFetch(`${base}/v1/userDataByFid?fid=${fid}&user_data_type=USER_DATA_TYPE_USERNAME`, {}, 3500);
+    const r = await nodeFetch(`${base}/v1/userDataByFid?fid=${fid}&user_data_type=6`, {}, 3500);
     if (r.ok) {
       const d = await r.json();
-      const u = d?.data?.userDataBody?.value;
+      const msgs = d?.messages ?? (d?.data ? [d] : []);
+      const u = msgs.map((m) => m?.data?.userDataBody).find((b) => b?.type === 'USER_DATA_TYPE_USERNAME')?.value;
       if (typeof u === 'string' && u.trim()) {
         const label = `@${u.trim()}`;
         await caches.default.put(cacheKey, new Response(label, { headers: { 'cache-control': 'max-age=3600' } }));
@@ -322,12 +333,21 @@ async function usernameFor(fid, network) {
   return `fid:${fid}`;
 }
 
-// Cache API deduplication (15 min TTL, 0 KV writes) so overlapping 2-min cron scans never double-push
-async function alreadyPushed(dedupeKey) {
-  const req = new Request(`https://tabbycats.party/__pushseen/${encodeURIComponent(dedupeKey)}`);
-  if (await caches.default.match(req)) return true;
-  await caches.default.put(req, new Response('1', { headers: { 'cache-control': 'max-age=900' } }));
-  return false;
+// Global deduplication across Cloudflare PoPs: stored in a single KV key (`push:sent`) and only
+// written when a push is actually sent (0 KV writes on quiet ticks), pruned to 15 minutes.
+async function readSentMap(env) {
+  try {
+    const raw = await env.FEEDS.get(SENT_KEY, 'json');
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
+    const cutoff = Date.now() - SENT_TTL_MS;
+    const out = {};
+    for (const [k, ts] of Object.entries(raw)) {
+      if (typeof ts === 'number' && ts > cutoff) out[k] = ts;
+    }
+    return out;
+  } catch {
+    return {};
+  }
 }
 
 function trimBody(s) {
@@ -397,19 +417,20 @@ export async function scanPush(env) {
             if (!hash) continue;
             const text = typeof body.text === 'string' ? body.text : '';
             const parentFid = Number(body.parentCastId?.fid);
+            const bareHash = hash.replace(/^0x/, '');
             if (fids.has(parentFid) && actor !== parentFid) {
-              addEvent(parentFid, `c:${hash}:${parentFid}`, { kind: 'reply', actor, network, hash, text, ts, url: `/c/${actor}/${hash}` });
+              addEvent(parentFid, `c:${hash}:${parentFid}`, { kind: 'reply', actor, network, hash, text, ts, url: `/c/${actor}/${bareHash}` });
             }
             for (const em of body.embeds ?? []) {
               const qFid = Number(em?.castId?.fid);
               if (fids.has(qFid) && actor !== qFid) {
-                addEvent(qFid, `c:${hash}:${qFid}`, { kind: 'quote', actor, network, hash, text, ts, url: `/c/${actor}/${hash}` });
+                addEvent(qFid, `c:${hash}:${qFid}`, { kind: 'quote', actor, network, hash, text, ts, url: `/c/${actor}/${bareHash}` });
               }
             }
             for (const mFid of body.mentions ?? []) {
               const mf = Number(mFid);
               if (fids.has(mf) && actor !== mf) {
-                addEvent(mf, `c:${hash}:${mf}`, { kind: 'mention', actor, network, hash, text, ts, url: `/c/${actor}/${hash}` });
+                addEvent(mf, `c:${hash}:${mf}`, { kind: 'mention', actor, network, hash, text, ts, url: `/c/${actor}/${bareHash}` });
               }
             }
           } else if (type === 'MESSAGE_TYPE_REACTION_ADD' && reactionFids.size) {
@@ -418,7 +439,7 @@ export async function scanPush(env) {
             const targetHash = String(rb?.targetCastId?.hash ?? '').toLowerCase();
             const kind = rb?.type === 'REACTION_TYPE_LIKE' ? 'like' : rb?.type === 'REACTION_TYPE_RECAST' ? 'recast' : null;
             if (kind && reactionFids.has(targetFid) && actor !== targetFid && targetHash) {
-              addEvent(targetFid, `a:${kind}:${actor}:${targetHash}`, { kind, actor, network, text: '', ts, url: `/c/${targetFid}/${targetHash}` });
+              addEvent(targetFid, `a:${kind}:${actor}:${targetHash}`, { kind, actor, network, text: '', ts, url: `/c/${targetFid}/${targetHash.replace(/^0x/, '')}` });
             }
           } else if (type === 'MESSAGE_TYPE_LINK_ADD' && reactionFids.size) {
             const lb = data.linkBody;
@@ -437,8 +458,11 @@ export async function scanPush(env) {
   await Promise.all([scanNode('farcaster', FARCASTER).catch(() => {}), scanNode('hypersnap', HYPERSNAP).catch(() => {})]);
   if (!perFid.size) return { checked: subEntries.length, sent: 0 };
 
+  const sentMap = await readSentMap(env);
   let sent = 0;
-  let dirty = false;
+  let dirtySubs = false;
+  let dirtySent = false;
+  const now = Date.now();
 
   for (const [id, sub] of subEntries) {
     const fresh = [];
@@ -447,21 +471,22 @@ export async function scanPush(env) {
       if (!m) continue;
       for (const [dedupeKey, ev] of m) {
         if ((ev.kind === 'like' || ev.kind === 'recast' || ev.kind === 'follow') && !sub.reactions) continue;
-        if (await alreadyPushed(`${id}:${dedupeKey}`)) continue;
-        fresh.push(ev);
+        const fullKey = `${id}:${dedupeKey}`;
+        if (sentMap[fullKey]) continue;
+        fresh.push({ fullKey, ev });
       }
     }
     if (!fresh.length) continue;
 
-    fresh.sort((a, b) => a.ts - b.ts);
-    const latest = fresh[fresh.length - 1];
+    fresh.sort((a, b) => a.ev.ts - b.ev.ts);
+    const latest = fresh[fresh.length - 1].ev;
     const who = await usernameFor(latest.actor, latest.network);
     const payload =
       fresh.length === 1
         ? {
             title: titleFor(latest.kind, who),
             body: trimBody(latest.text) || 'Open TabbyCats to view',
-            tag: `tabbycats-${latest.hash || latest.ts}`,
+            tag: latest.hash ? `tabbycats-c:${latest.hash}` : `tabbycats-${latest.ts}`,
             url: latest.url || '/',
             badgeCount: 1,
           }
@@ -474,17 +499,24 @@ export async function scanPush(env) {
           };
     try {
       const res = await sendWebPush(env, sub, payload);
-      if (res.ok) sent++;
-      else if (res.gone) {
+      if (res.ok) {
+        sent++;
+        for (const f of fresh) sentMap[f.fullKey] = now;
+        dirtySent = true;
+      } else if (res.gone) {
         delete subs[id];
-        dirty = true;
+        dirtySubs = true;
       }
     } catch (e) {
       console.log('push send error', String(e));
     }
   }
 
-  if (dirty) await writeSubs(env, subs).catch(() => {});
+  if (dirtySent) {
+    const entries = Object.entries(sentMap).slice(-400);
+    await env.FEEDS.put(SENT_KEY, JSON.stringify(Object.fromEntries(entries)), { expirationTtl: 1800 }).catch(() => {});
+  }
+  if (dirtySubs) await writeSubs(env, subs).catch(() => {});
   return { checked: subEntries.length, sent };
 }
 
@@ -519,7 +551,7 @@ export async function pushTreats(env, fids, treat) {
         const res = await sendWebPush(env, sub, {
           title: `🐟 ${who} sent you a treat`,
           body: trimBody(body),
-          tag: `tabbycats-t-${treat.hash || treat.ts}`,
+          tag: `tabbycats-t:${treat.hash || treat.ts}`,
           url: '/',
           badgeCount: 1,
         });

@@ -48,7 +48,7 @@ self.addEventListener('notificationclick', (event) => {
         if ('focus' in client) {
           client.focus();
           if (data.cast) client.postMessage({ type: 'tabbycats:open-thread', cast: data.cast });
-          else if (targetUrl !== '/' && 'navigate' in client) client.navigate(targetUrl).catch(() => {});
+          else if (targetUrl !== '/') client.postMessage({ type: 'tabbycats:open-url', url: targetUrl });
           return;
         }
       }
