@@ -19,6 +19,7 @@ import { ed25519 } from '@noble/curves/ed25519.js';
 import { viaApps } from './via.js';
 import { translate } from './translate.js';
 import { badgeHidden, badges, latestTabbyCast, noteCast, setBadge, sweepBadges } from './badges.js';
+import { pushSubscribe, pushTest, pushUnsubscribe, scanPush, vapidPublic } from './push.js';
 
 const CANONICAL = 'tabbycats.party';
 const APP_FID = 3359500; // @tabbycats
@@ -545,6 +546,8 @@ export default {
     ctx.waitUntil(sweepBadges(env, event.scheduledTime).then((r) => r && console.log('badge sweep', JSON.stringify(r)), (e) => console.log('badge sweep failed', String(e))));
     // Sticker counts run as their own call, with their own request budget
     ctx.waitUntil(env.SELF.fetch('https://tabbycats.party/__internal/stickeruse', { method: 'POST', headers: { 'x-internal-key': env.INTERNAL_KEY ?? '' } }).catch(() => {}));
+    // Web Push alerts for opted-in devices (own call & request budget)
+    ctx.waitUntil(env.SELF.fetch('https://tabbycats.party/__internal/push', { method: 'POST', headers: { 'x-internal-key': env.INTERNAL_KEY ?? '' } }).catch(() => {}));
     // Every 30 minutes: Farcaster sign-ins the page didn't report, from the chain (signins.js)
     const at = new Date(event.scheduledTime ?? Date.now());
     if (at.getUTCMinutes() % 30 < 2)
@@ -615,6 +618,12 @@ export default {
       await countStickers(env);
       return new Response(null, { status: 204 });
     }
+    if (request.method === 'POST' && url.pathname === '/__internal/push') {
+      if (!env.INTERNAL_KEY || request.headers.get('x-internal-key') !== env.INTERNAL_KEY) return new Response(null, { status: 404 });
+      const res = await scanPush(env);
+      if (res?.sent) console.log('web push', JSON.stringify(res));
+      return new Response(null, { status: 204 });
+    }
     if (request.method === 'POST' && url.pathname === '/__internal/catpics') {
       // The every-minute photo scan's batches (worker/cats.js): only the Worker itself knows the key
       if (!env.INTERNAL_KEY || request.headers.get('x-internal-key') !== env.INTERNAL_KEY) return new Response(null, { status: 404 });
@@ -653,6 +662,18 @@ export default {
       const ip = request.headers.get('cf-connecting-ip') ?? 'unknown';
       if (env.UNFURL_LIMIT && !(await env.UNFURL_LIMIT.limit({ key: ip })).success) return json({}, 429);
       return unfurl(request, env, ctx, async (id) => (CHANNEL_ID.test(id) ? (await channelById(env, ctx)).get(id) : null));
+    }
+    if (request.method === 'GET' && url.pathname === '/api/push/vapid') {
+      if (request.headers.get('sec-fetch-site') !== 'same-origin') return json({ error: 'Forbidden' }, 403);
+      return vapidPublic(env);
+    }
+    if (request.method === 'POST' && url.pathname.startsWith('/api/push/')) {
+      if (request.headers.get('origin') !== `https://${CANONICAL}`) return json({ error: 'Forbidden' }, 403);
+      const ip = request.headers.get('cf-connecting-ip') ?? 'unknown';
+      if (env.SHARE_LIMIT && !(await env.SHARE_LIMIT.limit({ key: `push:${ip}` })).success) return json({ error: 'Slow down a little' }, 429);
+      if (url.pathname === '/api/push/subscribe') return pushSubscribe(request, env);
+      if (url.pathname === '/api/push/unsubscribe') return pushUnsubscribe(request, env);
+      if (url.pathname === '/api/push/test') return pushTest(request, env);
     }
     if (request.method === 'GET' && url.pathname === '/api/badges') return badges(env, ctx);
     if (request.method === 'GET' && url.pathname === '/api/badges/me') return badgeHidden(env, Number(url.searchParams.get('fid')));

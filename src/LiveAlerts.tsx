@@ -7,7 +7,7 @@ import type { Cast } from './api';
 import { watchAccount } from './firehose';
 import { useCombinedFirehose } from './sources';
 import { treatAmount, useReceivedTreats } from './treat';
-import { reportAlert, sendTestAlert, setDesktopAlerts, setIncludeReactions, useDesktopAlerts } from './alerts';
+import { needsIosHomeScreen, reportAlert, sendTestAlert, setDesktopAlerts, setIncludeReactions, syncPushSubscription, useDesktopAlerts } from './alerts';
 import { t } from './i18n';
 
 function directWhy(c: Cast, fid: number): 'reply' | 'quote' | 'mention' | null {
@@ -84,10 +84,17 @@ function AccountWatcher({ fid, muted, boardId }: { fid: number; muted: Set<strin
 
 /** Mounted at the app root whenever the user is signed in. */
 export function LiveAccountAlerts({ accounts, muted, boardId }: { accounts: Accounts; muted: Set<string>; boardId: string }) {
+  const alerts = useDesktopAlerts();
   const fids = useMemo(
     () => [...new Set([accounts.farcaster?.fid, accounts.hypersnap?.fid].filter((f): f is number => !!f))],
     [accounts.farcaster?.fid, accounts.hypersnap?.fid],
   );
+  // Keep Web Push subscription synced whenever alerts/reactions/accounts change
+  useEffect(() => {
+    if (!fids.length || !alerts.enabled) return;
+    void syncPushSubscription(accounts);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fids.join(','), alerts.enabled, alerts.includeReactions]);
   if (!fids.length) return null;
   return (
     <>
@@ -104,7 +111,14 @@ export function DesktopAlertsSetting() {
   const [testing, setTesting] = useState(false);
   const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null);
 
-  if (!alerts.supported) return null;
+  if (!alerts.supported) {
+    if (!needsIosHomeScreen()) return null;
+    return (
+      <div className="field desktop-alerts-field">
+        <p className="hint">{t('On iPhone or iPad, tap Share → Add to Home Screen to turn on push alerts.')}</p>
+      </div>
+    );
+  }
   const runTest = async () => {
     setTesting(true);
     setNote(null);
@@ -123,10 +137,11 @@ export function DesktopAlertsSetting() {
             disabled={alerts.permission === 'denied'}
             onChange={async (e) => {
               setNote(null);
-              await setDesktopAlerts(e.target.checked);
+              const next = await setDesktopAlerts(e.target.checked);
+              if (next.enabled) void syncPushSubscription();
             }}
           />
-          {t('Desktop alerts for replies, mentions & treats')}
+          {t('Push & desktop alerts for replies, mentions & treats')}
         </label>
         <button className="link desktop-alerts-test" disabled={testing} onClick={() => void runTest()}>
           {testing ? t('Sending…') : t('Test')}
@@ -134,7 +149,14 @@ export function DesktopAlertsSetting() {
       </div>
       {alerts.enabled && (
         <label className="check desktop-alerts-sub">
-          <input type="checkbox" checked={alerts.includeReactions} onChange={(e) => setIncludeReactions(e.target.checked)} />
+          <input
+            type="checkbox"
+            checked={alerts.includeReactions}
+            onChange={(e) => {
+              setIncludeReactions(e.target.checked);
+              void syncPushSubscription();
+            }}
+          />
           {t('Also alert for likes, recasts & new followers')}
         </label>
       )}
