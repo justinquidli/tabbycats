@@ -23,6 +23,7 @@ import { addMutedApps, unmuteApp, useMutedApps } from './mutedApps';
 import { Stripes, stripeMessage, useNewStripe } from './stripes';
 import { ChannelPicker, openChannel } from './channels';
 import { ChannelView } from './ChannelView';
+import { SearchView, openSearch } from './SearchView';
 import { setTheme } from './theme';
 import { type Why, track } from './funnel';
 import { Logo } from './logo';
@@ -454,7 +455,8 @@ export default function App() {
   type Peek =
     | { kind: 'thread'; cast: Cast; id: number }
     | { kind: 'profile'; network: Network; fid: number; id: number }
-    | { kind: 'channel'; channel: string; id: number };
+    | { kind: 'channel'; channel: string; id: number }
+    | { kind: 'search'; id: number };
   const [peeks, setPeeks] = useState<Peek[]>([]);
   const peekId = useRef(0);
   useEffect(() => {
@@ -472,9 +474,19 @@ export default function App() {
     const onThread = (e: Event) => push({ kind: 'thread', cast: (e as CustomEvent<Cast>).detail });
     const onProfile = (e: Event) => push({ kind: 'profile', ...(e as CustomEvent<{ network: Network; fid: number }>).detail });
     const onChannel = (e: Event) => push({ kind: 'channel', channel: (e as CustomEvent<string>).detail });
+    const onSearch = () => {
+      setPeeks((all) => {
+        if (all[all.length - 1]?.kind === 'search') return all;
+        const existing = all.findIndex((p) => p.kind === 'search');
+        if (existing >= 0) return all.slice(0, existing + 1);
+        return [...all, { kind: 'search' as const, id: ++peekId.current }].slice(-20);
+      });
+      setTimeout(() => window.dispatchEvent(new CustomEvent('tabbycats:search-focus')), 0);
+    };
     window.addEventListener('tabbycats:thread', onThread);
     window.addEventListener('tabbycats:profile', onProfile);
     window.addEventListener('tabbycats:channel', onChannel);
+    window.addEventListener('tabbycats:search', onSearch);
     // tabbycats.party/ch/costco: open that channel's window
     const ch = location.pathname.match(/^\/ch\/([a-z0-9][a-z0-9-]{0,31})$/i)?.[1];
     if (ch) {
@@ -485,12 +497,34 @@ export default function App() {
       window.removeEventListener('tabbycats:thread', onThread);
       window.removeEventListener('tabbycats:profile', onProfile);
       window.removeEventListener('tabbycats:channel', onChannel);
+      window.removeEventListener('tabbycats:search', onSearch);
     };
   }, []);
+  useEffect(() => {
+    if (!state.onboarded) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.defaultPrevented) return;
+      if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        openSearch();
+        return;
+      }
+      if (e.key === '/' && !e.metaKey && !e.ctrlKey && !e.altKey) {
+        const el = document.activeElement as HTMLElement | null;
+        if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable)) return;
+        if (document.querySelector('.modal-backdrop')) return;
+        e.preventDefault();
+        openSearch();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [state.onboarded]);
   const peekBack = useCallback(() => setPeeks((all) => all.slice(0, -1)), []);
   const closePeeks = useCallback(() => setPeeks([]), []);
   const backLabel = (p?: Peek) => {
     if (!p) return undefined;
+    if (p.kind === 'search') return t('Search');
     if (p.kind === 'thread') return t('Thread');
     if (p.kind === 'channel') return `/${p.channel}`;
     const u = peekProfile(p.network, p.fid)?.username;
@@ -1148,6 +1182,22 @@ export default function App() {
     const top = i === peeks.length - 1;
     const back = i > 0 && top ? peekBack : undefined;
     const label = backLabel(peeks[i - 1]);
+    if (pk.kind === 'search')
+      return (
+        <SearchView
+          key={pk.id}
+          behind={!top}
+          muted={mutedSet}
+          onMute={(fid, username) => mute('farcaster', fid, username)}
+          onAddTab={(q) => {
+            closePeeks();
+            add('keywords', undefined, { name: q.slice(0, 60), emoji: '🔎', words: [q], source: 'combined' });
+          }}
+          onBack={back}
+          backLabel={label}
+          onClose={closePeeks}
+        />
+      );
     if (pk.kind === 'channel')
       return (
         <ChannelView
@@ -1235,6 +1285,13 @@ export default function App() {
         </button>
         {hasBoards(state) && <BoardSwitcher state={state} latest={boardLatest} onSwitch={toBoard} onNew={startBoard} onManage={() => setManagingBoards(true)} />}
         <div className="prefs">
+          <button className="btn-quiet small search-btn" title={`${t('Search')} (⌘K)`} aria-label={t('Search')} onClick={openSearch}>
+            <svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" aria-hidden="true">
+              <circle cx="8.5" cy="8.5" r="5.5" />
+              <path d="M13 13l4 4" />
+            </svg>
+            <span className="search-word">{t('Search')}</span>
+          </button>
           <button
             className="btn-quiet small add-tab-btn"
             title={t('Create a new tab')}

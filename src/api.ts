@@ -339,16 +339,40 @@ export async function getMentions(network: Network, fid: number, pageSize = 40):
   return (d.messages ?? []).map((m) => toCast(network, m)).filter((x): x is Cast => !!x);
 }
 
+/** Sanitize free-text queries for Hypersnap's Tantivy parser: colons (URLs, `foo:bar`),
+ *  brackets, stray standalone +/- operators, and unbalanced quotes trigger HTTP 500. */
+export function sanitizeSearchQuery(q: string): string {
+  let s = q
+    .trim()
+    .replace(/:/g, ' ')
+    .replace(/[()[\]{}^~\\]/g, ' ')
+    .replace(/(^|\s)[+-]+(?=\s|$)/g, '$1');
+  if ((s.match(/"/g)?.length ?? 0) % 2 === 1) s = s.replace(/"/g, ' ');
+  return s.replace(/\s+/g, ' ').trim();
+}
+
+/** One page of past casts mentioning `q`, newest first, from Hypersnap's search.
+ *  Search results are fetched again as real casts, so they carry signatures like everything else. */
+export async function searchCastsPage(q: string, limit = 25, cursor?: string): Promise<{ casts: Cast[]; nextCursor?: string }> {
+  const clean = sanitizeSearchQuery(q);
+  if (!clean) return { casts: [] };
+  const qs = `q=${encodeURIComponent(clean)}&limit=${limit}&sort_type=desc_chronological${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`;
+  const d = await limited('hypersnap', () =>
+    get<{ result?: { casts?: unknown[]; next?: { cursor?: string } }; casts?: unknown[]; next?: { cursor?: string } }>('hypersnap', `/v2/farcaster/cast/search?${qs}`),
+  );
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const raw = (d.result?.casts ?? d.casts ?? []) as any[];
+  const hits = raw.filter((c) => okId(c?.author?.fid) && typeof c?.hash === 'string');
+  const casts = (await Promise.all(hits.map((c) => getCast('hypersnap', { fid: c.author.fid, hash: c.hash }).catch(() => null)))).filter((c): c is Cast => !!c);
+  const next = d.result?.next?.cursor ?? d.next?.cursor;
+  const nextCursor = typeof next === 'string' && next && raw.length >= limit ? next : undefined;
+  return { casts, nextCursor };
+}
+
 /** Past casts mentioning `q`, newest first, from Hypersnap's search (the same one Quilcast uses).
  *  Search results are fetched again as real casts, so they carry signatures like everything else. */
 export async function searchCasts(q: string, limit = 25): Promise<Cast[]> {
-  const d = await limited('hypersnap', () =>
-    get<{ result?: { casts?: unknown[] }; casts?: unknown[] }>('hypersnap', `/v2/farcaster/cast/search?q=${encodeURIComponent(q)}&limit=${limit}&sort_type=desc_chronological`),
-  );
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const hits = ((d.result?.casts ?? d.casts ?? []) as any[]).filter((c) => okId(c?.author?.fid) && typeof c?.hash === 'string');
-  const casts = await Promise.all(hits.map((c) => getCast('hypersnap', { fid: c.author.fid, hash: c.hash }).catch(() => null)));
-  return casts.filter((c): c is Cast => !!c);
+  return (await searchCastsPage(q, limit)).casts;
 }
 
 /** Replies, mentions and quotes aimed at an account, newest first, from the Hypersnap node's notifications
