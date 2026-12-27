@@ -308,6 +308,22 @@ const JA: Dict = {
   'Tabby Cat': 'トラ猫',
   'Black Cat': '黒猫',
   Device: '端末',
+  // Search
+  'Search accounts, channels, casts…': 'アカウント、チャンネル、キャストを検索…',
+  'Clear search': '検索をクリア',
+  'Search @accounts, /channels, or words in casts.': '@アカウント、/チャンネル、またはキャストの言葉で検索できます。',
+  Channels: 'チャンネル',
+  Casts: 'キャスト',
+  'Show fewer': '折りたたむ',
+  'Show all ({n})': 'すべて表示 ({n})',
+  '＋ Add as tab': '＋ タブに追加',
+  'Search casts for "{q}"': '「{q}」でキャストを検索',
+  'Searching casts…': 'キャストを検索しています…',
+  'No matching casts found.': '一致するキャストが見つかりませんでした。',
+  'Type at least 2 characters or press Enter to search casts.': '2文字以上入力するか Enter でキャストを検索できます。',
+  "Couldn't search casts right now. Try again in a moment.": '今はキャストを検索できませんでした。少し待ってからもう一度試してください。',
+  "Couldn't load more casts right now.": '今は続きを読み込めませんでした。',
+  'Load more': 'もっと見る',
 };
 
 const KO: Dict = {
@@ -548,6 +564,22 @@ const KO: Dict = {
   'Tabby Cat': '태비 캣',
   'Black Cat': '블랙 캣',
   Device: '기기',
+  // Search
+  'Search accounts, channels, casts…': '계정, 채널, 캐스트 검색…',
+  'Clear search': '검색 지우기',
+  'Search @accounts, /channels, or words in casts.': '@계정, /채널 또는 캐스트 단어로 검색할 수 있어요.',
+  Channels: '채널',
+  Casts: '캐스트',
+  'Show fewer': '접기',
+  'Show all ({n})': '모두 보기 ({n})',
+  '＋ Add as tab': '＋ 탭으로 추가',
+  'Search casts for "{q}"': '"{q}" 캐스트 검색',
+  'Searching casts…': '캐스트 검색 중…',
+  'No matching casts found.': '일치하는 캐스트를 찾지 못했어요.',
+  'Type at least 2 characters or press Enter to search casts.': '2글자 이상 입력하거나 Enter를 눌러 캐스트를 검색하세요.',
+  "Couldn't search casts right now. Try again in a moment.": '지금은 캐스트를 검색할 수 없어요. 잠시 후 다시 시도해 주세요.',
+  "Couldn't load more casts right now.": '지금은 더 불러올 수 없어요.',
+  'Load more': '더 보기',
 };
 
 // The rest of the screens, a dictionary per group of files (same rules: keys are the exact English)
