@@ -1343,6 +1343,7 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
   // steady while reading, while the stored watermark advances for the next visit.
   const trackCatchup = !preview && tracksSeen(col.kind);
   const [since, setSince] = useState<number>(() => (trackCatchup ? readSeen(col.id) : 0));
+  const [pillCleared, setPillCleared] = useState(false);
   const catchupRef = useRef<HTMLDivElement>(null);
   const [notifUnread, setNotifUnread] = useState<{ count: number; newestTs: number }>({ count: 0, newestTs: 0 });
   const itemTs = (it: Item) => (isConvo(it) ? Math.max(it.head?.ts ?? 0, ...it.replies.map((r) => r.ts)) : it.ts);
@@ -1392,22 +1393,12 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
     const next = Math.max(newestRef.current, Date.now());
     writeSeen(col.id, next);
     setSince(next);
+    setPillCleared(true);
     if (col.kind === 'notifications') clearBoardUnread(boardId ?? 'main');
   };
-  const jumpToCatchup = () => {
-    if (newestRef.current > 0) writeSeen(col.id, newestRef.current);
-    if (catchupRef.current) {
-      catchupRef.current.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      return;
-    }
-    if (catchupIndex >= limit) {
-      setLimit(Math.min(items.length, catchupIndex + 5));
-      requestAnimationFrame(() => catchupRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }));
-      return;
-    }
-    // Every loaded item is newer than the previous visit: jump to the bottom of loaded items
-    const el = body.current;
-    if (el) el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' });
+  const clearUnreadPill = () => {
+    if (waiting > 0 || (body.current?.scrollTop ?? 0) > 0) catchUp();
+    dismissCatchup();
   };
 
   const whose = col.kind === 'following' || col.kind === 'favorites' || col.kind === 'notifications';
@@ -1518,11 +1509,11 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
           ))}
         </span>
         {col.kind === 'all' && fh.status === 'live' && <span className="live-dot" title={t('Live')} />}
-        {!preview && unreadCount > 0 && (
+        {!preview && unreadCount > 0 && !pillCleared && (
           <button
             className="col-unread-pill"
-            title={t('Jump to where you left off')}
-            onClick={jumpToCatchup}
+            title={t('Mark caught up')}
+            onClick={clearUnreadPill}
           >
             {unreadCount > 20 ? t('20+ new') : t('{n} new', { n: unreadCount })}
           </button>
@@ -1831,6 +1822,11 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
           const next = el.scrollTop > el.clientHeight * 2;
           if (next !== far) setFar(next);
           if (trackCatchup && newestRef.current > 0 && el.scrollTop > 40) writeSeen(col.id, newestRef.current);
+          if (!pillCleared && catchupRef.current) {
+            const dividerTop = catchupRef.current.getBoundingClientRect().top;
+            const bodyBottom = el.getBoundingClientRect().bottom;
+            if (dividerTop <= bodyBottom - 40) setPillCleared(true);
+          }
         }}
       >
         {notice}
