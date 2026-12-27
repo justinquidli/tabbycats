@@ -410,6 +410,7 @@ interface Preview {
   small?: boolean; // the picture is an icon or avatar: shown small beside the text
   emoji?: string; // a TabbyCats list's emoji: shown in place of the picture
   picture?: boolean; // the link is itself a picture (no file extension, so only its server could tell)
+  audio?: boolean; // the link is itself an audio file (no file extension, so only its server could tell)
   app?: { name: string; url: string }; // a Farcaster mini app (it can be muted)
   x?: { name: string; handle: string; avatar?: string; text: string; photos: string[]; date?: string; likes?: number; reposts?: number; replies?: number };
   player?: { src: string; kind: 'audio' | 'video'; height?: number; ratio?: number }; // SoundCloud, Spotify, Apple Music, Vimeo
@@ -669,7 +670,7 @@ export function LinkCard({ url, host, onPicture }: { url: string; host: string; 
   }, [preview?.picture, url]);
   useEffect(() => {
     const el = ref.current;
-    if (!el) return;
+    if (!el || AUDIO_RE.test(url)) return;
     let alive = true;
     const io = new IntersectionObserver(
       (entries) => {
@@ -705,6 +706,7 @@ export function LinkCard({ url, host, onPicture }: { url: string; host: string; 
       </div>
     );
   }
+  if (AUDIO_RE.test(url) || preview?.audio) return <AudioFile url={url} host={host} />;
   if (preview?.picture && image)
     return (
       <a ref={ref} className="embed-img-link" href={url} target="_blank" rel="noreferrer noopener" onClick={(e) => e.stopPropagation()}>
@@ -757,7 +759,52 @@ export function LinkCard({ url, host, onPicture }: { url: string; host: string; 
   );
 }
 
+const AUDIO_RE = /\.(mp3|m4a|ogg|oga|wav|flac|aac|opus)(\?|#|$)/i;
 const VIDEO_RE = /\.(mp4|webm|mov|m4v|m3u8)(\?|$)/i;
+
+function audioMeta(url: string, fallbackHost?: string): { host: string; title: string } {
+  let host = fallbackHost ?? url;
+  let title = '';
+  try {
+    const u = new URL(url);
+    host = u.hostname.replace(/^www\./, '');
+    const raw = u.pathname.split('/').filter(Boolean).pop() ?? '';
+    if (raw) {
+      try {
+        title = decodeURIComponent(raw);
+      } catch {
+        title = raw;
+      }
+    }
+  } catch {
+    /* keep fallback */
+  }
+  return { host, title: title || host };
+}
+
+// Direct audio files (.mp3, .m4a, .ogg, .wav, .flac, .aac, .opus or audio/* detected by unfurl):
+// plays in the browser's own player, with preload="none" so nothing fetches until play is pressed.
+function AudioFile({ url, host }: { url: string; host?: string }) {
+  const [failed, setFailed] = useState(false);
+  const meta = useMemo(() => audioMeta(url, host), [url, host]);
+  useEffect(() => setFailed(false), [url]);
+  if (failed) {
+    return (
+      <a className="embed-link" href={url} target="_blank" rel="noreferrer noopener" onClick={(e) => e.stopPropagation()}>
+        🎵 {t("Couldn't play this audio here. Open it ↗")}
+      </a>
+    );
+  }
+  return (
+    <div className="link-card link-card-audio-file" onClick={(e) => e.stopPropagation()}>
+      <a className="link-card-text" href={url} target="_blank" rel="noreferrer noopener">
+        <span className="link-card-site">{meta.host}</span>
+        <b>{meta.title}</b>
+      </a>
+      <audio className="embed-audio" controls preload="none" src={url} onError={() => setFailed(true)} />
+    </div>
+  );
+}
 
 // Videos: plain files play in the browser's own player. Streams (.m3u8, how Farcaster's app hosts
 // video) play natively in Safari; elsewhere a small stream player loads the first time you press play.
@@ -1078,7 +1125,7 @@ function Embeds({ cast, depth = 0 }: { cast: Cast; depth?: number }) {
     () =>
       cast.embeds
         .map((e) => e.url)
-        .filter((u): u is string => !!u && /^https?:\/\//i.test(u) && !VIDEO_RE.test(u) && (isPhoto(u) || found.has(u)) && !((isStickerUrl(u) || known?.images[u.split('#')[0]]) && IMG_RE.test(u))),
+        .filter((u): u is string => !!u && /^https?:\/\//i.test(u) && !VIDEO_RE.test(u) && !AUDIO_RE.test(u) && (isPhoto(u) || found.has(u)) && !((isStickerUrl(u) || known?.images[u.split('#')[0]]) && IMG_RE.test(u))),
     [cast.embeds, known, found],
   );
   // A YouTube link typed in the text (not attached): show it as a player too
@@ -1128,6 +1175,7 @@ function Embeds({ cast, depth = 0 }: { cast: Cast; depth?: number }) {
         const own = depth < 1 && e.url.match(CAST_LINK);
         if (own) return <QuotedCast key={i} network={cast.network} id={{ fid: linkFid(own[1]), hash: `0x${own[2].toLowerCase()}` }} fallback={<LinkCard url={e.url} host="tabbycats.party" />} />;
         if (VIDEO_RE.test(e.url)) return <Video key={i} url={e.url} />;
+        if (AUDIO_RE.test(e.url)) return <AudioFile key={i} url={e.url} />;
         const knownPack = known?.images[e.url.split('#')[0]];
         if ((isStickerUrl(e.url) || knownPack) && IMG_RE.test(e.url)) {
           const src = e.url.split('#')[0];
@@ -1398,7 +1446,7 @@ function ParentCast({ cast, depth = 0 }: { cast: Cast; depth?: number }) {
       title={t('Open this cast')}
       onClick={(e) => {
         // Links, buttons, players and pictures inside do their own thing; selecting text isn't a tap
-        if ((e.target as HTMLElement).closest('a, button, video, iframe, input, .profile-hover')) return;
+        if ((e.target as HTMLElement).closest('a, button, video, audio, iframe, input, .profile-hover')) return;
         if (window.getSelection()?.toString()) return;
         openThread(cast);
       }}
@@ -1585,7 +1633,7 @@ function CastCardBody({ cast, onMute, linkcast, inThread, branch, under, shownBe
         // or in Linkcast, its Linkcast page. The cast a thread is about doesn't open itself again.
         linkcastUrl || !inThread || branch
           ? (e) => {
-              if ((e.target as Element).closest('a, button, input, textarea, video, iframe, label, [role="link"], [role="menu"], .profile-hover, .open-menu, .thread-cast')) return; // (a cast shown inside opens itself)
+              if ((e.target as Element).closest('a, button, input, textarea, video, audio, iframe, label, [role="link"], [role="menu"], .profile-hover, .open-menu, .thread-cast')) return; // (a cast shown inside opens itself)
               if (window.getSelection()?.toString()) return; // selecting text isn't a tap
               if (linkcastUrl) window.open(linkcastUrl, '_blank', 'noopener');
               else openThread(cast);

@@ -192,8 +192,10 @@ async function lookupOnce(start) {
     const type = res.headers.get('content-type') ?? '';
     if (!/text\/html|application\/xhtml/i.test(type)) {
       res.body?.cancel();
-      // A picture with no file extension (an IPFS upload, say): the app shows it as a photo
-      return /^image\/(png|jpeg|gif|webp|avif)/i.test(type) ? { picture: true, image: url.href } : {};
+      // A picture or audio file with no file extension (an IPFS upload, say)
+      if (/^image\/(png|jpeg|gif|webp|avif)/i.test(type)) return { picture: true, image: url.href };
+      if (/^audio\/(mpeg|mp4|x-m4a|ogg|wav|x-wav|webm|flac|aac)/i.test(type)) return { audio: true };
+      return {};
     }
     return parse(await readCapped(res), url);
   }
