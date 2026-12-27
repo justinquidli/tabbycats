@@ -1,6 +1,6 @@
 # What happens to your stuff
 
-*Last updated 16 December 2026*
+*Last updated 27 December 2026*
 
 TabbyCats is an app for reading and writing on Farcaster and Hypersnap. It doesn't own those networks, and it doesn't host your casts, photos or videos. This page says plainly where everything goes.
 
@@ -37,7 +37,7 @@ GIFs from the GIF picker are Tenor GIFs. GIF searches go through the TabbyCats s
 
 Signing in creates a posting key inside your browser. It's stored so that it can't be exported, even by TabbyCats, and it's never sent anywhere. Signing out deletes it from your device.
 
-If you sign in to Hypersnap with your recovery phrase, the phrase is used only inside your browser to approve the new key. It's never sent anywhere or stored. Only the new key's public half goes to the TabbyCats server, so TabbyCats can vouch for it as the app that asked.
+If you sign in to Hypersnap with a connected wallet (browser wallet or WalletConnect), your wallet signs an approval for the new posting key; TabbyCats never sees your wallet's private keys. If you sign in with your recovery phrase instead, the phrase is used only inside your browser to approve the new key and is never sent anywhere or stored. In either case, only the new key's public half goes to the TabbyCats server, so TabbyCats can vouch for it as the app that asked.
 
 Hypersnap keys made by TabbyCats expire after 90 days. Farcaster keys last until you remove them, which you can do in the Farcaster app under Settings → Connected apps.
 
@@ -46,11 +46,12 @@ Hypersnap keys made by TabbyCats expire after 90 days. Farcaster keys last until
 TabbyCats runs on Cloudflare. Its server handles these things:
 
 - **Passing on Farcaster casts**, as described above.
-- **Link previews.** The server reads the page, so that site sees the TabbyCats server and not you. The preview's picture then loads straight from the site, like any picture in a cast.
-- **Translations, when you tap Translate.** The cast's text is sent to Cloudflare's AI service.
-- **Finding cat photos.** Public pictures in casts are checked by an AI model. The latest 300 cat casts are kept as a list for the cat feeds.
+- **Link previews.** The server reads the page, so that site sees the TabbyCats server and not you. X (Twitter) links are fetched through FxTwitter's public API (api.fxtwitter.com), and YouTube links through YouTube's oEmbed service. The preview's picture then loads straight from the site, like any picture in a cast.
+- **Translations, when you tap Translate.** In browsers without a built-in translator, the cast's text is sent to Cloudflare's AI service and the translated text is cached at Cloudflare's edge for 7 days.
+- **Finding cat photos.** Public pictures in casts are checked by an AI model. Matching cat casts are kept for up to 24 hours (latest 300 max) for the cat feeds.
 - **The TabbyCats paw.** Accounts that cast from TabbyCats in the last 7 days get a small paw beside their name, shown only in TabbyCats. You can hide yours.
 - **Weekly rewards.** Every Monday, accounts that used TabbyCats on all 7 days of the past week get a small USDC reward (up to 50 accounts a week, most active first). This is worked out from public network activity, not from tracking you in the app.
+- **Push notifications (optional).** If you turn on push alerts in Settings or Notifications, the server scans public network events every 2 minutes for replies, quotes and mentions (plus likes, recasts and follows if you opt in), and pushes treats right away. Each alert is encrypted and sent through your browser's push service (Apple, Google or Mozilla).
 - **GIF search**, as described above.
 - **Treats (tips)**, if you set them up. Treats go through Quidli Connect using your own Connect key, which is passed along with each treat and never stored. Treats are sent from your own Connect wallet. TabbyCats never holds your money.
 
@@ -66,21 +67,24 @@ TabbyCats runs on Cloudflare. Its server handles these things:
 | Treats and rewards you received | Your Notifications | 30 days |
 | The wallet a Hypersnap-only account chose for receiving treats | So treats reach you | Until you ask for it to be deleted |
 | Shared tabs and lists, and who made each list | So the link works | No set limit. They're public. |
-| Recent cat casts (account, cast, text, pictures) | Cat feeds | The latest 300 only |
+| Push alert subscriptions (account numbers, browser push endpoint, encryption keys, reaction alert choice) | Sending push alerts when you opt in | Until you turn alerts off or the browser expires the endpoint (up to 500 devices) |
+| Recently pushed notification IDs | Avoiding duplicate push alerts | Up to 30 minutes |
+| Recent cat casts (account number, cast ID, timestamp) | Cat feeds | Up to 24 hours (latest 300 max) |
 | "Your tabs on another device" link | Moving your setup | Up to 1 hour, deleted once opened |
-| Anonymous counts of sign-in steps | Seeing where people get stuck | Not linked to any account |
-| Daily totals (sticker use, treats sent and their value, translations) | Limits and stats | Up to about 13 months, not linked to any account |
+| Anonymous counts of sign-in steps, shares and cross-app list reads | Seeing where people get stuck and list reach | Not linked to any account |
+| Daily totals (sticker use, treats sent and their value, translations) and sticker pack maker IDs | Limits, stats and pack-maker notifications | Sticker counts 9 days, translation counts about 1 day, treats about 13 months; pack metadata until removed |
 | Error logs | Fixing bugs | 3 days (kept by Cloudflare) |
 
 IP addresses aren't stored. To count each visitor adding a shared tab only once a day, a scrambled code made from the IP address is kept for about a day; it can't be turned back into the address. Cloudflare also briefly sees IP addresses to stop abuse. Your settings, tabs and muted words stay in your browser.
 
 ## What your browser loads directly
 
-Pictures, videos and embeds in casts load straight from wherever they're hosted, such as image hosts or YouTube's no-cookie player. Players from YouTube, SoundCloud, Spotify, Apple Music and Vimeo load only when you press play; from then on, that service sees your visit as it would on any site that embeds its player. Your browser also talks directly to the network nodes. Those sites can see your IP address, as they would in any app.
+Pictures, videos, direct audio files and embeds in casts load straight from wherever they're hosted, such as image hosts or YouTube's no-cookie player. Players from YouTube, SoundCloud, Spotify, Apple Music and Vimeo load only when you press play; from then on, that service sees your visit as it would on any site that embeds its player. Your browser also talks directly to the network nodes, to WalletConnect relays when you sign in to Hypersnap with a wallet app, and to DexScreener (api.dexscreener.com) as a fallback for token prices when sending treats. Those sites can see your IP address, as they would in any app.
 
 ## Your choices
 
 - Sign out to delete your keys from your device.
+- Turn off push alerts in Settings or Notifications to delete your device's push subscription.
 - Hide your TabbyCats paw.
 - Ask for your records to be deleted: meow@tabbycats.party.
 - Don't add a photo or video unless you're happy for it to be public for good.
@@ -89,7 +93,7 @@ Pictures, videos and embeds in casts load straight from wherever they're hosted,
 
 # Terms
 
-*Last updated 16 December 2026. In these terms, "TabbyCats" means both the app and the people who run it.*
+*Last updated 27 December 2026. In these terms, "TabbyCats" means both the app and the people who run it.*
 
 ## The short version
 
