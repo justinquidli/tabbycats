@@ -20,7 +20,7 @@ const SUBS_KEY = 'push:subs';
 const SENT_KEY = 'push:sent';
 const SENT_TTL_MS = 15 * 60 * 1000;
 const MAX_SUBS = 500;
-const VAPID_SUBJECT = 'mailto:hi@tabbycats.party';
+const VAPID_SUBJECT = 'mailto:meow@tabbycats.party';
 
 const enc = new TextEncoder();
 const reply = (data, status = 200) =>

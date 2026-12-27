@@ -1,5 +1,5 @@
 // tabbycats.party/terms: show the language TabbyCats is set to (or ?lang=), and go dark with the black cat.
-// Same rules as src/i18n.ts and src/race.ts, read from the same storage, nothing written back.
+// Same rules as src/i18n.ts and src/theme.ts, read from the same storage, nothing written back.
 (() => {
   const TITLES = { en: 'Privacy and terms · TabbyCats', ja: 'プライバシーと利用規約 · TabbyCats', ko: '개인정보와 이용약관 · TabbyCats' };
   const ok = (l) => l === 'en' || l === 'ja' || l === 'ko';
@@ -17,9 +17,9 @@
     return 'en';
   };
   try {
-    const race = JSON.parse(localStorage.getItem('tabbycats:race') ?? 'null');
-    const preview = sessionStorage.getItem('tabbycats:blackcat') === '1';
-    if (preview || (race && race.hypersnap > race.farcaster)) document.documentElement.classList.add('black-cat');
+    const th = localStorage.getItem('tabbycats:theme');
+    const dark = th === 'dark' || (th === 'device' && typeof matchMedia === 'function' && matchMedia('(prefers-color-scheme: dark)').matches);
+    if (dark) document.documentElement.classList.add('black-cat');
   } catch {}
   const show = (lang) => {
     document.documentElement.lang = lang;

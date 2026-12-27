@@ -34,7 +34,7 @@
   // Workers Logs: errors and console.log lines, kept by Cloudflare for 3 days (free up to 200k a day).
   // No per-request logs: those may record request headers, and treats send each user's Connect key in one.
   "observability": { "enabled": true, "logs": { "invocation_logs": false } },
-  // every minute: check the newest photos for cats (worker/cats.js)
+  // every 2 minutes: scan cat photos, badges, sticker counts, Web Push, sign-in sync, and Monday rewards
   "triggers": { "crons": ["*/2 * * * *"] },
   // the Worker calling itself, so each batch of photo checks gets its own request budget
   "services": [{ "binding": "SELF", "service": "tabbycats" }],

@@ -5,7 +5,7 @@
 TabbyCats supports the community [sticker pack draft](https://vibeshift.onchain.cooking/miniapps/vibeshift/stickers/INTEGRATION.md) (`farcaster-sticker-pack` v1 with the `#sticker=v1` marker) as well as Quilcast sticker packs (`quilcast.com/st/<pack>/<sticker>.webp` and `stickers.quilcast.com/<id>`).
 
 - Stickers are standard image embeds, so any client displays them; marked ones render small and frameless in TabbyCats.
-- TabbyCats ships with its own 13-sticker cat pack (`public/stickers/tabbycats/pack.json`, built from Noto Emoji, free for any app to use or mirror).
+- TabbyCats ships with its own 19-sticker cat pack (`public/stickers/tabbycats/pack.json`, built from Noto Emoji, free for any app to use or mirror).
 - Additional packs can be browsed from the public directory, added by URL, or shared via `https://tabbycats.party/?stickers=<pack link>`.
 
 ## Public sticker counts API

@@ -288,7 +288,7 @@ async function readList(link) {
 - **List JSON:** `GET https://tabbycats.party/f/<id>.json` (`worker/lists.js`).
 - **Curator index:** `GET https://tabbycats.party/.well-known/caster-lists` (the fids with public lists here).
 - **Curator lists:** `GET https://tabbycats.party/.well-known/caster-lists?curator=<fid>` (also served at `/api/lists?curator=<fid>`). Lists only synced, signed lists with **Show on my profile** enabled (on by default; unshared tabs stay in the browser).
-- **Adding a list:** Create a new tab -> List from a link -> paste any TabbyCats link, HTML page with the `<link>` tag, or `.json` URL. Synced lists re-sign automatically when the curator edits them, credit the curator (with a Treat), and **Make it my own** forks a copy.
+- **Adding a list:** Create a new tab -> Shared list -> paste any TabbyCats link, HTML page with the `<link>` tag, or `.json` URL. Synced lists re-sign automatically when the curator edits them, credit the curator (with a Treat), and **Make it my own** forks a copy.
 - **Cross-app discovery:** when signed in, TabbyCats queries other hosts' `/.well-known/caster-lists` endpoints and shows your lists under **Your lists** in Create a new tab.
 - **Browser verifier:** [tabbycats.party/verify](https://tabbycats.party/verify).
 
