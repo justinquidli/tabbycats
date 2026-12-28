@@ -13,7 +13,7 @@
   --radius: 14px;
   --col-min: 380px;
   --col-max: 620px;
-  --add-w: 280px;
+  --add-w: 304px;
   color-scheme: light;
 }
 
@@ -1474,15 +1474,16 @@ button.brand {
   margin-bottom: 4px;
   align-self: stretch;
   flex-wrap: nowrap;
+  gap: 4px;
 }
 /* the column's big card buttons shouldn't style the switch: one compact row, three parts */
 .add-column .source-switch button {
   flex: 1 1 auto; /* sized by its word, so a longer name (Hypersnap) never spills past its part */
   min-width: 0;
   display: block;
-  padding: 5px 6px;
-  font-size: 13px;
-  font-weight: 700;
+  padding: 5px 10px;
+  font-size: 12px;
+  font-weight: 600;
   text-align: center;
   white-space: nowrap;
 }
