@@ -175,6 +175,16 @@ function initial(): AppState {
   return fallback;
 }
 
+export function loadMutedFids(): number[] | null {
+  try {
+    const saved = JSON.parse(localStorage.getItem(KEY) ?? 'null');
+    if (!Array.isArray(saved?.muted)) return [];
+    return saved.muted.map((m: MutedAccount) => Number(m?.fid)).filter((f: number) => Number.isSafeInteger(f) && f > 0);
+  } catch {
+    return null;
+  }
+}
+
 export function useAppState() {
   const [state, setState] = useState<AppState>(initial);
   useEffect(() => {
