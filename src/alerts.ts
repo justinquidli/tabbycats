@@ -4,6 +4,7 @@
 import { useSyncExternalStore } from 'react';
 import { type Cast, getCast, getProfile, peekProfile } from './api';
 import { type Accounts, loadAccounts } from './account';
+import { loadMutedFids } from './store';
 import { getSigner } from './vault';
 import { openThread } from './ThreadView';
 import { t } from './i18n';
@@ -369,11 +370,30 @@ export async function unsubscribePush(): Promise<void> {
   }
 }
 
+const MAX_PUSH_MUTED = 1000;
+export function normalizeMutedFids(fids: Iterable<number>): number[] {
+  const seen = new Set<number>();
+  for (const raw of fids) {
+    const f = Number(raw);
+    if (Number.isSafeInteger(f) && f > 0) {
+      seen.delete(f);
+      seen.add(f);
+    }
+  }
+  return [...seen].slice(-MAX_PUSH_MUTED).sort((a, b) => a - b);
+}
+
 let lastSyncSig = '';
 let lastSyncError = '';
+let lastKnownMutedFids: number[] | null = null;
 /** Sync this device's Web Push subscription with the Worker (idempotent, 0 KV writes when unchanged). */
-export async function syncPushSubscription(accounts: Accounts = loadAccounts()): Promise<PushSubscription | null> {
+export async function syncPushSubscription(
+  accounts: Accounts = loadAccounts(),
+  mutedFids?: number[],
+): Promise<PushSubscription | null> {
   lastSyncError = '';
+  const muted = normalizeMutedFids(mutedFids ?? loadMutedFids() ?? lastKnownMutedFids ?? []);
+  if (mutedFids) lastKnownMutedFids = muted;
   if (typeof window === 'undefined' || !('PushManager' in window)) return null;
   refreshPrefState();
   if (!prefState.enabled) {
@@ -399,7 +419,7 @@ export async function syncPushSubscription(accounts: Accounts = loadAccounts()):
       return null;
     }
   }
-  const sig = `${sub.endpoint}|${list.map((a) => a.fid).sort().join(',')}|${prefState.includeReactions ? 1 : 0}`;
+  const sig = `${sub.endpoint}|${list.map((a) => a.fid).sort((a, b) => a - b).join(',')}|${prefState.includeReactions ? 1 : 0}|${muted.join(',')}`;
   if (sig === lastSyncSig) return sub;
 
   const proofs = (await Promise.all(list.map((a) => signAccountProof(a, 'enable')))).filter(Boolean);
@@ -410,7 +430,7 @@ export async function syncPushSubscription(accounts: Accounts = loadAccounts()):
   const res = await fetch('/api/push/subscribe', {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ accounts: proofs, subscription: sub.toJSON(), reactions: prefState.includeReactions }),
+    body: JSON.stringify({ accounts: proofs, subscription: sub.toJSON(), reactions: prefState.includeReactions, muted }),
   }).catch(() => null);
   if (!res?.ok) {
     const err = await res?.json().catch(() => ({}));

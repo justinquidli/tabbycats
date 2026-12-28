@@ -7,7 +7,7 @@ import type { Cast } from './api';
 import { watchAccount } from './firehose';
 import { useCombinedFirehose } from './sources';
 import { treatAmount, useReceivedTreats } from './treat';
-import { needsIosHomeScreen, reportAlert, sendTestAlert, setDesktopAlerts, setIncludeReactions, syncPushSubscription, useDesktopAlerts } from './alerts';
+import { needsIosHomeScreen, normalizeMutedFids, reportAlert, sendTestAlert, setDesktopAlerts, setIncludeReactions, syncPushSubscription, useDesktopAlerts } from './alerts';
 import { t } from './i18n';
 
 function directWhy(c: Cast, fid: number): 'reply' | 'quote' | 'mention' | null {
@@ -89,12 +89,21 @@ export function LiveAccountAlerts({ accounts, muted, boardId }: { accounts: Acco
     () => [...new Set([accounts.farcaster?.fid, accounts.hypersnap?.fid].filter((f): f is number => !!f))],
     [accounts.farcaster?.fid, accounts.hypersnap?.fid],
   );
-  // Keep Web Push subscription synced whenever alerts/reactions/accounts change
+  const mutedFids = useMemo(() => {
+    const raw: number[] = [];
+    for (const entry of muted) {
+      const fid = Number(entry.slice(entry.indexOf(':') + 1));
+      if (Number.isSafeInteger(fid) && fid > 0) raw.push(fid);
+    }
+    return normalizeMutedFids(raw);
+  }, [muted]);
+  const mutedKey = mutedFids.join(',');
+  // Keep Web Push subscription synced whenever alerts/reactions/accounts/mutes change
   useEffect(() => {
     if (!fids.length || !alerts.enabled) return;
-    void syncPushSubscription(accounts);
+    void syncPushSubscription(accounts, mutedFids);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [fids.join(','), alerts.enabled, alerts.includeReactions]);
+  }, [fids.join(','), alerts.enabled, alerts.includeReactions, mutedKey]);
   if (!fids.length) return null;
   return (
     <>

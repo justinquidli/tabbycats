@@ -20,6 +20,7 @@ const SUBS_KEY = 'push:subs';
 const SENT_KEY = 'push:sent';
 const SENT_TTL_MS = 15 * 60 * 1000;
 const MAX_SUBS = 500;
+const MAX_MUTED = 1000;
 const VAPID_SUBJECT = 'mailto:meow@tabbycats.party';
 
 const enc = new TextEncoder();
@@ -248,6 +249,17 @@ export async function pushSubscribe(request, env) {
   const subs = await readSubs(env);
   const prev = subs[id];
   const reactions = body?.reactions === true;
+  const rawMuted = Array.isArray(body?.muted) ? body.muted : Array.isArray(prev?.muted) ? prev.muted : [];
+  const mutedSeen = new Set();
+  for (const raw of rawMuted) {
+    const f = Number(raw);
+    if (Number.isSafeInteger(f) && f > 0) {
+      mutedSeen.delete(f);
+      mutedSeen.add(f);
+    }
+  }
+  const muted = [...mutedSeen].slice(-MAX_MUTED).sort((a, b) => a - b);
+  const prevMuted = Array.isArray(prev?.muted) ? prev.muted : [];
   const same =
     prev &&
     prev.endpoint === endpointUrl.href &&
@@ -256,11 +268,13 @@ export async function pushSubscribe(request, env) {
     !!prev.reactions === reactions &&
     Array.isArray(prev.fids) &&
     prev.fids.length === fids.length &&
-    fids.every((f) => prev.fids.includes(f));
+    fids.every((f) => prev.fids.includes(f)) &&
+    prevMuted.length === muted.length &&
+    muted.every((f) => prevMuted.includes(f));
   if (same) return reply({ ok: true });
   if (!(await spendWrites(request))) return reply({ error: 'Try again tomorrow' }, 429);
 
-  subs[id] = { fids, endpoint: endpointUrl.href, p256dh, auth, reactions, updatedAt: Date.now() };
+  subs[id] = { fids, endpoint: endpointUrl.href, p256dh, auth, reactions, ...(muted.length ? { muted } : {}), updatedAt: Date.now() };
   await writeSubs(env, subs);
   return reply({ ok: true });
 }
@@ -465,11 +479,13 @@ export async function scanPush(env) {
   const now = Date.now();
 
   for (const [id, sub] of subEntries) {
+    const muted = Array.isArray(sub.muted) && sub.muted.length ? new Set(sub.muted) : null;
     const fresh = [];
     for (const fid of sub.fids ?? []) {
       const m = perFid.get(fid);
       if (!m) continue;
       for (const [dedupeKey, ev] of m) {
+        if (muted?.has(ev.actor)) continue;
         if ((ev.kind === 'like' || ev.kind === 'recast' || ev.kind === 'follow') && !sub.reactions) continue;
         const fullKey = `${id}:${dedupeKey}`;
         if (sentMap[fullKey]) continue;
@@ -538,7 +554,11 @@ function formatTreatAmount(treat) {
 export async function pushTreats(env, fids, treat) {
   if (!env.VAPID_PUBLIC_KEY || !env.VAPID_PRIVATE_KEY || !fids?.length) return;
   const subs = await readSubs(env);
-  const targets = Object.entries(subs).filter(([, s]) => s.fids?.some((f) => fids.includes(f)));
+  const senderFid = Number(treat?.from?.fid);
+  const hasSenderFid = Number.isSafeInteger(senderFid) && senderFid > 0;
+  const targets = Object.entries(subs).filter(
+    ([, s]) => s.fids?.some((f) => fids.includes(f)) && !(hasSenderFid && Array.isArray(s.muted) && s.muted.includes(senderFid)),
+  );
   if (!targets.length) return;
 
   const who = treat.from?.username ? `@${treat.from.username}` : treat.from?.name ?? 'Someone';

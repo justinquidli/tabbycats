@@ -67,7 +67,7 @@ TabbyCats runs on Cloudflare. Its server handles these things:
 | Treats and rewards you received | Your Notifications | 30 days |
 | The wallet a Hypersnap-only account chose for receiving treats | So treats reach you | Until you ask for it to be deleted |
 | Shared tabs and lists, and who made each list | So the link works | No set limit. They're public. |
-| Push alert subscriptions (account numbers, browser push endpoint, encryption keys, reaction alert choice) | Sending push alerts when you opt in | Until you turn alerts off or the browser expires the endpoint (up to 500 devices) |
+| Push alert subscriptions (account numbers, browser push endpoint, encryption keys, reaction alert choice, muted account numbers) | Sending push alerts when you opt in | Until you turn alerts off or the browser expires the endpoint (up to 500 devices) |
 | Recently pushed notification IDs | Avoiding duplicate push alerts | Up to 30 minutes |
 | Recent cat casts (account number, cast ID, timestamp) | Cat feeds | Up to 24 hours (latest 300 max) |
 | "Your tabs on another device" link | Moving your setup | Up to 1 hour, deleted once opened |
