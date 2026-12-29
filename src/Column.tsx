@@ -1,4 +1,4 @@
-import { Fragment, type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { locale, span, t } from './i18n';
 import { TipButton } from './treat';
 import { type Cast, type Network, getCast, getCastsByChannel, searchCasts, getCastsByFid, getFollowing, getMostLiked, getProfile, resolveHandle, searchAccounts } from './api';
@@ -897,7 +897,11 @@ function QuietLine({ newest }: { newest: number }) {
 
 export function ColumnView({ col, index, count, justAdded, onChange, onRemove, onMove, muted, onMute, preview, boards, boardId, onMoveTo, onMoveToNew }: Props) {
   const source = col.source;
-  const fh = useCombinedFirehose();
+  const onMuteRef = useRef(onMute);
+  onMuteRef.current = onMute;
+  const stableOnMute = useCallback((fid: number, username?: string) => onMuteRef.current(fid, username), []);
+  // Notifications subscribes to the firehose itself; skip a second subscription here
+  const fh = useCombinedFirehose(col.kind !== 'notifications');
   const fhCastsRef = useRef(fh.casts);
   fhCastsRef.current = fh.casts;
   const { accounts, signIn } = useWrite();
@@ -1240,35 +1244,51 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
   const matchWords = useMemo(() => keywordMatcher(col.kind === 'keywords' ? col.words ?? [] : [], true), [col.kind, wordsKey]);
   const onlyKey = (col.kind === 'list' ? col.only ?? [] : []).join('\n');
   const matchOnly = useMemo(() => (onlyKey ? keywordMatcher(onlyKey.split('\n'), true) : null), [onlyKey]);
+  const prevMergedRef = useRef<Map<string, Cast>>(new Map());
   const merged = useMemo(() => {
+    const prev = prevMergedRef.current;
     let list: Cast[];
     if (col.kind === 'all') list = fh.casts;
     else if (col.kind === 'links') list = links.list; // already in order: new links, then the day's top
     else if (col.kind === 'keywords')
-      list = mergeByHash([
-        { network: 'hypersnap', casts: keywordHistory.casts },
-        { network: 'farcaster', casts: fh.casts.filter(matchWords) },
-      ]);
+      list = mergeByHash(
+        [
+          { network: 'hypersnap', casts: keywordHistory.casts },
+          { network: 'farcaster', casts: fh.casts.filter(matchWords) },
+        ],
+        prev,
+      );
     else if (col.kind === 'cats')
-      list = mergeByHash([
-        { network: 'farcaster', casts: channelHistory.casts },
-        { network: 'farcaster', casts: catHistory.casts.filter((c) => isCatCast(c, knownStickers?.images) || catHistory.photos.has(c.hash)) },
-        { network: 'farcaster', casts: fh.casts.filter((c) => isCatCast(c, knownStickers?.images) || catPhotos.has(c.hash)) },
-        { network: 'farcaster', casts: catTargets },
-      ]);
+      list = mergeByHash(
+        [
+          { network: 'farcaster', casts: channelHistory.casts },
+          { network: 'farcaster', casts: catHistory.casts.filter((c) => isCatCast(c, knownStickers?.images) || catHistory.photos.has(c.hash)) },
+          { network: 'farcaster', casts: fh.casts.filter((c) => isCatCast(c, knownStickers?.images) || catPhotos.has(c.hash)) },
+          { network: 'farcaster', casts: catTargets },
+        ],
+        prev,
+      );
     else if (col.kind === 'channel') {
       const url = col.channel?.url;
-      list = url ? mergeByHash([
-        { network: 'farcaster', casts: channelHistory.casts },
-        { network: 'farcaster', casts: fh.casts.filter((c) => c.parentUrl === url) },
-      ]) : [];
+      list = url
+        ? mergeByHash(
+            [
+              { network: 'farcaster', casts: channelHistory.casts },
+              { network: 'farcaster', casts: fh.casts.filter((c) => c.parentUrl === url) },
+            ],
+            prev,
+          )
+        : [];
     } else if (!fids.fids) list = [];
     else {
       const set = new Set(fids.fids);
-      list = mergeByHash([
-        { network: 'farcaster', casts: history.casts },
-        { network: 'farcaster', casts: fh.casts.filter((c) => set.has(c.fid)) },
-      ]);
+      list = mergeByHash(
+        [
+          { network: 'farcaster', casts: history.casts },
+          { network: 'farcaster', casts: fh.casts.filter((c) => set.has(c.fid)) },
+        ],
+        prev,
+      );
     }
     const shown = list.filter(
       (c) =>
@@ -1279,14 +1299,20 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
         !(col.hideReplies && c.parent) &&
         !(matchOnly && !matchOnly(c)),
     );
-    if (col.kind !== 'strays') return shown;
-    // Strays is a sampler: a few casts from each account, so one busy account can't fill it
-    const per = new Map<number, number>();
-    return shown.filter((c) => {
-      const n = (per.get(c.fid) ?? 0) + 1;
-      per.set(c.fid, n);
-      return n <= 3;
-    });
+    const out =
+      col.kind !== 'strays'
+        ? shown
+        : (() => {
+            // Strays is a sampler: a few casts from each account, so one busy account can't fill it
+            const per = new Map<number, number>();
+            return shown.filter((c) => {
+              const n = (per.get(c.fid) ?? 0) + 1;
+              per.set(c.fid, n);
+              return n <= 3;
+            });
+          })();
+    prevMergedRef.current = new Map(out.map((c) => [c.hash, c]));
+    return out;
   }, [col.kind, col.channel?.url, col.hideReplies, catPhotos, matchWords, keywordHistory.casts, catHistory, links.list, fh.casts, fh.removed, fids.fids, history.casts, channelHistory.casts, muted, mutedApps, matchOnly, knownStickers, catTargets]);
   // Remember who posts in big follow lists and lists, so the next visit loads them first
   const tracksActivity = (col.kind === 'following' || col.kind === 'list') && (fids.fids?.length ?? 0) > MAX_HISTORY_FIDS;
@@ -1327,8 +1353,16 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [editing, sourced, viaVersion, col.hideVia]);
 
-  const settled = live.filter((c) => c.ts <= cutoff);
-  const shown = settled.length ? settled : live; // nothing to hold back yet: just show what's there
+  // Keep the visible `shown` array identity stable while new casts wait behind the "↑ N new" pill
+  const prevShownRef = useRef<Cast[]>([]);
+  const shown = useMemo(() => {
+    const settled = live.filter((c) => c.ts <= cutoff);
+    const next = settled.length ? settled : live;
+    const prev = prevShownRef.current;
+    if (prev.length === next.length && prev.every((c, i) => c === next[i])) return prev;
+    prevShownRef.current = next;
+    return next;
+  }, [live, cutoff]);
   const waiting = live.length - shown.length;
   // Replies gathered into conversations (trial, ?convos); Linkcast keeps its own order, and
   // Notifications its own way of showing threads
@@ -1422,7 +1456,7 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
         source={source}
         handle={effective.handle!}
         muted={muted}
-        onMute={onMute}
+        onMute={stableOnMute}
         threads={!!col.threadReplies}
         stickers={col.stickerUses !== false}
         pinStickers={col.stickerPin !== false}
@@ -1849,7 +1883,7 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
               <Fragment key={`convo:${item.key}`}>
                 {catchupBar}
                 <CastBoundary>
-                  <ConvoCard g={item} onMute={onMute} />
+                  <ConvoCard g={item} onMute={stableOnMute} />
                 </CastBoundary>
               </Fragment>
             );
@@ -1878,7 +1912,7 @@ export function ColumnView({ col, index, count, justAdded, onChange, onRemove, o
                 </div>
               )}
               <CastBoundary>
-                <CastCard cast={c} onMute={onMute} linkcast={col.kind === 'links'} />
+                <CastCard cast={c} onMute={stableOnMute} linkcast={col.kind === 'links'} />
               </CastBoundary>
             </Fragment>
           );

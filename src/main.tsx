@@ -1,6 +1,7 @@
 import { StrictMode, Suspense, lazy } from 'react';
 import { createRoot } from 'react-dom/client';
 import App from './App';
+import { loadLocale, locale } from './i18n';
 import './theme'; // Tabby Cat or Black Cat, applied before the first paint
 import './styles.css';
 
@@ -29,14 +30,17 @@ try {
 
 // tabbycats.party/verify: the list proof checker, a page of its own (loaded only there)
 const VerifyPage = lazy(() => import('./VerifyPage'));
-createRoot(document.getElementById('root')!).render(
-  <StrictMode>
-    {location.pathname === '/verify' ? (
-      <Suspense fallback={null}>
-        <VerifyPage />
-      </Suspense>
-    ) : (
-      <App />
-    )}
-  </StrictMode>,
-);
+const mount = () =>
+  createRoot(document.getElementById('root')!).render(
+    <StrictMode>
+      {location.pathname === '/verify' ? (
+        <Suspense fallback={null}>
+          <VerifyPage />
+        </Suspense>
+      ) : (
+        <App />
+      )}
+    </StrictMode>,
+  );
+if (locale === 'en') mount();
+else void loadLocale().then(mount);

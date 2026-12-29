@@ -169,6 +169,7 @@ async function loadBacklog(networks: Network[], fid: number, threads: boolean, o
       if (why) casts.push({ cast: withOn, why });
     }
   };
+  let olderForQuotes: Cast[] = [];
   try {
     await Promise.all([
       ...own.flatMap((c) =>
@@ -182,23 +183,24 @@ async function loadBacklog(networks: Network[], fid: number, threads: boolean, o
         }),
       ),
       ...own.map((c) => loadQuotes(c)),
-      // Older casts from the last two weeks (up to OLDER_CASTS): direct Farcaster replies and quotes on both networks
+      // Older casts from the last two weeks (up to OLDER_CASTS): direct Farcaster replies now, quotes after primary backlog
       (async () => {
         const since = Date.now() - OLDER_DAYS * 86400000;
         const ownHashes = new Set(own.map((c) => c.hash));
         const byNet = await Promise.all(
           networks.map(async (n) => ({ network: n, casts: await quiet(getCastsByFid(n, fid, OLDER_CASTS), []) })),
         );
-        const olderAll = mergeByHash(byNet).filter((c) => !ownHashes.has(c.hash) && c.ts >= since);
+        olderForQuotes = mergeByHash(byNet)
+          .filter((c) => !ownHashes.has(c.hash) && c.ts >= since)
+          .slice(0, 40);
         const olderFc = networks.includes('farcaster')
           ? (byNet.find((x) => x.network === 'farcaster')?.casts ?? []).filter((c) => !ownHashes.has(c.hash) && c.ts >= since)
           : [];
-        await Promise.all([
-          ...olderFc.map(async (c) => {
+        await Promise.all(
+          olderFc.map(async (c) => {
             for (const r of await quiet(getReplies('farcaster', { fid: c.fid, hash: c.hash }), [])) if (r.fid !== fid) casts.push({ cast: r, why: 'reply' });
           }),
-          ...olderAll.map((c) => loadQuotes(c)),
-        ]);
+        );
       })(),
       // Replies, mentions and quotes on any of your casts (not only the latest few), from the node's notifications
       (async () => {
@@ -220,6 +222,13 @@ async function loadBacklog(networks: Network[], fid: number, threads: boolean, o
         for (const f of await quiet(getFollowers(n, fid), [])) follows.push({ ...f, network: n });
       }),
     ]);
+    // Check quotes on older casts after the main backlog settles, in small batches so startup feeds aren't starved
+    if (olderForQuotes.length) {
+      onProgress?.({ own, reactions: [...reactions], casts: [...casts], follows: [...follows] });
+      for (let i = 0; i < olderForQuotes.length; i += 3) {
+        await Promise.all(olderForQuotes.slice(i, i + 3).map((c) => loadQuotes(c)));
+      }
+    }
   } finally {
     clearInterval(tick);
   }
@@ -832,8 +841,14 @@ export function Notifications({
     const merged = new Map<string, { cast: Cast; why: Why }>();
     for (const { cast, why } of [...liveCasts, ...(kept.fid === fid ? kept.items : []), ...backlog.casts]) {
       const prev = merged.get(cast.hash);
-      const on = [...new Set([...(prev ? prev.cast.on ?? [prev.cast.network] : []), ...(cast.on ?? [cast.network])])];
-      merged.set(cast.hash, { cast: { ...(prev?.cast ?? cast), on }, why: prev?.why ?? why });
+      if (!prev) {
+        merged.set(cast.hash, { cast, why });
+      } else {
+        const prevOn = prev.cast.on ?? [prev.cast.network];
+        const nextOn = cast.on ?? [cast.network];
+        if (nextOn.every((n) => prevOn.includes(n))) continue;
+        merged.set(cast.hash, { cast: { ...prev.cast, on: [...new Set([...prevOn, ...nextOn])] }, why: prev.why });
+      }
     }
     for (const { cast, why } of merged.values()) {
       if (isMuted(cast.fid) || fh.removed.has(cast.hash) || !onNet(cast)) continue;

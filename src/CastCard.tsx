@@ -292,20 +292,22 @@ function dropAttachedLinks(text: string, attached: Set<string>, first: boolean, 
   return out === text ? out : dropAttachedLinks(out, attached, first, last);
 }
 
-export function CastText({ cast, clamp, attachmentsShown }: { cast: Cast; clamp?: boolean; attachmentsShown?: boolean }) {
+const textEncoder = new TextEncoder();
+const textDecoder = new TextDecoder();
+
+export const CastText = memo(function CastText({ cast, clamp, attachmentsShown }: { cast: Cast; clamp?: boolean; attachmentsShown?: boolean }) {
   // Mentions are stored as UTF-8 byte offsets into the text.
   const segments = useMemo(() => {
     if (!cast.mentions.length) return [{ text: cast.text }];
-    const bytes = new TextEncoder().encode(cast.text);
-    const dec = new TextDecoder();
+    const bytes = textEncoder.encode(cast.text);
     const out: { text?: string; fid?: number }[] = [];
     let last = 0;
     cast.mentionsPositions.forEach((pos, i) => {
-      out.push({ text: dec.decode(bytes.slice(last, pos)) });
+      out.push({ text: textDecoder.decode(bytes.slice(last, pos)) });
       out.push({ fid: cast.mentions[i] });
       last = pos;
     });
-    out.push({ text: dec.decode(bytes.slice(last)) });
+    out.push({ text: textDecoder.decode(bytes.slice(last)) });
     return out;
   }, [cast]);
   const shown = useMemo(() => {
@@ -333,7 +335,7 @@ export function CastText({ cast, clamp, attachmentsShown }: { cast: Cast; clamp?
       )}
     </p>
   );
-}
+});
 
 // "Translate" under a cast in another language: quiet until tapped, then the translation shows below
 // the original (which stays as written)
@@ -368,14 +370,21 @@ function Translate({ cast }: { cast: Cast }) {
 
 // A cast header's @handle: shown while at least "@abc…" fits, gone when it would be a lone "@".
 // One shared ResizeObserver watches every header (they only change size when a tab is resized).
+// Reads and writes are batched into separate passes to avoid forced reflows per card.
 const HANDLE_MIN = 42; // px: about "@ab…" at 14px
 const fits = new ResizeObserver((entries) => {
+  const handles = new Set<HTMLElement>();
   for (const e of entries) {
     const h = (e.target as HTMLElement).closest('.cast-head')?.querySelector<HTMLElement>('.handle');
-    if (!h) continue;
-    h.classList.remove('tight'); // measure with it shown (the header's own size doesn't change, so no loop)
-    if (h.getBoundingClientRect().width < Math.min(HANDLE_MIN, h.scrollWidth)) h.classList.add('tight');
+    if (h) handles.add(h);
   }
+  if (!handles.size) return;
+  for (const h of handles) h.classList.remove('tight');
+  const tight: HTMLElement[] = [];
+  for (const h of handles) {
+    if (h.getBoundingClientRect().width < Math.min(HANDLE_MIN, h.scrollWidth)) tight.push(h);
+  }
+  for (const h of tight) h.classList.add('tight');
 });
 function FitHandle({ username }: { username: string }) {
   const ref = useRef<HTMLSpanElement>(null);

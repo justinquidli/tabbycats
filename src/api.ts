@@ -153,30 +153,51 @@ export class NodeError extends Error {
   }
 }
 
-async function get<T>(network: Network, path: string): Promise<T> {
+const textEncoder = new TextEncoder();
+
+async function get<T>(network: Network, path: string, fastParse = false): Promise<T> {
   // Account numbers from 2^32 up are Hypersnap-native. Farcaster's nodes read fids as 32-bit and wrap them
   // (asked about 4294967425 they answer for fid 129, @phil), so those questions always go to Hypersnap.
   if (network === 'farcaster' && [...path.matchAll(/[?&](?:fid|target_fid)=(\d+)/g)].some((m) => Number(m[1]) >= 2 ** 32)) network = 'hypersnap';
-  await (network === 'hypersnap' ? hypersnapReady : farcasterReady);
-  const ctrl = new AbortController();
-  // When Farcaster already failed its reachability check, fail faster (5s) while still allowing recovery (e.g. VPN on)
-  const timer = setTimeout(() => ctrl.abort(), network === 'farcaster' && !farcasterUp ? 5000 : 15000);
-  try {
-    const res = await fetch(NETWORKS[network].node + path, { signal: ctrl.signal });
-    if (!res.ok) {
-      const body = await res.text().catch(() => '');
-      // Snapchain returns HTTP 400 with "status: NotFound" on /v1/*; v2 endpoints return HTTP 404
-      const notFound = res.status === 404 || (res.status === 400 && /not\s*found/i.test(body));
-      throw new NodeError(`Node returned ${res.status}`, res.status, notFound);
+  const fetchOnce = async (): Promise<T> => {
+    const ctrl = new AbortController();
+    // When Farcaster already failed its reachability check, fail faster (5s) while still allowing recovery (e.g. VPN on)
+    const timer = setTimeout(() => ctrl.abort(), network === 'farcaster' && !farcasterUp ? 5000 : 15000);
+    // If port 3381 is blocked, abort an early startup request as soon as the 3s background probe confirms all nodes are down
+    if (network === 'farcaster') {
+      void farcasterReady.then(() => {
+        if (!farcasterUp) ctrl.abort();
+      });
     }
-    if (network === 'farcaster') farcasterUp = true;
-    return JSON.parse(await res.text(), idsAsNumbers) as T;
+    try {
+      const res = await fetch(NETWORKS[network].node + path, { signal: ctrl.signal });
+      if (!res.ok) {
+        const body = await res.text().catch(() => '');
+        // Snapchain returns HTTP 400 with "status: NotFound" on /v1/*; v2 endpoints return HTTP 404
+        const notFound = res.status === 404 || (res.status === 400 && /not\s*found/i.test(body));
+        throw new NodeError(`Node returned ${res.status}`, res.status, notFound);
+      }
+      if (network === 'farcaster') farcasterUp = true;
+      // Farcaster never emits >2^32 string fids; fastParse callers (like /v1/events) coerce IDs directly
+      if (fastParse || network === 'farcaster') return (await res.json()) as T;
+      return JSON.parse(await res.text(), idsAsNumbers) as T;
+    } catch (e) {
+      // A timeout reads "signal is aborted without reason": say what happened instead
+      if ((e as Error)?.name === 'AbortError') throw new Error(`The ${NETWORKS[network].label} node took too long to answer. Try again in a moment.`);
+      throw e;
+    } finally {
+      clearTimeout(timer);
+    }
+  };
+  const triedNode = NETWORKS[network].node;
+  try {
+    return await fetchOnce();
   } catch (e) {
-    // A timeout reads "signal is aborted without reason": say what happened instead
-    if ((e as Error)?.name === 'AbortError') throw new Error(`The ${NETWORKS[network].label} node took too long to answer. Try again in a moment.`);
+    if (e instanceof NodeError) throw e;
+    // Only wait for the background health check if the preferred node failed; retry once if it swapped
+    await (network === 'hypersnap' ? hypersnapReady : farcasterReady);
+    if (NETWORKS[network].node !== triedNode) return await fetchOnce();
     throw e;
-  } finally {
-    clearTimeout(timer);
   }
 }
 
@@ -228,14 +249,18 @@ export function toCast(network: Network, msg: any): Cast | null {
   const body = data.castAddBody;
   const isHash = (h: unknown): h is string => typeof h === 'string' && /^0x[0-9a-f]{40}$/i.test(h);
   const isId = (n: unknown): n is number => Number.isSafeInteger(n) && (n as number) > 0;
-  const castId = (c: any): CastId | undefined => (c && isId(c.fid) && isHash(c.hash) ? { fid: c.fid, hash: c.hash } : undefined);
-  if (!isHash(msg.hash) || !isId(data.fid) || !Number.isSafeInteger(data.timestamp)) return null;
+  const castId = (c: any): CastId | undefined => {
+    const fid = asId(c?.fid);
+    return c && isId(fid) && isHash(c.hash) ? { fid, hash: c.hash } : undefined;
+  };
+  const fid = asId(data.fid);
+  if (!isHash(msg.hash) || !isId(fid) || !Number.isSafeInteger(data.timestamp)) return null;
   const ts = (FC_EPOCH + data.timestamp) * 1000;
   if (!Number.isFinite(new Date(ts).getTime())) return null;
   const text = typeof body.text === 'string' ? body.text : '';
-  let mentions: number[] = Array.isArray(body.mentions) ? body.mentions : [];
+  let mentions: number[] = Array.isArray(body.mentions) ? (body.mentions.map(asId) as number[]) : [];
   let mentionsPositions: number[] = Array.isArray(body.mentionsPositions) ? body.mentionsPositions : [];
-  const textBytes = new TextEncoder().encode(text).length;
+  const textBytes = mentions.length ? textEncoder.encode(text).length : 0;
   const positionsOk =
     mentions.length === mentionsPositions.length &&
     mentions.every(isId) &&
@@ -248,7 +273,7 @@ export function toCast(network: Network, msg: any): Cast | null {
     network,
     hash: msg.hash,
     signer: typeof msg.signer === 'string' ? msg.signer : undefined,
-    fid: data.fid,
+    fid,
     ts,
     text,
     mentions,
@@ -761,6 +786,7 @@ export async function getEvents(network: Network, shard: number, fromId: number)
   const d = await get<{ events?: any[] }>(
     network,
     `/v1/events?from_event_id=${fromId}&shard_index=${shard}&pageSize=1000`,
+    true,
   );
   return d.events ?? [];
 }

@@ -7,7 +7,7 @@
 //  - Farcaster: posts signed with keys registered on Optimism, which Farcaster-side apps use.
 import { useEffect, useMemo, useState } from 'react';
 import { type Cast, NETWORKS, type Network, farcasterNodeReady, farcasterReachable, getCast, hypersnapNodeReady } from './api';
-import { useFirehose } from './firehose';
+import { type Action, type FirehoseSnapshot, useFirehose } from './firehose';
 
 export type Source = 'combined' | 'farcaster' | 'hypersnap';
 
@@ -20,9 +20,21 @@ export const SOURCES: Record<Source, { label: string; tag: string; about: string
 export const ALL_SOURCES = Object.keys(SOURCES) as Source[];
 export const FIRST_NATIVE_FID = 4294967296; // Hypersnap-native accounts can't exist on Farcaster
 
+function sameOn(a: Network[] | undefined, b: Network[]): boolean {
+  if (!a || a.length !== b.length) return false;
+  for (let i = 0; i < b.length; i++) if (!a.includes(b[i])) return false;
+  return true;
+}
+function sameSigners(a: Partial<Record<Network, string>> | undefined, b: Partial<Record<Network, string>>): boolean {
+  if (!a) return !b.farcaster && !b.hypersnap;
+  return a.farcaster === b.farcaster && a.hypersnap === b.hypersnap;
+}
+
 // Combine per-network lists by hash, remembering where each cast was seen. Farcaster's copy is
 // kept as the main one (its profile data and links are the most widely supported).
-export function mergeByHash(lists: { network: Network; casts: Cast[] }[]): Cast[] {
+// When `prevByHash` is provided, unchanged casts keep their existing object reference so
+// memoized CastCard components don't re-render on every firehose tick.
+export function mergeByHash(lists: { network: Network; casts: Cast[] }[], prevByHash?: Map<string, Cast>): Cast[] {
   const byHash = new Map<string, Cast>();
   for (const { network, casts } of lists) {
     for (const c of casts) {
@@ -31,11 +43,31 @@ export function mergeByHash(lists: { network: Network; casts: Cast[] }[]): Cast[
       // copy when you're signed in to both), so each copy's key is kept for the tab filters.
       const keys = c.signers ?? (c.signer ? { [c.network]: c.signer } : {});
       const prev = byHash.get(c.hash);
-      if (!prev) byHash.set(c.hash, { ...c, on: seenOn, signers: keys });
-      else {
-        const on = [...new Set([...(prev.on ?? []), ...seenOn])];
+      if (!prev) {
+        const next = c.on === seenOn && c.signers === keys ? c : { ...c, on: seenOn, signers: keys };
+        byHash.set(c.hash, next);
+      } else {
+        const hasAllOn = prev.on && seenOn.every((n) => prev.on!.includes(n));
+        const on = hasAllOn ? prev.on! : [...new Set([...(prev.on ?? []), ...seenOn])];
         const signers = { ...keys, ...prev.signers };
-        byHash.set(c.hash, c.network === 'farcaster' && prev.network !== 'farcaster' ? { ...c, on, signers } : { ...prev, on, signers });
+        const pickIncoming = c.network === 'farcaster' && prev.network !== 'farcaster';
+        if (!pickIncoming && hasAllOn && sameSigners(prev.signers, signers)) continue;
+        byHash.set(c.hash, pickIncoming ? { ...c, on, signers } : { ...prev, on, signers });
+      }
+    }
+  }
+  if (prevByHash?.size) {
+    for (const [hash, next] of byHash) {
+      const prior = prevByHash.get(hash);
+      if (
+        prior &&
+        prior.network === next.network &&
+        prior.ts === next.ts &&
+        prior.text === next.text &&
+        sameOn(prior.on, next.on ?? [next.network]) &&
+        sameSigners(prior.signers, next.signers ?? {})
+      ) {
+        byHash.set(hash, prior);
       }
     }
   }
@@ -83,20 +115,32 @@ const retryAt = new Map<string, number>(); // keys whose lookup failed (timeout/
 const RETRY_MS = 30_000;
 
 async function askSigner(net: Network, fid: number, signer: string): Promise<{ source?: string; answered: boolean }> {
+  const fetchOnce = async (): Promise<{ source?: string; answered: boolean }> => {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), net === 'farcaster' && !farcasterReachable() ? 5000 : 10000);
+    if (net === 'farcaster') {
+      void farcasterNodeReady().then(() => {
+        if (!farcasterReachable()) ctrl.abort();
+      });
+    }
+    try {
+      const r = await fetch(`${NETWORKS[net].node}/v1/signer?fid=${fid}&signer=${encodeURIComponent(signer)}`, { signal: ctrl.signal });
+      if (r.ok) return { source: (await r.json()).signer?.source as string | undefined, answered: true };
+      const body = await r.text().catch(() => '');
+      const notFound = r.status === 404 || (r.status === 400 && /not\s*found/i.test(body));
+      return { answered: notFound };
+    } catch {
+      return { answered: false };
+    } finally {
+      clearTimeout(timer);
+    }
+  };
+  const triedNode = NETWORKS[net].node;
+  const first = await fetchOnce();
+  if (first.source || first.answered) return first;
   await (net === 'hypersnap' ? hypersnapNodeReady() : farcasterNodeReady());
-  const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), net === 'farcaster' && !farcasterReachable() ? 5000 : 10000);
-  try {
-    const r = await fetch(`${NETWORKS[net].node}/v1/signer?fid=${fid}&signer=${encodeURIComponent(signer)}`, { signal: ctrl.signal });
-    if (r.ok) return { source: (await r.json()).signer?.source as string | undefined, answered: true };
-    const body = await r.text().catch(() => '');
-    const notFound = r.status === 404 || (r.status === 400 && /not\s*found/i.test(body));
-    return { answered: notFound };
-  } catch {
-    return { answered: false };
-  } finally {
-    clearTimeout(timer);
-  }
+  if (NETWORKS[net].node !== triedNode) return await fetchOnce();
+  return first;
 }
 
 function lookup(fid: number, signer: string) {
@@ -106,7 +150,6 @@ function lookup(fid: number, signer: string) {
   pending.add(k);
   slot(async () => {
     try {
-      await farcasterNodeReady();
       // Farcaster's node knows every key, Hypersnap ones included. When Farcaster is unreachable
       // (e.g. port 3381 blocked), ask Hypersnap first so pre-split Farcaster and Hypersnap keys
       // resolve right away without stalling on dead port 3381.
@@ -250,19 +293,55 @@ export function useSourceFilter(casts: Cast[], source: Source) {
   return { shown, checking: unknown.length };
 }
 
-// Both live streams, merged.
-export function useCombinedFirehose() {
-  const fc = useFirehose('farcaster');
-  const hs = useFirehose('hypersnap');
-  return useMemo(() => {
-    const casts = mergeByHash([
-      { network: 'farcaster', casts: fc.casts },
-      { network: 'hypersnap', casts: hs.casts },
-    ]);
-    const removed = new Set([...fc.removed, ...hs.removed]);
-    const actions = [...fc.actions, ...hs.actions].sort((a, b) => b.ts - a.ts);
-    const status: 'loading' | 'live' | 'error' =
-      fc.status === 'live' || hs.status === 'live' ? 'live' : fc.status === 'error' && hs.status === 'error' ? 'error' : 'loading';
-    return { actions, casts, removed, status };
-  }, [fc, hs]);
+// Both live streams, merged once and shared across every column, notification watcher, and alert listener.
+interface CombinedFirehose {
+  actions: Action[];
+  casts: Cast[];
+  removed: Set<string>;
+  status: 'loading' | 'live' | 'error';
+}
+const EMPTY_COMBINED: CombinedFirehose = { actions: [], casts: [], removed: new Set(), status: 'loading' };
+let lastFc: FirehoseSnapshot | undefined;
+let lastHs: FirehoseSnapshot | undefined;
+let lastCombined: CombinedFirehose = EMPTY_COMBINED;
+let lastByHash = new Map<string, Cast>();
+
+function combineFirehose(fc: FirehoseSnapshot, hs: FirehoseSnapshot): CombinedFirehose {
+  if (fc === lastFc && hs === lastHs) return lastCombined;
+  const castsChanged = !lastFc || !lastHs || fc.casts !== lastFc.casts || hs.casts !== lastHs.casts;
+  const removedChanged = !lastFc || !lastHs || fc.removed !== lastFc.removed || hs.removed !== lastHs.removed;
+  const actionsChanged = !lastFc || !lastHs || fc.actions !== lastFc.actions || hs.actions !== lastHs.actions;
+  const casts = castsChanged
+    ? mergeByHash(
+        [
+          { network: 'farcaster', casts: fc.casts },
+          { network: 'hypersnap', casts: hs.casts },
+        ],
+        lastByHash,
+      )
+    : lastCombined.casts;
+  if (castsChanged) lastByHash = new Map(casts.map((c) => [c.hash, c]));
+  const removed = removedChanged ? new Set([...fc.removed, ...hs.removed]) : lastCombined.removed;
+  const actions = actionsChanged ? [...fc.actions, ...hs.actions].sort((a, b) => b.ts - a.ts) : lastCombined.actions;
+  const status: 'loading' | 'live' | 'error' =
+    fc.status === 'live' || hs.status === 'live' ? 'live' : fc.status === 'error' && hs.status === 'error' ? 'error' : 'loading';
+  lastFc = fc;
+  lastHs = hs;
+  if (
+    casts === lastCombined.casts &&
+    removed === lastCombined.removed &&
+    actions === lastCombined.actions &&
+    status === lastCombined.status
+  ) {
+    return lastCombined;
+  }
+  lastCombined = { actions, casts, removed, status };
+  return lastCombined;
+}
+
+export function useCombinedFirehose(enabled = true): CombinedFirehose {
+  const fc = useFirehose('farcaster', enabled);
+  const hs = useFirehose('hypersnap', enabled);
+  if (!enabled) return EMPTY_COMBINED;
+  return combineFirehose(fc, hs);
 }
