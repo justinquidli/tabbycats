@@ -6,10 +6,14 @@ import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } fro
 import { ReceiveModal, TipHost } from './treat';
 import { LINKCAST_ICON } from './store';
 import { StickerPackModal, addPacks, packFromShareLink } from './stickers';
-import { NewFeed } from './NewFeed';
 import { type Cast, NETWORKS, type Network, castAuthor, farcasterNodeReady, farcasterReachable, getCast, getProfile, keyActive, peekProfile } from './api';
 import { copyToHypersnap, getSignAs, react, setSignAs, targetsFor, writerFor } from './write';
-import { AboutModal, MoveBoardLink, PasteBoardLink } from './About';
+const AboutModal = lazy(() => import('./About').then((m) => ({ default: m.AboutModal })));
+const MoveBoardLink = lazy(() => import('./About').then((m) => ({ default: m.MoveBoardLink })));
+const PasteBoardLink = lazy(() => import('./About').then((m) => ({ default: m.PasteBoardLink })));
+const NewFeed = lazy(() => import('./NewFeed').then((m) => ({ default: m.NewFeed })));
+const SearchView = lazy(() => import('./SearchView').then((m) => ({ default: m.SearchView })));
+const openSearch = () => window.dispatchEvent(new CustomEvent('tabbycats:search'));
 import { type Board, type SignedIn, boardIdFromUrl, takeBoard } from './board';
 import { type SharedFeed, SharedFeedModal, clearSharedFeedFromUrl, fetchListByLink, fetchSharedFeed, fetchSharedFeedById, isOtherAppListLink, readSharedFeed, sharedFeedId } from './share';
 import { useProfile } from './CastCard';
@@ -23,7 +27,6 @@ import { addMutedApps, unmuteApp, useMutedApps } from './mutedApps';
 import { Stripes, stripeMessage, useNewStripe } from './stripes';
 import { ChannelPicker, openChannel } from './channels';
 import { ChannelView } from './ChannelView';
-import { SearchView, openSearch } from './SearchView';
 import { setTheme } from './theme';
 import { type Why, track } from './funnel';
 import { Logo } from './logo';
@@ -329,7 +332,9 @@ function AddColumn({
       {moving && (
         <div className="add-move-panel">
           <p className="hint">{t('The link works once, for an hour. Sign-ins stay here; the other device offers to sign in to the same accounts.')}</p>
-          <MoveBoardLink state={board} />
+          <Suspense fallback={null}>
+            <MoveBoardLink state={board} />
+          </Suspense>
         </div>
       )}
     </section>
@@ -360,7 +365,9 @@ function Welcome({ onStart }: { onStart: (picks: StarterKey[]) => void }) {
         </div>
         <div className="welcome-move">
           <span className="hint">{t('Have tabs in another browser or device?')}</span>
-          <PasteBoardLink />
+          <Suspense fallback={null}>
+            <PasteBoardLink />
+          </Suspense>
         </div>
         <div className="welcome-notes">
         <p className="hint">{t('Add, remove and rearrange tabs any time. No herding required.')}</p>
@@ -1184,19 +1191,20 @@ export default function App() {
     const label = backLabel(peeks[i - 1]);
     if (pk.kind === 'search')
       return (
-        <SearchView
-          key={pk.id}
-          behind={!top}
-          muted={mutedSet}
-          onMute={(fid, username) => mute('farcaster', fid, username)}
-          onAddTab={(q) => {
-            closePeeks();
-            add('keywords', undefined, { name: q.slice(0, 60), emoji: '🔎', words: [q], source: 'combined' });
-          }}
-          onBack={back}
-          backLabel={label}
-          onClose={closePeeks}
-        />
+        <Suspense key={pk.id} fallback={null}>
+          <SearchView
+            behind={!top}
+            muted={mutedSet}
+            onMute={(fid, username) => mute('farcaster', fid, username)}
+            onAddTab={(q) => {
+              closePeeks();
+              add('keywords', undefined, { name: q.slice(0, 60), emoji: '🔎', words: [q], source: 'combined' });
+            }}
+            onBack={back}
+            backLabel={label}
+            onClose={closePeeks}
+          />
+        </Suspense>
       );
     if (pk.kind === 'channel')
       return (
@@ -1453,7 +1461,11 @@ export default function App() {
       {receiving && <ReceiveModal onClose={() => setReceiving(false)} />}
       <TipHost />
       {threadModal}
-      {draft && <NewFeed key={draft.id} initial={draft} muted={mutedSet} onMute={(fid, username) => mute(draft.source === 'hypersnap' ? 'hypersnap' : 'farcaster', fid, username)} onCreate={(col) => (col.kind === 'list' || col.kind === 'keywords' ? track('tab_made', col.kind) : undefined, create(col))} onCancel={() => setDraft(null)} />}
+      {draft && (
+        <Suspense fallback={null}>
+          <NewFeed key={draft.id} initial={draft} muted={mutedSet} onMute={(fid, username) => mute(draft.source === 'hypersnap' ? 'hypersnap' : 'farcaster', fid, username)} onCreate={(col) => (col.kind === 'list' || col.kind === 'keywords' ? track('tab_made', col.kind) : undefined, create(col))} onCancel={() => setDraft(null)} />
+        </Suspense>
+      )}
 
       {signingIn === 'choose' && (
         <SignInChooser accounts={accounts} why={chooserWhy} onPick={(n) => setSigningIn(n)} onClose={() => setSigningIn(null)} />
@@ -1512,7 +1524,11 @@ export default function App() {
           }
         />
       )}
-      {showAbout && <AboutModal state={state} onClose={() => setShowAbout(false)} />}
+      {showAbout && (
+        <Suspense fallback={null}>
+          <AboutModal state={state} onClose={() => setShowAbout(false)} />
+        </Suspense>
+      )}
       {sharedModal}
       {clientModal}
       {boardModal}

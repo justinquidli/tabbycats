@@ -2,7 +2,7 @@
 // plus people you follow (loaded in the background, remembered on this device), anyone already loaded
 // in your feeds, and an exact-name check. Ranked: the exact name, then usernames that start with what
 // you typed (people you follow first, then most-followed), then display-name matches.
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { type Network, type Profile, getFollowing, getProfile, loadedProfiles, resolveHandle, searchAccounts } from './api';
 
 const KEY = 'tabbycats:mention-names';
@@ -10,19 +10,29 @@ const MAX_FOLLOWS = 400;
 
 type Known = Record<string, { fid: number; display?: string; pfp?: string; followed?: boolean }>;
 
+let knownCache: Known | null = null;
 function readKnown(): Known {
+  if (knownCache) return knownCache;
   try {
-    return JSON.parse(localStorage.getItem(KEY) ?? '{}');
+    const parsed = JSON.parse(localStorage.getItem(KEY) ?? '{}');
+    knownCache = parsed && typeof parsed === 'object' ? parsed : {};
   } catch {
-    return {};
+    knownCache = {};
   }
+  return knownCache!;
 }
 function writeKnown(k: Known) {
+  knownCache = k;
   try {
     localStorage.setItem(KEY, JSON.stringify(k));
   } catch {
     /* ignore */
   }
+}
+if (typeof window !== 'undefined') {
+  window.addEventListener('storage', (e) => {
+    if (e.key === KEY) knownCache = null;
+  });
 }
 
 const loadedFor = new Set<string>();
@@ -118,32 +128,34 @@ export function useMentionSuggestions(query: string | null, network: Network, ac
     return () => clearTimeout(timer.current);
   }, [query, network]);
 
-  if (query === null) return [];
-  void version;
-  const q = query.toLowerCase();
-  const follows = accountFid ? followsOf.get(`${network}:${accountFid}`) : undefined;
-  const pool = new Map<string, Suggestion & { followed?: boolean; rank: number }>();
-  const add = (s: Suggestion & { followed?: boolean }, rank = Infinity) => {
-    const had = pool.get(s.username);
-    pool.set(s.username, { ...had, ...s, followed: had?.followed || s.followed || !!follows?.has(s.fid), rank: Math.min(rank, had?.rank ?? Infinity) });
-  };
-  if (found.q === q) found.list.forEach((s, i) => add(s, i)); // search order: best match, most-followed first
-  for (const [username, v] of Object.entries(readKnown())) add({ username, ...v });
-  for (const p of loadedProfiles()) if (p.username) add({ username: p.username, fid: p.fid, display: p.display, pfp: p.pfp });
-  if (exact) add(exact);
-  const tier = (s: Suggestion & { followed?: boolean }) => {
-    const u = s.username.toLowerCase();
-    if (u === q) return 0;
-    if (u.startsWith(q)) return s.followed ? 1 : 2;
-    if (q.length >= 2 && s.display?.toLowerCase().includes(q)) return s.followed ? 3 : 4;
-    return 9;
-  };
-  return [...pool.values()]
-    .map((s) => ({ s, t: tier(s) }))
-    .filter((x) => x.t < 9)
-    .sort((a, b) => a.t - b.t || a.s.rank - b.s.rank || a.s.username.length - b.s.username.length)
-    .slice(0, 6)
-    .map(({ s }) => ({ username: s.username, fid: s.fid, display: s.display, pfp: s.pfp }));
+  return useMemo(() => {
+    if (query === null) return [];
+    void version;
+    const q = query.toLowerCase();
+    const follows = accountFid ? followsOf.get(`${network}:${accountFid}`) : undefined;
+    const pool = new Map<string, Suggestion & { followed?: boolean; rank: number }>();
+    const add = (s: Suggestion & { followed?: boolean }, rank = Infinity) => {
+      const had = pool.get(s.username);
+      pool.set(s.username, { ...had, ...s, followed: had?.followed || s.followed || !!follows?.has(s.fid), rank: Math.min(rank, had?.rank ?? Infinity) });
+    };
+    if (found.q === q) found.list.forEach((s, i) => add(s, i)); // search order: best match, most-followed first
+    for (const [username, v] of Object.entries(readKnown())) add({ username, ...v });
+    for (const p of loadedProfiles()) if (p.username) add({ username: p.username, fid: p.fid, display: p.display, pfp: p.pfp });
+    if (exact) add(exact);
+    const tier = (s: Suggestion & { followed?: boolean }) => {
+      const u = s.username.toLowerCase();
+      if (u === q) return 0;
+      if (u.startsWith(q)) return s.followed ? 1 : 2;
+      if (q.length >= 2 && s.display?.toLowerCase().includes(q)) return s.followed ? 3 : 4;
+      return 9;
+    };
+    return [...pool.values()]
+      .map((s) => ({ s, t: tier(s) }))
+      .filter((x) => x.t < 9)
+      .sort((a, b) => a.t - b.t || a.s.rank - b.s.rank || a.s.username.length - b.s.username.length)
+      .slice(0, 6)
+      .map(({ s }) => ({ username: s.username, fid: s.fid, display: s.display, pfp: s.pfp }));
+  }, [query, network, accountFid, version, exact, found]);
 }
 
 // The "@partial" right before the caret, if any

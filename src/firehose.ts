@@ -35,6 +35,8 @@ export function watchAccount(fid: number) {
   };
 }
 const MAX_ACTIONS = 2000;
+const MAX_SEEN = MAX_CASTS * 4;
+const asId = (v: unknown) => (typeof v === 'string' && /^\d{1,16}$/.test(v) ? Number(v) : v);
 const isId = (n: unknown): n is number => Number.isSafeInteger(n) && (n as number) > 0;
 const isHash = (h: unknown): h is string => typeof h === 'string' && /^0x[0-9a-f]{40}$/i.test(h);
 
@@ -83,36 +85,61 @@ class Firehose {
     clearTimeout(this.timer);
   }
 
+  private flushBatch(fresh: Cast[], acts: Action[], removed: Set<string> | null, status?: FirehoseSnapshot['status']) {
+    const nextStatus = status ?? this.snapshot.status;
+    if (!fresh.length && !acts.length && !removed && nextStatus === this.snapshot.status) return;
+    const casts = fresh.length ? [...fresh, ...this.snapshot.casts].sort((a, b) => b.ts - a.ts).slice(0, MAX_CASTS) : this.snapshot.casts;
+    const actions = acts.length ? [...acts, ...this.snapshot.actions].sort((a, b) => b.ts - a.ts).slice(0, MAX_ACTIONS) : this.snapshot.actions;
+    if (this.seen.size > MAX_SEEN) {
+      // Bound long-session memory while keeping every cast currently in the window deduplicated
+      this.seen = new Set(casts.map((c) => c.hash));
+    }
+    this.emit({
+      status: nextStatus,
+      casts,
+      actions,
+      ...(removed ? { removed } : {}),
+      since: casts.length ? casts[casts.length - 1].ts : undefined,
+    });
+  }
+
   private async tick() {
+    const batch = { fresh: [] as Cast[], acts: [] as Action[], removed: null as Set<string> | null };
     try {
       if (this.cursors.size === 0) {
         const heads = await getShardHeads(this.network);
         for (const h of heads) this.cursors.set(h.shard, Math.max(0, h.height - BACKFILL_BLOCKS) * BLOCK_SHIFT);
       }
-      await Promise.all([...this.cursors.keys()].map((s) => this.drain(s)));
-      this.emit({ status: 'live' });
+      await Promise.all([...this.cursors.keys()].map((s) => this.drain(s, batch)));
+      this.flushBatch(batch.fresh, batch.acts, batch.removed, 'live');
     } catch {
-      this.emit({ status: this.snapshot.casts.length ? 'live' : 'error' });
+      const nextStatus = this.snapshot.casts.length || batch.fresh.length ? 'live' : 'error';
+      this.flushBatch(batch.fresh, batch.acts, batch.removed, nextStatus);
     }
     if (this.running) this.timer = setTimeout(() => this.tick(), POLL_MS);
   }
 
-  private async drain(shard: number) {
+  private async drain(shard: number, batch: { fresh: Cast[]; acts: Action[]; removed: Set<string> | null }) {
     for (let page = 0; page < 10; page++) {
       const from = this.cursors.get(shard)!;
       const events = await getEvents(this.network, shard, from);
       if (!events.length) return;
-      this.ingest(events);
+      this.ingest(events, batch);
       this.cursors.set(shard, events[events.length - 1].id + 1);
+      // Show the first page immediately on cold load instead of waiting for all 10 backfill pages
+      if (this.snapshot.status === 'loading' && !this.snapshot.casts.length && batch.fresh.length) {
+        const fresh = batch.fresh.splice(0);
+        const acts = batch.acts.splice(0);
+        const removed = batch.removed;
+        batch.removed = null;
+        this.flushBatch(fresh, acts, removed);
+      }
       if (events.length < 1000) return;
     }
   }
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  private ingest(events: any[]) {
-    const fresh: Cast[] = [];
-    const acts: Action[] = [];
-    let removed = this.snapshot.removed;
+  private ingest(events: any[], batch: { fresh: Cast[]; acts: Action[]; removed: Set<string> | null }) {
     for (const e of events) {
       if (e.type !== 'HUB_EVENT_TYPE_MERGE_MESSAGE') continue;
       const msg = e.mergeMessageBody?.message;
@@ -121,35 +148,37 @@ class Firehose {
         const cast = toCast(this.network, msg);
         if (cast && !this.seen.has(cast.hash)) {
           this.seen.add(cast.hash);
-          fresh.push(cast);
+          batch.fresh.push(cast);
           if (cast.parent) liveListener?.({ kind: 'reply', hash: cast.parent.hash, fid: cast.fid, ts: cast.ts });
         }
       } else if (type === 'MESSAGE_TYPE_REACTION_ADD') {
         const r = msg.data.reactionBody;
         const t = r?.targetCastId;
         const kind = r?.type === 'REACTION_TYPE_LIKE' ? 'like' : r?.type === 'REACTION_TYPE_RECAST' ? 'recast' : null;
-        if (kind && t && isHash(t.hash) && isId(msg.data.fid) && Number.isSafeInteger(msg.data.timestamp))
-          liveListener?.({ kind, hash: t.hash, fid: msg.data.fid, ts: (1609459200 + msg.data.timestamp) * 1000 });
-        if (kind && t && watched.size && watched.has(t.fid) && isHash(t.hash) && isId(msg.data.fid) && Number.isSafeInteger(msg.data.timestamp)) {
-          acts.push({ kind, fid: msg.data.fid, network: this.network, ts: (1609459200 + msg.data.timestamp) * 1000, target: { fid: t.fid, hash: t.hash }, targetFid: t.fid });
+        const actorFid = asId(msg.data.fid);
+        const targetFid = asId(t?.fid);
+        if (kind && t && isHash(t.hash) && isId(actorFid) && Number.isSafeInteger(msg.data.timestamp)) {
+          const ts = (1609459200 + msg.data.timestamp) * 1000;
+          liveListener?.({ kind, hash: t.hash, fid: actorFid, ts });
+          if (watched.size && isId(targetFid) && watched.has(targetFid)) {
+            batch.acts.push({ kind, fid: actorFid, network: this.network, ts, target: { fid: targetFid, hash: t.hash }, targetFid });
+          }
         }
       } else if (type === 'MESSAGE_TYPE_LINK_ADD' && watched.size) {
         const l = msg.data.linkBody;
-        if (l?.type === 'follow' && watched.has(l.targetFid) && isId(msg.data.fid) && Number.isSafeInteger(msg.data.timestamp)) {
-          acts.push({ kind: 'follow', fid: msg.data.fid, network: this.network, ts: (1609459200 + msg.data.timestamp) * 1000, targetFid: l.targetFid });
+        const actorFid = asId(msg.data.fid);
+        const targetFid = asId(l?.targetFid);
+        if (l?.type === 'follow' && isId(targetFid) && watched.has(targetFid) && isId(actorFid) && Number.isSafeInteger(msg.data.timestamp)) {
+          batch.acts.push({ kind: 'follow', fid: actorFid, network: this.network, ts: (1609459200 + msg.data.timestamp) * 1000, targetFid });
         }
       } else if (type === 'MESSAGE_TYPE_CAST_REMOVE') {
         const target = msg.data.castRemoveBody?.targetHash;
-        if (target) {
-          if (removed === this.snapshot.removed) removed = new Set(removed);
-          removed.add(target);
+        if (target && !this.snapshot.removed.has(target) && !batch.removed?.has(target)) {
+          batch.removed ??= new Set(this.snapshot.removed);
+          batch.removed.add(target);
         }
       }
     }
-    if (!fresh.length && !acts.length && removed === this.snapshot.removed) return;
-    const casts = fresh.length ? [...fresh, ...this.snapshot.casts].sort((a, b) => b.ts - a.ts).slice(0, MAX_CASTS) : this.snapshot.casts;
-    const actions = acts.length ? [...acts, ...this.snapshot.actions].sort((a, b) => b.ts - a.ts).slice(0, MAX_ACTIONS) : this.snapshot.actions;
-    this.emit({ actions, casts, removed, since: casts.length ? casts[casts.length - 1].ts : undefined });
   }
 }
 
@@ -160,7 +189,10 @@ function hose(network: Network) {
   return h;
 }
 
-export function useFirehose(network: Network): FirehoseSnapshot {
-  const h = hose(network);
-  return useSyncExternalStore(h.subscribe, () => h.snapshot);
+const EMPTY_SNAPSHOT: FirehoseSnapshot = { actions: [], casts: [], removed: new Set(), status: 'loading' };
+const noopSubscribe = () => () => {};
+
+export function useFirehose(network: Network, enabled = true): FirehoseSnapshot {
+  const h = enabled ? hose(network) : null;
+  return useSyncExternalStore(h ? h.subscribe : noopSubscribe, () => (h ? h.snapshot : EMPTY_SNAPSHOT));
 }

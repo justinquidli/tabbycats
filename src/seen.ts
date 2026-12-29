@@ -16,24 +16,33 @@ export function tracksSeen(kind: ColumnKind): boolean {
 
 type SeenMap = Record<string, number>;
 
+let cache: SeenMap | null = null;
+if (typeof window !== 'undefined') {
+  window.addEventListener('storage', (e) => {
+    if (e.key === KEY) cache = null;
+  });
+}
+
 function readAll(): SeenMap {
+  if (cache) return cache;
   try {
     const raw = JSON.parse(localStorage.getItem(KEY) ?? '{}');
-    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return (cache = {});
     const out: SeenMap = {};
     for (const [k, v] of Object.entries(raw)) {
       if (typeof v === 'number' && Number.isFinite(v) && v > 0) out[k] = v;
     }
-    return out;
+    return (cache = out);
   } catch {
-    return {};
+    return (cache = {});
   }
 }
 
 function writeAll(map: SeenMap) {
+  const entries = Object.entries(map);
+  const trimmed = entries.length > MAX_ENTRIES ? Object.fromEntries(entries.sort((a, b) => b[1] - a[1]).slice(0, MAX_ENTRIES)) : map;
+  cache = trimmed;
   try {
-    const entries = Object.entries(map);
-    const trimmed = entries.length > MAX_ENTRIES ? Object.fromEntries(entries.sort((a, b) => b[1] - a[1]).slice(0, MAX_ENTRIES)) : map;
     localStorage.setItem(KEY, JSON.stringify(trimmed));
   } catch {
     /* private mode or quota full: this visit only */

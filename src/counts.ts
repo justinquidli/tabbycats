@@ -13,6 +13,8 @@ export interface Counts {
   at: number; // when fetched
 }
 const FRESH = 2 * 60_000;
+const MAX_KNOWN = 2500;
+const MAX_COUNTED = 5000;
 const known = new Map<string, Counts>();
 const queued = new Set<string>();
 const listeners = new Map<string, Set<() => void>>();
@@ -28,8 +30,17 @@ async function flush() {
     const got = await getCastCounts(batch, viewer);
     const at = Date.now();
     for (const h of batch) {
-      if (got[h]) known.set(h, { ...got[h], at });
+      if (got[h]) {
+        known.delete(h);
+        known.set(h, { ...got[h], at });
+      }
       listeners.get(h)?.forEach((f) => f());
+    }
+    if (known.size > MAX_KNOWN) {
+      for (const k of known.keys()) {
+        if (known.size <= MAX_KNOWN) break;
+        if (!listeners.get(k)?.size) known.delete(k);
+      }
     }
   } catch {
     /* counts are a nice-to-have: try again next time the card shows */
@@ -46,6 +57,10 @@ onLiveEvent(({ kind, hash, fid, ts }) => {
   const once = `${kind}:${fid}:${h}`;
   if (counted.has(once)) return;
   counted.add(once);
+  if (counted.size > MAX_COUNTED) {
+    const first = counted.values().next().value;
+    if (first) counted.delete(first);
+  }
   const next = { ...c };
   if (kind === 'like') (next.likes++, fid === viewer && (next.liked = true));
   else if (kind === 'recast') (next.recasts++, fid === viewer && (next.recasted = true));
