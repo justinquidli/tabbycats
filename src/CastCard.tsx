@@ -670,7 +670,8 @@ const getPreview = (url: string) => {
 
 // A link with its page's preview card, fetched once it scrolls into view
 // onPicture: told when the link turns out to be a picture, so a cast can show it with its other photos
-export function LinkCard({ url, host, onPicture }: { url: string; host: string; onPicture?: (url: string) => void }) {
+// silent: for links pulled from cast text (not attached in cast.embeds); render nothing if unfurl returns no preview
+export function LinkCard({ url, host, onPicture, silent }: { url: string; host: string; onPicture?: (url: string) => void; silent?: boolean }) {
   const ref = useRef<HTMLAnchorElement>(null);
   const [preview, setPreview] = useState<Preview | null>(null);
   useEffect(() => {
@@ -724,6 +725,7 @@ export function LinkCard({ url, host, onPicture }: { url: string; host: string; 
     );
   if (preview?.x && (preview.x.text || preview.x.photos.length || preview.video)) return <XPostCard url={url} p={preview as Preview & { x: NonNullable<Preview['x']> }} cardRef={ref as unknown as RefObject<HTMLDivElement>} />;
   if (!preview?.title) {
+    if (silent) return preview ? null : <span ref={ref as unknown as RefObject<HTMLSpanElement>} className="link-card-probe" aria-hidden="true" />;
     return (
       <a ref={ref} className="embed-link" href={url} target="_blank" rel="noreferrer noopener">
         🔗 {url.replace(/^https?:\/\/(?:www\.)?/i, '').replace(/\/$/, '') || host}
@@ -1120,6 +1122,36 @@ function OriginNow({ cast }: { cast: Cast }) {
   );
 }
 
+function hasLinkPath(href: string): boolean {
+  try {
+    const u = new URL(href);
+    return u.pathname.length > 1 || !!u.search;
+  } catch {
+    return false;
+  }
+}
+
+// Links typed in cast.text that weren't attached in cast.embeds (common on cross-posted casts):
+// - when the cast has no URL embeds, promote the first explicit link (https?://... or bare host/path)
+// - always promote a YouTube link if no YouTube embed is already attached
+function textEmbedUrls(cast: Cast): string[] {
+  const attached = new Set(cast.embeds.flatMap((e) => (e.url && /^https?:\/\//i.test(e.url) ? [linkKey(e.url)] : [])));
+  const links = findLinks(cast.text).filter((l) => !attached.has(linkKey(l.href)));
+  const out: string[] = [];
+  const add = (href: string) => {
+    if (!out.some((u) => linkKey(u) === linkKey(href))) out.push(href);
+  };
+  if (!cast.embeds.some((e) => e.url)) {
+    const first = links.find((l) => /^https?:\/\//i.test(l.label) || hasLinkPath(l.href));
+    if (first) add(first.href);
+  }
+  if (!cast.embeds.some((e) => e.url && youtubeId(e.url))) {
+    const yt = links.find((l) => youtubeId(l.href));
+    if (yt) add(yt.href);
+  }
+  return out;
+}
+
 function Embeds({ cast, depth = 0 }: { cast: Cast; depth?: number }) {
   const known = useKnownStickers();
   const [viewing, setViewing] = useState<number | null>(null);
@@ -1130,29 +1162,32 @@ function Embeds({ cast, depth = 0 }: { cast: Cast; depth?: number }) {
   // its pictures open in the viewer as usual, with a button for the pack
   const pack = useSharedPack([...cast.embeds.map((e) => e.url ?? ''), ...(cast.text.match(/https?:\/\/\S+/g) ?? [])]);
   const sharedPack = pack?.url ?? null;
+  const textUrls = useMemo(() => textEmbedUrls(cast), [cast.embeds, cast.text]);
+  const allEmbeds = useMemo(
+    () => [
+      ...cast.embeds.map((e) => ({ e, fromText: false })),
+      ...textUrls.map((url) => ({ e: { url } as Cast['embeds'][number], fromText: true })),
+    ],
+    [cast.embeds, textUrls],
+  );
   const photos = useMemo(
     () =>
-      cast.embeds
-        .map((e) => e.url)
+      allEmbeds
+        .map(({ e }) => e.url)
         .filter((u): u is string => !!u && /^https?:\/\//i.test(u) && !VIDEO_RE.test(u) && !AUDIO_RE.test(u) && (isPhoto(u) || found.has(u)) && !((isStickerUrl(u) || known?.images[u.split('#')[0]]) && IMG_RE.test(u))),
-    [cast.embeds, known, found],
+    [allEmbeds, known, found],
   );
-  // A YouTube link typed in the text (not attached): show it as a player too
-  const textYouTube = useMemo(() => {
-    if (cast.embeds.some((e) => e.url && youtubeId(e.url))) return null;
-    return (cast.text.match(/https?:\/\/\S+/g) ?? []).find((u) => youtubeId(u)) ?? null;
-  }, [cast.embeds, cast.text]);
   // Two or more stickers sit side by side too
-  const stickers = cast.embeds.filter((e) => e.url && IMG_RE.test(e.url) && (isStickerUrl(e.url) || known?.images[e.url.split('#')[0]])).length;
-  if (!cast.embeds.length && !textYouTube) return null;
+  const stickers = allEmbeds.filter(({ e }) => e.url && IMG_RE.test(e.url) && (isStickerUrl(e.url) || known?.images[e.url.split('#')[0]])).length;
+  if (!allEmbeds.length) return null;
   // A quoted cast comes last, after the cast's own pictures, videos and links (which keep their order)
   const isQuote = (e: Cast['embeds'][number]) => !!e.castId || /^https:\/\/(?:www\.)?tabbycats?\.party\/c\//i.test(e.url ?? '');
-  const ordered = cast.embeds.map((e, i) => ({ e, i })).sort((a, b) => Number(isQuote(a.e)) - Number(isQuote(b.e)));
+  const ordered = allEmbeds.map(({ e, fromText }, i) => ({ e, fromText, i })).sort((a, b) => Number(isQuote(a.e)) - Number(isQuote(b.e)));
   // Two or more photos sit side by side, not stacked: 2 or 3 in a row, 4 as two rows of two
   return (
     <div className={photos.length >= 2 ? `embeds photo-pair photos-${Math.min(photos.length, 4)}` : stickers >= 2 ? 'embeds sticker-row' : 'embeds'}>
       {viewing !== null && <Lightbox urls={photos} start={viewing} pack={sharedPack} onClose={() => setViewing(null)} />}
-      {ordered.map(({ e, i }) => {
+      {ordered.map(({ e, fromText, i }) => {
         if (e.castId) {
           const castId = e.castId;
           const link = (
@@ -1182,7 +1217,7 @@ function Embeds({ cast, depth = 0 }: { cast: Cast; depth?: number }) {
         // never javascript: or other schemes that could run code on this page.
         if (!e.url || !/^https?:\/\//i.test(e.url)) return null;
         const own = depth < 1 && e.url.match(CAST_LINK);
-        if (own) return <QuotedCast key={i} network={cast.network} id={{ fid: linkFid(own[1]), hash: `0x${own[2].toLowerCase()}` }} fallback={<LinkCard url={e.url} host="tabbycats.party" />} />;
+        if (own) return <QuotedCast key={i} network={cast.network} id={{ fid: linkFid(own[1]), hash: `0x${own[2].toLowerCase()}` }} fallback={<LinkCard url={e.url} host="tabbycats.party" silent={fromText} />} />;
         if (VIDEO_RE.test(e.url)) return <Video key={i} url={e.url} />;
         if (AUDIO_RE.test(e.url)) return <AudioFile key={i} url={e.url} />;
         const knownPack = known?.images[e.url.split('#')[0]];
@@ -1234,9 +1269,8 @@ function Embeds({ cast, depth = 0 }: { cast: Cast; depth?: number }) {
         } catch {
           /* keep raw */
         }
-        return <LinkCard key={i} url={e.url} host={host} onPicture={onPicture} />;
+        return <LinkCard key={i} url={e.url} host={host} onPicture={onPicture} silent={fromText} />;
       })}
-      {textYouTube && <LinkCard url={textYouTube} host="youtube.com" />}
     </div>
   );
 }
@@ -1564,11 +1598,11 @@ function CastCardBody({ cast, onMute, linkcast, inThread, branch, under, shownBe
   useEffect(() => {
     if (!moreMenu) return;
     let alive = true;
-    const urls = cast.embeds.map((e) => e.url).filter((u): u is string => !!u && /^https:\/\//i.test(u));
+    const urls = [...cast.embeds.map((e) => e.url), ...textEmbedUrls(cast)].filter((u): u is string => !!u && /^https:\/\//i.test(u));
     Promise.all(urls.map((u) => getPreview(u).then((p) => ({ u, p })))).then((found) => {
       const hit = found.find(({ p }) => p.app?.name);
       if (!alive || !hit) return;
-      const keys = [...new Set([appKey(hit.u), hit.p.app!.url ? appKey(hit.p.app!.url) : null].filter((k): k is string => !!k && !/^(farcaster\.xyz|warpcast\.com)$/.test(k)))];
+      const keys = [...new Set([appKey(hit.u), hit.p.app!.url ? appKey(hit.p.app!.url) : null].filter((k): k is string => !!k && !/^(farcaster\.xyz|warpcast\.com|t\.co|bit\.ly|tinyurl\.com)$/.test(k)))];
       if (keys.length) setMiniApp({ name: hit.p.app!.name, keys });
     });
     return () => {
