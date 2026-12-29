@@ -573,6 +573,20 @@ button.mention {
   margin-top: 8px;
 }
 
+.embeds:empty {
+  display: none;
+}
+
+.embeds:has(> .link-card-probe:only-child) {
+  margin-top: 0;
+}
+
+.link-card-probe {
+  display: block;
+  height: 0;
+  overflow: hidden;
+}
+
 .embed-img {
   display: block;
   max-width: 100%;
