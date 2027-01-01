@@ -687,6 +687,11 @@ export function lookupHandle(network: Network, handle: string): Promise<{ networ
 /** Every profile loaded so far on this page (used for @mention suggestions). */
 export const loadedProfiles = (): Profile[] => [...profiles.values()];
 
+/** Puts a profile in the cache as if it had been looked up (used by the layout test, tests/layout). */
+export function primeProfile(network: Network, p: Profile) {
+  profiles.set(`${network}:${p.fid}`, p);
+}
+
 export function peekProfile(network: Network, fid: number): Profile | undefined {
   const own = profiles.get(`${network}:${fid}`);
   if (own) return own;

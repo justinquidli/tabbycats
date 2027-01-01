@@ -49,8 +49,11 @@ TabbyCats supports `farcaster-sticker-pack` v1 (`#sticker=v1`) and Quilcast stic
 ```sh
 npm install
 npm run dev     # http://localhost:5173
-npm run build   # static site in dist/
+npm run build   # static site in dist/ (runs the layout test first)
+npm test        # layout test: cast headers at phone widths, in Chrome (scripts/test-layout.mjs)
 ```
+
+The layout test needs Google Chrome (or `CHROME_PATH`). A failure stops the build and saves a screenshot to `tests/layout/out/`.
 
 Hosted on Cloudflare Workers (`worker/index.js`):
 
