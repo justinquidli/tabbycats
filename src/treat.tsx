@@ -58,14 +58,18 @@ export function TipHost() {
   return fid === null ? null : portal(<TipModal fid={fid} onClose={() => setFid(null)} />);
 }
 
-export function TipButton({ fid, cast, className = '', label = `🐟 ${t('Treat')}`, onOpen }: { fid: number; cast?: Cast; className?: string; label?: string; onOpen?: () => void }) {
+export function TipButton({ fid, cast, className = '', label, onOpen }: { fid: number; cast?: Cast; className?: string; label?: string; onOpen?: () => void }) {
   const [open, setOpen] = useState(false);
   const { accounts } = useWrite();
   if (Object.values(accounts).some((a) => a?.fid === fid)) return null; // not yourself
   return (
     <>
-      <button className={className} title={t('Send a treat')} onClick={() => setOpen(true)}>
-        {label}
+      <button className={className} title={t('Send a treat')} aria-label={label ? undefined : t('Treat')} onClick={() => setOpen(true)}>
+        {label ?? (
+          <>
+            <span className="ico">🐟</span> <span className="act-label">{t('Treat')}</span>
+          </>
+        )}
       </button>
       {open && portal(<TipModal fid={fid} cast={cast} onClose={() => (setOpen(false), onOpen?.())} />)}
     </>
@@ -77,8 +81,8 @@ export function ThankButton({ cast }: { cast: Cast }) {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <button title={t('Treat the accounts that replied, quoted, recast or liked')} onClick={() => setOpen(true)}>
-        🐟 {t('Treat')}
+      <button title={t('Treat the accounts that replied, quoted, recast or liked')} aria-label={t('Treat')} onClick={() => setOpen(true)}>
+        <span className="ico">🐟</span> <span className="act-label">{t('Treat')}</span>
       </button>
       {open && portal(<ThankModal cast={cast} onClose={() => setOpen(false)} />)}
     </>

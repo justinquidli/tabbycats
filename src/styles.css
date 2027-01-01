@@ -500,6 +500,7 @@ a:focus-visible {
 .cast-body {
   min-width: 0;
   flex: 1;
+  container-type: inline-size;
 }
 
 .cast-head {
@@ -904,6 +905,7 @@ button.mention {
 
 .cast-write {
   display: flex;
+  align-items: center;
   gap: 4px;
   margin-top: 8px;
 }
@@ -4839,11 +4841,51 @@ html.black-cat article {
 /* Counts beside Reply, Recast and Like */
 .cast-write .count { margin-left: 3px; font-weight: 500; opacity: 0.75; font-variant-numeric: tabular-nums; }
 .cast-write .ico { white-space: nowrap; }
-/* Japanese and Korean labels stay whole (返信, not 返 / 信), like English words do */
-.cast-write button { word-break: keep-all; }
-:lang(ja) .cast-write button, :lang(ko) .cast-write button { padding-inline: 6px; }
-/* Phones: the action row fits the card in every language (the ··· used to poke past the edge) */
-@media (max-width: 640px) { .cast-write { gap: 2px; } .cast-write button, :lang(ja) .cast-write button, :lang(ko) .cast-write button { padding-inline: 4px; } }
+/* Action row buttons stay on one line so tapping Like/Recast never wraps captions below icons */
+.cast-write > button,
+.cast-write > .recast-wrap > button,
+.cast-write > .more-wrap > button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+  flex: none;
+  word-break: keep-all;
+}
+/* Phones and narrow columns: icon + count only so captions never wrap underneath on tap */
+@media (max-width: 640px) {
+  .cast-write { gap: 6px; }
+  .cast-write .act-label { display: none; }
+  .cast-write > button,
+  .cast-write > .recast-wrap > button,
+  .cast-write > .more-wrap > button {
+    padding: 4px 6px;
+    font-size: 13px;
+  }
+  .cast-write > .more-wrap > button { font-size: 14px; }
+}
+@container (max-width: 395px) {
+  .cast-write .act-label { display: none; }
+  .cast-write > button,
+  .cast-write > .recast-wrap > button,
+  .cast-write > .more-wrap > button {
+    padding-inline: 6px;
+  }
+}
+@container (max-width: 430px) {
+  .cast-write .act-label:lang(ja) { display: none; }
+}
+@container (max-width: 220px) {
+  .cast-write { gap: 0; }
+  .cast-write .count { margin-left: 1px; }
+  .cast-write > button,
+  .cast-write > .recast-wrap > button,
+  .cast-write > .more-wrap > button {
+    padding: 3px 2px;
+    font-size: 11px;
+  }
+  .cast-write > .more-wrap > button { font-size: 12px; }
+}
 .tv-branch { display: block; margin: 6px 0 0 2px; font-size: 13px; font-weight: 600; color: var(--burnt-orange); }
 .list-link { margin: -2px 0 8px; } .list-link .error { margin: 6px 0 0; font-size: 13px; }
 /* X posts, drawn like a post */

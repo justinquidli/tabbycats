@@ -54,6 +54,21 @@ try {
   await page.route('**/*', (r) => {
     const u = new URL(r.request().url());
     if (u.pathname === '/api/badges') return r.fulfill({ json: { fids: [1, 2, 3, 4, 5] } });
+    // Half the cards get high counts + liked/recasted state so both untapped and tapped action rows are tested
+    if (u.pathname.endsWith('/v2/farcaster/casts')) {
+      const hashes = (u.searchParams.get('casts') || '').split(',').filter(Boolean);
+      const casts = hashes.map((hash) => {
+        const fid = parseInt(hash.slice(-2), 16);
+        const busy = fid >= 4;
+        return {
+          hash,
+          replies: { count: busy ? 19 : 0 },
+          reactions: { recasts_count: busy ? 88 : 0, likes_count: busy ? 1420 : 0 },
+          viewer_context: { liked: busy, recasted: busy },
+        };
+      });
+      return r.fulfill({ json: { casts } });
+    }
     if (u.origin !== new URL(base).origin || u.pathname.startsWith('/api/')) return r.abort(); // no real network
     return r.continue();
   });
@@ -62,6 +77,7 @@ try {
   await page.goto(new URL('tests/layout/headers.html', base).href);
   await page.waitForSelector('.quote-cast .thread-head');
   await page.waitForSelector('.tabby-badge'); // badges arrived
+  await page.waitForSelector('.cast-write .count'); // counts arrived
   await page.evaluate(() => document.fonts.ready);
   await page.waitForTimeout(300); // FitHandle's ResizeObserver
   if (errors.length) problems.push(`Page errors: ${errors.join(' | ')}`);
@@ -119,13 +135,118 @@ try {
       }
     }
     if (!document.querySelector('.quote-cast .thread-head')) out.push('no quoted-cast header was drawn');
-    return { out, count: heads.length };
+
+    // Cast action rows on mobile: icon + count only, one line, never wrapping or spilling past the card
+    const rows = [...document.querySelectorAll('.cast-write')];
+    for (const row of rows) {
+      const width = +row.closest('[data-width]').dataset.width;
+      const rr = row.getBoundingClientRect();
+      const btns = [...row.querySelectorAll(':scope > button, :scope > .recast-wrap > button, :scope > .more-wrap > button')];
+      for (const b of btns) {
+        const br = b.getBoundingClientRect();
+        const fs = parseFloat(getComputedStyle(b).fontSize);
+        if (br.height > fs * 2.4) out.push(`cast actions (${width}px tab): button "${b.getAttribute('aria-label') || b.textContent.trim()}" is ${Math.round(br.height)}px tall (wrapped onto two lines)`);
+        if (br.right > rr.right + 0.5) out.push(`cast actions (${width}px tab): button "${b.getAttribute('aria-label') || b.textContent.trim()}" spills ${Math.round(br.right - rr.right)}px past the card`);
+        const lbl = b.querySelector('.act-label');
+        if (lbl && getComputedStyle(lbl).display !== 'none') out.push(`cast actions (${width}px tab): text label "${lbl.textContent}" should stay hidden on mobile`);
+      }
+    }
+    // Untapped and tapped/counted action rows must stay the exact same height at each width
+    for (const s of document.querySelectorAll('[data-width]')) {
+      const hs = [...s.querySelectorAll('.cast-write')].map((r) => Math.round(r.getBoundingClientRect().height));
+      if (new Set(hs).size > 1) out.push(`cast actions (${s.dataset.width}px tab): row height shifted between untapped and tapped cards (${hs.join(', ')}px)`);
+    }
+    return { out, count: heads.length, rows: rows.length };
   });
   problems.push(...found.out);
+
+  // Opening the Recast menu on mobile must keep menu labels visible and not shift the action row
+  const recastBtn = page.locator('[data-width="360"] .recast-wrap > button').first();
+  const rowBefore = await page.locator('[data-width="360"] .cast-write').first().boundingBox();
+  await recastBtn.click();
+  await page.waitForSelector('[data-width="360"] .recast-menu');
+  const menuCheck = await page.evaluate(() => {
+    const menu = document.querySelector('[data-width="360"] .recast-menu');
+    if (!menu) return 'recast menu did not open';
+    const items = [...menu.querySelectorAll('button')];
+    if (items.length < 2) return 'recast menu missing items';
+    for (const it of items) {
+      if (it.getBoundingClientRect().height < 20 || !it.textContent.trim()) return 'recast menu item collapsed';
+    }
+    return null;
+  });
+  const rowAfter = await page.locator('[data-width="360"] .cast-write').first().boundingBox();
+  if (menuCheck) problems.push(`cast actions (360px tab): ${menuCheck}`);
+  if (rowBefore && rowAfter && Math.abs(rowBefore.height - rowAfter.height) > 0.5) {
+    problems.push(`cast actions (360px tab): row height changed when opening recast menu (${rowBefore.height}px -> ${rowAfter.height}px)`);
+  }
+
+  // Desktop widths: narrow columns hide captions via container query, wide columns keep captions on one line (EN + JA)
+  const desk = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+  await desk.route('**/*', (r) => {
+    const u = new URL(r.request().url());
+    if (u.pathname === '/api/badges') return r.fulfill({ json: { fids: [1, 2, 3, 4, 5] } });
+    if (u.pathname.endsWith('/v2/farcaster/casts')) {
+      const hashes = (u.searchParams.get('casts') || '').split(',').filter(Boolean);
+      return r.fulfill({
+        json: {
+          casts: hashes.map((hash) => ({
+            hash,
+            replies: { count: 19 },
+            reactions: { recasts_count: 88, likes_count: 1420 },
+            viewer_context: { liked: true, recasted: true },
+          })),
+        },
+      });
+    }
+    if (u.origin !== new URL(base).origin || u.pathname.startsWith('/api/')) return r.abort();
+    return r.continue();
+  });
+  await desk.goto(new URL('tests/layout/headers.html', base).href);
+  await desk.waitForSelector('.cast-write .count');
+  await desk.evaluate(() => document.fonts.ready);
+  for (const lang of ['en', 'ja', 'ko']) {
+    const deskIssues = await desk.evaluate((l) => {
+      document.documentElement.lang = l;
+      const out = [];
+      for (const s of document.querySelectorAll('[data-width]')) {
+        const w = +s.dataset.width;
+        const row = s.querySelector('.cast-write');
+        if (!row) continue;
+        const rr = row.getBoundingClientRect();
+        for (const b of row.querySelectorAll(':scope > button, :scope > .recast-wrap > button, :scope > .more-wrap > button')) {
+          const br = b.getBoundingClientRect();
+          const fs = parseFloat(getComputedStyle(b).fontSize);
+          if (br.height > fs * 2.4) out.push(`desktop ${l} (${w}px): button wrapped (${Math.round(br.height)}px tall)`);
+          if (br.right > rr.right + 0.5) out.push(`desktop ${l} (${w}px): button spilled ${Math.round(br.right - rr.right)}px past card`);
+        }
+      }
+      // Wide desktop column (520px): labels stay visible and still fit on one line
+      const wideSec = document.querySelector('[data-width="400"]');
+      if (wideSec) {
+        wideSec.style.width = '520px';
+        const row = wideSec.querySelector('.cast-write');
+        const rr = row.getBoundingClientRect();
+        const visibleLabels = [...row.querySelectorAll('.act-label')].filter((el) => getComputedStyle(el).display !== 'none').length;
+        if (visibleLabels < 4) out.push(`desktop ${l} (520px): expected 4 visible labels, saw ${visibleLabels}`);
+        for (const b of row.querySelectorAll(':scope > button, :scope > .recast-wrap > button, :scope > .more-wrap > button')) {
+          const br = b.getBoundingClientRect();
+          const fs = parseFloat(getComputedStyle(b).fontSize);
+          if (br.height > fs * 2.4) out.push(`desktop ${l} (520px): button wrapped (${Math.round(br.height)}px tall)`);
+          if (br.right > rr.right + 0.5) out.push(`desktop ${l} (520px): button spilled ${Math.round(br.right - rr.right)}px past card`);
+        }
+        wideSec.style.width = '400px';
+      }
+      return out;
+    }, lang);
+    problems.push(...deskIssues);
+  }
+  await desk.close();
+
   if (problems.length) {
     mkdirSync(join(root, 'tests/layout/out'), { recursive: true });
     await page.screenshot({ path: join(root, 'tests/layout/out/headers.png'), fullPage: true });
-  } else console.log(`Layout test: ${found.count} cast headers checked at phone widths, all on one line.`);
+  } else console.log(`Layout test: ${found.count} cast headers and ${found.rows} action rows checked, all on one line.`);
 } finally {
   await browser.close();
   await server.close();
