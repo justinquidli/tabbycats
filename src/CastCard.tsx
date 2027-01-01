@@ -1747,86 +1747,104 @@ function CastCardBody({ cast, onMute, linkcast, inThread, branch, under, shownBe
         {!articleRoot(cast) && !cast.markdown && <Translate cast={cast} />}
         {!articleRoot(cast) && !cast.markdown && <Embeds cast={cast} />}
         {/* signed out: these open sign-in for this cast's network */}
-        {(
-          <div className="cast-write">
-            <button onClick={() => write.compose(cast)} title={t('Reply')}>
-              <span className="ico">💬{num(counts?.replies)}</span> {t('Reply')}
-            </button>
-            <span className="recast-wrap">
-              <button className={recasted ? 'on' : recastMenu ? 'open' : ''} onClick={() => setRecastMenu(!recastMenu)} title={t('Recast or quote')} aria-expanded={recastMenu}>
-                <span className="ico">🔁{num(counts && counts.recasts + plus('recast'))}</span> {recasted ? t('Recasted') : t('Recast')}
+        {(() => {
+          const replyCount = counts?.replies;
+          const recastCount = counts ? counts.recasts + plus('recast') : undefined;
+          const likeCount = counts ? counts.likes + plus('like') : undefined;
+          const recastLabel = recasted ? t('Recasted') : t('Recast');
+          const likeLabel = liked ? t('Liked') : t('Like');
+          return (
+            <div className="cast-write">
+              <button onClick={() => write.compose(cast)} title={t('Reply')} aria-label={replyCount ? `${t('Reply')} (${replyCount})` : t('Reply')}>
+                <span className="ico">💬{num(replyCount)}</span> <span className="act-label">{t('Reply')}</span>
               </button>
-              {recastMenu && (
-                <span className="recast-menu" role="menu" ref={dropDownIfClipped}>
-                  <button role="menuitem" disabled={recasted} onClick={() => (setRecastMenu(false), doReact('recast'))}>
-                    🔁 {recasted ? t('Recasted') : t('Recast')}
-                  </button>
-                  <button role="menuitem" onClick={() => (setRecastMenu(false), write.quote(cast))}>
-                    💬 {t('Quote')}
-                  </button>
-                </span>
-              )}
-            </span>
-            <button className={liked ? 'on' : ''} onClick={() => doReact('like')} title={t('Like')}>
-              <span className="ico">
-                {liked ? '❤️' : '🤍'}
-                {num(counts && counts.likes + plus('like'))}
-              </span>{' '}
-              {liked ? t('Liked') : t('Like')}
-            </button>
-            {Object.values(write.accounts).some((a) => a?.fid === cast.fid) ? <ThankButton cast={cast} /> : <TipButton fid={cast.fid} cast={cast} />}
-            <span className="more-wrap">
-              <button className={moreMenu || openMenu ? 'open' : ''} onClick={() => setMoreMenu(!moreMenu)} title={t('More')} aria-label={t('More')} aria-expanded={moreMenu}>
-                ···
-              </button>
-              {moreMenu && (
-                <span className="recast-menu more-menu" role="menu" ref={dropDownIfClipped}>
-                  <button role="menuitem" onClick={copy}>
-                    🔗 {copied ? t('Copied ✓') : t('Copy link')}
-                  </button>
-                  <button role="menuitem" onClick={() => (setMoreMenu(false), setOpenMenu(!openMenu))}>
-                    ↗ {t('Open in…')}
-                  </button>
-                  {mine && missingOnHs && (
-                    <button
-                      role="menuitem"
-                      disabled={hsCopy === 'sending'}
-                      title={t("Hypersnap doesn't have this cast, so replies to it show as unavailable there. This sends the same cast to Hypersnap.")}
-                      onClick={sendToHs}
-                    >
-                      🫰 {hsCopy === 'sending' ? t('Sending…') : t('Send to Hypersnap')}
+              <span className="recast-wrap">
+                <button
+                  className={recasted ? 'on' : recastMenu ? 'open' : ''}
+                  onClick={() => setRecastMenu(!recastMenu)}
+                  title={t('Recast or quote')}
+                  aria-label={recastCount ? `${recastLabel} (${recastCount})` : recastLabel}
+                  aria-expanded={recastMenu}
+                >
+                  <span className="ico">🔁{num(recastCount)}</span> <span className="act-label">{recastLabel}</span>
+                </button>
+                {recastMenu && (
+                  <span className="recast-menu" role="menu" ref={dropDownIfClipped}>
+                    <button role="menuitem" disabled={recasted} onClick={() => (setRecastMenu(false), doReact('recast'))}>
+                      🔁 {recastLabel}
                     </button>
-                  )}
-                  {miniApp && (
+                    <button role="menuitem" onClick={() => (setRecastMenu(false), write.quote(cast))}>
+                      💬 {t('Quote')}
+                    </button>
+                  </span>
+                )}
+              </span>
+              <button
+                className={liked ? 'on' : ''}
+                onClick={() => doReact('like')}
+                title={likeLabel}
+                aria-label={likeCount ? `${likeLabel} (${likeCount})` : likeLabel}
+              >
+                <span className="ico">
+                  {liked ? '❤️' : '🤍'}
+                  {num(likeCount)}
+                </span>{' '}
+                <span className="act-label">{likeLabel}</span>
+              </button>
+              {Object.values(write.accounts).some((a) => a?.fid === cast.fid) ? <ThankButton cast={cast} /> : <TipButton fid={cast.fid} cast={cast} />}
+              <span className="more-wrap">
+                <button className={moreMenu || openMenu ? 'open' : ''} onClick={() => setMoreMenu(!moreMenu)} title={t('More')} aria-label={t('More')} aria-expanded={moreMenu}>
+                  ···
+                </button>
+                {moreMenu && (
+                  <span className="recast-menu more-menu" role="menu" ref={dropDownIfClipped}>
+                    <button role="menuitem" onClick={copy}>
+                      🔗 {copied ? t('Copied ✓') : t('Copy link')}
+                    </button>
+                    <button role="menuitem" onClick={() => (setMoreMenu(false), setOpenMenu(!openMenu))}>
+                      ↗ {t('Open in…')}
+                    </button>
+                    {mine && missingOnHs && (
+                      <button
+                        role="menuitem"
+                        disabled={hsCopy === 'sending'}
+                        title={t("Hypersnap doesn't have this cast, so replies to it show as unavailable there. This sends the same cast to Hypersnap.")}
+                        onClick={sendToHs}
+                      >
+                        🫰 {hsCopy === 'sending' ? t('Sending…') : t('Send to Hypersnap')}
+                      </button>
+                    )}
+                    {miniApp && (
+                      <button
+                        role="menuitem"
+                        className="mute"
+                        title={t('Hide casts with this mini app everywhere on this device')}
+                        onClick={() => {
+                          setMoreMenu(false);
+                          if (confirm(t('Mute {app}? Casts with this mini app will be hidden in every feed.', { app: miniApp.name }))) muteApp(miniApp);
+                        }}
+                      >
+                        🧩 {t('Mute mini app')}
+                      </button>
+                    )}
                     <button
                       role="menuitem"
                       className="mute"
-                      title={t('Hide casts with this mini app everywhere on this device')}
+                      title={t("Hide this account's casts everywhere on this device")}
                       onClick={() => {
                         setMoreMenu(false);
-                        if (confirm(t('Mute {app}? Casts with this mini app will be hidden in every feed.', { app: miniApp.name }))) muteApp(miniApp);
+                        const who = p?.username ? `@${p.username}` : `fid ${cast.fid}`;
+                        if (confirm(t('Mute {who}? Their casts will be hidden in every feed.', { who }))) onMute(cast.fid, p?.username);
                       }}
                     >
-                      🧩 {t('Mute mini app')}
+                      🔇 {t('Mute')}
                     </button>
-                  )}
-                  <button
-                    role="menuitem"
-                    className="mute"
-                    title={t("Hide this account's casts everywhere on this device")}
-                    onClick={() => {
-                      setMoreMenu(false);
-                      const who = p?.username ? `@${p.username}` : `fid ${cast.fid}`;
-                      if (confirm(t('Mute {who}? Their casts will be hidden in every feed.', { who }))) onMute(cast.fid, p?.username);
-                    }}
-                  >
-                    🔇 {t('Mute')}
-                  </button>
-                </span>
-              )}
-            </span>
-          </div>
-        )}
+                  </span>
+                )}
+              </span>
+            </div>
+          );
+        })()}
         {failed && <div className="error">{failed}</div>}
         {hsCopy === 'sent' && <div className="hint">{t('🫰 Sent to Hypersnap')}</div>}
         {hsCopy && hsCopy !== 'sent' && hsCopy !== 'sending' && <div className="error">{t(hsCopy)}</div>}
