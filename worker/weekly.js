@@ -20,8 +20,12 @@ const DAY = 86400000;
 const BASE = 8453;
 const USDC = '0x833589fcd6edb6e08f4c7c32d4f71b54bda02913';
 const UNITS = '100000'; // 0.10 USDC
-const UNITS_FOR = { '2026-12-07': '1000000', '2026-12-14': '1000000' }; // weeks Justin raised: 1 USDC each
+const UNITS_FOR = { '2026-12-07': '1000000', '2026-12-14': '1000000', '2026-12-21': '1000000' }; // weeks Justin raised: 1 USDC each
 const unitsFor = (monday) => UNITS_FOR[monday] ?? UNITS;
+// Weeks paid by day count (evaluated at scan time, so Sunday activity up to Monday 12:00 UTC counts)
+const TIERS_FOR = {
+  '2026-12-21': { 7: '1000000', 6: '500000', 5: '500000', 4: '250000' }, // 7: 1 USDC, 5-6: 0.50 USDC, 4: 0.25 USDC
+};
 const MAX = 50;
 const SENDER = { fid: 8004, username: 'ahn.eth' };
 const SKIP = new Set([8004, 13950]); // the sender's own accounts (ahn.eth, quidli)
@@ -111,8 +115,8 @@ async function treatTimes(env, from, to) {
   return out;
 }
 
-/** Did this account use TabbyCats on all 7 days (in some time zone)? Returns its action count if so */
-export async function filledWeek(fid, monday, treats = []) {
+/** Most days in the week this account used TabbyCats (in any time zone), and its action count */
+async function weekActivity(fid, monday, treats = []) {
   const { from, to, dates } = windowOf(monday);
   const ms = await messages(fid, from, to);
   const mine = new Map(); // signer -> is it a TabbyCats key
@@ -121,13 +125,23 @@ export async function filledWeek(fid, monday, treats = []) {
     if (!mine.has(m.signer)) mine.set(m.signer, (await appOfKey(fid, m.signer).catch(() => null)) === TABBYCATS_APP);
     if (mine.get(m.signer)) times.push(m.ts);
   }
-  if (times.length < 7) return 0;
-  // Any time zone (UTC-12 to UTC+14, half hours too) in which all 7 days had something
+  if (!times.length) return { days: 0, actions: 0 };
+  let best = 0;
+  // Any time zone (UTC-12 to UTC+14, half hours too)
   for (let off = -12; off <= 14; off += 0.5) {
-    const days = new Set(times.map((t) => iso(t + off * 3600000)));
-    if (dates.every((d) => days.has(d))) return times.length;
+    const seen = new Set(times.map((t) => iso(t + off * 3600000)));
+    let n = 0;
+    for (const d of dates) if (seen.has(d)) n++;
+    if (n > best) best = n;
+    if (best === 7) break;
   }
-  return 0;
+  return { days: best, actions: times.length };
+}
+
+/** Did this account use TabbyCats on all 7 days (in some time zone)? Returns its action count if so */
+export async function filledWeek(fid, monday, treats = []) {
+  const { days, actions } = await weekActivity(fid, monday, treats);
+  return days === 7 ? actions : 0;
 }
 
 // A fixed idempotency key per week and batch (UUID-shaped), so retries never pay twice
@@ -150,13 +164,19 @@ export async function weeklyRewards(env, { monday = lastWeekMonday() } = {}) {
     return run;
   }
   if (run.status === 'scanning') {
+    const tiers = TIERS_FOR[monday];
     const now = run.todo.splice(0, PER_RUN);
     for (const fid of now) {
-      const n = await filledWeek(fid, monday, run.treats[fid] ?? []);
-      if (n) run.qualified.push({ fid, actions: n });
+      if (tiers) {
+        const { days, actions } = await weekActivity(fid, monday, run.treats[fid] ?? []);
+        if (tiers[days]) run.qualified.push({ fid, actions, days, units: tiers[days], ...(days < 7 ? { extra: true } : {}) });
+      } else {
+        const n = await filledWeek(fid, monday, run.treats[fid] ?? []);
+        if (n) run.qualified.push({ fid, actions: n });
+      }
     }
     if (!run.todo.length) {
-      run.qualified.sort((a, b) => b.actions - a.actions);
+      run.qualified.sort((a, b) => (b.days ?? 7) - (a.days ?? 7) || b.actions - a.actions);
       const paid = run.qualified.slice(0, MAX);
       run.capped = Math.max(0, run.qualified.length - MAX);
       const baseUnits = unitsFor(monday);
