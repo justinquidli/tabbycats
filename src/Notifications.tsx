@@ -22,7 +22,7 @@ import {
   getReplies,
   resolveHandle,
 } from './api';
-import { CastBoundary, CastCard, TextWithNames, findCast, timeAgo, useProfile } from './CastCard';
+import { AuthorName, CastBoundary, CastCard, TextWithNames, findCast, timeAgo, useProfile } from './CastCard';
 import { type ReceivedTreat, type TreatFrom, TurnOnTreats, treatAmount, treatTxLink, useReceivedTreats } from './treat';
 import { ProfileHover } from './ProfileCard';
 import { openThread } from './ThreadView';
@@ -389,12 +389,7 @@ function TreatFidContent({
       </ProfileHover>
       <div className="cast-body treat-body">
         <header className="cast-head">
-          <ProfileHover network={net} fid={from.fid}>
-            <span className="who-name">
-              <span className="display">{display}</span>
-            </span>
-            {handle && <span className="handle">@{handle}</span>}
-          </ProfileHover>
+          <AuthorName network={net} fid={from.fid} name={display} username={handle} />
           <span className="dot">·</span>
           <time title={new Date(ts).toLocaleString()}>{timeAgo(ts)}</time>
         </header>

@@ -408,6 +408,22 @@ function FitHandle({ username }: { username: string }) {
   );
 }
 
+// Who wrote it, in a one-line header (a cast's own, a quoted or earlier cast's, a treat's): name with
+// its TabbyCats badge, then the @handle. The ONE place this is drawn, so every header gets the same
+// rules (see ".cast-head" in styles.css): the handle gives way first, then the name shortens with "…",
+// and it never wraps. Put it in a header with the cast-head class. scripts/test-layout.mjs checks all of this.
+export function AuthorName({ network, fid, name, username, onMute }: { network: Network; fid: number; name: string; username?: string | null; onMute?: () => void }) {
+  return (
+    <ProfileHover network={network} fid={fid} onMute={onMute}>
+      <span className="who-name">
+        <span className="display">{name}</span>
+        <TabbyBadge fid={fid} />
+      </span>
+      {username && <FitHandle username={username} />}
+    </ProfileHover>
+  );
+}
+
 const IMG_RE = /\.(png|jpe?g|gif|webp|avif)(\?|#|$)/i; // a #fragment can follow (stickers)
 interface Preview {
   title?: string;
@@ -1498,15 +1514,11 @@ function ParentCast({ cast, depth = 0 }: { cast: Cast; depth?: number }) {
         {p?.pfp ? <img className="thread-pfp" src={p.pfp} alt="" loading="lazy" referrerPolicy="no-referrer" /> : <span className="thread-pfp">🐈</span>}
       </ProfileHover>
       <div className="thread-body">
-        <div className="thread-head">
-          <ProfileHover network={cast.network} fid={cast.fid}>
-            <b>{p?.display || p?.username || `fid ${cast.fid}`}</b>
-            <TabbyBadge fid={cast.fid} />
-          </ProfileHover>
-          {p?.username && <span className="handle">@{p.username}</span>}
+        <header className="cast-head thread-head">
+          <AuthorName network={cast.network} fid={cast.fid} name={p?.display || p?.username || `fid ${cast.fid}`} username={p?.username} />
           <span className="dot">·</span>
           <time title={new Date(cast.ts).toLocaleString()}>{timeAgo(cast.ts)}</time>
-        </div>
+        </header>
         {cast.markdown ? <MarkdownCast cast={cast} depth={depth + 1} /> : (
           <>
             <CastText cast={cast} attachmentsShown />
@@ -1537,9 +1549,14 @@ function QuotedCast({ network, id, fallback }: { network: Network; id: { fid?: n
   }, [network, id.fid, id.hash, near]);
   if (quoted === null) return <>{fallback}</>;
   if (!quoted) return <div className="quote-cast quote-loading">💬 {t('Loading the quoted cast…')}</div>;
+  return <QuoteBox cast={quoted} />;
+}
+
+// The box a quoted cast is drawn in, once loaded (exported for the layout test, tests/layout)
+export function QuoteBox({ cast }: { cast: Cast }) {
   return (
     <div className="quote-cast" onClick={(e) => e.stopPropagation()}>
-      <ParentCast cast={quoted} depth={1} />
+      <ParentCast cast={cast} depth={1} />
     </div>
   );
 }
@@ -1693,13 +1710,7 @@ function CastCardBody({ cast, onMute, linkcast, inThread, branch, under, shownBe
       </ProfileHover>
       <div className="cast-body">
         <header className="cast-head">
-          <ProfileHover network={cast.network} fid={cast.fid} onMute={() => onMute(cast.fid, p?.username)}>
-            <span className="who-name">
-              <span className="display">{p?.display || p?.username || `fid ${cast.fid}`}</span>
-              <TabbyBadge fid={cast.fid} />
-            </span>
-            {p?.username && <FitHandle username={p.username} />}
-          </ProfileHover>
+          <AuthorName network={cast.network} fid={cast.fid} name={p?.display || p?.username || `fid ${cast.fid}`} username={p?.username} onMute={() => onMute(cast.fid, p?.username)} />
           <span className="dot">·</span>
           {/* the time opens the conversation, as in most apps */}
           <time

@@ -3060,15 +3060,15 @@ button.link {
   flex: 1;
 }
 
+/* A quoted or earlier cast's header: a smaller .cast-head (it has both classes, so it shares every
+   one-line rule: name, badge, handle and time never wrap) */
 .thread-head {
-  display: flex;
   gap: 4px;
-  align-items: baseline;
   font-size: 13px;
   color: var(--dark-orange);
 }
 
-.thread-head b {
+.thread-head .display {
   color: var(--ink);
 }
 
