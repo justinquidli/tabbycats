@@ -3,6 +3,7 @@
 // every header on it.
 import { createRoot } from 'react-dom/client';
 import { type Cast, primeProfile } from '../../src/api';
+import { primeCounts } from '../../src/counts';
 import { CastCard, QuoteBox } from '../../src/CastCard';
 import '../../src/styles.css';
 
@@ -18,6 +19,9 @@ const NAMES = [
 const WIDTHS = [240, 280, 320, 360, 400]; // a tab's width on phones (and narrow desktop columns)
 
 for (const n of NAMES) primeProfile('farcaster', n);
+// Exercise the reaction row with large counts + active ("Liked"/"Recasted") states as well as empty counts
+primeCounts(`0x${(1).toString(16).padStart(40, '0')}`, { replies: 123, recasts: 45, likes: 999, liked: true, recasted: true });
+primeCounts(`0x${(2).toString(16).padStart(40, '0')}`, { replies: 8, recasts: 14, likes: 62 });
 
 const cast = (fid: number): Cast => ({
   network: 'farcaster',

@@ -904,8 +904,11 @@ button.mention {
 
 .cast-write {
   display: flex;
+  align-items: center;
   gap: 4px;
   margin-top: 8px;
+  container-type: inline-size;
+  container-name: cast-write;
 }
 
 .cast-write button {
@@ -916,6 +919,8 @@ button.mention {
   font-weight: 600;
   padding: 3px 8px;
   border-radius: 8px;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .cast-write button:hover {
@@ -4841,9 +4846,46 @@ html.black-cat article {
 .cast-write .ico { white-space: nowrap; }
 /* Japanese and Korean labels stay whole (返信, not 返 / 信), like English words do */
 .cast-write button { word-break: keep-all; }
-:lang(ja) .cast-write button, :lang(ko) .cast-write button { padding-inline: 6px; }
-/* Phones: the action row fits the card in every language (the ··· used to poke past the edge) */
-@media (max-width: 640px) { .cast-write { gap: 2px; } .cast-write button, :lang(ja) .cast-write button, :lang(ko) .cast-write button { padding-inline: 4px; } }
+:where(:lang(ja), :lang(ko)) .cast-write button { padding-inline: 6px; }
+/* Narrow columns & phones: collapse Reply/Recast/Like text labels so the action bar stays on one clean line */
+@container cast-write (max-width: 385px) {
+  .cast-write > button,
+  .cast-write > span > button {
+    padding: 4px 6px;
+  }
+  .cast-write .act-lbl:not(.treat-lbl) {
+    display: none;
+  }
+}
+@container cast-write (max-width: 245px) {
+  .cast-write > button,
+  .cast-write > span > button {
+    padding: 4px 4px;
+    font-size: 11.5px;
+  }
+  .cast-write .treat-lbl {
+    display: none;
+  }
+}
+@container cast-write (max-width: 195px) {
+  .cast-write > button,
+  .cast-write > span > button {
+    padding: 3px 2px;
+    font-size: 10.5px;
+  }
+  .cast-write .count {
+    margin-left: 1px;
+  }
+  .cast-write .more-wrap > button {
+    font-size: 12px;
+    letter-spacing: 0;
+  }
+}
+@media (max-width: 640px) {
+  .cast-write {
+    gap: 2px;
+  }
+}
 .tv-branch { display: block; margin: 6px 0 0 2px; font-size: 13px; font-weight: 600; color: var(--burnt-orange); }
 .list-link { margin: -2px 0 8px; } .list-link .error { margin: 6px 0 0; font-size: 13px; }
 /* X posts, drawn like a post */

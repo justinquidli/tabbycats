@@ -1749,12 +1749,14 @@ function CastCardBody({ cast, onMute, linkcast, inThread, branch, under, shownBe
         {/* signed out: these open sign-in for this cast's network */}
         {(
           <div className="cast-write">
-            <button onClick={() => write.compose(cast)} title={t('Reply')}>
-              <span className="ico">💬{num(counts?.replies)}</span> {t('Reply')}
+            <button onClick={() => write.compose(cast)} title={t('Reply')} aria-label={t('Reply')}>
+              <span className="ico">💬{num(counts?.replies)}</span>
+              <span className="act-lbl"> {t('Reply')}</span>
             </button>
             <span className="recast-wrap">
-              <button className={recasted ? 'on' : recastMenu ? 'open' : ''} onClick={() => setRecastMenu(!recastMenu)} title={t('Recast or quote')} aria-expanded={recastMenu}>
-                <span className="ico">🔁{num(counts && counts.recasts + plus('recast'))}</span> {recasted ? t('Recasted') : t('Recast')}
+              <button className={recasted ? 'on' : recastMenu ? 'open' : ''} onClick={() => setRecastMenu(!recastMenu)} title={t('Recast or quote')} aria-label={recasted ? t('Recasted') : t('Recast')} aria-expanded={recastMenu}>
+                <span className="ico">🔁{num(counts && counts.recasts + plus('recast'))}</span>
+                <span className="act-lbl"> {recasted ? t('Recasted') : t('Recast')}</span>
               </button>
               {recastMenu && (
                 <span className="recast-menu" role="menu" ref={dropDownIfClipped}>
@@ -1767,12 +1769,12 @@ function CastCardBody({ cast, onMute, linkcast, inThread, branch, under, shownBe
                 </span>
               )}
             </span>
-            <button className={liked ? 'on' : ''} onClick={() => doReact('like')} title={t('Like')}>
+            <button className={liked ? 'on' : ''} onClick={() => doReact('like')} title={t('Like')} aria-label={liked ? t('Liked') : t('Like')}>
               <span className="ico">
                 {liked ? '❤️' : '🤍'}
                 {num(counts && counts.likes + plus('like'))}
-              </span>{' '}
-              {liked ? t('Liked') : t('Like')}
+              </span>
+              <span className="act-lbl"> {liked ? t('Liked') : t('Like')}</span>
             </button>
             {Object.values(write.accounts).some((a) => a?.fid === cast.fid) ? <ThankButton cast={cast} /> : <TipButton fid={cast.fid} cast={cast} />}
             <span className="more-wrap">

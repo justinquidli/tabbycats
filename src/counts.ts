@@ -69,6 +69,10 @@ onLiveEvent(({ kind, hash, fid, ts }) => {
   listeners.get(h)?.forEach((f) => f());
 });
 
+export function primeCounts(hash: string, c: Omit<Counts, 'at'>) {
+  known.set(hash.toLowerCase(), { ...c, at: Date.now() + 3_600_000 });
+}
+
 /** The cast's counts once known (undefined until then, or if the node doesn't have it) */
 export function useCounts(hash: string, on: boolean, me?: number): Counts | undefined {
   const h = hash.toLowerCase();

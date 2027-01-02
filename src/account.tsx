@@ -9,7 +9,7 @@ import { CastText, LinkCard } from './CastCard';
 import { MAX_PHOTOS, isVideoFile, uploadPhoto, uploadVideo } from './upload';
 import { type Gif, GifPicker } from './gifs';
 import { type Pack, type Sticker, StickerPicker, stickerEmbed } from './stickers';
-import { createKey, deleteKey, importKey } from './vault';
+import { createKey, deleteKey, getSigner, importKey } from './vault';
 import { mentionAt, useMentionSuggestions } from './mentions';
 import { ChannelPicker, channelAt, useChannelSuggestions } from './channels';
 import { type Why, track } from './funnel';
@@ -181,7 +181,131 @@ type Step =
   | { kind: 'approved' }
   | { kind: 'error'; message: string };
 
-export function FarcasterSignIn({ note, onClose, onDone }: { note?: string; onClose: () => void; onDone: (a: Account) => void }) {
+// Remember an in-flight Farcaster sign-in across mobile app-switches and background tab reloads
+// (the Worker's signer-request deadline is 15 min; keep the public key + token here while the
+// private key stays safely in IndexedDB).
+const FC_PENDING = 'tabbycats:fc-pending';
+const FC_PENDING_TTL = 14 * 60 * 1000;
+export interface PendingFarcaster {
+  token: string;
+  key: string;
+  link: string;
+  started: number;
+  why?: Why | '';
+}
+
+export function loadPendingFarcaster(): PendingFarcaster | null {
+  try {
+    const raw = JSON.parse(localStorage.getItem(FC_PENDING) ?? 'null');
+    if (
+      raw &&
+      typeof raw.token === 'string' &&
+      typeof raw.key === 'string' &&
+      typeof raw.link === 'string' &&
+      typeof raw.started === 'number' &&
+      Date.now() - raw.started < FC_PENDING_TTL
+    ) {
+      return raw;
+    }
+    if (raw) localStorage.removeItem(FC_PENDING);
+  } catch {
+    /* ignore */
+  }
+  return null;
+}
+
+export function savePendingFarcaster(p: PendingFarcaster | null) {
+  try {
+    if (p) localStorage.setItem(FC_PENDING, JSON.stringify(p));
+    else localStorage.removeItem(FC_PENDING);
+  } catch {
+    /* storage blocked */
+  }
+}
+
+async function checkPendingFarcaster(p: PendingFarcaster): Promise<'pending' | 'approved' | 'expired' | Account> {
+  if (Date.now() - p.started > FC_PENDING_TTL) {
+    savePendingFarcaster(null);
+    return 'expired';
+  }
+  if (!(await getSigner(p.key))) {
+    savePendingFarcaster(null);
+    return 'expired';
+  }
+  const r = await fetch(`https://api.farcaster.xyz/v2/signed-key-request?token=${encodeURIComponent(p.token)}`);
+  if (r.status === 404) {
+    savePendingFarcaster(null);
+    return 'expired';
+  }
+  const req = (await r.json().catch(() => null))?.result?.signedKeyRequest;
+  if (req?.state === 'revoked') {
+    savePendingFarcaster(null);
+    return 'expired';
+  }
+  if (req?.state === 'completed' && req.userFid) {
+    // The key is live onchain now; a slow profile lookup shouldn't undo the sign-in
+    const prof = await getProfile('farcaster', req.userFid).catch(() => null);
+    countSignin('/api/farcaster-signin', { fid: req.userFid, signer: p.key });
+    savePendingFarcaster(null);
+    return { fid: req.userFid, signer: p.key, username: prof?.username ?? prof?.display };
+  }
+  if (req?.state === 'approved') return 'approved';
+  return 'pending';
+}
+
+// Resumes a Farcaster sign-in automatically when a mobile browser reloads or returns from the
+// Farcaster app after the user approved the key.
+export function usePendingFarcaster(
+  active: boolean,
+  onDone: (a: Account, why: Why | '') => void,
+  onApproved: () => void,
+) {
+  const doneRef = useRef(onDone);
+  const approvedRef = useRef(onApproved);
+  doneRef.current = onDone;
+  approvedRef.current = onApproved;
+  useEffect(() => {
+    if (!active) return;
+    let live = true;
+    let timer: ReturnType<typeof setTimeout>;
+    let notifiedApproved = false;
+    const poll = async () => {
+      clearTimeout(timer);
+      const p = loadPendingFarcaster();
+      if (!live || !p) return;
+      try {
+        const res = await checkPendingFarcaster(p);
+        if (!live) return;
+        if (typeof res === 'object') {
+          doneRef.current(res, p.why ?? '');
+          return;
+        }
+        if (res === 'expired') return;
+        if (res === 'approved' && !notifiedApproved) {
+          notifiedApproved = true;
+          approvedRef.current();
+        }
+      } catch {
+        /* keep polling */
+      }
+      if (live) timer = setTimeout(poll, 2500);
+    };
+    const wake = () => {
+      if (document.visibilityState !== 'hidden') poll();
+    };
+    poll();
+    document.addEventListener('visibilitychange', wake);
+    window.addEventListener('focus', wake);
+    return () => {
+      live = false;
+      clearTimeout(timer);
+      document.removeEventListener('visibilitychange', wake);
+      window.removeEventListener('focus', wake);
+    };
+  }, [active]);
+}
+
+export function FarcasterSignIn({ note, why = '', onClose, onDone }: { note?: string; why?: Why | ''; onClose: () => void; onDone: (a: Account) => void }) {
   const [step, setStep] = useState<Step>({ kind: 'starting' });
   const [attempt, setAttempt] = useState(0);
   const done = useRef(onDone);
@@ -190,49 +314,67 @@ export function FarcasterSignIn({ note, onClose, onDone }: { note?: string; onCl
   useEffect(() => {
     let live = true;
     let timer: ReturnType<typeof setTimeout>;
+    let wake: (() => void) | null = null;
     (async () => {
       try {
-        const key = await createKey(); // non-exportable, kept in the browser's vault
-        const res = await fetch('/api/signer-request', {
-          method: 'POST',
-          headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ key }),
-        });
-        if (!res.ok) throw new Error(t("Couldn't reach Farcaster. Give it a moment and try again."));
-        const { token, deeplinkUrl } = await res.json();
+        // Reuse a still-valid pending request (e.g. mobile user returned after approving, or reopened sign-in)
+        // so we don't mint a duplicate onchain key request.
+        let pending = attempt === 0 ? loadPendingFarcaster() : null;
+        if (pending && !(await getSigner(pending.key))) {
+          savePendingFarcaster(null);
+          pending = null;
+        }
+        if (!pending) {
+          savePendingFarcaster(null);
+          const key = await createKey(); // non-exportable, kept in the browser's vault
+          const res = await fetch('/api/signer-request', {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ key }),
+          });
+          if (!res.ok) throw new Error(t("Couldn't reach Farcaster. Give it a moment and try again."));
+          const { token, deeplinkUrl } = await res.json();
+          if (!live) return;
+          pending = { token, key, link: deeplinkUrl, started: Date.now(), why };
+          savePendingFarcaster(pending);
+        }
+        const activePending = pending;
         const QR = (await import('qrcode')).default; // only when a sign-in QR is shown
         // The QR opens a TabbyCats page that hands off to the app: some Android scanners (Samsung's,
         // Chrome's) won't open a farcaster:// link themselves. The token goes after the #, never to a server.
         const prefix = 'farcaster://signed-key-request?token=';
-        const scan = deeplinkUrl.startsWith(prefix) ? `https://tabbycats.party/approve#${deeplinkUrl.slice(prefix.length)}` : deeplinkUrl;
+        const scan = activePending.link.startsWith(prefix) ? `https://tabbycats.party/approve#${activePending.link.slice(prefix.length)}` : activePending.link;
         const qr = await QR.toDataURL(scan, { margin: 1, width: 240, color: { dark: '#2b1700', light: '#fff8ea' } });
         if (!live) return;
-        setStep({ kind: 'waiting', qr, link: deeplinkUrl });
-        track('fc_qr');
-        const started = Date.now();
+        setStep({ kind: 'waiting', qr, link: activePending.link });
+        if (attempt === 0) track('fc_qr');
         const poll = async () => {
+          clearTimeout(timer);
           if (!live) return;
-          if (Date.now() - started > 10 * 60 * 1000) {
-            setStep({ kind: 'error', message: t('This request wandered off. Try again.') });
-            return;
-          }
           try {
-            const r = await fetch(`https://api.farcaster.xyz/v2/signed-key-request?token=${encodeURIComponent(token)}`);
-            const req = (await r.json())?.result?.signedKeyRequest;
-            if (req?.state === 'completed' && req.userFid) {
-              const p = await getProfile('farcaster', req.userFid);
-              // counts the sign-in (fid and date only); never holds anything up
-              countSignin('/api/farcaster-signin', { fid: req.userFid, signer: key });
-              if (live) done.current({ fid: req.userFid, signer: key, username: p.username });
+            const res = await checkPendingFarcaster(activePending);
+            if (!live) return;
+            if (typeof res === 'object') {
+              done.current(res);
               return;
             }
-            if (req?.state === 'approved' && live) setStep({ kind: 'approved' });
+            if (res === 'expired') {
+              setStep({ kind: 'error', message: t('This request wandered off. Try again.') });
+              return;
+            }
+            if (res === 'approved') setStep({ kind: 'approved' });
           } catch {
             /* keep polling */
           }
-          timer = setTimeout(poll, 2000);
+          if (live) timer = setTimeout(poll, 2000);
         };
-        timer = setTimeout(poll, 2000);
+        wake = () => {
+          if (document.visibilityState !== 'hidden') poll();
+        };
+        document.addEventListener('visibilitychange', wake);
+        window.addEventListener('focus', wake);
+        // Check right away (in case we reused a request the user already approved), then every 2s
+        timer = setTimeout(poll, attempt === 0 && Date.now() - activePending.started > 2000 ? 0 : 2000);
       } catch (e) {
         if (live) setStep({ kind: 'error', message: (e as Error).message });
       }
@@ -240,8 +382,12 @@ export function FarcasterSignIn({ note, onClose, onDone }: { note?: string; onCl
     return () => {
       live = false;
       clearTimeout(timer);
+      if (wake) {
+        document.removeEventListener('visibilitychange', wake);
+        window.removeEventListener('focus', wake);
+      }
     };
-  }, [attempt]);
+  }, [attempt, why]);
 
   return (
     <Modal label={t('Sign in with Farcaster')} onClose={onClose}>
