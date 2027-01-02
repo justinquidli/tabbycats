@@ -124,8 +124,9 @@ try {
     const bars = [...document.querySelectorAll('.cast-write')];
     for (const bar of bars) {
       const width = bar.closest('[data-width]').dataset.width;
-      const br = bar.getBoundingClientRect();
-      const buttons = [...bar.querySelectorAll(':scope > button, :scope > span > button')];
+      const row = bar.querySelector('.cast-write-row') ?? bar;
+      const br = row.getBoundingClientRect();
+      const buttons = [...row.querySelectorAll(':scope > button, :scope > span > button')];
       if (!buttons.length) {
         out.push(`cast-write (${width}px tab): no reaction buttons found`);
         continue;
