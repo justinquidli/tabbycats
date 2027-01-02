@@ -119,13 +119,52 @@ try {
       }
     }
     if (!document.querySelector('.quote-cast .thread-head')) out.push('no quoted-cast header was drawn');
-    return { out, count: heads.length };
+
+    // Every cast action bar (.cast-write): all reaction buttons stay on ONE single line and inside the card
+    const bars = [...document.querySelectorAll('.cast-write')];
+    for (const bar of bars) {
+      const width = bar.closest('[data-width]').dataset.width;
+      const row = bar.querySelector('.cast-write-row') ?? bar;
+      const br = row.getBoundingClientRect();
+      const buttons = [...row.querySelectorAll(':scope > button, :scope > span > button')];
+      if (!buttons.length) {
+        out.push(`cast-write (${width}px tab): no reaction buttons found`);
+        continue;
+      }
+      const rowMid = buttons[0].getBoundingClientRect().top + buttons[0].getBoundingClientRect().height / 2;
+      for (const btn of buttons) {
+        const r = btn.getBoundingClientRect();
+        const fs = parseFloat(getComputedStyle(btn).fontSize);
+        const label = btn.textContent?.trim() || btn.getAttribute('aria-label') || '?';
+        const where = `cast-write button "${label}", ${width}px tab`;
+        if (r.height > fs * 2.4) out.push(`${where}: wrapped onto multiple lines (${Math.round(r.height)}px tall)`);
+        if (Math.abs(r.top + r.height / 2 - rowMid) > 6) out.push(`${where}: sits on a second row`);
+        if (r.right > br.right + 1) out.push(`${where}: overflows action bar right edge by ${Math.round(r.right - br.right)}px`);
+      }
+    }
+    return { out, count: heads.length, bars: bars.length };
   });
   problems.push(...found.out);
+  // Also verify dropdown menus inside .cast-write still open visibly (not clipped by container containment)
+  const menuOk = await page.evaluate(() => {
+    const more = document.querySelector('[data-width="360"] .cast-write .more-wrap > button');
+    if (!more) return 'missing more button';
+    more.click();
+    return null;
+  });
+  if (menuOk) problems.push(menuOk);
+  else {
+    await page.waitForTimeout(50);
+    const menuRect = await page.evaluate(() => {
+      const m = document.querySelector('[data-width="360"] .cast-write .more-menu');
+      return m ? m.getBoundingClientRect().height : 0;
+    });
+    if (menuRect < 40) problems.push(`cast-write dropdown menu did not open visibly (height=${menuRect})`);
+  }
   if (problems.length) {
     mkdirSync(join(root, 'tests/layout/out'), { recursive: true });
     await page.screenshot({ path: join(root, 'tests/layout/out/headers.png'), fullPage: true });
-  } else console.log(`Layout test: ${found.count} cast headers checked at phone widths, all on one line.`);
+  } else console.log(`Layout test: ${found.count} cast headers and ${found.bars} reaction bars checked at phone widths, all on one line.`);
 } finally {
   await browser.close();
   await server.close();

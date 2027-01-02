@@ -17,7 +17,7 @@ const openSearch = () => window.dispatchEvent(new CustomEvent('tabbycats:search'
 import { type Board, type SignedIn, boardIdFromUrl, takeBoard } from './board';
 import { type SharedFeed, SharedFeedModal, clearSharedFeedFromUrl, fetchListByLink, fetchSharedFeed, fetchSharedFeedById, isOtherAppListLink, readSharedFeed, sharedFeedId } from './share';
 import { useProfile } from './CastCard';
-import { type Account, type Accounts, AlsoFarcaster, Composer, FarcasterSignIn, HypersnapSignIn, SignInChooser, WriteContext, forgetKey, loadAccounts, migrateKeys, saveAccount } from './account';
+import { type Account, type Accounts, AlsoFarcaster, Composer, FarcasterSignIn, HypersnapSignIn, SignInChooser, WriteContext, forgetKey, loadAccounts, migrateKeys, saveAccount, savePendingFarcaster, usePendingFarcaster } from './account';
 import { ColumnView } from './Column';
 import { addBoard, allColumns, deleteBoard, hasBoards, moveTab, openBoard, renameBoard, switchBoard, unmoveTab } from './boards';
 import { BackgroundNotifications, BoardSwitcher, BoardsWindow, NewBoardLine } from './BoardSwitcher';
@@ -614,6 +614,7 @@ export default function App() {
   }, [hsAccount?.fid, hsAccount?.signer, hsAccount?.farcaster]);
   const setAccount = (network: Network, a: Account | null) => {
     if (!a) forgetKey(accounts[network], ALL_NETWORKS.filter((n) => n !== network).map((n) => accounts[n])); // signing out deletes the key from this browser
+    if (network === 'farcaster' && a) savePendingFarcaster(null);
     if (network === 'hypersnap' && !a?.farcaster && getSignAs() === 'hypersnap') setSignAs('farcaster');
     saveAccount(network, a);
     setAccounts((all) => {
@@ -623,6 +624,18 @@ export default function App() {
       return next;
     });
   };
+  // Mobile browsers often reload the TabbyCats tab while the user is in the Farcaster app approving
+  // their key. Resume checking any pending request automatically so they land signed in.
+  usePendingFarcaster(
+    !accounts.farcaster && signingIn !== 'farcaster',
+    (a, why) => {
+      setAccount('farcaster', a);
+      track('farcaster_done', why);
+      setSigningInRaw(null);
+      flash(t('Welcome in, @{name} 🐾', { name: a.username ?? a.fid }));
+    },
+    () => flash(t('Approved! Purring along while Farcaster confirms… just a few seconds.')),
+  );
   const [toast, setToast] = useState('');
   const [toastUndo, setToastUndo] = useState<(() => void) | null>(null);
   const toastTimer = useRef<ReturnType<typeof setTimeout>>();
@@ -1473,6 +1486,7 @@ export default function App() {
       {signingIn === 'farcaster' && (
         <FarcasterSignIn
           note={signInNote}
+          why={signInWhy.current}
           onClose={() => setSigningIn(null)}
           onDone={(a) => {
             setAccount('farcaster', a);
